@@ -25,8 +25,8 @@ import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, type Settings } from './settings';
 import { howToPlayHtml } from './howto';
 import { createNotices } from './notices';
-import { launchAttack, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, type AttackMatch } from './attack';
-import { freshDraft, maxCount, organPickerHtml, plannerHtml, attackPanelHtml, attackResultHtml, type AttackDraft } from './attackUi';
+import { launchAttack, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, ATTACK_TYPES, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
+import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, type AttackDraft } from './attackUi';
 
 // ── The career: organs cleared, the game in progress, saved in this browser ──
 const store: KV = {
@@ -48,12 +48,16 @@ const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, pop
 
 // ── Attack mode: the player sends the pathogens; the scripted defender holds the organ. Kept apart from the career:
 // nothing in it is saved, and it earns and spends no gold. `attack.state` is the game being watched (while `s` is it). ──
-let attack: { draft: AttackDraft; state: State; recorded: boolean } | null = null;
+let attack: { draft: AttackDraft; state: State; recorded: boolean; planning?: boolean } | null = null;
+/** While planning on the map: the vessel whose pop-up is open. */
+let planVessel: VesselId | null = null;
 /** The best-of-three match on the organ being attacked. */
 let match: AttackMatch | null = null;
 /** The plan being drawn up (kept for a re-plan after the attack). */
 let draft: AttackDraft | null = null;
 const inAttack = () => !!attack && s === attack.state;
+/** Planning an attack on the organ's map (before launching it). */
+const planning = () => inAttack() && !!attack!.planning;
 function launch() {
   if (!draft) return;
   if (!match || match.level !== draft.level || matchWinner(match)) match = freshMatch(draft.level);
@@ -68,7 +72,7 @@ function launch() {
 /** Back to the planner, with the plan just played. */
 /** Count a finished attack in the match, once; one given up part-way counts as held. */
 function settleAttack() {
-  if (!attack || attack.recorded || !match) return;
+  if (!attack || attack.recorded || attack.planning || !match) return;
   const out = attackOutcome(attack.state);
   attack.recorded = true;
   recordAttack(match, attack.draft.groups, out === 'won' ? 'won' : 'held');
@@ -78,8 +82,41 @@ function replan(level?: number) {
   if (level != null && (!draft || draft.level !== level)) { draft = freshDraft(level); match = freshMatch(level); }
   if (!match || (draft && match.level !== draft.level)) match = freshMatch(draft?.level ?? level ?? 0);
   else if (attack) draft = { level: attack.draft.level, groups: attack.draft.groups.map((x) => ({ ...x })) };
-  if (inAttack()) s.paused = true;
-  openMenu(draft ? { page: 'attackPlan' } : { page: 'attack' });
+  if (!draft) { openMenu({ page: 'attack' }); return; }
+  planOnMap();
+}
+/** Show the organ's map to plan on: its vessels and empty sites (the defender builds only once the attack launches,
+ *  without seeing the plan). Tapping a vessel opens what can be sent up it. */
+function planOnMap() {
+  if (!draft) return;
+  const g = newGame(draft.level, defenderPerks(draft.level));
+  g.nodes = [];
+  const sp = s.speed; s = g; s.speed = sp;
+  attack = { draft, state: g, recorded: true, planning: true };
+  planVessel = null; closeSite(); closeInspect(); gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
+  overlay.hidden = true; lastSig = ''; overlaySig = ''; organTagFor = '';
+  toast('Tap a vessel to choose what to send up it.');
+}
+/** Open (or refresh) the pop-up beside a vessel while planning. */
+function openPlanVessel(entry: VesselId) {
+  if (!draft) return;
+  planVessel = entry; view.selectedSite = null;
+  const y = popover.querySelector('.attackGroups')?.scrollTop ?? 0;
+  popover.innerHTML = vesselPopHtml(draft, entry);
+  popover.classList.add('planPop');
+  popover.hidden = false;
+  // beside the vessel's middle, on the side with more room, kept inside the map
+  const v = map.VESSELS[map.routesOf(entry)[0]], at = map.pointAt(v, v.length * 0.45);
+  const fw = canvas.clientWidth, fh = canvas.clientHeight, pw = popover.offsetWidth, ph = popover.offsetHeight;
+  const cx = (at.x / W) * fw, cy = (at.y / H) * fh, left = at.x > W * 0.5 ? cx - pw - 24 : cx + 24;
+  popover.style.left = `${Math.max(6, Math.min(fw - pw - 6, left))}px`;
+  popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, cy - ph / 2))}px`;
+  const list = popover.querySelector('.attackGroups'); if (list) list.scrollTop = y;
+}
+/** After a change to the plan: the pop-up, the panel and the map's badges. */
+function planChanged() {
+  lastSig = '';
+  if (planVessel && !popover.hidden) openPlanVessel(planVessel);
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -235,9 +272,16 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
 }
 function closeSite() {
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.popMode = 'main';
+  popover.hidden = true; view.selectedSite = null; view.popMode = 'main'; planVessel = null; popover.classList.remove('planPop');
 }
 popover.addEventListener('click', (e) => {
+  if (planVessel) {
+    const m = (e.target as HTMLElement).closest('[data-menu],[data-act]') as HTMLButtonElement | null;
+    if (!m || m.disabled) return;
+    if (m.dataset.act === 'close') { closeSite(); return; }
+    if (m.dataset.menu) attackMenu(m.dataset.menu, m);
+    return;
+  }
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
   const id = view.selectedSite;
   if (!el || el.disabled || !id) { if (el?.dataset.act === 'close') closeSite(); return; }
@@ -279,6 +323,11 @@ document.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   if (swallowTap) { swallowTap = false; return; }
   const p = toMap(e);
+  if (planning()) {
+    const v = vesselAt(p);
+    if (v) openPlanVessel(map.entryOf(v)); else closeSite();
+    return;
+  }
   if (inAttack()) {
     // watching: the defender plays the organ; a pathogen can still be looked at
     const bug = s.phase === 'combat' ? pathogenAt(s, p, view.touch ? Math.max(8, px(14) - 16) : 0) : null;
@@ -305,7 +354,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const p = toMap(e);
   view.hoverSite = siteAt(p);
-  view.hoverVessel = s.phase === 'combat' && !inAttack() ? vesselAt(p) : null;
+  view.hoverVessel = (s.phase === 'combat' && !inAttack()) || planning() ? vesselAt(p) : null;
   if (inAttack()) view.hoverSite = null;
   canvas.style.cursor = (s.phase === 'prep' && view.hoverSite) || view.hoverVessel ? 'pointer' : 'default';
 });
@@ -471,7 +520,7 @@ function renderMenu() {
   } else if (menuPage.page === 'attack') {
     h = organPickerHtml();
   } else if (menuPage.page === 'attackPlan') {
-    h = draft ? plannerHtml(draft, match && match.level === draft.level ? match : freshMatch(draft.level)) : organPickerHtml();
+    h = organPickerHtml();
   } else if (menuPage.page === 'guide') {
     h = guideHtml(progress);
   } else if (menuPage.page === 'guideEntry') {
@@ -592,6 +641,12 @@ function onAct(e: MouseEvent) {
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
 }
 panel.addEventListener('click', onAct);
+// planning on the map: the panel's plan buttons (launch, open a group's vessel, remove a group, another organ)
+panel.addEventListener('click', (e) => {
+  if (!planning()) return;
+  const m = (e.target as HTMLElement).closest('[data-menu]') as HTMLButtonElement | null;
+  if (m && !m.disabled) attackMenu(m.dataset.menu!, m);
+});
 
 // ── Choosing a vessel: for the reserve cell, or for the local antibiotic. Map taps, the panel's vessel buttons and the
 // route keys pick one; Cancel or Escape leaves without spending anything. ──
@@ -767,13 +822,25 @@ menuEl.addEventListener('click', (e) => {
 /** The attack planner's buttons: pick an organ, change groups, launch. */
 function attackMenu(a: string, el: HTMLElement) {
   const i = Number(el.dataset.i), g = draft?.groups[i];
-  const keep = () => { const y = menuEl.querySelector('.plate')?.scrollTop ?? 0; renderMenu(); const p = menuEl.querySelector('.plate'); if (p) p.scrollTop = y; };
+  const keep = () => { if (planning()) { planChanged(); return; } const y = menuEl.querySelector('.plate')?.scrollTop ?? 0; renderMenu(); const p = menuEl.querySelector('.plate'); if (p) p.scrollTop = y; };
   if (a === 'attack') openMenu({ page: 'attack' });
   else if (a === 'attackPick') { replan(Number(el.dataset.level)); }
   else if (a === 'attackLaunch') launch();
   else if (!draft) return;
-  else if (a === 'agAdd') { const last = draft.groups[draft.groups.length - 1]; draft.groups.push({ type: 'virus', vessel: last?.vessel ?? draft.groups[0].vessel, count: 1, delay: Math.min(40, (last?.delay ?? 0) + 4) }); keep(); }
-  else if (a === 'agRemove' && g && draft.groups.length > 1) { draft.groups.splice(i, 1); keep(); }
+  else if (a === 'planOpen' && el.dataset.vessel) openPlanVessel(el.dataset.vessel);
+  else if (a === 'agAdd') {
+    const vessel = el.dataset.vessel ?? draft.groups[draft.groups.length - 1]?.vessel ?? attackVessels(draft.level)[0].id;
+    const left = attackBudget(draft.level) - planCost(draft.groups), room = ATTACK.maxPerVessel - perVessel(draft.groups, vessel);
+    // the kind asked for (a boss: the dearest one the budget allows), as many as fit, up to a swarm for viruses
+    const want = el.dataset.type === 'boss' ? ATTACK_TYPES.filter(isBoss).filter((t) => pathogenCost(t) <= left).sort((x, y) => pathogenCost(y) - pathogenCost(x))[0]
+      : (el.dataset.type as PathogenType | undefined) ?? 'virus';
+    if (!want) { toast('No boss fits in what is left of the budget.'); return; }
+    const per = isBoss(want) ? 1 : CONFIG.pathogens[want].taxon ? 1 : 0.5;
+    const count = isBoss(want) ? 1 : Math.max(1, Math.min(CONFIG.pathogens[want].taxon ? 6 : ATTACK.swarm.from, Math.floor(room / per), Math.floor(left / pathogenCost(want))));
+    if (pathogenCost(want) > left || room < per) { toast('That does not fit: check the budget and the vessel\'s room.'); return; }
+    draft.groups.push({ type: want, vessel, count, delay: 0 }); keep();
+  }
+  else if (a === 'agRemove' && g) { draft.groups.splice(i, 1); keep(); }
   else if (a === 'agMax' && g) { g.count = maxCount(draft, i); keep(); }
   else if (a === 'agStep' && g) {
     const d = Number(el.dataset.d);
@@ -782,7 +849,16 @@ function attackMenu(a: string, el: HTMLElement) {
     keep();
   }
 }
-// the planner's pickers: a group's pathogen and its vessel
+// the planner's pickers (in the vessel pop-up while planning on the map): a group's pathogen and its vessel
+popover.addEventListener('change', (e) => {
+  const el = e.target as HTMLSelectElement;
+  const i = Number(el.dataset.i), g = draft?.groups[i];
+  if (!planVessel || !g || !draft) return;
+  if (el.dataset.ag === 'type') { g.type = el.value as PathogenType; g.count = Math.min(g.count, maxCount(draft, i)); }
+  else if (el.dataset.ag === 'vessel') g.vessel = el.value;
+  planChanged();
+  (popover.querySelector(`[data-ag="${el.dataset.ag}"][data-i="${i}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+});
 menuEl.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement;
   const i = Number(el.dataset.i), g = draft?.groups[i];
@@ -902,6 +978,7 @@ function renderOrganTag() {
 }
 
 function renderPanel() {
+  if (planning()) { panel.innerHTML = planPanelHtml(draft!, match && match.level === draft!.level ? match : freshMatch(draft!.level)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   if (inAttack()) { panel.innerHTML = attackPanelHtml(s, attack!.draft, match!); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   const def = wave(s);
   let h = '', info = '';
@@ -1021,6 +1098,7 @@ function renderOverlay() {
   const sig = `${s.phase}|${s.paused}|${inAttack() ? attackOutcome(s) : ''}`;
   if (sig === overlaySig) return;
   overlaySig = sig;
+  if (planning()) { overlay.hidden = true; overlay.innerHTML = ''; return; }
   if (inAttack()) {
     const out = attackOutcome(s);
     if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!); lastSig = ''; }
@@ -1151,7 +1229,9 @@ function frame(now: number) {
   // the tutorial stops time at the moments that can't wait, until the player acts
   if (attack && s !== attack.state) attack = null; // the player has left attack mode for another game
   // in attack mode the defender acts every frame of the wave; the attack is over once the organ falls or the wave ends
-  if (inAttack()) { if (!s.paused && attackOutcome(s) === 'running') { defenderTick(s); advance(s, dt); } }
+  view.planTags = planning() && draft ? attackVessels(draft.level).map((v) => ({ vessel: v.id, n: draft!.groups.filter((g) => g.vessel === v.id).reduce((a, g) => a + g.count, 0), swarm: draft!.groups.some((g) => g.vessel === v.id && !!swarmOf(g)), open: planVessel === v.id })).filter((x) => x.n || x.open) : null;
+  if (planning()) { /* nothing moves while planning */ }
+  else if (inAttack()) { if (!s.paused && attackOutcome(s) === 'running') { defenderTick(s); advance(s, dt); } }
   else if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
   autosave();
   recordDiscoveries();

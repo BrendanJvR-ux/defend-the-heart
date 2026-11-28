@@ -29,6 +29,9 @@ export interface View {
   touch: boolean;
   /** Choosing a vessel: for the reserve cell, or for the local antibiotic (every vessel is highlighted). */
   target?: 'reserve' | 'abx' | null;
+  /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
+   *  vessel whose pop-up is open. */
+  planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
 }
 
 export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
@@ -172,7 +175,8 @@ function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, h
 }
 
 /** Is a vessel drawn as it rests (so its body can come from the cached layer)? */
-const atRest = (s: State, v: VesselId, view: View) => s.width[v] <= 0.001 && !(view.hoverVessel === v && s.phase === 'combat');
+const lit = (s: State, v: VesselId, view: View) => (view.hoverVessel === v && (s.phase === 'combat' || !!view.planTags)) || !!view.planTags?.some((x) => x.open && routesOf(x.vessel).includes(v));
+const atRest = (s: State, v: VesselId, view: View) => s.width[v] <= 0.001 && !lit(s, v, view);
 
 /** The map's background with every vessel's body at rest, drawn once per map and canvas size: redrawing the long
  *  winding vessels stroke by stroke every frame was most of a frame's cost. */
@@ -193,7 +197,7 @@ function restingMap(ctx: CanvasRenderingContext2D): HTMLCanvasElement {
 function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: View, t: number, flowT: number) {
   const ves = VESSELS[v], w = vesselWidth(s, v), open = s.width[v];
   // a resting vessel's body is already on the cached layer; an open, opening or hovered one is drawn over it
-  if (!atRest(s, v, view)) drawVesselBody(ctx, ves, w, view.hoverVessel === v && s.phase === 'combat');
+  if (!atRest(s, v, view)) drawVesselBody(ctx, ves, w, lit(s, v, view));
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (open > 0.02) {
     ctx.globalAlpha = Math.min(1, open * 1.4) * 0.85;
@@ -739,10 +743,34 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, r = 36 + R() * 14; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.8, 2 + R() * 3, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
-  drawSites(ctx, s, view, t);
+  // (planning an attack: no sites, since the defender builds only once it launches)
+  if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);
 
   for (const sh of s.shots) drawAntibody(ctx, sh.type, sh.x, sh.y, Math.atan2(sh.y - sh.sy, sh.x - sh.sx));
+
+  // planning an attack: on each vessel with pathogens planned, a badge with how many (violet for a swarm)
+  for (const tag of view.planTags ?? []) {
+    if (!tag.n) continue;
+    const ves = VESSELS[routesOf(tag.vessel)[0]], at = pointAt(ves, ves.length * 0.22), txt = `${tag.n}`;
+    ctx.save(); ctx.font = '900 30px Palatino, Georgia, serif'; ctx.textAlign = 'center';
+    const tw = Math.max(44, ctx.measureText(txt).width + 24);
+    inkTag(ctx, at.x - tw / 2, at.y - 54, tw, 40, tag.swarm ? 'rgba(180,140,216,0.85)' : WASH.red, 8);
+    ctx.fillStyle = tag.swarm ? '#4a2470' : INK_RED; ctx.fillText(txt, at.x, at.y - 23); ctx.restore();
+  }
+
+  // a swarm holds together: faint violet threads between its viruses that are close, shimmering as they go
+  const swarm = s.pathogens.filter((p) => p.swarm && p.hp > 0 && p.s > 0).map((p) => pathogenPos(p));
+  if (swarm.length > 1) {
+    ctx.save(); ctx.strokeStyle = '#8a5cbc'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < swarm.length; i++) for (let j = i + 1; j < swarm.length; j++) {
+      const d = Math.hypot(swarm[i].x - swarm[j].x, swarm[i].y - swarm[j].y);
+      if (d > 70) continue;
+      ctx.globalAlpha = (1 - d / 70) * (0.35 + (motion.reduced ? 0 : 0.15 * Math.sin(t * 5 + i + j)));
+      ctx.beginPath(); ctx.moveTo(swarm[i].x, swarm[i].y); ctx.lineTo(swarm[j].x, swarm[j].y); ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   const eligible = s.phase === 'combat' && s.pulsesLeft > 0 ? new Set(pulseTargets(s).map((p) => p.id)) : new Set<number>();
   for (const p of s.pathogens) {
@@ -756,13 +784,21 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
       ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.pathogens[p.type].boss ? 70 : 34, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     if (p.slowT > 0) { ctx.fillStyle = 'rgba(160,200,140,0.35)'; ctx.beginPath(); ctx.arc(q.x, q.y, 22, 0, Math.PI * 2); ctx.fill(); }
-    // Attack mode's virus swarm: a faint violet halo, stronger the tougher the swarm, with a dashed edge that runs
-    // the way they go
+    // Attack mode's virus swarm: speed streaks behind it, a halo that breathes (stronger the tougher the swarm), and a
+    // violet shield that flashes as it shrugs off part of a hit
     if (p.swarm) {
-      ctx.save(); ctx.globalAlpha = 0.18 + p.swarm.guard; ctx.fillStyle = '#b48cd8';
-      ctx.beginPath(); ctx.arc(q.x, q.y, 19, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.7; ctx.strokeStyle = '#7a4aa8'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.lineDashOffset = -t * 18;
-      ctx.stroke(); ctx.restore();
+      const still = motion.reduced, pulse = still ? 0 : Math.sin(t * 6 + p.id) * 3, back = q.angle + Math.PI;
+      ctx.save();
+      if (!still) for (let k = 1; k <= 3; k++) {
+        ctx.globalAlpha = 0.22 - k * 0.06; ctx.fillStyle = '#9a6ccc';
+        ctx.beginPath(); ctx.arc(q.x + Math.cos(back) * k * 11, q.y + Math.sin(back) * k * 11, 9 - k * 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 0.18 + p.swarm.guard; ctx.fillStyle = '#b48cd8';
+      ctx.beginPath(); ctx.arc(q.x, q.y, 19 + pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = '#7a4aa8'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.lineDashOffset = still ? 0 : -t * 18;
+      ctx.stroke(); ctx.setLineDash([]);
+      if (p.hit > 0) { ctx.globalAlpha = Math.min(1, p.hit / 0.15); ctx.strokeStyle = '#5a2a90'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(q.x, q.y, 24, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
     }
     // an infected cell going for a lymph node: a dashed purple line to it
     if (p.goalSite) {

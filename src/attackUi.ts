@@ -70,30 +70,54 @@ function timingNote(d: AttackDraft): string {
   return `<p class="hint small">${close ? `<b>Timed:</b> two or more vessels' leaders arrive within ${ATTACK.switchDelay} s of each other, faster than the defender can switch.` : `Your vessels' leaders arrive more than ${ATTACK.switchDelay} s apart: the defender can switch between them. Change the delays to bring them together.`}</p>`;
 }
 
-export function plannerHtml(d: AttackDraft, m: AttackMatch): string {
-  const L = LEVELS[d.level], chk = checkPlan(d.level, d.groups), vs = attackVessels(d.level);
-  const used = vs.map((v) => [v.name, perVessel(d.groups, v.id)] as const).filter(([, n]) => n);
-  const bossTaken = d.groups.some((g) => isBoss(g.type));
-  const pct = Math.min(100, (chk.cost / chk.budget) * 100);
-  const rows = d.groups.map((g, i) => `<li class="agroup">
+/** One group's controls: pathogen, vessel, how many, when; its arrival, cost and what it is like. */
+function groupRow(d: AttackDraft, i: number): string {
+  const g = d.groups[i], vs = attackVessels(d.level), bossTaken = d.groups.some((x) => isBoss(x.type));
+  return `<li class="agroup">
       <div class="agTop">${typeSelect(g, i, bossTaken)}
         <select data-ag="vessel" data-i="${i}" aria-label="Vessel for group ${i + 1}">${vs.map((v) => `<option value="${v.id}" ${v.id === g.vessel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
-        <button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}" ${d.groups.length > 1 ? '' : 'disabled'}>×</button></div>
+        <button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}">×</button></div>
       <div class="agBottom">
         <span class="stepper" aria-label="How many"><button data-menu="agStep" data-i="${i}" data-f="count" data-d="-1" ${g.count > 1 ? '' : 'disabled'} aria-label="One fewer">−</button><b>${g.count}</b><button data-menu="agStep" data-i="${i}" data-f="count" data-d="1" ${g.count < maxCount(d, i) ? '' : 'disabled'} aria-label="One more">+</button><button data-menu="agMax" data-i="${i}" class="small" ${g.count < maxCount(d, i) ? '' : 'disabled'}>Max</button></span>
         <span class="stepper" aria-label="Send delay"><small>after</small><button data-menu="agStep" data-i="${i}" data-f="delay" data-d="-2" ${g.delay > 0 ? '' : 'disabled'} aria-label="Send sooner">−</button><b>${g.delay} s</b><button data-menu="agStep" data-i="${i}" data-f="delay" data-d="2" ${g.delay < ATTACK.maxDelay ? '' : 'disabled'} aria-label="Send later">+</button></span>
         <span class="agArrive" title="When the first of them reaches the organ, if nothing slows it">arrives ≈ ${Math.round(arrivalOf(d.level, g))} s</span><span class="agCost">${groupCost(g)}</span></div>
-      <small class="agInfo">${esc(statLine(g.type))}${swarmNote(g)}</small></li>`).join('');
-  return `<h2>Attack the ${esc(organName(d.level).toLowerCase())}</h2>
-    <p class="sub">Its defender has ${L.startEnergy} energy for lymph nodes, ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health. ${esc(L.feature)}. Choose what to send, up which vessel, how many and when.</p>
+      <small class="agInfo">${esc(statLine(g.type))}${swarmNote(g)}</small></li>`;
+}
+
+const budgetBar = (d: AttackDraft) => {
+  const chk = checkPlan(d.level, d.groups), pct = Math.min(100, (chk.cost / chk.budget) * 100);
+  return `<p class="budget ${chk.cost > chk.budget ? 'over' : ''}"><span><b>${chk.cost}</b> of ${chk.budget} spent</span><span class="bar"><i style="width:${pct}%"></i></span></p>`;
+};
+
+/** The pop-up beside a vessel tapped while planning: what is going up it, and what more can be sent. */
+export function vesselPopHtml(d: AttackDraft, entry: string): string {
+  const v = attackVessels(d.level).find((x) => x.id === entry)!, chk = checkPlan(d.level, d.groups);
+  const mine = d.groups.map((g, i) => [g, i] as const).filter(([g]) => g.vessel === entry);
+  const roomUsed = perVessel(d.groups, entry), full = roomUsed >= ATTACK.maxPerVessel;
+  const canAdd = d.groups.length < ATTACK.maxGroups && chk.cost < chk.budget && !full;
+  return `<button class="x" data-act="close" aria-label="Close">×</button><h3>Up the ${esc(v.name.toLowerCase())}</h3>
+    <p class="sub">${roomUsed} of ${ATTACK.maxPerVessel} places used (a virus takes half) · ${chk.budget - chk.cost} of ${chk.budget} budget left</p>
+    ${mine.length ? `<ol class="attackGroups">${mine.map(([, i]) => groupRow(d, i)).join('')}</ol>` : '<p class="hint small">Nothing is coming up this vessel yet.</p>'}
+    <p class="agAdds">${canAdd ? `<button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="saureus">+ Bacteria</button><button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="virus">+ Viruses</button>${d.groups.some((g) => isBoss(g.type)) ? '' : `<button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="boss">+ A boss</button>`}` : `<small>${full ? 'This vessel is full.' : d.groups.length >= ATTACK.maxGroups ? `At most ${ATTACK.maxGroups} groups.` : 'The budget is spent.'}</small>`}</p>`;
+}
+
+/** The side panel while planning on the map: the match, the budget, the groups (tap one to open its vessel), timing
+ *  and the launch. */
+export function planPanelHtml(d: AttackDraft, m: AttackMatch): string {
+  const L = LEVELS[d.level], chk = checkPlan(d.level, d.groups), vs = attackVessels(d.level);
+  const name = (id: string) => vs.find((v) => v.id === id)?.name.toLowerCase() ?? id;
+  const list = d.groups.map((g, i) => {
+    const sw = swarmOf(g);
+    return `<li><button data-menu="planOpen" data-vessel="${esc(g.vessel)}" class="planGroup"><b>${g.count} × ${esc(CONFIG.pathogens[g.type].taxon ? CONFIG.pathogens[g.type].plural : CONFIG.pathogens[g.type].name)}</b>${sw ? ' <i class="swarmTag">swarm</i>' : ''}<small>${esc(name(g.vessel))} · after ${g.delay} s · arrives ≈ ${Math.round(arrivalOf(d.level, g))} s · ${groupCost(g)}</small></button><button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}">×</button></li>`;
+  }).join('');
+  return `<h2><small>Attack mode</small>Attack the ${esc(organName(d.level).toLowerCase())}</h2>
     ${matchLine(m)}
-    <p class="budget ${chk.cost > chk.budget ? 'over' : ''}"><span><b>${chk.cost}</b> of ${chk.budget} spent</span><span class="bar"><i style="width:${pct}%"></i></span></p>
-    <p class="hint small">At most ${ATTACK.maxPerVessel} pathogens up one vessel (a virus counts as half): ${used.map(([n, k]) => `${esc(n.toLowerCase())} ${k}`).join(' · ')}.</p>
-    <ol class="attackGroups">${rows}</ol>
-    ${timingNote(d)}
-    <p><button data-menu="agAdd" ${d.groups.length < ATTACK.maxGroups && chk.cost < chk.budget ? '' : 'disabled'}>+ Add a group</button></p>
-    ${chk.ok ? '' : `<p class="needs">${esc(chk.reason)}</p>`}
-    <div class="menuButtons"><button data-menu="attackLaunch" class="primary" ${chk.ok ? '' : 'disabled'}>${matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`}<small>then watch the defender respond</small></button><button data-menu="attack">Another organ</button><button data-menu="back">Menu</button></div>`;
+    <section class="card"><p class="hint small"><b>Tap a vessel on the map</b> to send pathogens up it. The defender has ${L.startEnergy} energy for lymph nodes, ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health; it builds when you launch, without seeing your plan.</p>
+    ${budgetBar(d)}
+    ${d.groups.length ? `<ol class="planList">${list}</ol>` : '<p class="hint small">No groups yet.</p>'}
+    ${d.groups.length ? timingNote(d) : ''}
+    ${chk.ok ? '' : `<p class="needs small">${esc(chk.reason)}</p>`}</section>
+    <div class="flist"><button data-menu="attackLaunch" class="primary" ${chk.ok ? '' : 'disabled'}>${matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`}</button><button data-menu="attack">Another organ</button></div>`;
 }
 
 /** The panel while an attack plays out: how much is still to come, what the defender is doing. */

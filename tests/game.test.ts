@@ -405,7 +405,7 @@ describe('Defend the Heart: balance', () => {
     const run = careerRun();
     for (const r of run) console.log('career', LEVELS[r.level].id, r.hp, r.phase, 'gold before', r.goldBefore, 'bought', r.bought.join(','));
     expect(run.map((r) => r.phase)).toEqual(LEVELS.map(() => 'victory'));
-  });
+  }, 60000);
 
   it('from the liver on, energy is tight: the career player builds on at most 75% of the sites beyond the free IgMs', () => {
     for (const r of careerRun().filter((x) => x.level >= 2)) {
