@@ -23,8 +23,10 @@ export function inspectHtml(s: State, q: Pathogen): string {
   rows.push(`<p class="sub">${esc(tx ? `${tx.gram === '+' ? 'Gram+' : 'Gram−'} ${tx.shape}${st.short ? ` · ${st.short.replace(/^Gram[+−-] (coccus|rod),? ?/, '')}` : ''}` : st.short ?? (st.boss ? 'Boss' : 'Virus'))}</p>`);
   rows.push(`<p><b>Health</b> ${Math.ceil(q.hp)} / ${q.maxHp}</p><p class="nogauge"><i style="width:${Math.max(0, (q.hp / q.maxHp) * 100)}%"></i></p>`);
   // what it does here: this organ's own speed-up and harder hitters count
-  const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * 10) / 10;
-  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed by IgA to ×${q.slow})</i>` : ''} · <b>Organ damage</b> ${Math.round(st.heartDamage * mul)}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * income(s))}</p>`);
+  const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * (q.swarm?.speed ?? 1) * 10) / 10;
+  // a boss-wave boss does its share of the boss's harm; Attack mode's lone boss does its full harm (q.harm)
+  const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * (q.harm ?? 1) * mul);
+  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed by IgA to ×${q.slow})</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * income(s))}</p>`);
   if (st.contactDps) rows.push(`<p><b>Harms a white cell</b> ${Math.round(st.contactDps * mul * 10) / 10} a second on contact</p>`);
   // how hard your IgG hits it: the best match among the targets you can aim at
   if (tx) {
@@ -32,6 +34,8 @@ export function inspectHtml(s: State, q: Pathogen): string {
     rows.push(`<p><b>IgG</b> ×${best} at best with your targets${s.perks.broad ? ' (broad)' : ''}${hasTarget(s, tx.species) ? '' : ` (×3 once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
   } else rows.push('<p><b>IgG</b> ×0.25: not a bacterium. IgM and IgE are best.</p>');
   const traits: string[] = [];
+  if (q.swarm) traits.push(`<b>Swarm</b>: ${Math.round((q.swarm.speed - 1) * 100)}% faster, and shrugs off ${Math.round(q.swarm.guard * 100)}% of every hit.`);
+  if (q.harm && q.harm > 1) traits.push('Sent alone, it does its full harm when it arrives.');
   if (st.infects) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
   if (st.acidProof) traits.push('Acid-proof: stomach acid heals it.');
   if (st.slowImmune) traits.push('IgA cannot slow it.');

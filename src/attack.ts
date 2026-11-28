@@ -4,7 +4,7 @@
 // Nothing here reads or writes the career or its saves.
 import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
-import { routesOf, entryOf, VESSEL_IDS, VESSELS } from './level';
+import { routesOf, entryOf, VESSEL_IDS, VESSELS, entryLength } from './level';
 import { newGame, startWave, step, buyNo, toggleRoute, pulseTargets, firePulse, type Spawn, type State } from './sim';
 import { blindBuild, buildOn, guardsOn, danger } from './defender';
 
@@ -32,8 +32,10 @@ export const ATTACK = {
   toughness: 1.25,
   /** A boss's traits make it dearer than its stats alone, by this factor. */
   bossPremium: 1,
+  /** What infecting white cells adds to a price (a hijacker's lead takes the defender's cells for the rest). */
+  infectCost: 3,
   /** Each organ's budget, scaled to give an attack an even chance against it (tuned on simulated matches). */
-  scale: { heart: 1.07, lungs: 0.73, liver: 0.82, kidney: 1.21, spleen: 0.7, marrow: 0.89, stomach: 0.98, lymphnode: 0.8, skin: 0.83, eye: 0.76 } as Record<string, number>,
+  scale: { heart: 1.07, lungs: 0.745, liver: 0.815, kidney: 1.21, spleen: 0.69, marrow: 0.89, stomach: 0.98, lymphnode: 0.785, skin: 0.845, eye: 0.76 } as Record<string, number>,
   /** The budget: this much per point of the organ's health and per point of its defender's starting energy. */
   budget: { perHp: 8, perEnergy: 0.5 },
   /** A match is the best of three attacks on one organ. */
@@ -71,7 +73,7 @@ export const isBoss = (t: PathogenType) => !!CONFIG.pathogens[t].boss;
 export function pathogenCost(t: PathogenType): number {
   const st = CONFIG.pathogens[t], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
   let c = ((st.hp * share) / 10) ** ATTACK.toughness * (0.5 + st.speed / 60) + st.heartDamage * share * (st.boss ? ATTACK.bossHarm : 1) * 1.5;
-  if (st.infects) c += 3;
+  if (st.infects) c += ATTACK.infectCost;
   if (st.jumps) c += 1;
   if (st.lodges) c += 2 * st.lodges.perWave;
   if (st.boss) c *= ATTACK.bossPremium;
@@ -81,10 +83,16 @@ export function pathogenCost(t: PathogenType): number {
 /** The attack budget for an organ: more for an organ with more health and a stronger defence (its starting energy). */
 export const attackBudget = (level: number) => {
   const L = LEVELS[level];
-  return Math.round(((L.hp * ATTACK.budget.perHp + L.startEnergy * ATTACK.budget.perEnergy) * (ATTACK.scale[L.id] ?? 1)) / 5) * 5;
+  return Math.round((L.hp * ATTACK.budget.perHp + L.startEnergy * ATTACK.budget.perEnergy) * (ATTACK.scale[L.id] ?? 1));
 };
 
 export const groupCost = (g: AttackGroup) => pathogenCost(g.type) * g.count;
+/** Roughly when a group's first pathogen reaches the organ: its send delay plus the vessel's length at its speed
+ *  (swarm included; the organ's own flow, IgA and dilation left out). */
+export function arrivalOf(level: number, g: AttackGroup): number {
+  const sp = CONFIG.pathogens[g.type].speed * (swarmOf(g)?.speed ?? 1);
+  return g.delay + entryLength(level, g.vessel) / sp;
+}
 export const planCost = (plan: AttackGroup[]) => plan.reduce((a, g) => a + groupCost(g), 0);
 /** The vessels pathogens can come up on this organ (as they enter the map). */
 export const attackVessels = (level: number) => LEVELS[level].map.vessels.map((v) => ({ id: v.id, name: v.name }));

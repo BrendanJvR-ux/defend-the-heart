@@ -1,7 +1,8 @@
 // Attack mode's pages: the organ picker, the attack planner, the panel while it plays out, and the result.
 // HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the panel and the result screen).
 import { CONFIG, LEVELS, BACTERIA, type PathogenType } from './config';
-import { ATTACK, ATTACK_TYPES, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, type AttackGroup, type AttackMatch } from './attack';
+import { organBacteria } from './career';
+import { ATTACK, ATTACK_TYPES, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, type AttackGroup, type AttackMatch } from './attack';
 import { aliveCells, cellCount, type State } from './sim';
 import { VESSELS, entryOf } from './level';
 import { esc } from './text';
@@ -59,6 +60,16 @@ function swarmNote(g: AttackGroup): string {
   return sw ? ` · <b>swarm: ${Math.round((sw.speed - 1) * 100)}% faster, shrugs off ${Math.round(sw.guard * 100)}% of each hit</b>` : ` · ${ATTACK.swarm.from - g.count} more make a swarm (faster and tougher)`;
 }
 
+/** A word on timing: which groups up different vessels arrive together, the defender being slow to switch. */
+function timingNote(d: AttackDraft): string {
+  const lead = new Map<string, number>();
+  for (const g of d.groups) lead.set(g.vessel, Math.min(lead.get(g.vessel) ?? Infinity, arrivalOf(d.level, g)));
+  const ts = [...lead.values()].sort((a, b) => a - b);
+  if (ts.length < 2) return `<p class="hint small">Arrival times leave out IgA and the organ's own flow. The defender dilates one vessel at a time and takes ${ATTACK.switchDelay} s to switch: groups reaching the organ together up different vessels stretch it.</p>`;
+  const close = ts.some((t, i) => i > 0 && t - ts[i - 1] <= ATTACK.switchDelay);
+  return `<p class="hint small">${close ? `<b>Timed:</b> two or more vessels' leaders arrive within ${ATTACK.switchDelay} s of each other, faster than the defender can switch.` : `Your vessels' leaders arrive more than ${ATTACK.switchDelay} s apart: the defender can switch between them. Change the delays to bring them together.`}</p>`;
+}
+
 export function plannerHtml(d: AttackDraft, m: AttackMatch): string {
   const L = LEVELS[d.level], chk = checkPlan(d.level, d.groups), vs = attackVessels(d.level);
   const used = vs.map((v) => [v.name, perVessel(d.groups, v.id)] as const).filter(([, n]) => n);
@@ -71,7 +82,7 @@ export function plannerHtml(d: AttackDraft, m: AttackMatch): string {
       <div class="agBottom">
         <span class="stepper" aria-label="How many"><button data-menu="agStep" data-i="${i}" data-f="count" data-d="-1" ${g.count > 1 ? '' : 'disabled'} aria-label="One fewer">−</button><b>${g.count}</b><button data-menu="agStep" data-i="${i}" data-f="count" data-d="1" ${g.count < maxCount(d, i) ? '' : 'disabled'} aria-label="One more">+</button><button data-menu="agMax" data-i="${i}" class="small" ${g.count < maxCount(d, i) ? '' : 'disabled'}>Max</button></span>
         <span class="stepper" aria-label="Send delay"><small>after</small><button data-menu="agStep" data-i="${i}" data-f="delay" data-d="-2" ${g.delay > 0 ? '' : 'disabled'} aria-label="Send sooner">−</button><b>${g.delay} s</b><button data-menu="agStep" data-i="${i}" data-f="delay" data-d="2" ${g.delay < ATTACK.maxDelay ? '' : 'disabled'} aria-label="Send later">+</button></span>
-        <span class="agCost">${groupCost(g)}</span></div>
+        <span class="agArrive" title="When the first of them reaches the organ, if nothing slows it">arrives ≈ ${Math.round(arrivalOf(d.level, g))} s</span><span class="agCost">${groupCost(g)}</span></div>
       <small class="agInfo">${esc(statLine(g.type))}${swarmNote(g)}</small></li>`).join('');
   return `<h2>Attack the ${esc(organName(d.level).toLowerCase())}</h2>
     <p class="sub">Its defender has ${L.startEnergy} energy for lymph nodes, ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health. ${esc(L.feature)}. Choose what to send, up which vessel, how many and when.</p>
@@ -79,6 +90,7 @@ export function plannerHtml(d: AttackDraft, m: AttackMatch): string {
     <p class="budget ${chk.cost > chk.budget ? 'over' : ''}"><span><b>${chk.cost}</b> of ${chk.budget} spent</span><span class="bar"><i style="width:${pct}%"></i></span></p>
     <p class="hint small">At most ${ATTACK.maxPerVessel} pathogens up one vessel (a virus counts as half): ${used.map(([n, k]) => `${esc(n.toLowerCase())} ${k}`).join(' · ')}.</p>
     <ol class="attackGroups">${rows}</ol>
+    ${timingNote(d)}
     <p><button data-menu="agAdd" ${d.groups.length < ATTACK.maxGroups && chk.cost < chk.budget ? '' : 'disabled'}>+ Add a group</button></p>
     ${chk.ok ? '' : `<p class="needs">${esc(chk.reason)}</p>`}
     <div class="menuButtons"><button data-menu="attackLaunch" class="primary" ${chk.ok ? '' : 'disabled'}>${matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`}<small>then watch the defender respond</small></button><button data-menu="attack">Another organ</button><button data-menu="back">Menu</button></div>`;
@@ -101,12 +113,26 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch): strin
     <div class="flist"><button data-act="attackReplan">${s.phase === 'combat' ? 'Give up this attack<small>it counts as held</small>' : 'Re-plan'}</button><button data-act="attackOrgans">Another organ</button></div>`;
 }
 
+/** One thing to try next, for what went wrong this time. */
+function nextTry(s: State, d: AttackDraft, m: AttackMatch): string {
+  if (s.infections) return 'the hijackers took white cells: send more of them first, and something tough right behind.';
+  const small = d.groups.find((g) => !CONFIG.pathogens[g.type].taxon && !isBoss(g.type) && g.count < ATTACK.swarm.from);
+  if (small) return `put your viruses in groups of ${ATTACK.swarm.from} or more: a swarm is faster and shrugs off part of every hit.`;
+  const lead = new Map<string, number>();
+  for (const g of d.groups) lead.set(g.vessel, Math.min(lead.get(g.vessel) ?? Infinity, arrivalOf(d.level, g)));
+  const ts = [...lead.values()].sort((a, b) => a - b);
+  if (ts.length < 2 || !ts.some((t, i) => i > 0 && t - ts[i - 1] <= ATTACK.switchDelay)) return 'send groups up two or more vessels timed to arrive together (the planner shows when): the defender is slow to switch which one it dilates.';
+  const aimed = new Set<PathogenType>(['saureus', ...organBacteria(d.level), ...learntKinds(d.level, m.kinds)]);
+  if (d.groups.some((g) => aimed.has(g.type))) return 'send bacteria it is not aiming at: an IgG aimed at a kind hits it three times as hard.';
+  return 'come up the vessels it has not learnt to watch, and mass your toughest there.';
+}
+
 /** The result: the organ fell, or held, and a word on why. */
 export function attackResultHtml(s: State, d: AttackDraft, won: boolean, m: AttackMatch): string {
   const L = LEVELS[s.level], org = organName(s.level).toLowerCase(), cost = d.groups.reduce((a, g) => a + groupCost(g), 0);
   const leaks = Object.entries(s.leaks.byVessel).sort((a, b) => b[1] - a[1]);
   const top = leaks[0] ? `Most damage came up the ${esc(attackVessels(s.level).find((v) => v.id === leaks[0][0])?.name.toLowerCase() ?? leaks[0][0])}.` : 'Nothing reached it.';
-  const tip = won ? '' : `<p class="tip"><b>Try:</b> ${s.infections ? 'the hijackers took white cells: send more of them first, and something tough behind.' : 'come up the vessels it has not learnt to watch, and mass your toughest there: it spreads its nodes over every vessel, and can dilate only where it has white cells.'} Viruses are fast but frail, unless ${ATTACK.swarm.from} or more come as one group: a swarm is faster and shrugs off part of each hit. Time your groups to arrive together up different vessels: the defender is slow to switch which one it dilates. bacteria are slow but tough, though an IgG aimed at a kind hits it three times as hard, so pick kinds this organ does not expect.</p>`;
+  const tip = won ? '' : `<p class="tip"><b>Try:</b> ${esc(nextTry(s, d, m))}</p>`;
   return `<div class="plate"><p class="kicker">Attack mode · ${cost} of ${attackBudget(s.level)} spent</p>
     <h2>${won ? `The ${esc(org)} has fallen` : `The ${esc(org)} held`}</h2>${matchLine(m)}
     <p>${won ? `Your attack brought its ${L.hp} health to 0 in ${Math.round(s.waveTime)} s.` : `It kept ${s.heartHp} of ${L.hp} health; ${s.killed} of your pathogens were destroyed.`} ${top}${s.infections ? ` ${s.infections} white cell${s.infections === 1 ? ' was' : 's were'} infected.` : ''}</p>${tip}

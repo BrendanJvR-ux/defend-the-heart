@@ -231,6 +231,23 @@ loadLevel(0);
 
 export const siteById = (id: string) => SITES.find((s) => s.id === id)!;
 
+/** How long the route up an organ's vessel is (its first branch, for a fork), at the campaign's winding, without
+ *  loading that organ's map. Kept once measured. */
+const lengths = new Map<string, number>();
+export function entryLength(level: number, entry: VesselId): number {
+  const key = `${level}:${entry}`;
+  if (!lengths.has(key)) {
+    const v = LEVELS[level].map.vessels.find((x) => x.id === entry);
+    if (!v) return 0;
+    const saved = WIND; WIND = BASE_WIND;
+    const b = v.fork?.branches[0];
+    let corners = 0; for (let i = 1; i < v.pts.length; i++) corners += dist(v.pts[i - 1], v.pts[i]);
+    lengths.set(key, b ? build({ id: b.id, name: b.name, label: b.label, pts: [...v.pts, ...b.pts] }, v.id, corners).length : build(v).length);
+    WIND = saved;
+  }
+  return lengths.get(key)!;
+}
+
 /** A site's place along its route, for lists: "site 2 of 5, far out". */
 export function siteLabel(site: Site): string {
   const sorted = [...FRACTIONS].sort((a, b) => a - b), n = sorted.length, pos = sorted.indexOf(site.frac) + 1;

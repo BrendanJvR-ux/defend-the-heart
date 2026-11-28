@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import {
   ATTACK, ATTACK_TYPES, pathogenCost, attackBudget, attackVessels, checkPlan, planCost, launchAttack, simulateAttack, attackSpawns, isBoss,
-  perVessel, freshMatch, recordAttack, matchWinner, matchRound, matchScore, learntKinds, defenderPerks, swarmOf, defenderTick, type AttackGroup,
+  perVessel, freshMatch, recordAttack, matchWinner, matchRound, matchScore, learntKinds, defenderPerks, swarmOf, defenderTick, arrivalOf, type AttackGroup,
 } from '../src/attack';
 import { loadLevel } from '../src/level';
 import * as M from '../src/level';
 import { playMatch } from './balance/attackers';
-import { step, hurt } from '../src/sim';
+import { step, hurt, newGame } from '../src/sim';
+import { inspectHtml } from '../src/inspect';
 import { mk } from './players';
 
 const vessels = (i: number) => attackVessels(i).map((v) => v.id);
@@ -227,5 +228,31 @@ describe('attack mode: a lone boss', () => {
     // bring a white cell's reach to it wherever it is: only the boss's progress decides
     b.s = L * (ATTACK.bossPulseAt - 0.1);
     const was = s.pulsesLeft; defenderTick(s); expect(s.pulsesLeft).toBe(was);
+  });
+});
+
+describe('attack mode: what the player is shown', () => {
+  it('arrival times use the real route lengths, whichever organ the map has loaded', () => {
+    for (const i of [0, 2, 6]) {
+      loadLevel(i);
+      for (const v of vessels(i)) expect(M.entryLength(i, v)).toBeCloseTo(M.VESSELS[M.routesOf(v)[0]].length, 3);
+      const g: AttackGroup = { type: 'saureus', vessel: vessels(i)[0], count: 3, delay: 6 };
+      loadLevel(0); // another organ's map in memory
+      expect(arrivalOf(i, g)).toBeCloseTo(6 + M.entryLength(i, g.vessel) / CONFIG.pathogens.saureus.speed, 3);
+    }
+    // a swarm arrives sooner
+    const v = vessels(0)[0];
+    expect(arrivalOf(0, { type: 'virus', vessel: v, count: 20, delay: 0 })).toBeLessThan(arrivalOf(0, { type: 'virus', vessel: v, count: 2, delay: 0 }));
+  });
+
+  it("the pathogen card tells a swarm's boost and a lone boss's full harm; a boss-wave boss shows its share", () => {
+    const v = vessels(0)[0], s = launchAttack(0, [{ type: 'virus', vessel: v, count: 20, delay: 0 }, { type: 'colony', vessel: vessels(0)[1], count: 1, delay: 0 }])!;
+    while (s.pathogens.length < 2) step(s, 1 / 30);
+    const sw = s.pathogens.find((p) => p.type === 'virus')!, boss = s.pathogens.find((p) => p.type === 'colony')!;
+    expect(inspectHtml(s, sw)).toMatch(/Swarm<\/b>: 15% faster, and shrugs off 20%/);
+    expect(inspectHtml(s, boss)).toContain(`Organ damage</b> ${CONFIG.pathogens.colony.heartDamage}`);
+    expect(inspectHtml(s, boss)).toContain('full harm');
+    const camp = newGame(0); const b = mk(camp, 'colony', 'left', 10);
+    expect(inspectHtml(camp, b)).toContain(`Organ damage</b> ${Math.round(CONFIG.pathogens.colony.heartDamage * CONFIG.bossEveryVessel.hpShare)}`);
   });
 });

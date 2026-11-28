@@ -81,6 +81,7 @@ button.pulse { width: 100%; min-height: 58px; font-size: 19px; font-weight: 700;
 .cells { margin: 0; display: flex; gap: 6px; }
 .cells .lost { opacity: 0.25; filter: grayscale(1); }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 30, 24, 0.35); }
+#overlay .plate { max-height: calc(100% - 12px); overflow-y: auto; }
 .plate { background: var(--paper); border: 2px solid var(--ink); padding: 20px 28px; text-align: center; max-width: min(440px, 90%); }
 .plate h2 { margin: 2px 0 8px; color: var(--red-dark); font-style: italic; }
 .plate .kicker { margin: 0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
@@ -426,7 +427,10 @@ textarea.code { width: 100%; font: 12px/1.3 ui-monospace, Menlo, monospace; colo
 .budget.over b { color: var(--red-dark); }
 .budget.over .bar i { background: var(--red-dark); }
 .matchLine { margin: 4px 0 8px; }
+.agArrive { font-size: 0.8em; opacity: 0.8; margin-left: auto; margin-right: 8px; white-space: nowrap; }
 .matchLine small { display: block; opacity: 0.8; }
+#panel .matchLine { font-size: 13px; margin: 2px 0 6px; }
+#panel .flist button small { display: block; font-size: 11px; opacity: 0.8; }
 .attackGroups { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: ag; }
 .agroup { border: 1.2px solid rgba(35, 26, 20, 0.7); border-radius: var(--sketch-sm); padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; counter-increment: ag; }
 .agTop, .agBottom { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

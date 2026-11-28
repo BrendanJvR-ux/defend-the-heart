@@ -756,6 +756,14 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
       ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.pathogens[p.type].boss ? 70 : 34, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     if (p.slowT > 0) { ctx.fillStyle = 'rgba(160,200,140,0.35)'; ctx.beginPath(); ctx.arc(q.x, q.y, 22, 0, Math.PI * 2); ctx.fill(); }
+    // Attack mode's virus swarm: a faint violet halo, stronger the tougher the swarm, with a dashed edge that runs
+    // the way they go
+    if (p.swarm) {
+      ctx.save(); ctx.globalAlpha = 0.18 + p.swarm.guard; ctx.fillStyle = '#b48cd8';
+      ctx.beginPath(); ctx.arc(q.x, q.y, 19, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = '#7a4aa8'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.lineDashOffset = -t * 18;
+      ctx.stroke(); ctx.restore();
+    }
     // an infected cell going for a lymph node: a dashed purple line to it
     if (p.goalSite) {
       const site = SITES.find((x) => x.id === p.goalSite);

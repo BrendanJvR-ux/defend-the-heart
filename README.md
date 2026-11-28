@@ -98,6 +98,8 @@ The organ is defended by the same scripted player the balance tests use. It spen
   - It **aims IgG at the bacteria you sent** that its organ doesn't normally meet: up to two kinds, the ones you spent most on first, ahead of its organ's own.
 - **You can see what it learnt:** the planner and the result screen say where it is looking and what it is aiming at.
 
+**The planner** shows each group's cost, how much of its vessel's room the plan uses, and roughly **when each group's first pathogen reaches the organ** (its delay plus the vessel's length at its speed, swarm included; IgA and the organ's own flow left out). A note says whether two vessels' leaders arrive within the defender's 3 s switching time. On the map a swarm's viruses carry a faint violet halo. Tapping a pathogen shows its real figures: a swarm's speed and the share of each hit it shrugs off, and a boss's organ damage. In the campaign that is its boss-wave share; in attack mode it is its full harm. The card used to show a campaign boss's full harm, more than it does. The result screen gives one tip, picked for what went wrong: hijackers infecting cells, viruses in groups too small to swarm, vessels not timed together, bacteria the defender is aiming at, or else vessels it is watching.
+
 You watch each attack play out on the usual map, at any speed; tap a pathogen to see its details. Bring the organ's health to 0 to win the attack; if the wave ends with health left, it held. Giving up an attack part-way counts as held. The result screen gives the score, where the damage came from and what to try.
 
 **Balanced to an even match.** The figures come from simulated attackers (`tests/balance/attackers.ts`) of every skill, from new to strong, each with a favourite style:
@@ -106,28 +108,30 @@ You watch each attack play out on the usual map, at any speed; tap a pathogen to
 - a mix, with hijackers first;
 - a boss with support.
 
-Each plans within the budget and the per-vessel limit. A skilled one times its groups so that each vessel's leaders arrive together. Between attacks those who adapt (more of the skilled) move their weight off the vessels the defender has learnt to watch. The swarm boost was tuned until swarms did about as well as bacteria and mixed attacks: at twice the strength above they won 99% of matches, with none 32%. Then each organ's budget factor was tuned on 400 matches (40 per organ) until the attacker took 51% overall and 50% to 55% on every organ but the lungs, which sit at 43%. Budgets round to steps of 5, and the lungs' 160 gives 43% while 165 gives 60%.
+Each plans within the budget and the per-vessel limit. A skilled one times its groups so that each vessel's leaders arrive together. Between attacks those who adapt (more of the skilled) move their weight off the vessels the defender has learnt to watch. The swarm boost was tuned until swarms did about as well as bacteria and mixed attacks: at twice the strength above they won 99% of matches, with none 32%. Then each organ's budget factor was tuned on 400 matches (40 per organ) until the attacker took 51% overall and 48% to 53% on every organ. Budgets are whole points; they used to round to steps of 5, which left the lungs at 43% or 60% with nothing between.
 
 | Organ | Heart | Lungs | Liver | Kidney | Spleen | Bone marrow | Stomach | Lymph node | Skin | Eye |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Budget factor | 1.07 | 0.73 | 0.82 | 1.21 | 0.7 | 0.89 | 0.98 | 0.8 | 0.83 | 0.76 |
-| Budget | 225 | 160 | 260 | 450 | 195 | 240 | 430 | 300 | 385 | 225 |
+| Budget factor | 1.07 | 0.745 | 0.815 | 1.21 | 0.69 | 0.89 | 0.98 | 0.785 | 0.845 | 0.76 |
+| Budget | 225 | 164 | 258 | 448 | 194 | 238 | 430 | 297 | 393 | 225 |
 
 On those 400 matches:
 
 | | Attacker takes |
 |---|---|
-| Weak attackers | 41% |
-| Middle | 53% |
+| Weak attackers | 42% |
+| Middle | 52% |
 | Strong | 58% |
-| Swarms | 43% |
-| Bacteria | 47% |
-| Mixed | 63% |
-| Boss | 50% |
+| Swarms | 47% |
+| Bacteria | 48% |
+| Mixed | 62% |
+| Boss | 46% |
 
-Before swarms, learning kinds and the slow switch, bacteria took 82% and viruses alone 18%, and skill barely mattered (53% weak, 57% strong). Boss attacks were the weakest. Dropping the boss premium lifted them from 27% to 35%. Holding the defender's pulse made no difference: 35% pulsing at once, 34% at 70% of the way, 31% at 85%. The pulse killed only 5 bosses in 100 boss attacks. The real cause was harm: bosses reached the organ in about half of those attacks, but did only 55% of their harm when they got there, so most of those attacks still failed. With full harm, boss attacks take 50%.
+Before swarms, learning kinds and the slow switch, bacteria took 82% and viruses alone 18%, and skill barely mattered (53% weak, 57% strong). Boss attacks were the weakest. Dropping the boss premium lifted them from 27% to 35%. Holding the defender's pulse made no difference: 35% pulsing at once, 34% at 70% of the way, 31% at 85%. The pulse killed only 5 bosses in 100 boss attacks. The real cause was harm: bosses reached the organ in about half of those attacks, but did only 55% of their harm when they got there, so most of those attacks still failed. With full harm, boss attacks take about half.
 
-A fresh run of **100 matches** (ten per organ, other attackers) has the attacker taking **52%** (single attacks 50%). Re-run it with `npx vite-node tests/balance/attackReport.ts [matches per organ]`. A test plays 40 matches and requires the attacker to take between 30% and 70% of them.
+Mixed attacks (hijackers first to take the white cells, then the rest) are the strongest style. Pricing hijackers higher was tried: at 8 (one more for infecting) mixed fell to 51%, but swarms, which use hijackers too, fell to 35%, and strengthening swarms to make up for it brought mixed straight back to 67%. So the hijacker stays at 7.
+
+A fresh run of **100 matches** (ten per organ, other attackers) has the attacker taking **54%** (single attacks 52%). Re-run it with `npx vite-node tests/balance/attackReport.ts [matches per organ]`. A test plays 40 matches and requires the attacker to take between 30% and 70% of them.
 
 Attack mode is kept apart from the career: nothing is saved, it earns and spends no gold, and it leaves the Field Guide, seals and tips alone. A weak attack is held off on every organ, and so are viruses scattered thinly in groups too small to swarm, on nearly every organ (tests check both).
 
@@ -326,7 +330,7 @@ The figures come from the scripted players in `tests/game.test.ts`. Each game ha
   | Skin | 100% | 100% | 100% | 100% | 1.00 |
   | Eye | 87% | 82% | 87% | 90% | 1.28 |
 
-  99% of careers reach the end (95% of the weakest third), in about 12 organ plays. Before, the stomach was a wall: 39% won it first time (30% of the weakest), it took 3.1 tries on average, and 6 careers in 200 never got past it. It is now 28 health and 430 energy (was 24 and 380); its boss is still the game's first real test of upgrades (without damage upgrades no one wins it), so losing there sends players back to earn them, which the career is for. The middle organs, which almost everyone won first time, are a little tighter: the spleen starts with 210 energy (was 230), the bone marrow 150 (180), and the skin has 20 health (24). The skin stays easy, a breather before the eye: below 610 energy it falls off a cliff, which the cliff test forbids, and at 18 health the same test fails at 90% energy. The liver keeps 250 (was 260; 240 failed the cliff test).
+  99% of careers reach the end (95% of the weakest third), in about 12 organ plays. Before, the stomach was a wall: 39% won it first time (30% of the weakest), it took 3.1 tries on average, and 6 careers in 200 never got past it. It is now 28 health and 430 energy (was 24 and 380); its boss is still the game's first real test of upgrades (without damage upgrades no one wins it), so losing there sends players back to earn them, which the career is for. The middle organs, which almost everyone won first time, are a little tighter: the spleen starts with 210 energy (was 230), the bone marrow 150 (180), and the skin has 20 health (24). The skin stays easy, a breather before the eye: below 610 energy it falls off a cliff, which the cliff test forbids, and at 18 health the same test fails at 90% energy. Making its waves harder was tried too: a bigger boss wave changed nothing (its defences kill the extra pathogens before they arrive), and inflamed pathogens with 20% more health (instead of 10%) left the scripted career on 1 of 20 and failed the cliff test. The liver keeps 250 (was 260; 240 failed the cliff test).
 - **Without upgrades**, the all-seeing player wins the heart and the lungs.
 - **A clumsy new player wins the heart.** A scripted player who builds only IgM on the first free sites in the list, opens a vessel only once a pathogen is 80% of the way in, and never pulses, still clears the heart. The heart is gentle on purpose. (The **Place by list** order takes each vessel's outermost site first, then the next.)
 - Never building loses every organ, even with every upgrade; white cells alone leak health from the heart in wave 1.
