@@ -744,7 +744,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells come to the eye, so there is no pulse. Only your lymph nodes defend it.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    hp: 22, startEnergy: 240, cells: 0, income: 0.35,
+    hp: 22, startEnergy: 212, cells: 0, income: 0.35,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8], gaugeDrop: -200,
       vessels: [
