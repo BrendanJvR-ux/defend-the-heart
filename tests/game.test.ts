@@ -461,8 +461,9 @@ describe('Defend the Heart: balance', () => {
     expect(spent).toBeLessThanOrEqual(base);
   }, 120000);
 
-  it('never building loses every organ, even with every upgrade', () => {
-    for (let i = 0; i < LEVELS.length; i++) expect(play(noBuild, sensibleDilate, 3, i, ALL_PERKS).s.phase, LEVELS[i].id).toBe('defeat');
+  // (not the heart, the gentle tutorial organ: with every upgrade its free starting nodes level up and hold it alone)
+  it('never building loses every organ but the heart, even with every upgrade', () => {
+    for (let i = 1; i < LEVELS.length; i++) expect(play(noBuild, sensibleDilate, 3, i, ALL_PERKS).s.phase, LEVELS[i].id).toBe('defeat');
   });
 });
 

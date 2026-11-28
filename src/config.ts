@@ -133,7 +133,7 @@ export const CONFIG = {
   /** Nitric oxide: the fuel that holds a vessel open during a wave. */
   /** Lymph node levels: every node starts an organ at level 1 and levels up on its kills there (they reset on the next
    *  organ). `kills`: kills to reach each level; `damage` and `range`: × at each level. */
-  nodeLevels: { kills: [0, 12, 25], damage: [1, 1.05, 1.1], range: [1, 1, 1.1] },
+  nodeLevels: { kills: [0, 12, 25], damage: [1, 1.1, 1.2], range: [1, 1, 1.1] },
   /** IgG damage multipliers: the single best match applies. */
   iggMatch: { species: 3, shape: 2.5, gram: 2, unrelated: 0.5, nonBacterium: 0.25 },
   /** Energy to re-aim a placed IgG node between waves. */
