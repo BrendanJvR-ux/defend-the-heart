@@ -1,0 +1,221 @@
+// The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, at one of three levels
+// (from its kills on this organ: gold rims at level 2; gold veins and a halo at level 3, stars along the top for each
+// level), and an IgG in the look of the family of bacteria it is aimed at (broad: haloed).
+import { inkSprite, seeded } from './ink';
+import type { BacteriumType, NodeType } from './config';
+
+export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
+  igm: { base: '#e0a33a', dark: '#8a5a12', light: '#f6d68a' },
+  igg: { base: '#4a8ad8', dark: '#1e4a8a', light: '#a8ccf6' },
+  iga: { base: '#4ab88a', dark: '#1e6a4a', light: '#a8e8c8' },
+  ige: { base: '#c8508a', dark: '#6a1e4a', light: '#f0b8d8' },
+};
+
+const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', PINK = '#d89090';
+
+/** IgG's looks: generic (S. aureus, free) and one per family of bought targets; broad overrides them all. */
+export type IggSkin = 'classic' | 'crosshair' | 'slim' | 'dashed' | 'spiked' | 'lobed' | 'veined' | 'halo';
+export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
+  { skin: 'classic', name: 'Generic', targets: 'S. aureus (free)' },
+  { skin: 'crosshair', name: 'Crosshair', targets: 'S. pneumoniae, S. pyogenes' },
+  { skin: 'slim', name: 'Slimline', targets: 'Listeria' },
+  { skin: 'dashed', name: 'Dashed edge', targets: 'N. meningitidis, Chlamydia' },
+  { skin: 'spiked', name: 'Spiked', targets: 'M. tuberculosis' },
+  { skin: 'lobed', name: 'Lobed', targets: 'E. coli, Klebsiella, Salmonella' },
+  { skin: 'veined', name: 'Veined', targets: 'Pseudomonas, H. pylori' },
+  { skin: 'halo', name: 'Haloed', targets: 'Broad IgG (any target)' },
+];
+export const IGG_SKIN_OF: Record<BacteriumType, IggSkin> = {
+  saureus: 'classic', spneumo: 'crosshair', spyogenes: 'crosshair', listeria: 'slim', nmening: 'dashed', chlamydia: 'dashed',
+  mtb: 'spiked', ecoli: 'lobed', kpneumo: 'lobed', salmonella: 'lobed', paeruginosa: 'veined', hpylori: 'veined',
+};
+
+/** The look of a placed IgG: broad wears the halo, otherwise its target's family. */
+export function iggSkin(n: { type: NodeType; targets: BacteriumType[]; broad?: boolean }): IggSkin {
+  if (n.type !== 'igg') return 'classic';
+  return n.broad ? 'halo' : IGG_SKIN_OF[n.targets[0]] ?? 'classic';
+}
+
+function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, notch = 7, knobs = 0, seed = 1) {
+  const R = seeded(seed), n = 72, amp = [R(), R()], pts: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, r = 1 + (knobs ? knobs * (0.5 * Math.sin(a * 9 + amp[0] * 6) + 0.35 * Math.sin(a * 14 + amp[1] * 6)) : 0);
+    const d = Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2));
+    pts.push({ x: cx + Math.cos(a) * rx * r, y: cy + Math.sin(a) * ry * r - notch * Math.exp(-(d * d) / 0.09) });
+  }
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const p = pts[i % n], q = pts[(i + 1) % n], m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    if (i === 0) ctx.moveTo(m.x, m.y); else ctx.quadraticCurveTo(p.x, p.y, m.x, m.y);
+  }
+  ctx.closePath();
+}
+
+/** Each body's half-size, for tendrils, halo and the level stars. */
+function extent(type: NodeType, skin: IggSkin): [number, number] {
+  if (type === 'igg') return skin === 'slim' ? [44, 19] : skin === 'lobed' ? [44, 25] : [44, 22];
+  return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
+}
+
+function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, skin: IggSkin = 'classic') {
+  const col = NODE_COLORS[type];
+  const wash = (cx: number, cy: number, r: number, light = col.light, base = col.base) => { const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, 3, cx, cy, r * 1.1); g.addColorStop(0, light); g.addColorStop(1, base); return g; };
+  const fill = (style: string | CanvasGradient, line = 2.6) => { ctx.fillStyle = style; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = line; ctx.stroke(); };
+  const dot = (x: number, y: number, r: number, style: string, a = 1) => { ctx.globalAlpha = a; ctx.fillStyle = style; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; };
+  const capsule = (rx: number, ry: number, cx = 0, cy = 0, w = 1.4, a = 0.45, c: string = col.dark) => { outline(ctx, cx, cy, rx, ry, 5); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1; };
+  const line = (pts: number[][], style: string, w: number) => { ctx.strokeStyle = style; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+  const [ex, ey] = extent(type, skin);
+  const gold = level >= 2, glow = level === 3 || (type === 'igg' && skin === 'halo');
+  // the badge: white, ringed in gold from level 2
+  const badge = (x = 0, y = 2, r = 12) => {
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (gold) { ctx.strokeStyle = GOLD; ctx.lineWidth = level === 3 ? 3 : 2.2; ctx.beginPath(); ctx.arc(x, y, r + 2.4, 0, Math.PI * 2); ctx.stroke(); }
+  };
+  // gold veins under the capsule, branching from the badge (level 3, and the veined IgG at any level)
+  const veins = (n: number, seed: number, w = 1.5, c = GOLD) => {
+    const R = seeded(seed);
+    ctx.save(); outline(ctx, 0, 0, ex - 3, ey - 3, 5); ctx.clip();
+    for (let i = 0; i < n; i++) {
+      let a = (i / n) * Math.PI * 2 + R() * 0.4, x = Math.cos(a) * 13, y = 2 + Math.sin(a) * 10;
+      const pts = [[x, y]];
+      for (let k = 0; k < 4; k++) { a += (R() - 0.5) * 0.9; x += Math.cos(a) * 9; y += Math.sin(a) * 6; pts.push([x, y]); }
+      line(pts, c, w);
+      const m = pts[2]; line([m, [m[0] + Math.cos(a + 1) * 7, m[1] + Math.sin(a + 1) * 5]], c, w * 0.7);
+    }
+    ctx.restore();
+  };
+
+  // behind everything: a soft halo at level 3, then the afferent lymphatics, pink tendrils reaching off the node
+  if (glow) {
+    const g = ctx.createRadialGradient(0, 0, Math.min(ex, ey), 0, 0, ex + 12);
+    g.addColorStop(0, 'rgba(255,214,120,0.75)'); g.addColorStop(1, 'rgba(255,214,120,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, ex + 12, ey + 12, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const R = seeded(type.length * 7 + (type === 'igg' ? skin.length : 0));
+  for (const a of [-2.6, -0.5, 0.35, 2.75, 1.95]) {
+    const x0 = Math.cos(a) * ex * 0.92, y0 = Math.sin(a) * ey * 0.92, len = 11 + R() * 6, b = a + (R() - 0.5) * 0.8;
+    const x1 = x0 + Math.cos(b) * len, y1 = y0 + Math.sin(b) * len * 0.9, mx = (x0 + x1) / 2 + Math.cos(b + 1.57) * 3, my = (y0 + y1) / 2 + Math.sin(b + 1.57) * 3;
+    for (const [c, w] of [[INK, 2.6], [PINK, 1.3]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); }
+  }
+
+  if (type === 'igm') {
+    // L1 the plain rosette; L2 hollow follicles on spokes; L3 rounder, with dark hearts
+    const rx = level === 3 ? 38 : 40, ry = level === 3 ? 31 : 29;
+    outline(ctx, 0, 0, rx, ry, level === 3 ? 4 : 6); fill(wash(0, 0, 40), 3.2);
+    capsule(rx - 6, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
+    if (level === 3) veins(5, 3);
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, x = Math.cos(a) * 25, y = 2 + Math.sin(a) * 17, fr = 6.2;
+      if (level === 2) line([[Math.cos(a) * 11, 2 + Math.sin(a) * 8], [x - Math.cos(a) * fr, y - Math.sin(a) * fr]], GOLD, 1.8);
+      ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); fill(level === 2 ? '#fffaf0' : col.light, 1.5);
+      if (level === 2) { ctx.strokeStyle = col.dark; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, fr * 0.5, 0, Math.PI * 2); ctx.stroke(); }
+      else dot(x - 1.3, y - 1.3, level === 3 ? 3.2 : 2.2, col.dark, level === 3 ? 0.8 : 0.5);
+    }
+    badge(0, 2, 10);
+  } else if (type === 'igg') {
+    const ry = ey;
+    if (skin === 'lobed') {
+      // a cluster of lobes with seams between
+      for (const [x, y, r] of [[-30, 2, 14], [-14, -10, 14], [-16, 12, 13], [14, -11, 14], [16, 12, 13], [31, 1, 14], [0, 0, 17]]) {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(wash(x, y, r), 2.2);
+        dot(x - r * 0.3, y - r * 0.3, r * 0.25, '#ffffff', 0.35);
+      }
+      for (const [x, y, a0, a1] of [[-14, -10, 2.3, 3.6], [14, -11, -0.5, 0.8], [-16, 12, 2.6, 3.9], [16, 12, -0.8, 0.5], [0, 0, 0.9, 2.2], [0, 0, 4.0, 5.4]]) {
+        ctx.strokeStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.95 : 0.5; ctx.lineWidth = gold ? 2 : 1.4;
+        ctx.beginPath(); ctx.arc(x, y, x || y ? 13 : 17, a0, a1); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    } else if (skin === 'spiked') {
+      // horns of the capsule, curving out
+      for (const a of [-2.5, -1.57, -0.65, 0.2, 2.94, 1.2, 1.94]) {
+        const bx = Math.cos(a) * 40, by = Math.sin(a) * 19, tx = Math.cos(a) * 56, ty = Math.sin(a) * 31, nx = -Math.sin(a) * 4.5, ny = Math.cos(a) * 4.5;
+        ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.quadraticCurveTo((bx + tx) / 2 + nx * 0.6, (by + ty) / 2 + ny * 0.6, tx + nx * 0.6, ty + ny * 0.6);
+        ctx.lineTo(bx - nx, by - ny); ctx.closePath(); fill(GOLD_L, 1.6);
+      }
+      outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
+    } else if (skin === 'veined') {
+      outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44, '#c8b8f0', '#6a6ac8'));
+    } else {
+      outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
+    }
+    if (skin !== 'lobed') capsule(38, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
+    if (skin === 'veined') veins(9, 11, 1.6, level >= 2 ? GOLD : '#4a3a9a');
+    else if (level === 3) veins(6, 7);
+    const ox = skin === 'dashed' ? 8 : 0;
+    if (skin === 'dashed') {
+      ctx.strokeStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.9 : 0.5; ctx.lineWidth = 2.4; ctx.setLineDash([4, 4]);
+      outline(ctx, 0, 0, 40, ry - 3, 4); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    } else if (skin === 'slim') {
+      for (let i = 0; i < 9; i++) { const x = -36 + i * 9; if (Math.abs(x) > 16) { ctx.beginPath(); ctx.arc(x, 2, 3, 0, Math.PI * 2); fill('#dde8f6', 1.2); } }
+    } else if (skin === 'classic' || skin === 'crosshair' || skin === 'spiked') {
+      for (let i = 0; i < 7; i++) { const x = -27 + i * 9; dot(x, -ry + 8 + Math.abs(x) * 0.12, 3.2, col.dark, 0.45); dot(x, ry - 6 - Math.abs(x) * 0.12, 2.6, col.dark, 0.35); }
+    } else if (skin === 'halo') {
+      for (const [x, y, r] of [[-30, -6, 3], [-24, 9, 2.4], [26, -9, 2.6], [32, 6, 3.2], [-12, -15, 2], [14, 15, 2.2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('rgba(255,255,255,0.8)', 1); }
+    }
+    if (skin !== 'lobed') {
+      const rings: [number, number, string][] = skin === 'slim' ? [[16, 2, col.dark]] : [[20, 2, col.dark], [16.5, 1.4, col.light]];
+      for (const [r, w, c] of rings) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(ox, 2, Math.min(r, ry - 1), 0, Math.PI * 2); ctx.stroke(); }
+    }
+    if (skin === 'crosshair') for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2, r1 = 21, r2 = i % 2 ? ry + 1 : 30;
+      line([[Math.cos(a) * r1, 2 + Math.sin(a) * r1], [Math.cos(a) * r2, 2 + Math.sin(a) * r2]], GOLD, 2.2);
+      ctx.beginPath(); ctx.arc(Math.cos(a) * r2, 2 + Math.sin(a) * r2, 2.6, 0, Math.PI * 2); fill(GOLD_L, 1.2);
+    }
+    badge(ox, 2, 12);
+  } else if (type === 'iga') {
+    // L1 thin coat, one drip; L2 the full coat with two drips; L3 a coat with bubbles and a ringed join
+    const thin = level === 1;
+    outline(ctx, 0, 0, thin ? 41 : 44, thin ? 25 : 28, 3); ctx.fillStyle = `rgba(214,240,222,${thin ? 0.5 : 0.75})`; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.6)'; ctx.lineWidth = thin ? 1.2 : 1.6; ctx.stroke();
+    for (const x of thin ? [14] : [-18, 14]) { ctx.beginPath(); ctx.moveTo(x - 4, 22); ctx.quadraticCurveTo(x, 34, x + 1, 37); ctx.quadraticCurveTo(x + 5, 34, x + 4, 22); ctx.fillStyle = 'rgba(214,240,222,0.95)'; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.3; ctx.stroke(); }
+    if (level === 3) for (const [x, y, r] of [[-36, -8, 3], [-33, 10, 2], [35, -12, 2.5], [37, 6, 3.4], [0, -24, 2.2]]) { ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.1; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    for (const cx of [-17, 17]) {
+      outline(ctx, cx, 0, 21, 20, 4, 0, cx); fill(wash(cx, 0, 21), 2.4);
+      if (gold) { outline(ctx, cx, 0, 16, 15, 3, 0, cx); ctx.strokeStyle = GOLD; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1; }
+    }
+    for (const [x, y] of [[-27, -6], [-22, 10], [-10, -13], [27, -6], [22, 10], [10, -13]]) dot(x, y, 2.8, col.dark, 0.4);
+    if (level === 3) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.ellipse(0, 2, 6, 18, 0, 0, Math.PI * 2); ctx.stroke(); }
+    else { ctx.fillStyle = col.dark; ctx.beginPath(); ctx.roundRect(-5, -16, 10, 36, 4); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(-17, -2, 16, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+    badge(0, 2, 11);
+  } else {
+    // L1 granules and three cracks; L2 more cracks, fewer granules; L3 a glowing core with flame ticks
+    outline(ctx, 0, 0, 38, 27, 6, level === 3 ? 0.1 : 0.07, 5); fill(wash(0, 0, 38));
+    capsule(32, 21, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
+    if (level === 3) { const g = ctx.createRadialGradient(0, 2, 6, 0, 2, 26); g.addColorStop(0, 'rgba(255,170,90,0.9)'); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 2, 26, 0, Math.PI * 2); ctx.fill(); }
+    const Rg = seeded(23), n = level === 2 ? 14 : 26;
+    for (let i = 0; i < n; i++) { const a = Rg() * Math.PI * 2, r = (level === 3 ? 20 : 16) + Rg() * 12; dot(Math.cos(a) * r * 1.05, 2 + Math.sin(a) * r * 0.66, 1.4 + Rg() * 1.6, i % 3 ? col.dark : col.light, 0.7); }
+    const cracks = [[[-30, -10], [-22, -4], [-25, 4], [-17, 10]], [[22, -16], [26, -8], [21, -2]], [[14, 14], [22, 18], [30, 12]]];
+    if (level >= 2) cracks.push([[-14, -18], [-8, -14], [-10, -8]], [[-26, 14], [-18, 18], [-10, 15]]);
+    for (const c of cracks) line(c, EMBER, level >= 2 ? 2.4 : 2.2);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4, x1 = Math.cos(a) * 15, y1 = 2 + Math.sin(a) * 15;
+      if (level === 3) {
+        const x2 = Math.cos(a) * 23, y2 = 2 + Math.sin(a) * 23, nx = -Math.sin(a) * 3, ny = Math.cos(a) * 3;
+        ctx.beginPath(); ctx.moveTo(x1 + nx, y1 + ny); ctx.quadraticCurveTo((x1 + x2) / 2 + nx * 1.6, (y1 + y2) / 2 + ny * 1.6, x2, y2); ctx.quadraticCurveTo((x1 + x2) / 2 - nx * 1.6, (y1 + y2) / 2 - ny * 1.6, x1 - nx, y1 - ny); ctx.closePath();
+        ctx.fillStyle = EMBER; ctx.fill(); ctx.strokeStyle = col.dark; ctx.lineWidth = 1.2; ctx.stroke();
+      } else line([[x1, y1], [Math.cos(a) * 20, 2 + Math.sin(a) * 20]], col.dark, 2.4);
+    }
+    badge(0, 2, 12);
+  }
+}
+
+/** A lymph node at (x, y), scaled by k (and swelling while it flashes): inked once, then its letter and level stars set
+ *  crisp. Stars are shown only for a placed node (`stars`), not for the icons of the build menu. */
+export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false) {
+  if (type !== 'igg') skin = 'classic';
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12), k * (1 + flash * 0.12));
+  inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.55 });
+  const ox = type === 'igg' && skin === 'dashed' ? 8 : 0;
+  ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(type === 'igm' ? 'M' : type === 'igg' ? 'G' : type === 'iga' ? 'A' : 'E', ox, 3);
+  ctx.textBaseline = 'alphabetic';
+  // level stars along the top edge: one, two or three
+  const [, ey] = extent(type, skin);
+  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ey - 7, 5);
+  ctx.restore();
+}
+
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  ctx.closePath(); ctx.fillStyle = GOLD_L; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+}

@@ -70,9 +70,11 @@ export interface LymphNode {
   paid?: number; discounted?: boolean;
   /** A broad IgG (career upgrade): every bacterium of its target's Gram stain counts as the same shape. */
   broad?: boolean;
+  /** Pathogens it has finished off on this organ: they raise its level (`nodeLevel`). */
+  kills?: number;
 }
-export interface Shot { type: NodeType; targets: BacteriumType[]; broad?: boolean; power: number; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'pulse' | 'pop' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
+export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; broad?: boolean; power: number; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'pulse' | 'pop' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
   /** Bile: where the spray came from. */ from?: Vec }
 export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
@@ -247,6 +249,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     let targets = n.type === 'igg' ? n.targets.filter((b) => hasTarget(s, b)).slice(0, 1) : [];
     if (n.type === 'igg' && !targets.length) targets = ['saureus'];
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
+    if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
     if (n.type === 'igg' && n.broad && perks.broad) node.broad = true;
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
     s.nodes.push(node);
@@ -327,6 +330,13 @@ export const aliveCells = (s: State) => s.cells.filter((c) => c.hp > 0 && !c.inf
 /** Living cells out on the open vessel: the only ones that fight, pulse or can be infected. */
 export const outCells = (s: State) => aliveCells(s).filter((c) => c.mode === 'out');
 export const nodeAt = (s: State, site: string) => s.nodes.find((n) => n.site === site);
+/** A node's level (1 to 3), from its kills on this organ. */
+export function nodeLevel(n: { kills?: number }): 1 | 2 | 3 {
+  const k = CONFIG.nodeLevels.kills, x = n.kills ?? 0;
+  return x >= k[2] ? 3 : x >= k[1] ? 2 : 1;
+}
+/** A node's reach, with its organ's handicap and its level. */
+export const nodeRange = (s: State, n: LymphNode) => CONFIG.nodes[n.type].range * (hc(s).range ?? 1) * CONFIG.nodeLevels.range[nodeLevel(n) - 1];
 
 /** Does something on `route` (a cell, a node's site) share the stretch of vessel `p` is on?
  *  Same route; or p is still undecided on the shared stem; or a stem site, which guards the whole fork. */
@@ -893,6 +903,20 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   }
 }
 
+/** A node finished a pathogen off: count it, and mark a level-up on the map. */
+function creditKill(s: State, nodeId: number) {
+  const n = s.nodes.find((x) => x.id === nodeId);
+  if (!n) return;
+  const was = nodeLevel(n);
+  n.kills = (n.kills ?? 0) + 1;
+  const now = nodeLevel(n);
+  if (now === was) return;
+  const site = siteById(n.site);
+  n.flash = 1;
+  s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: 0.8, kind: 'levelUp' });
+  s.floaters.push({ x: site.x, y: site.y - 46, text: `Level ${now}!`, t: 0, color: '#a8741a', size: 19 });
+}
+
 function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pathogen {
   const st = CONFIG.pathogens[type];
   const grow = LEVELS[s.level].waveHpGrowth;
@@ -1120,13 +1144,13 @@ export function step(s: State, dtRaw: number) {
     const site = siteById(n.site);
     // the most advanced pathogen in reach
     let best: Pathogen | null = null;
-    const reach = st.range * (hc(s).range ?? 1);
+    const reach = nodeRange(s, n);
     for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach && (!best || p.s > best.s)) best = p;
     if (!best) continue;
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
     const tp = pathogenPos(best);
-    s.shots.push({ type: n.type, targets: n.targets, broad: n.broad, power: n.power ?? 1, vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
+    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, broad: n.broad, power: (n.power ?? 1) * CONFIG.nodeLevels.damage[nodeLevel(n) - 1], vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
   for (const sh of s.shots) {
     sh.t += dt;
@@ -1144,6 +1168,7 @@ export function step(s: State, dtRaw: number) {
         else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
       }
       hurt(s, p, dmg, true, 'node', sh.type);
+      if (p.hp <= 0) creditKill(s, sh.nodeId);
       if (st.slow && !CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, st.slow); p.slowT = st.slowSeconds ?? 2; }
     }
   }

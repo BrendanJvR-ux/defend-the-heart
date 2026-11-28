@@ -14,7 +14,8 @@ export function howToPlayHtml(): string {
       <section><h3>Build between waves</h3>
         <p>Tap a <b>+</b> site beside a vessel and choose a lymph node. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund.</p>
         <ul class="key">${nodes}</ul>
-        <p class="sub">An IgG aimed at the right bacterium hits it three times as hard. Unlock targets in Upgrades, or borrow one for a single organ.</p></section>
+        <p class="sub">An IgG aimed at the right bacterium hits it three times as hard. Unlock targets in Upgrades, or borrow one for a single organ; an IgG takes on the look of the bacteria it is aimed at.</p>
+        <p class="sub">Nodes <b>level up</b> on their kills: level 2 at ${CONFIG.nodeLevels.kills[1]} kills (+${Math.round((CONFIG.nodeLevels.damage[1] - 1) * 100)}% damage), level 3 at ${CONFIG.nodeLevels.kills[2]} (+${Math.round((CONFIG.nodeLevels.damage[2] - 1) * 100)}% damage, +${Math.round((CONFIG.nodeLevels.range[2] - 1) * 100)}% reach). Stars show the level. Every node starts a new organ at level 1.</p></section>
       <section><h3>${icon('cell', 30)} Open vessels during a wave</h3>
         <p>Tap a vessel (or its button) to <b>dilate</b> it: your white cells set out along it and fight everything they touch. It costs <b>NO</b>: ${N.openCost} to open and ${N.drainPerSec} a second while open; with every vessel closed, NO refills. When it runs out, every vessel closes. Open as many vessels as you have white cells; they split between them.</p>
         <p class="sub">Keep white cells away from hijacker viruses: an infected cell turns on your nodes.</p></section>

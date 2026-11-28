@@ -4,7 +4,7 @@ import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
   type State, newGame, step, advance, nextSpeed, toggleRoute, dilateCheck, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
-  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, levelDef, totalWaves, surging,
+  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck,
   cellCount, lodgeCost, stageLevel,
   setReserve, reserveCell, cellStatus, deployReserve, deployReserveCheck, labAvailable, labCheck, buyLab, abxAvailable, abxCheck, deployAntibiotic,
@@ -247,10 +247,13 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const life = node.type === 'ige' ? `<p class="notice">Burns out after ${left} more wave${left === 1 ? '' : 's'}.</p>` : '';
     const reaim = selectableTargets(s).length > 1 ? `<button data-act="toreaim">Re-aim (${CONFIG.iggRetarget} energy)</button>` : '';
     const aim = node.type === 'igg' ? `<p class="sub">Aimed at ${targetNames(node.targets)}${node.broad ? ', broadly: every bacterium of its Gram stain counts as the same shape' : ''}.</p>${reaim ? `<p>${reaim}</p>` : ''}` : '';
-    const dmg = st.damage * s.perks.dmg[node.type];
+    const lv = nodeLevel(node), NL = CONFIG.nodeLevels, kills = node.kills ?? 0;
+    const dmg = st.damage * s.perks.dmg[node.type] * NL.damage[lv - 1];
+    const next = lv < 3 ? ` ${NL.kills[lv] - kills} more to level ${lv + 1} (${lv === 1 ? `+${Math.round((NL.damage[1] - 1) * 100)}% damage` : `+${Math.round((NL.damage[2] - 1) * 100)}% damage, +${Math.round((NL.range[2] - 1) * 100)}% reach`}).` : ' Its top level.';
+    const level = `<p class="sub"><b>Level ${lv}</b> · ${kills} kill${kills === 1 ? '' : 's'} on this organ.${next}</p>`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(st.blurb)}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * 100)}% speed for ${st.slowSeconds}s` : ''}.</p>${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(st.blurb)}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * 100)}% speed for ${st.slowSeconds}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
     popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
       <div class="types">${NODE_TYPES.map((t) => {

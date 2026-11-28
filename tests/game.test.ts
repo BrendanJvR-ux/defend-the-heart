@@ -1369,7 +1369,7 @@ describe('Defend the Heart: the spleen', () => {
   it('a shot in flight when the boss hides misses', () => {
     const s = newGame(SPLEEN); startWave(s); quiet(s); const v = M.VESSEL_IDS[0];
     const b = mk(s, 'plasmodium', v, 100); const hp = b.hp;
-    s.shots = [{ type: 'igm', targets: [], power: 1, vessel: v, x: 0, y: 0, sx: 0, sy: 0, targetId: b.id, t: 0, dur: 0.2 }];
+    s.shots = [{ nodeId: -1, type: 'igm', targets: [], power: 1, vessel: v, x: 0, y: 0, sx: 0, sy: 0, targetId: b.id, t: 0, dur: 0.2 }];
     const { every, for: span } = CONFIG.pathogens.plasmodium.hides!; s.waveTime = every - span + 0.01;
     tick(s, 0.3); expect(b.hp).toBe(hp);
   });

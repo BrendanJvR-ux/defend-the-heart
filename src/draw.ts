@@ -6,9 +6,10 @@ import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { layoutLabels, noGauge, KEY_W, type MapLabel } from './labels';
-import { type State, cellPos, pathogenPos, pulseTargets, nodeAt, surging, openNeed, gallbladderAt } from './sim';
+import { type State, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, nodeRange, surging, openNeed, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
+import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 
 /** Reduced motion (a setting, or the system's): no shaking, throbbing, flashing or breathing of the organ. */
 export const motion = { reduced: false };
@@ -34,12 +35,7 @@ export interface View {
   planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
 }
 
-export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
-  igm: { base: '#e0a33a', dark: '#8a5a12', light: '#f6d68a' },
-  igg: { base: '#4a8ad8', dark: '#1e4a8a', light: '#a8ccf6' },
-  iga: { base: '#4ab88a', dark: '#1e6a4a', light: '#a8e8c8' },
-  ige: { base: '#c8508a', dark: '#6a1e4a', light: '#f0b8d8' },
-};
+export { NODE_COLORS, drawNodeIcon };
 
 const C = {
   paper: '#f4ead8', ink: '#2a1e18',
@@ -481,32 +477,6 @@ function drawNoGauge(ctx: CanvasRenderingContext2D, s: State, t: number) {
   ctx.restore();
 }
 
-/** A lymph node in its type colour, with a letter badge (M / G / A). */
-export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12), k * (1 + flash * 0.12));
-  inkSprite(ctx, `node:${type}`, 46, (c) => nodeBody(c, type), { gap: 2.4, lw: 0.38, wash: 0.55 });
-  // the letter is set after inking, so it stays crisp
-  ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(type === 'igm' ? 'M' : type === 'igg' ? 'G' : type === 'iga' ? 'A' : 'E', 0, 3);
-  ctx.textBaseline = 'alphabetic';
-  ctx.restore();
-}
-
-function nodeBody(ctx: CanvasRenderingContext2D, type: NodeType) {
-  const col = NODE_COLORS[type];
-  const bean = () => { ctx.beginPath(); ctx.moveTo(-38, 0); ctx.bezierCurveTo(-44, -36, 44, -36, 40, 0); ctx.bezierCurveTo(36, 28, 6, 14, 0, 20); ctx.bezierCurveTo(-10, 28, -36, 24, -38, 0); ctx.closePath(); };
-  const g = ctx.createRadialGradient(-12, -12, 4, 0, 0, 44); g.addColorStop(0, col.light); g.addColorStop(1, col.base);
-  bean(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.6; ctx.stroke();
-  for (let i = 0; i < 5; i++) { const a = Math.PI + (i / 4) * Math.PI; ctx.fillStyle = col.dark; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(Math.cos(a) * 26, -4 + Math.sin(a) * 15, 6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, 2, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (type === 'ige') {
-    // a heavy hitter that burns out: spark ticks around the badge
-    ctx.strokeStyle = col.dark; ctx.lineWidth = 2.4;
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 15, 2 + Math.sin(a) * 15); ctx.lineTo(Math.cos(a) * 21, 2 + Math.sin(a) * 21); ctx.stroke(); }
-  }
-}
-
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   for (const site of SITES) {
     const node = nodeAt(s, site.id);
@@ -515,16 +485,14 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); ctx.stroke(); ctx.setLineDash([]);
     const hot = view.hoverSite === site.id || view.selectedSite === site.id;
     if (node) {
-      const st = CONFIG.nodes[node.type];
       if (hot || s.phase === 'prep') {
         ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
-        ctx.beginPath(); ctx.arc(site.x, site.y, st.range * (LEVEL.handicap.range ?? 1), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       }
       if (node.off) ctx.globalAlpha = 0.4;
-      drawNodeIcon(ctx, node.type, site.x, site.y, 1.05, node.flash);
+      drawNodeIcon(ctx, node.type, site.x, site.y, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
       ctx.globalAlpha = 1;
-      // a broad IgG wears a second ring; a node that can still be cancelled, a small dashed one
-      if (node.broad) { ctx.strokeStyle = '#1e5fa8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(site.x, site.y, 33, 0, Math.PI * 2); ctx.stroke(); }
+      // a node that can still be cancelled wears a small dashed ring (a broad IgG is drawn haloed)
       if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (node.off) {
         // switched off by HIV: struck through in violet ink
@@ -913,6 +881,15 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.3 + 0.7 * q), 0, Math.PI * 2); ctx.stroke();
         inkText(ctx, 'dissolved', r.x, r.y - 44, '#3e6a1e', 16);
       }
+    } else if (r.kind === 'levelUp') {
+      // a node levelled up: two gold rings spread from it, with gold sparks
+      for (const [d, w] of [[0, 3.2], [0.25, 2]] as const) {
+        const q = Math.max(0, Math.min(1, (k - d) / (1 - d)));
+        ctx.strokeStyle = `rgba(200,146,42,${0.9 * (1 - q)})`; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.7 + 0.6 * q), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(240,200,96,${1 - k})`;
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3, d = r.r * (0.8 + 0.7 * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.6, 0, Math.PI * 2); ctx.fill(); }
     } else if (r.kind === 'build') {
       ctx.strokeStyle = `rgba(35,26,20,${1 - k})`; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + k), 0, Math.PI * 2); ctx.stroke();
