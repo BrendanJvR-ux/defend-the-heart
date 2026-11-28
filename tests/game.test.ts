@@ -948,7 +948,7 @@ describe('Defend the Heart: game speed', () => {
     const p = mk(s, 'saureus', 'left', 0); const t0 = s.waveTime;
     advance(s, 0.1);
     expect(s.waveTime - t0).toBeCloseTo(0.2, 6);
-    expect(p.s).toBeCloseTo(CONFIG.pathogens.saureus.speed * (LEVELS[0].handicap.speed ?? 1) * 0.2, 3);
+    expect(p.s).toBeCloseTo(CONFIG.pathogens.saureus.speed * (LEVELS[0].handicap.speed ?? 1) * M.pace('left') * 0.2, 3);
   });
 });
 
@@ -976,7 +976,7 @@ describe('Defend the Heart: what leaked', () => {
   it('leaks on a fork count against the vessel the player sees enter the map', () => {
     const s = newGame(2); startWave(s); quiet(s);
     const e = M.ENTRY_IDS.find((x) => M.routesOf(x).length === 2)!, r = M.routesOf(e)[1];
-    mk(s, 'ecoli', r, M.VESSELS[r].length - 1); step(s, 1 / 30);
+    mk(s, 'ecoli', r, M.VESSELS[r].length - 0.2); step(s, 1 / 30);
     expect(Object.keys(s.leaks.byVessel)).toEqual([e]);
   });
   it('the defeat tip says when its IgG target still has to be bought', () => {
@@ -1034,7 +1034,8 @@ describe('Defend the Heart: the bone marrow', () => {
 describe('Defend the Heart: endless mode', () => {
   it('stage n is organ after organ from the heart, round again after the eye; each stage winds longer and adds sites', () => {
     expect([1, 2, 10, 11, 12].map(stageLevel)).toEqual([0, 1, 9, 0, 1]);
-    const lens = [1, 3, 6].map((k) => { newGame(stageLevel(1), NO_PERKS, undefined, k); return [M.VESSELS.left.length, M.SITES.length]; });
+    // (timed lengths: a route's drawn length over the pace along it)
+    const lens = [1, 3, 6].map((k) => { newGame(stageLevel(1), NO_PERKS, undefined, k); return [M.VESSELS.left.length / M.pace('left'), M.SITES.length]; });
     expect(lens[1][0]).toBeGreaterThan(lens[0][0] * 1.08); expect(lens[2][0]).toBeGreaterThan(lens[1][0] * 1.1);
     expect(lens[1][1]).toBeGreaterThan(lens[0][1]); expect(lens[2][1]).toBeGreaterThan(lens[1][1]);
     expect(stageMap(100).wind).toBe(CONFIG.endless.maxWind);
@@ -1082,11 +1083,12 @@ describe('Defend the Heart: endless mode', () => {
 });
 
 describe('Defend the Heart: the new rules', () => {
-  it('every vessel runs half as long again as its corner points, measured along its winding course', () => {
+  it('every vessel takes as long to cross as half as long again as its corner points; it is drawn straighter, at a slower pace', () => {
     newGame(0);
     for (const v of M.VESSEL_IDS) {
       const ves = M.VESSELS[v]; let corners = 0; for (let i = 1; i < ves.pts.length; i++) corners += dist(ves.pts[i - 1], ves.pts[i]);
-      expect(ves.length / corners, v).toBeGreaterThan(1.4); expect(ves.length / corners, v).toBeLessThan(1.6);
+      expect(ves.length / M.pace(v) / corners, v).toBeGreaterThan(1.4); expect(ves.length / M.pace(v) / corners, v).toBeLessThan(1.6);
+      expect(ves.length / corners, v).toBeLessThan(1.3);
       // and its course is that long: consecutive points STEP apart along it
       let course = 0; for (let d = 4; d <= ves.length; d += 4) course += dist(M.pointAt(ves, d - 4), M.pointAt(ves, d));
       expect(Math.abs(course - ves.length) / ves.length).toBeLessThan(0.02);
@@ -1100,7 +1102,7 @@ describe('Defend the Heart: the new rules', () => {
     const liver = newGame(2); expect(nodeCost(liver, 'igm')).toBe(CONFIG.nodes.igm.cost + 5);
     const marrow = newGame(5); expect(igeLife(marrow)).toBe((CONFIG.nodes.ige.burnsOutAfter ?? 3) - 1);
     const heart = newGame(0); quiet(heart); heart.phase = 'combat'; const p = mk(heart, 'saureus', 'left', 10);
-    tick(heart, 1); expect((p.s - 10) / CONFIG.pathogens.saureus.speed).toBeCloseTo(1.05, 1);
+    tick(heart, 1); expect((p.s - 10) / (CONFIG.pathogens.saureus.speed * M.pace('left'))).toBeCloseTo(1.05, 1);
   });
   it('the difficulty scales pathogen health, group sizes and starting energy', () => {
     const hard = { ...NO_PERKS, mode: 'brutal' as const }, D = CONFIG.difficulty.brutal;

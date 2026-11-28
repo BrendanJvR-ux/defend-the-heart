@@ -51,7 +51,7 @@ export type TutTarget = { site?: string; at?: Vec; panel?: 'start' | 'no' | 'pul
 export function tutorialTarget(t: Tutorial, s: State): TutTarget | null {
   switch (t.step) {
     case 'build': {
-      const site = SITES.filter((x) => x.vessel === VESSEL && !nodeAt(s, x.id)).sort((a, b) => a.index - b.index)[1]
+      const site = SITES.filter((x) => x.vessel === VESSEL && !nodeAt(s, x.id)).sort((a, b) => a.index - b.index)[2]
         ?? SITES.find((x) => !nodeAt(s, x.id));
       return site ? { site: site.id, at: { x: site.x, y: site.y } } : null;
     }

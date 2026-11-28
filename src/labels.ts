@@ -110,6 +110,7 @@ function cost(b: Box, placed: MapLabel[], tags: Box[]): number {
   const strip = [[0.5, 16], [0, 4], [1, 4], [0, 30], [1, 30]].map(([fx, dy]) => ({ x: b.x + fx * b.w, y: b.y + dy }));
   if (strip.some((p) => organClearance(p) < 24)) c += 2;
   if (b.x < EDGE || b.y < EDGE || b.x + b.w > W - EDGE || b.y + b.h > H - EDGE) c += 3;
+  if (b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > H) c += 10; // off the map altogether: never, if anything else will do
   return c;
 }
 

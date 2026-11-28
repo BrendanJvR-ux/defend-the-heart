@@ -1,7 +1,7 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, LEVELS, NODE_TYPES, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
-import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, type Vec } from './level';
+import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, type Vec } from './level';
 
 export type Phase = 'prep' | 'combat' | 'recall' | 'victory' | 'defeat';
 
@@ -812,7 +812,7 @@ export function pulsePairs(s: State): { cell: WhiteCell; target: Pathogen }[] {
     let best: Pathogen | null = null;
     for (const p of s.pathogens) {
       if (p.hp <= 0 || taken.has(p) || hidden(s, p) || CONFIG.pathogens[p.type].ignoresCells || !covers(c.vessel, p) || p.s <= 0) continue;
-      if (Math.abs(p.s - c.s) > CONFIG.whiteCell.attackRange) continue;
+      if (Math.abs(p.s - c.s) > CONFIG.whiteCell.attackRange * pace(c.vessel)) continue;
       if (!best || p.s > best.s) best = p;
     }
     if (best) { taken.add(best); out.push({ cell: c, target: best }); }
@@ -1087,7 +1087,7 @@ export function step(s: State, dtRaw: number) {
     p.hit = Math.max(0, p.hit - dt);
     p.wob += dt * 4;
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
-    const v = CONFIG.pathogens[p.type].speed * p.slow * (p.frenzy ?? 1) * (p.swarm?.speed ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * (p.frenzy ?? 1) * (p.swarm?.speed ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave
@@ -1212,11 +1212,12 @@ export function step(s: State, dtRaw: number) {
     const target = mine.reduce<Pathogen | null>((b, p) => (!b || p.s > b.s ? p : b), null);
     c.targetId = target?.id ?? null;
     const rank = outCells(s).filter((x) => x.vessel === c.vessel).indexOf(c);
-    let goal = (target ? target.s : L * WC.guardAt) + rank * 22;
+    let goal = (target ? target.s : L * WC.guardAt) + rank * 22 * pace(c.vessel);
     goal = Math.max(L * WC.minReach, Math.min(L - 4, goal));
     const gap = goal - c.s;
-    if (!target || Math.abs(gap) > WC.attackRange * 0.8) c.s += Math.sign(gap) * Math.min(Math.abs(gap), WC.speed * (hc(s).cellSpeed ?? 1) * dt);
-    const near = mine.filter((p) => Math.abs(p.s - c.s) <= WC.attackRange);
+    if (!target || Math.abs(gap) > WC.attackRange * pace(c.vessel) * 0.8) c.s += Math.sign(gap) * Math.min(Math.abs(gap), WC.speed * (hc(s).cellSpeed ?? 1) * pace(c.vessel) * dt);
+    // (its reach along the route shrinks with the pace, as pathogens crowd closer on a straighter vessel)
+    const near = mine.filter((p) => Math.abs(p.s - c.s) <= WC.attackRange * pace(c.vessel));
     // a hijacker that reaches a white cell gets inside it
     const hijacker = near.find((p) => CONFIG.pathogens[p.type].infects);
     if (hijacker) { infect(s, c, hijacker); continue; }
@@ -1298,7 +1299,7 @@ function returnHome(s: State, dt: number) {
   for (const c of aliveCells(s)) {
     if (c.mode !== 'returning') continue;
     const L = VESSELS[c.vessel].length;
-    c.s = Math.min(L, c.s + CONFIG.whiteCell.recallSpeed * dt);
+    c.s = Math.min(L, c.s + CONFIG.whiteCell.recallSpeed * pace(c.vessel) * dt);
     if (c.s >= L - 1) c.mode = 'home';
   }
 }

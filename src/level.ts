@@ -22,7 +22,15 @@ const STEP = 4, ROUND = 24, MEANDER = 40, FADE = 80;
  *  vessel reads as a winding vessel rather than a zigzag. `q` stretches it (longer q: gentler). */
 const wave = (d: number, q: number, phase: number) => 0.86 * Math.sin(d / (27 * q) + phase) + 0.14 * Math.sin(d / (10 * q) + phase * 2);
 export const BASE_WIND = 1.5;
-let WIND = BASE_WIND;
+/** The vessels are drawn straighter than they are timed: a route winds only `TAME` of its winding (1.5 drawn as 1.25),
+ *  and everything travelling along it moves at `pace(route)` of its speed, so crossing it takes as long as ever. */
+const TAME = 0.5;
+const drawnWind = (wind: number) => 1 + (wind - 1) * TAME;
+let WIND = drawnWind(BASE_WIND);
+/** Each route's length at its full winding: how far, in time, it really is. */
+let TIMED: Record<VesselId, number> = {};
+/** How fast things move along a route, as a share of their speed: its drawn length over its full length. */
+export const pace = (v: VesselId) => (TIMED[v] ? VESSELS[v].length / TIMED[v] : 1);
 
 /** How tightly the meander must wave (a scale on its wavelengths) for a straight course to come out `wind` times
  *  as long: found once per wind by bisection, then kept. */
@@ -207,12 +215,28 @@ function makeSites(): Site[] {
 /** Switch the map to another organ. `wind`: how many times longer than its corner points each route runs (endless
  *  stages wind more); `extraSites`: how many more build sites each vessel gets (endless stages). */
 export function loadLevel(index: number, opts: { wind?: number; extraSites?: number } = {}) {
-  WIND = opts.wind ?? BASE_WIND;
+  const wind = opts.wind ?? BASE_WIND;
+  WIND = drawnWind(wind);
   FRACTIONS = [...LEVELS[Math.max(0, Math.min(LEVELS.length - 1, index))].map.siteFractions, ...EXTRA_FRACTIONS.slice(0, Math.max(0, opts.extraSites ?? 0))];
   LEVEL_INDEX = Math.max(0, Math.min(LEVELS.length - 1, index));
   LEVEL = LEVELS[LEVEL_INDEX];
   HEART = LEVEL.map.center;
   HEART_R = Math.min(LEVEL.map.rx, LEVEL.map.ry);
+  // the build sites stand where they would beside the vessels at their full winding (so straightening the drawing
+  // leaves every site where it was); each is then tethered to the nearest point of its vessel as drawn
+  const drawn = WIND; WIND = wind;
+  buildVessels();
+  SITES = makeSites();
+  TIMED = Object.fromEntries(VESSEL_IDS.map((v) => [v, VESSELS[v].length]));
+  WIND = drawn;
+  buildVessels();
+  SITES = SITES.map((x) => {
+    const ves = VESSELS[x.vessel], near = nearestOnVessel(ves, x), q = pointAt(ves, near.s);
+    return { ...x, anchor: { x: q.x, y: q.y }, at: near.s, frac: near.s / ves.length };
+  });
+}
+
+function buildVessels() {
   VESSELS = {}; VESSEL_IDS = []; ENTRY_IDS = []; ENTRY_OF = {}; FORK_AT = {}; ROUTES_OF = {};
   for (const v of LEVEL.map.vessels) {
     ENTRY_IDS.push(v.id);
@@ -225,7 +249,6 @@ export function loadLevel(index: number, opts: { wind?: number; extraSites?: num
       VESSEL_IDS.push(b.id); ENTRY_OF[b.id] = v.id; FORK_AT[b.id] = VESSELS[b.id].fork;
     }
   }
-  SITES = makeSites();
 }
 loadLevel(0);
 

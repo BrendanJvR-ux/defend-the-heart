@@ -10,6 +10,7 @@ import { type State, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, node
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
+import { drawOrganPic, isPainted, loadOrganPics, pictureReady } from './organPics';
 
 /** Reduced motion (a setting, or the system's): no shaking, throbbing, flashing or breathing of the organ. */
 export const motion = { reduced: false };
@@ -309,19 +310,26 @@ function drawHeartBody(ctx: CanvasRenderingContext2D) {
 }
 
 // ── Organ images: each organ's still drawing is made once and reused every frame ──
+/** Painted organs: shown as painted, or put through the ink pass like everything else (`ink`). */
+export const ORGAN_STYLE = { ink: true, painted: true };
+/** Resolves once the painted organs have loaded (the organ images made before then are made again). */
+export const organPicsReady = loadOrganPics().then(() => ORGANS.clear());
 const ORGAN_HALF = ORGAN_SPAN / 2; // map units around the organ's centre that the image covers
 // organ images made so far (the current organ, and one made ahead of time)
 const ORGANS = new Map<string, { img: HTMLCanvasElement; red: HTMLCanvasElement }>();
 function organImages(px: number, L: LevelDef = LEVEL) {
-  const m = L.map, key = organCacheKey(L.id, m.rx, m.ry, px);
+  const m = L.map, key = organCacheKey(L.id, m.rx, m.ry, px) + (ORGAN_STYLE.painted ? (ORGAN_STYLE.ink ? ':inked' : ':painted') : '');
   const have = ORGANS.get(key);
   if (have) return have;
+  // a painted organ whose picture hasn't loaded yet is drawn the old way until it has
+  const painted = ORGAN_STYLE.painted && isPainted(L.id) && pictureReady(L.id);
   if (ORGANS.size >= 2) ORGANS.delete(ORGANS.keys().next().value!);
   const size = Math.ceil(ORGAN_HALF * 2 * px);
   const img = document.createElement('canvas'); img.width = img.height = size;
   const x = img.getContext('2d')!; x.scale(px, px);
   const c = { x: ORGAN_HALF, y: ORGAN_HALF };
-  if (L.id === 'heart') { x.translate(c.x, c.y); drawHeartBody(x); }
+  if (painted) drawOrganPic(x, L.id, c.x, c.y);
+  else if (L.id === 'heart') { x.translate(c.x, c.y); drawHeartBody(x); }
   else if (L.id === 'lungs') drawLungs(x, c, 1, 0);
   else if (L.id === 'liver') drawLiver(x, c, m.rx, m.ry, 1, 0);
   else if (L.id === 'spleen') drawSpleen(x, c, m.rx, m.ry, 1, 0);
@@ -332,7 +340,7 @@ function organImages(px: number, L: LevelDef = LEVEL) {
   else if (L.id === 'eye') drawEye(x, c, m.rx, m.ry, 1, 0);
   else drawKidney(x, c, m.rx, m.ry, 1, 0);
   // darker organs are lifted to a common lightness, so none is solid cross-hatching
-  inkify(img, { px, form: 44, level: 0.3 });
+  if (!painted || ORGAN_STYLE.ink) inkify(img, { px, form: 44, level: 0.3 });
   // a red copy of the same shape, laid over it when the organ is hit
   const red = document.createElement('canvas'); red.width = red.height = size;
   const r = red.getContext('2d')!; r.drawImage(img, 0, 0); r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgb(255,60,50)'; r.fillRect(0, 0, size, size);

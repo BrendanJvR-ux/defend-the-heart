@@ -109,9 +109,9 @@ describe('attack mode: the AI defender', () => {
 });
 
 describe('attack mode: a strong attack can win', () => {
-  it('a mixed attack (a hijacker swarm to take the white cells, Salmonella up two other vessels at the same moment) wins on the heart', () => {
-    const v = vessels(0);
-    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[0], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[1], count: 6, delay: 0 }, { type: 'salmonella', vessel: v[2], count: 4, delay: 0 }];
+  it('a mixed attack (a hijacker swarm to take the white cells, Salmonella up two other vessels a few seconds behind it) wins on the heart', () => {
+    const v = vessels(0); // left, right, lower, upper
+    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 6, delay: 4 }, { type: 'salmonella', vessel: v[2], count: 4, delay: 4 }];
     expect(checkPlan(0, plan).ok).toBe(true);
     expect(simulateAttack(0, plan)!.outcome).toBe('won');
     // the same budget in small groups, too few to swarm, is held
@@ -235,7 +235,7 @@ describe('attack mode: what the player is shown', () => {
   it('arrival times use the real route lengths, whichever organ the map has loaded', () => {
     for (const i of [0, 2, 6]) {
       loadLevel(i);
-      for (const v of vessels(i)) expect(M.entryLength(i, v)).toBeCloseTo(M.VESSELS[M.routesOf(v)[0]].length, 3);
+      for (const v of vessels(i)) { const r = M.routesOf(v)[0]; expect(M.entryLength(i, v)).toBeCloseTo(M.VESSELS[r].length / M.pace(r), 3); }
       const g: AttackGroup = { type: 'saureus', vessel: vessels(i)[0], count: 3, delay: 6 };
       loadLevel(0); // another organ's map in memory
       expect(arrivalOf(i, g)).toBeCloseTo(6 + M.entryLength(i, g.vessel) / CONFIG.pathogens.saureus.speed, 3);
