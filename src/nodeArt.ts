@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'spiral' ? [44, 23] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'spiral' ? [44, 23] : skin === 'chained' ? [44, 24] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -217,8 +217,10 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     } else if (skin === 'halo') {
       for (const [x, y, r] of [[-30, -6, 3], [-24, 9, 2.4], [26, -9, 2.6], [32, 6, 3.2], [-12, -15, 2], [14, 15, 2.2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('rgba(255,255,255,0.8)', 1); }
     } else if (skin === 'chained') {
-      // a chain of beads along the top and bottom edges, as streptococci grow
-      for (const sy of [-1, 1]) for (let i = 0; i < 8; i++) { const x = -31 + i * 8.8, y = sy * (ry - 7 - Math.abs(x) * 0.1); ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2); fill(gold ? GOLD_L : '#dde8f6', 1.1); }
+      // streptococci grow in long chains: one arcs over the node and trails past both ends, a shorter one runs under it
+      const bead = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(wash(x, y, r + 1, '#9a6ac8', '#4a1a7a'), 1.5); dot(x - r * 0.35, y - r * 0.35, r * 0.3, '#ffffff', 0.65); };
+      for (let i = 0; i <= 12; i++) { const u = i / 12; bead(-56 + 112 * u, 9 - (ry + 1) * Math.sin(Math.PI * u), 4.6); }
+      for (let i = 0; i <= 6; i++) { const u = i / 6; bead(-27 + 54 * u, ry - 3 + Math.sin(Math.PI * u) * 2, 4.2); }
     } else if (skin === 'lobed' || skin === 'capsuled' || skin === 'flagellar') {
       for (let i = 0; i < 6; i++) { const x = -25 + i * 10; dot(x, -ry + 9, 2.6, col.dark, 0.4); }
     } else if (skin === 'spiral') {
