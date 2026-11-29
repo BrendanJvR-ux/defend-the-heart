@@ -72,13 +72,16 @@ export function masteryCardHtml(s: State, p: Progress): string {
 export function guideHtml(p: Progress): string {
   const kinds = Object.keys(CONFIG.pathogens) as PathogenType[];
   const seen = kinds.filter((t) => p.seen.includes(t)).length, full = kinds.filter((t) => secondDiscovery(p, t)).length;
-  const cards = kinds.map((t) => {
-    const met = p.seen.includes(t), two = secondDiscovery(p, t);
-    return met ? `<button data-menu="guideEntry" data-type="${t}" class="guideCard">${icon(t, 44)}<span><b>${esc(CONFIG.pathogens[t].name)}</b><small>${two ? '★ both discoveries' : `${p.methods[t]?.length ?? 0} of 2 methods recorded`}</small></span></button>`
-      : '<div class="guideCard unknown" aria-label="Not yet met"><span class="q">?</span><span><b>Not yet met</b><small>It appears when you meet it in battle</small></span></div>';
+  // the kinds met so far as cards; the rest as small question marks after them, so the page isn't a wall of "not yet met"
+  const cards = kinds.filter((t) => p.seen.includes(t)).map((t) => {
+    const two = secondDiscovery(p, t);
+    return `<button data-menu="guideEntry" data-type="${t}" class="guideCard">${icon(t, 44)}<span><b>${esc(CONFIG.pathogens[t].name)}</b><small>${two ? '★ both discoveries' : `${p.methods[t]?.length ?? 0} of 2 methods recorded`}</small></span></button>`;
   }).join('');
+  const unmet = kinds.length - seen;
+  const tiles = unmet ? `<h3 class="unmetHead">Not yet met <small>${unmet} more · each appears here when you meet it in battle</small></h3>
+    <div class="guide unmet">${'<span class="guideCard unknown" aria-hidden="true">?</span>'.repeat(unmet)}</div>` : '';
   return `<h2>Pathogen Field Guide</h2><p class="sub">${seen} of ${kinds.length} kinds met · ${full} with both discoveries. An entry opens the first time a kind appears in battle; its second discovery comes from defeating that kind by two different methods (the final blow counts), across any runs.</p>
-    <div class="guide">${cards}</div><p><button data-menu="back">Back</button></p>`;
+    ${cards ? `<div class="guide">${cards}</div>` : ''}${tiles}<p><button data-menu="back">Back</button></p>`;
 }
 
 /** One kind's page: its picture, what it is, how to tell it, what it does, a tactical note; and, once defeated by two
