@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'spiral' ? [44, 23] : skin === 'chained' ? [44, 24] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'spiral' ? [44, 23] : skin === 'chained' ? [44, 24] : skin === 'flagellar' ? [44, 22] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -164,10 +164,11 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       outline(ctx, 0, 0, 52, ry + 8, 5); ctx.fillStyle = 'rgba(232,240,252,0.9)'; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
       outline(ctx, 0, 0, 42, ry - 1, 5); fill(wash(0, 0, 42));
     } else if (skin === 'flagellar') {
-      // long wavy flagella trailing off both ends
-      for (const [sx, y0] of [[-1, -8], [-1, 6], [1, -6], [1, 8]] as const) {
-        const pts: number[][] = []; for (let k = 0; k <= 10; k++) pts.push([sx * (42 + k * 1.8), y0 + Math.sin(k * 1.3) * 3]);
-        line(pts, col.dark, 1.6);
+      // Salmonella swims with flagella all round its body: thick, wavy, Gram-negative pink, under the node's edge
+      for (const ang of [-2.75, -2.15, -1.05, -0.4, 0.3, 0.95, 1.6, 2.25, 2.9, 3.4]) {
+        const ca = Math.cos(ang), sa = Math.sin(ang), x0 = ca * 40, y0 = sa * (ry - 3), len = 22 + (Math.abs(ca) > 0.8 ? 6 : 0);
+        const pts: number[][] = []; for (let k = 0; k <= 12; k++) { const t = k / 12, w = Math.sin(t * Math.PI * 2.4) * 3.4 * t; pts.push([x0 + ca * len * t - sa * w, y0 + sa * len * t * 0.8 + ca * w]); }
+        line(pts, INK, 4.4); line(pts, gold ? GOLD_L : '#e0507a', 2.4);
       }
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     } else {
