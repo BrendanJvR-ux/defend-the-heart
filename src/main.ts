@@ -21,7 +21,7 @@ import { esc } from './text';
 import { ROUTE_KEYS } from './labels';
 import { draw, vesselWidth, prepareOrgan, type View } from './draw';
 import { icon, nodeIcon } from './icons';
-import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
+import { IGG_SKIN_OF, IGG_SKINS, type IggSkin } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, type Settings } from './settings';
 import { howToPlayHtml } from './howto';
@@ -585,11 +585,12 @@ function renderMenu() {
     };
     const where = (b: BacteriumType) => LEVELS.map((_, i) => (organBacteria(i).includes(b) ? organTitle(i) : '')).filter(Boolean).join(', ');
     const nodeImg = (n: NodeType) => `<img alt="" src="${nodeIcon(n)}" width="40" height="31">`;
+    const lookImg = (sk: IggSkin) => `<img class="look" alt="" src="${nodeIcon('igg', sk)}" width="46" height="35">`;
     h = `<h2>Upgrades</h2><p class="sub">You have <b>${career.gold}</b> gold. Clear organs to earn more (a quarter on a replay). Upgrades apply at once; an extra starting node from the next organ you start.</p>
       <div class="shop">
         <h3>Node damage</h3><ul>${(['igm', 'igg', 'iga', 'ige'] as NodeType[]).map((n) => row(`dmg-${n}` as UpgradeId, nodeImg(n))).join('')}</ul>
-        <h3>IgG targets</h3><p class="sub"><i>S. aureus</i> is always unlocked.</p><ul>${BACTERIA.filter((b) => b !== 'saureus' && (where(b) || career.bought[`target-${b}` as UpgradeId])).map((b) => row(`target-${b}` as UpgradeId, icon(b, 34), `Comes in: ${where(b)}.`)).join('')}</ul>
-        <h3>Special</h3><ul>${(['broad', 'no', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
+        <h3>IgG targets</h3><p class="sub"><i>S. aureus</i> is always unlocked.</p><ul>${BACTERIA.filter((b) => b !== 'saureus' && (where(b) || career.bought[`target-${b}` as UpgradeId])).map((b) => row(`target-${b}` as UpgradeId, icon(b, 34) + lookImg(IGG_SKIN_OF[b]), `Comes in: ${where(b)}. An IgG aimed at it takes the ${IGG_SKINS.find((x) => x.skin === IGG_SKIN_OF[b])!.name.toLowerCase()} look.`)).join('')}</ul>
+        <h3>Special</h3><ul>${(['broad', 'no', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id, id === 'broad' ? lookImg('halo') : '')).join('')}</ul>
       </div>
       <p><button data-menu="back">Back</button></p>`;
   } else if (menuPage.page === 'confirmNew') {
@@ -738,7 +739,7 @@ function buyWithEnergy(what: 'no' | 'cell') {
 }
 const buyButtons = (which: ('no' | 'cell')[]) => which.map((w) => {
   const price = CONFIG.energyBuys[w].energy, chk = w === 'no' ? buyNoCheck(s) : buyCellCheck(s);
-  return `<button data-act="${w === 'no' ? 'buyNo' : 'buyCell'}" class="buy" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${w === 'no' ? `+${CONFIG.energyBuys.no.amount} NO` : '+1 white cell'}<small>${price} energy${w === 'cell' ? ' · this organ' : ''}</small></button>`;
+  return `<button data-act="${w === 'no' ? 'buyNo' : 'buyCell'}" class="buy" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${w === 'no' ? `+${CONFIG.energyBuys.no.amount} NO` : '+1 white cell'}<small>${price} energy${w === 'cell' ? '<span class="thisOrgan"> · this organ</span>' : ''}</small></button>`;
 }).join('');
 panel.addEventListener('pointerover', (e) => { if ((e.target as HTMLElement).closest('[data-act=pulse]')) view.showPulseRadius = true; const site = (e.target as HTMLElement).closest('[data-site]') as HTMLElement | null; view.hoverSite = site?.dataset.site ?? view.hoverSite; });
 panel.addEventListener('pointerout', (e) => { if ((e.target as HTMLElement).closest('[data-act=pulse]')) view.showPulseRadius = false; });
@@ -1149,6 +1150,7 @@ function refresh(now: number) {
   if (s.phase !== 'prep' && !popover.hidden) closeSite();
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
+  view.levelGold = s.phase === 'prep' && !inAttack() && !tut ? career.gold : 0;
   draw(ctx, s, view, now / 1000);
 }
 
@@ -1175,6 +1177,8 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: `Unlocked. Once a wave, for ${CONFIG.antibiotic.cost} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s: every bacterium in it takes damage, including any that enter while it lasts; viruses and your cells are untouched. During a wave, choose Local antibiotic, then a vessel.` },
   { id: 'lab', when: () => labAvailable(s) && s.phase === 'prep', title: 'Lab tests',
     body: `Before a wave you can buy one lab test: a Gram stain for ${CONFIG.labTests.price} energy (the main Gram group of its bacteria) or a vessel scan for ${CONFIG.labTests.scanPrice} (how many bacteria, viruses or a boss come up each vessel). The report stays through the wave.` },
+  { id: 'levels', when: () => s.phase === 'prep' && !s.endless && s.nodes.length > 0 && career.gold >= CONFIG.nodeLevels.gold[1], title: 'Level up your lymph nodes',
+    body: `Gold can make a node stronger for the rest of this organ. Between waves, click a node and Level up: level 2 for ${CONFIG.nodeLevels.gold[1]} gold (+${Math.round((CONFIG.nodeLevels.damage[1] - 1) * 100)}% damage), level 3 for ${CONFIG.nodeLevels.gold[2]} more (+${Math.round((CONFIG.nodeLevels.damage[2] - 1) * 100)}% damage, +${Math.round((CONFIG.nodeLevels.range[2] - 1) * 100)}% reach). A gold arrow marks the nodes you can afford to level.` },
   { id: 'hidden', when: () => s.phase === 'prep' && s.level > 0, title: 'You won\'t see what is coming',
     body: 'A wave\'s pathogens, and the vessels they take, show only once it starts. After each wave, the side panel lists what came up each vessel and what it cost: build for the next from that.' },
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',

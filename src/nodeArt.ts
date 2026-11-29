@@ -186,11 +186,11 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       }
       outline(ctx, 0, 0, 42, ry - 1, 5); fill(wash(0, 0, 42));
     } else if (skin === 'flagellar') {
-      // Salmonella swims with flagella all round its body: thick, wavy, Gram-negative pink, under the node's edge
+      // Salmonella swims with flagella all round its body: thick, wavy and dark navy (unlike the node's thin pink lymphatics)
       for (const ang of [-2.75, -2.15, -1.05, -0.4, 0.3, 0.95, 1.6, 2.25, 2.9, 3.4]) {
         const ca = Math.cos(ang), sa = Math.sin(ang), x0 = ca * 40, y0 = sa * (ry - 3), len = 22 + (Math.abs(ca) > 0.8 ? 6 : 0);
         const pts: number[][] = []; for (let k = 0; k <= 12; k++) { const t = k / 12, w = Math.sin(t * Math.PI * 2.4) * 3.4 * t; pts.push([x0 + ca * len * t - sa * w, y0 + sa * len * t * 0.8 + ca * w]); }
-        line(pts, INK, 4.4); line(pts, gold ? GOLD_L : '#e0507a', 2.4);
+        line(pts, INK, 4.6); line(pts, gold ? GOLD_L : '#2a4a9a', 2.4);
       }
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     } else {
@@ -204,7 +204,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       // short rods, each trailing the actin comet tail Listeria pushes itself along with
       for (const [x, y, w] of [[-17, -6, -1], [-21, 8, 1], [18, -6, 1], [22, 8, -1]]) {
         // a long ember tail, wavy and tapering, streaming out past the edge of the node
-        const d = Math.sign(x), x0 = x + d * 5, tx = x + d * 38, mx = (x0 + tx) / 2, h = 4.6;
+        const d = Math.sign(x), x0 = x + d * 5, tx = x + d * 33, mx = (x0 + tx) / 2, h = 4.4;
         ctx.beginPath(); ctx.moveTo(x0, y - h);
         ctx.bezierCurveTo(mx - d * 4, y - h + w * 5, mx + d * 6, y - 1 - w * 4, tx, y + w * 2);
         ctx.bezierCurveTo(mx + d * 6, y + 1 - w * 4, mx - d * 4, y + h + w * 5, x0, y + h); ctx.closePath();

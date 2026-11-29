@@ -6,7 +6,7 @@ import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { layoutLabels, noGauge, KEY_W, type MapLabel } from './labels';
-import { type State, acidOn, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, nodeRange, surging, openNeed, gallbladderAt } from './sim';
+import { type State, acidOn, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -28,6 +28,8 @@ export interface View {
   /** The pathogen whose details card is open (ringed on the map). */
   inspectId?: number | null;
   touch: boolean;
+  /** Gold the player could spend on node levels right now (between waves, outside Attack mode), else 0. */
+  levelGold?: number;
   /** Choosing a vessel for the local antibiotic (every vessel is highlighted). */
   target?: 'abx' | null;
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
@@ -480,6 +482,8 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       if (node.off) ctx.globalAlpha = 0.4;
       drawNodeIcon(ctx, node.type, site.x, site.y, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
       ctx.globalAlpha = 1;
+      // between waves, a gold arrow on each node the player has the gold to level up
+      if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node)) levelArrow(ctx, site.x + 40, site.y - 26, t);
       // a node that can still be cancelled wears a small dashed ring (a broad IgG is drawn haloed)
       if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (node.off) {
@@ -907,3 +911,13 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   }
 }
 
+
+/** A small gold up-arrow in a ring, bobbing gently: this node can be levelled up with gold. */
+function levelArrow(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const b = Math.sin(t * 3) * 2;
+  ctx.save(); ctx.translate(x, y + b); ctx.scale(1.5, 1.5);
+  ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fillStyle = '#fff6dc'; ctx.fill(); ctx.strokeStyle = '#2a1e18'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.lineTo(5.5, 0); ctx.lineTo(2.2, 0); ctx.lineTo(2.2, 6); ctx.lineTo(-2.2, 6); ctx.lineTo(-2.2, 0); ctx.lineTo(-5.5, 0); ctx.closePath();
+  ctx.fillStyle = '#d8a030'; ctx.fill(); ctx.strokeStyle = '#2a1e18'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+}

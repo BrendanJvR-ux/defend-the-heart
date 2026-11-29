@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from
 import * as M from '../../src/level';
 import {
   type State, newGame, startWave, step, placeNode, nodeAt, toggleRoute, dilateCheck, covers, hasTarget, aimedAt, firePulse, pulseTargets, abxAvailable, abxCheck,
-  deployAntibiotic, buyCell, buyCellCheck, outCells,
+  deployAntibiotic, buyCell, buyCellCheck, outCells, levelUpNode,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding, organSpecies } from '../players';
@@ -25,6 +25,8 @@ export interface Skill {
   pulses: boolean;
   /** Uses the newer tools: an extra white cell when its cells are few, the antibiotic on a crowded bacterial vessel. */
   extras: boolean;
+  /** Levels up nodes with gold between waves (keeping some gold back from upgrades for it). */
+  levels: boolean;
 }
 
 /** A small seeded random source, so every simulated career can be played again exactly. */
@@ -42,6 +44,7 @@ export function makeSkill(seed: number): Skill {
     react: 0.25 + 1.4 * (1 - u) * (0.7 + 0.6 * r()),
     pulses: r() < 0.35 + 0.6 * u,
     extras: r() < 0.15 + 0.7 * u,
+    levels: r() < 0.2 + 0.6 * u,
   };
 }
 
@@ -104,6 +107,8 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
   const s = newGame(level, perksOf(c), seed), r = rng(seed * 31 + 7), memo = { next: 0 };
   while (s.phase === 'prep') {
     build(s, k, r);
+    // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
+    if (k.levels && s.wave > 1) for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) { const paid = levelUpNode(s, n.site, c.gold); c.gold -= paid; }
     startWave(s); memo.next = 0;
     let n = 0;
     while (fighting(s) && n++ < 30 * 400) { step(s, 1 / 30); fight(s, k, memo); }
@@ -112,12 +117,12 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
 }
 
 /** Upgrades bought before an organ: its IgG targets first, then damage for the types it builds most, then the rest. */
-function shop(c: Career, level: number) {
+function shop(c: Career, level: number, keep = 0) {
   const wish: UpgradeId[] = [
     ...organSpecies(level).filter((b) => b !== 'saureus').map((b) => `target-${b}` as UpgradeId),
     'dmg-igm', 'dmg-igg', 'dmg-iga', 'dmg-igm', 'dmg-igg', 'broad', 'no', 'dmg-ige', 'dmg-iga', 'extraNode', 'cheapFirst', 'no', 'dmg-igm', 'dmg-igg', 'dmg-ige', 'dmg-iga', 'dmg-ige',
   ];
-  for (const id of wish) buy(c, id);
+  for (const id of wish) { if (keep && !id.startsWith('target-') && c.gold < keep + 120) continue; buy(c, id); }
 }
 
 export interface OrganRecord { level: number; attempts: number; firstTry: boolean; won: boolean; hp: number; grinds: number; goldBefore: number; lost: number[] }

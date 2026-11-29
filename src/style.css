@@ -595,3 +595,14 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   #panel .goldBuys button.buy { padding: 1px 4px; min-width: 0; }
   #panel .goldBuys button.buy small { font-size: 8.5px; white-space: nowrap; }
 }
+/* the IgG look a target gives, in the shop and the Field Guide */
+.shop li img.look { flex: none; margin-left: -4px; }
+.guideEntry .lookRow { display: flex; align-items: center; gap: 10px; }
+.guideEntry .lookRow img { flex: none; }
+@media (orientation: landscape) and (max-height: 540px) {
+  #panel .thisOrgan { display: none; } /* "+1 white cell · 90 energy": the organ is implied; the full note is in Info */
+  #panel .hintRow .cells { flex: none; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  #layout > #notices { max-height: calc(var(--app-h, 100dvh) * 0.17); }
+}

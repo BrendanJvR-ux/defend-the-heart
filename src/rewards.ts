@@ -7,7 +7,8 @@ import { type Progress, methodsFor, METHOD_NAMES, secondDiscovery } from './prog
 import { SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { guideEntry } from './guide';
 import { organArt } from './draw';
-import { icon } from './icons';
+import { icon, nodeIcon } from './icons';
+import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { esc } from './text';
 
 /** Each seal's own mark, so progress reads without colour: earned filled, missing hollow. */
@@ -88,6 +89,7 @@ export function guideEntryHtml(p: Progress, t: PathogenType): string {
   return `<div class="guideEntry">${icon(t, 120)}<h2>${esc(e.name)}</h2><p class="kicker">${esc(e.kind)}</p>
     <p><b>How to tell it:</b> ${esc(e.looks)}</p><ul class="traits">${e.traits.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <p class="tip"><b>Tactics:</b> ${esc(e.note)}</p>
+    ${CONFIG.pathogens[t].taxon && (t as string) in IGG_SKIN_OF ? (() => { const sk = IGG_SKIN_OF[t as keyof typeof IGG_SKIN_OF], nm = IGG_SKINS.find((x) => x.skin === sk)!.name; return `<p class="lookRow"><img alt="" src="${nodeIcon('igg', sk)}" width="58" height="45"><span><b>Its IgG:</b> an IgG node aimed at it takes the <i>${esc(nm.toLowerCase())}</i> look on the map.</span></p>`; })() : ''}
     <h3>Defeated by (${have.length} of 2 for the second discovery)</h3><ul class="methods">${methods}</ul>
     ${two ? `<p class="tip second"><b>Second discovery.</b> ${esc(e.second)}</p>` : '<p class="sub">Defeat it with two different methods to reveal its annotated note.</p>'}
     <p><button data-menu="guide">Back to the Guide</button></p></div>`;
