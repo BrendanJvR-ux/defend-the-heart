@@ -4,6 +4,7 @@
 import { CONFIG } from './config';
 import { type State, activeBosses, wave, totalWaves } from './sim';
 import { esc, forTouch } from './text';
+import { fadeWhenMore } from './moreFade';
 
 export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarEl: HTMLElement) {
   let toastT = 0, bossSig = '', hintT = 0, hintFor = '';
@@ -12,11 +13,7 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
   strip.prepend(hintEl);
   strip.prepend(bossBarEl);
   hintEl.addEventListener('click', () => { hintT = 0; hintEl.hidden = true; });
-  // a long message scrolls inside the strip: mark it while more is out of sight below, so its foot fades
-  const more = () => strip.classList.toggle('more', strip.scrollHeight - strip.scrollTop - strip.clientHeight > 2);
-  strip.addEventListener('scroll', more, { passive: true });
-  new MutationObserver(more).observe(strip, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
-  addEventListener('resize', more);
+  fadeWhenMore(strip); // a long message scrolls inside the strip: its foot fades while there is more below
 
   /** A short note for a couple of seconds. */
   function toast(text: string) { toastEl.textContent = text; toastEl.hidden = false; toastT = 2.6; }

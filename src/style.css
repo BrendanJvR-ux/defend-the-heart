@@ -618,5 +618,43 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   #btnRestart { display: none; }
   body.menu-open :is(#btnPause, #btnSpeed) { display: none; }
   /* the message strip scrolls when a long hint won't fit: its foot fades while there is more below */
-  #layout > #notices.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+}
+
+/* ── Tablets held upright and narrow windows (601–980 px): one column, every part the full width ── */
+@media (max-width: 980px) and (min-height: 541px) {
+  /* the messages go under the map, not in a second column beside it (the rule above for wide screens comes later and
+     outranks the one-column rule at the top of this file) */
+  #layout > #notices { grid-column: 1; grid-row: 2; max-height: none; }
+  /* the top bar's buttons on one row, a comfortable size for a finger */
+  .hud-buttons { flex-wrap: nowrap; gap: 6px; }
+  .hud-buttons button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 3px 6px; font-size: 15px; white-space: nowrap; }
+  /* the four node kinds on one row: the panel is wide enough */
+  #panel .key.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ── Laptops about 1024 px wide: a slimmer side column, so the map (held to its shape by its width) is taller ── */
+@media (min-width: 981px) and (max-width: 1180px) and (min-height: 541px) {
+  #layout { grid-template-columns: 1fr 296px; gap: 10px; }
+  #panel .key.compact { grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+}
+
+/* a box with more below than it shows (see moreFade.ts): its foot fades out */
+#layout > #notices.more, .popover.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, 0.15)); mask-image: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, 0.15)); }
+
+/* ── Phones held sideways: the last loose ends ── */
+@media (orientation: landscape) and (max-height: 540px) {
+  /* Back under a list of targets: an ordinary small button, not a tall block */
+  .popover p > button[data-act="back"] { min-height: 30px; padding: 2px 16px; }
+  /* the menu's buttons two to a row, so the main choices fit the screen without a scroll */
+  #menu .plate:has(.menuButtons) { width: min(580px, 100%); }
+  .menuButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 6px; margin: 8px 0 2px; }
+  .menuButtons button { min-height: 40px; padding: 2px 6px; font-size: 14px; line-height: 1.15; }
+  .menuButtons button small { font-size: 10.5px; }
+  #menu .kicker { font-size: 11px; }
+}
+/* the shortest phones: the menu drops its tagline and a little padding, so its choices need less scrolling */
+@media (orientation: landscape) and (max-height: 400px) {
+  #menu { padding: 6px; }
+  #menu .tagline { display: none; }
+  #menu h2 { font-size: 16px; }
 }

@@ -18,6 +18,7 @@ import { unlockAudio, isMuted, setMuted, sfx } from './sound';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
+import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { draw, vesselWidth, prepareOrgan, type View } from './draw';
 import { icon, nodeIcon } from './icons';
@@ -128,6 +129,7 @@ const infoEl = $('info'), infoBody = $('infoBody');
 const overlay = $('overlay');
 const toastEl = $('toast');
 const popover = $('popover');
+fadeWhenMore(popover); // a long list of nodes or targets scrolls: its foot fades while there is more below
 const menuEl = $('menu');
 
 const noticesEl = $('notices');
@@ -519,7 +521,7 @@ function renderMenu() {
     // the way on is the highlighted button: the game in progress, else the next organ to clear, else endless
     const next = LEVELS.findIndex((_, i) => i < unlocked && !career.cleared[i]), open = endlessOpen(career);
     const lead = run ? 'continue' : next >= 0 && careerStarted() ? 'next' : open ? 'endless' : 'new';
-    h = `<h2>Defend the Heart</h2><p class="kicker">An anatomy tower defence</p>
+    h = `<h2>Defend the Heart</h2><p class="kicker tagline">An anatomy tower defence</p>
       <p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}.</p>
       <div class="menuButtons">
         ${run ? `<button data-menu="continue" class="primary">Continue<small>${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}</small></button>` : ''}
