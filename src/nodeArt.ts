@@ -194,7 +194,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       }
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     } else {
-      outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
+      outline(ctx, 0, 0, 44, ry, 5); fill(skin === 'classic' ? wash(0, 0, 44, '#9cc4f4', '#2a64bc') : wash(0, 0, 44), skin === 'classic' ? 3.2 : 2.6);
     }
     if (skin !== 'lobed' && skin !== 'kidney') capsule(38, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
     if (skin === 'veined') veins(9, 11, 2.6, level >= 2 ? GOLD : '#0a3a5a');
@@ -239,7 +239,11 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       // acid-fast rods, red on the blue
       for (const [x, y, r] of [[-29, -8, 0.4], [-21, 9, -0.3], [24, -9, -0.4], [30, 6, 0.3], [-3, -16, 0.1], [4, 17, -0.1]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.beginPath(); ctx.roundRect(-5.5, -2, 11, 4, 2); fill('#c8303a', 1.1); ctx.restore(); }
     } else if (skin === 'classic') {
-      for (let i = 0; i < 7; i++) { const x = -27 + i * 9; dot(x, -ry + 8 + Math.abs(x) * 0.12, 3.2, col.dark, 0.45); dot(x, ry - 6 - Math.abs(x) * 0.12, 2.6, col.dark, 0.35); }
+      // S. aureus grows in grape-like clusters: one at each end, dark on the blue
+      for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [6.6, -3], [6.4, 4.2], [-0.4, -7.4], [-0.6, 7.2], [-6.6, -3.4], [-6.4, 3.8], [12.4, 0.6]]) {
+        const x = sx * (29 + dx * 0.95), y = 1 + dy;
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); fill(wash(x, y, 4.5, '#5a7ac8', '#14306e'), 1.1); dot(x - 1.1, y - 1.2, 1, '#ffffff', 0.6);
+      }
     } else if (skin === 'halo') {
       for (const [x, y, r] of [[-30, -6, 3], [-24, 9, 2.4], [26, -9, 2.6], [32, 6, 3.2], [-12, -15, 2], [14, 15, 2.2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('rgba(255,255,255,0.8)', 1); }
     } else if (skin === 'chained') {
@@ -257,7 +261,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       for (const dy of [-5, 0, 5]) { const f: number[][] = []; for (let k = 0; k <= 8; k++) f.push([48 + k * 2.1, 1 + dy * (1 + k * 0.08) + Math.sin(k * 1.5) * 1.6]); line(f, INK, 1.4); }
     }
     if (skin !== 'lobed' && skin !== 'kidney') {
-      const rings: [number, number, string][] = skin === 'comet' ? [[16, 2, col.dark]] : skin === 'inclusion' ? [[15, 2, col.dark], [12, 1.4, col.light]] : [[20, 2, col.dark], [16.5, 1.4, col.light]];
+      const rings: [number, number, string][] = skin === 'comet' ? [[16, 2, col.dark]] : skin === 'inclusion' ? [[15, 2, col.dark], [12, 1.4, col.light]] : skin === 'classic' ? [[20, 3, col.dark], [16.5, 1.8, col.light]] : [[20, 2, col.dark], [16.5, 1.4, col.light]];
       for (const [r, w, c] of rings) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(ox, 2, Math.min(r, ry - 1), 0, Math.PI * 2); ctx.stroke(); }
     }
     badge(ox, 2, skin === 'inclusion' ? 10 : 12);
