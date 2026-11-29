@@ -991,7 +991,7 @@ function renderPanel() {
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</li>`).join('')}</ul>
       </section>
       ${labHtml()}
-      <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · ` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div></section>
+      <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `<span class="cellsNote">${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · </span>` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div></section>
       ${abxHtml()}
       ${lastWaveHtml()}`;
     info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
@@ -1023,7 +1023,7 @@ function renderPanel() {
       <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Immune pulse${would ? ` · ${would} strike` : ''}` : 'Pulse used'}<small>${s.pulsesLeft} left this wave</small></button>
       <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
         <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p>${levelDef(s).cells ? `<div class="flist goldBuys">${buyButtons(['cell'])}</div>` : ''}</div>
-        <p class="hint small">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
+        <p class="hint small where">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
       ${abxHtml()}${labHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
       <section class="card"><h3>Dilating</h3><p class="hint">Open as many vessels as you have white cells: they are split evenly among them. Opening costs ${CONFIG.no.openCost} NO (you need ${openNeed()} to open), and an open vessel drains ${CONFIG.no.drainPerSec} a second; each more vessel costs only ${CONFIG.no.extraOpenCost} to open and drains ${CONFIG.no.extraDrainPerSec} more a second, and while all are closed NO refills ${CONFIG.no.regenPerSec} a second. When NO runs out every vessel closes.</p></section>

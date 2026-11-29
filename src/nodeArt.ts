@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -140,17 +140,24 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     } else if (skin === 'veined') {
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44, '#c8b8f0', '#6a6ac8'));
     } else if (skin === 'kidney') {
-      // a diplococcus: two kidney-shaped halves, flat sides facing across a narrow gap
-      for (const sx of [-1, 1]) {
-        const cx = sx * 22, n = 60; ctx.beginPath();
+      // a diplococcus: two kidney-shaped halves, their notched sides facing across the gap, in one pale capsule
+      ctx.beginPath(); ctx.ellipse(0, 0, 51, ry + 5, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(236,242,252,0.85)'; ctx.fill();
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+      const kidney = (cx: number, sx: number, rx: number, ky: number, notch: number) => {
+        const n = 64; ctx.beginPath();
         for (let i = 0; i <= n; i++) {
-          const a = (i / n) * Math.PI * 2, inner = Math.cos(a) * sx < 0 ? 1 : 0;
-          const x = cx + Math.cos(a) * 21 * (inner ? 0.8 : 1) + sx * inner * 5 * Math.exp(-(Math.sin(a) ** 2) / 0.25), y = Math.sin(a) * ry;
+          const a = (i / n) * Math.PI * 2, inner = Math.cos(a) * sx < 0;
+          const x = cx + Math.cos(a) * rx * (inner ? 0.78 : 1) + (inner ? sx * notch * Math.exp(-(Math.sin(a) ** 2) / 0.18) : 0), y = Math.sin(a) * ky;
           if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
         }
-        ctx.closePath(); fill(wash(cx, 0, 22), 2.4);
-        outline(ctx, cx + sx * 2, 0, 14, ry - 7, 2); ctx.strokeStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.85 : 0.45; ctx.lineWidth = gold ? 1.8 : 1.3; ctx.stroke(); ctx.globalAlpha = 1;
-        for (const [dx, dy] of [[6, -9], [12, 4], [3, 11]]) dot(cx + sx * dx, dy, 2.4, col.dark, 0.45);
+        ctx.closePath();
+      };
+      for (const sx of [-1, 1]) {
+        const cx = sx * 25;
+        kidney(cx, sx, 23, ry + 1, 9); fill(wash(cx, 0, 24, col.light, '#2f6cc0'), 2.8);
+        // a dark crescent inside, following the notch
+        kidney(cx + sx * 3, sx, 13, ry - 6, 6); ctx.fillStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.75 : 0.6; ctx.fill(); ctx.globalAlpha = 1;
+        dot(cx + sx * 9, -ry + 8, 3.2, '#ffffff', 0.55);
       }
     } else if (skin === 'capsuled') {
       // a thick pale capsule round the bean, as Klebsiella wears one

@@ -564,3 +564,34 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .popover.wide .types.targets small, .popover.wide em.gram { font-size: 10px; line-height: 1.15; }
   .popover.wide > p { margin: 2px 0; }
 }
+/* a phone held sideways: the foot row and side-by-side rows as small as the rest of its column */
+@media (orientation: landscape) and (max-height: 540px) {
+  .panelFoot { gap: 3px; }
+  .panelFoot > button { min-height: 23px; font-size: 10.5px; padding: 1px 4px; white-space: nowrap; }
+  .hintRow { gap: 4px; }
+  #panel > button.pulse small { font-size: 9px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #layout > #notices { max-height: calc(var(--app-h, 100dvh) * 0.2); }
+  #panel .where:not(:has(b)) { display: none; } /* where the cells are: the map shows it; kept when some are infected */
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+  #panel .hintRow > p.hint { display: none; }
+  #panel .hintRow { justify-content: flex-end; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #panel .hintRow .goldBuys button.buy { flex-direction: row; gap: 3px; align-items: baseline; }
+  #panel .hintRow .goldBuys button.buy small { display: inline; }
+  #panel .hintRow .goldBuys button.buy small::before { content: '· '; }
+  #panel .cellsNote { display: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #panel .cells { margin: 0; line-height: 0; }
+  #panel .cells img { width: 18px; height: 18px; }
+  #panel > button.pulse { min-height: 28px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #panel .goldBuys { flex-wrap: nowrap; gap: 3px; }
+  #panel .goldBuys button.buy { padding: 1px 4px; min-width: 0; }
+  #panel .goldBuys button.buy small { font-size: 8.5px; white-space: nowrap; }
+}
