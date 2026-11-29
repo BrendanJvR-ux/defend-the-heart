@@ -3,7 +3,7 @@
 // label and one-time tips (those two are filled in by main.ts).
 import { CONFIG } from './config';
 import { type State, activeBosses, wave, totalWaves } from './sim';
-import { esc } from './text';
+import { esc, forTouch } from './text';
 
 export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarEl: HTMLElement) {
   let toastT = 0, bossSig = '', hintT = 0, hintFor = '';
@@ -12,6 +12,11 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
   strip.prepend(hintEl);
   strip.prepend(bossBarEl);
   hintEl.addEventListener('click', () => { hintT = 0; hintEl.hidden = true; });
+  // a long message scrolls inside the strip: mark it while more is out of sight below, so its foot fades
+  const more = () => strip.classList.toggle('more', strip.scrollHeight - strip.scrollTop - strip.clientHeight > 2);
+  strip.addEventListener('scroll', more, { passive: true });
+  new MutationObserver(more).observe(strip, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('resize', more);
 
   /** A short note for a couple of seconds. */
   function toast(text: string) { toastEl.textContent = text; toastEl.hidden = false; toastT = 2.6; }
@@ -35,7 +40,7 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
       hintFor = key;
       const def = wave(s);
       if (!tutorial && def.hint) {
-        hintEl.innerHTML = `<small>Wave ${s.wave} of ${totalWaves(s)}</small><b>${esc(def.title.replace(/^Stage \d+: /, ''))}</b><span>${esc(def.hint)}</span>`;
+        hintEl.innerHTML = `<small>Wave ${s.wave} of ${totalWaves(s)}</small><b>${esc(def.title.replace(/^Stage \d+: /, ''))}</b><span>${esc(forTouch(def.hint))}</span>`;
         hintEl.hidden = false; hintEl.classList.remove('fade');
         hintT = Math.min(10, 3.5 + def.hint.split(' ').length * 0.28);
       }

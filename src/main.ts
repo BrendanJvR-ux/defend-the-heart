@@ -17,7 +17,7 @@ import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarge
 import { unlockAudio, isMuted, setMuted, sfx } from './sound';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
-import { esc } from './text';
+import { esc, forTouch } from './text';
 import { ROUTE_KEYS } from './labels';
 import { draw, vesselWidth, prepareOrgan, type View } from './draw';
 import { icon, nodeIcon } from './icons';
@@ -261,7 +261,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${kills} kill${kills === 1 ? '' : 's'} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy${node.levelGold ? ` and ${node.levelGold} gold` : ''} back</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(st.blurb)}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * 100)}% speed for ${st.slowSeconds}s` : ''}.</p>${level}${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * 100)}% speed for ${st.slowSeconds}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
     popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
       <div class="types">${NODE_TYPES.map((t) => {
@@ -424,7 +424,7 @@ function renderCoach() {
   if (!tut || !text) { coachEl.hidden = true; return; }
   const sel = target?.panel === 'start' ? '[data-act=start]' : target?.panel === 'no' ? '.nogauge' : target?.panel === 'pulse' ? '[data-act=pulse]' : '';
   if (sel) panel.querySelector(sel)?.classList.add('coach-hl');
-  coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(text.body)}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
+  coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
   coachEl.hidden = false;
   // beside the map point it is about, else at the bottom of the map
   const fw = canvas.clientWidth, fh = canvas.clientHeight, cw = coachEl.offsetWidth, ch = coachEl.offsetHeight;
@@ -617,7 +617,7 @@ function renderMenu() {
       : `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchYes" data-level="${menuPage.level}" class="primary">Play ${esc(LEVELS[menuPage.level].title)}</button><button data-menu="close">Stay</button></div>`;
   }
-  menuEl.innerHTML = `<div class="plate">${h}</div>`;
+  menuEl.innerHTML = `<div class="plate">${forTouch(h)}</div>`;
   menuEl.hidden = false;
   (menuEl.querySelector('button:not([disabled])') as HTMLButtonElement | null)?.focus({ preventScroll: true });
 }
@@ -1049,11 +1049,13 @@ function renderPanel() {
   }
   // the foot: Mastery (between waves) and Info, side by side
   const mastery = s.phase === 'prep' && !s.endless ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
-  panel.innerHTML = h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : '');
-  infoBody.innerHTML = info;
+  panel.innerHTML = forTouch(h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : ''));
+  infoBody.innerHTML = forTouch(info);
   if (!info && !infoEl.hidden) setInfo(false);
 }
 
+/** Sets an element's markup only when it changes (the top bar is redrawn every frame). */
+const setHtml = (el: HTMLElement, html: string) => { if (el.innerHTML !== html) el.innerHTML = html; };
 function renderHud() {
   const L = levelDef(s);
   $('title').textContent = `Defend the ${organTitle(s.level)}`;
@@ -1080,8 +1082,9 @@ function renderHud() {
   if (s.noOuts !== lastNoOuts) { if (s.noOuts > lastNoOuts) toast('NO ran out: the vessel contracts and your white cells return.'); lastNoOuts = s.noOuts; }
   $('pulseStat').textContent = s.phase === 'combat' ? (s.pulsesLeft > 0 ? 'Ready' : 'Used') : s.phase === 'prep' ? 'Next wave' : '—';
   $('btnPause').textContent = s.paused ? 'Resume' : 'Pause';
-  $('btnSpeed').textContent = `Speed ×${s.speed}`;
-  $('btnSound').textContent = isMuted() ? 'Sound off' : 'Sound on';
+  // on a phone the words in .wide go and the note in .narrow shows, so the four buttons fit one row
+  setHtml($('btnSpeed'), `<span class="wide">Speed </span>×${s.speed}`);
+  setHtml($('btnSound'), `<span class="wide">Sound</span><span class="narrow" aria-hidden="true">♪</span> ${isMuted() ? 'off' : 'on'}`);
   document.body.dataset.phase = s.phase;
 }
 
@@ -1204,7 +1207,7 @@ function tips() {
   const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
   if (!t) return;
   tipShown = t.id;
-  tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(t.body)}</p><button data-act="tipOk">Got it</button>`;
+  tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(t.body))}</p><button data-act="tipOk">Got it</button>`;
   tipEl.hidden = false;
 }
 tipEl.addEventListener('click', (e) => {

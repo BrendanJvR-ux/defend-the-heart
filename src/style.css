@@ -226,6 +226,7 @@ details.borrow summary { font-size: 13px; }
 #btnZoom { display: none; position: absolute; right: 8px; top: 8px; z-index: 4; min-height: 36px; padding: 4px 10px; font-size: 14px; }
 #btnZoom[aria-pressed="true"] { background: var(--blue-wash, #a8d4e6); }
 @media (max-width: 760px) { #btnZoom { display: block; } }
+body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zoom button would poke through */
 
 /* ── Info: a drawer over the right side, opened from the panel's Info button ── */
 .infoBtn { width: 100%; font-size: 14px; font-style: italic; min-height: 40px; }
@@ -572,7 +573,7 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   #panel > button.pulse small { font-size: 9px; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
-  #layout > #notices { max-height: calc(var(--app-h, 100dvh) * 0.2); }
+  #layout > #notices { max-height: calc(var(--app-h, 100dvh) * 0.25); }
   #panel .where:not(:has(b)) { display: none; } /* where the cells are: the map shows it; kept when some are infected */
 }
 @media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
@@ -605,4 +606,17 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 }
 @media (orientation: landscape) and (max-height: 380px) {
   #layout > #notices { max-height: calc(var(--app-h, 100dvh) * 0.17); }
+}
+/* the top bar's short labels: "×1" and "♪ on" on a phone, "Speed ×1" and "Sound on" elsewhere */
+.hud-buttons .narrow { display: none; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-buttons .wide { display: none; }
+  .hud-buttons .narrow { display: inline; }
+  /* four buttons on one row; Restart is a tap away under Pause, not beside Speed where a thumb can hit it */
+  .hud-buttons { flex-wrap: nowrap; }
+  .hud-buttons button { flex: 1 1 0; min-width: 0; padding: 1px 2px; white-space: nowrap; }
+  #btnRestart { display: none; }
+  body.menu-open :is(#btnPause, #btnSpeed) { display: none; }
+  /* the message strip scrolls when a long hint won't fit: its foot fades while there is more below */
+  #layout > #notices.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
 }
