@@ -166,8 +166,13 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
         dot(cx + sx * 9, -ry + 8, 3.2, '#ffffff', 0.55);
       }
     } else if (skin === 'capsuled') {
-      // a thick pale capsule round the bean, as Klebsiella wears one
-      outline(ctx, 0, 0, 52, ry + 8, 5); ctx.fillStyle = 'rgba(232,240,252,0.9)'; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
+      // Klebsiella's thick capsule: glossy and mucoid pink (as its colonies grow), firmly inked, with rods set in it
+      outline(ctx, 0, 0, 53, ry + 9, 5); fill(wash(-14, -10, 54, '#fde8f0', '#eca8c0'), 2.4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, 0, 47, ry + 4, 0, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
+      for (const [ang, rot] of [[0.2, 1.4], [2.95, 1.8], [1.5, 0], [-2.35, 0.7], [3.9, 2.4], [-0.75, 0.9]]) {
+        const rx = Math.cos(ang) * 48, rY = Math.sin(ang) * (ry + 4.5);
+        ctx.save(); ctx.translate(rx, rY); ctx.rotate(rot); ctx.beginPath(); ctx.roundRect(-4.5, -2, 9, 4, 2); fill('#b83a64', 1.1); ctx.restore();
+      }
       outline(ctx, 0, 0, 42, ry - 1, 5); fill(wash(0, 0, 42));
     } else if (skin === 'flagellar') {
       // Salmonella swims with flagella all round its body: thick, wavy, Gram-negative pink, under the node's edge
