@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -176,7 +176,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     if (skin !== 'lobed' && skin !== 'kidney') capsule(38, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
     if (skin === 'veined') veins(9, 11, 1.6, level >= 2 ? GOLD : '#4a3a9a');
     else if (level === 3) veins(6, 7);
-    const ox = skin === 'inclusion' ? 17 : 0;
+    const ox = skin === 'inclusion' ? 20 : 0;
     if (skin === 'comet') {
       // short rods, each trailing the actin comet tail Listeria pushes itself along with
       for (const [x, y, w] of [[-17, -6, -1], [-21, 8, 1], [18, -6, 1], [22, 8, -1]]) {
@@ -199,10 +199,12 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
         }
       }
     } else if (skin === 'inclusion') {
-      // Chlamydia lives inside the cell: a big pale inclusion packed with tiny elementary bodies, a few larger reticulate ones
-      ctx.fillStyle = 'rgba(240,246,255,0.88)'; ctx.strokeStyle = gold ? GOLD : col.dark; ctx.lineWidth = gold ? 2 : 1.5; ctx.beginPath(); ctx.ellipse(-17, 1, 19, ry - 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      const R = seeded(31); for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()); dot(-17 + Math.cos(a) * r * 15, 1 + Math.sin(a) * r * (ry - 10), 1.2 + R() * 0.8, col.dark, 0.75); }
-      for (const [x, y] of [[-24, -4], [-11, 6], [-19, 8]]) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); fill(gold ? GOLD_L : col.light, 1); }
+      // Chlamydia lives inside the cell: a big inclusion swelling out of the node, packed with purple-stained bodies
+      ctx.beginPath(); ctx.ellipse(-16, 0, 25, ry + 4, 0, 0, Math.PI * 2); fill(wash(-22, -6, 26, '#fff6dc', '#f0d6a0'), 2.6);
+      if (gold) { ctx.beginPath(); ctx.ellipse(-16, 0, 21, ry, 0, 0, Math.PI * 2); ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke(); }
+      const R = seeded(31);
+      for (let i = 0; i < 22; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()); dot(-16 + Math.cos(a) * r * 19, Math.sin(a) * r * (ry - 3), 1.3 + R() * 0.7, '#4a1a5a', 0.8); }
+      for (const [x, y, r] of [[-26, -8, 4.6], [-11, -11, 4], [-30, 6, 4.2], [-17, 3, 5], [-6, 9, 3.8], [-20, 14, 3.6]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('#9a4aac', 1.3); dot(x - r * 0.3, y - r * 0.3, r * 0.3, '#ffffff', 0.5); }
     } else if (skin === 'classic' || skin === 'spiked') {
       for (let i = 0; i < 7; i++) { const x = -27 + i * 9; dot(x, -ry + 8 + Math.abs(x) * 0.12, 3.2, col.dark, 0.45); dot(x, ry - 6 - Math.abs(x) * 0.12, 2.6, col.dark, 0.35); }
     } else if (skin === 'halo') {
@@ -264,7 +266,7 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   if (type !== 'igg') skin = 'classic';
   ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12), k * (1 + flash * 0.12));
   inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.55 });
-  const ox = type === 'igg' && skin === 'inclusion' ? 17 : 0;
+  const ox = type === 'igg' && skin === 'inclusion' ? 20 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(type === 'igm' ? 'M' : type === 'igg' ? 'G' : type === 'iga' ? 'A' : 'E', ox, 3);
   ctx.textBaseline = 'alphabetic';
