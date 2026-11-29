@@ -138,7 +138,10 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       }
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     } else if (skin === 'veined') {
-      outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44, '#c8b8f0', '#6a6ac8'));
+      // Pseudomonas: its blue-green pigment, and one long whip-like flagellum off one end
+      const whip: number[][] = []; for (let k = 0; k <= 16; k++) { const t = k / 16; whip.push([40 + t * 26, 2 + Math.sin(t * Math.PI * 3) * 4 * (0.4 + t)]); }
+      line(whip, INK, 4.2); line(whip, gold ? GOLD_L : '#2ab0d8', 2.2);
+      outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44, '#b8f2fa', '#1a9ac4'));
     } else if (skin === 'kidney') {
       // a diplococcus: two kidney-shaped halves, their notched sides facing across the gap, in one pale capsule
       ctx.beginPath(); ctx.ellipse(0, 0, 51, ry + 5, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(236,242,252,0.85)'; ctx.fill();
@@ -175,7 +178,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     }
     if (skin !== 'lobed' && skin !== 'kidney') capsule(38, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
-    if (skin === 'veined') veins(9, 11, 1.6, level >= 2 ? GOLD : '#4a3a9a');
+    if (skin === 'veined') veins(9, 11, 2.6, level >= 2 ? GOLD : '#0a3a5a');
     else if (level === 3) veins(6, 7);
     const ox = skin === 'inclusion' ? 20 : 0;
     if (skin === 'comet') {
