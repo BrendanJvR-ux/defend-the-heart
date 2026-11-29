@@ -70,7 +70,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
   const capsule = (rx: number, ry: number, cx = 0, cy = 0, w = 1.4, a = 0.45, c: string = col.dark) => { outline(ctx, cx, cy, rx, ry, 5); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1; };
   const line = (pts: number[][], style: string, w: number) => { ctx.strokeStyle = style; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
   const [ex, ey] = extent(type, skin);
-  const gold = level >= 2, glow = level === 3 || (type === 'igg' && skin === 'halo');
+  const gold = level >= 2, glow = level === 3;
   // the badge: white, ringed in gold from level 2
   const badge = (x = 0, y = 2, r = 12) => {
     ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -95,6 +95,16 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     const g = ctx.createRadialGradient(0, 0, Math.min(ex, ey), 0, 0, ex + 12);
     g.addColorStop(0, 'rgba(255,214,120,0.75)'); g.addColorStop(1, 'rgba(255,214,120,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, ex + 12, ey + 12, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // a broad IgG wears a crisp gold ring round it, with short rays: it hits a whole Gram group
+  if (type === 'igg' && skin === 'halo') {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.17, c = Math.cos(a), sn = Math.sin(a);
+      line([[c * (ex + 12), sn * (ey + 10)], [c * (ex + 19), sn * (ey + 15)]], INK, 3.2); line([[c * (ex + 12), sn * (ey + 10)], [c * (ex + 19), sn * (ey + 15)]], GOLD_L, 1.6);
+    }
+    ctx.beginPath(); ctx.ellipse(0, 0, ex + 9, ey + 8, 0, 0, Math.PI * 2); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke();
+    ctx.strokeStyle = GOLD_L; ctx.lineWidth = 3.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, ex + 9, ey + 8, 0, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
   }
   const R = seeded(type.length * 7 + (type === 'igg' ? skin.length : 0));
   for (const a of [-2.6, -0.5, 0.35, 2.75, 1.95]) {
@@ -300,7 +310,7 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   ctx.textBaseline = 'alphabetic';
   // level stars along the top edge: one, two or three
   const [, ey] = extent(type, skin);
-  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ey - 7, 5);
+  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ey - 7 - (type === 'igg' && skin === 'halo' ? 15 : 0), 5);
   ctx.restore();
 }
 
