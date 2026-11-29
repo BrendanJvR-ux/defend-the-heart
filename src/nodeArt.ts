@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'spiral' ? [44, 23] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -222,8 +222,11 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     } else if (skin === 'lobed' || skin === 'capsuled' || skin === 'flagellar') {
       for (let i = 0; i < 6; i++) { const x = -25 + i * 10; dot(x, -ry + 9, 2.6, col.dark, 0.4); }
     } else if (skin === 'spiral') {
-      // a helix curling along each side, as H. pylori is shaped
-      for (const sx of [-1, 1]) { const pts: number[][] = []; for (let k = 0; k <= 24; k++) { const u = k / 24; pts.push([sx * (20 + u * 18), 2 + Math.sin(u * Math.PI * 3) * (ry - 9)]); } line(pts, gold ? GOLD : col.dark, 2); }
+      // H. pylori: a fat corkscrew in the stomach's acid green, running the length of the node and out past its ends,
+      // with a tuft of flagella at one end
+      const pts: number[][] = []; for (let k = 0; k <= 48; k++) { const u = k / 48; pts.push([-52 + u * 100, 1 + Math.sin(u * Math.PI * 5 + 0.4) * (ry - 6)]); }
+      line(pts, INK, 8.4); line(pts, gold ? GOLD_L : '#c4d23c', 5.6); line(pts.map(([x, y]) => [x - 0.8, y - 1.6]), 'rgba(255,255,255,0.65)', 1.4);
+      for (const dy of [-5, 0, 5]) { const f: number[][] = []; for (let k = 0; k <= 8; k++) f.push([48 + k * 2.1, 1 + dy * (1 + k * 0.08) + Math.sin(k * 1.5) * 1.6]); line(f, INK, 1.4); }
     }
     if (skin !== 'lobed' && skin !== 'kidney') {
       const rings: [number, number, string][] = skin === 'comet' ? [[16, 2, col.dark]] : skin === 'inclusion' ? [[15, 2, col.dark], [12, 1.4, col.light]] : [[20, 2, col.dark], [16.5, 1.4, col.light]];
