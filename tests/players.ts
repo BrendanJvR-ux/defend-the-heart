@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type Difficulty, type Nod
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, type Perks, type UpgradeId } from '../src/career';
 import {
-  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyCell, buyNo,
+  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyCell, buyNo, levelUpNode,
   type State, type Pathogen,
 } from '../src/sim';
 import { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild } from '../src/defender';
@@ -103,8 +103,9 @@ export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((
  *  fixed policy — first the IgG targets for that organ's bacteria, then damage for the node types it built most
  *  last time, then broad IgG, NO, the extra starting node and the cheaper first node. */
 /** `mode`: the difficulty. `spend`: during each organ the career also spends energy on extras: white cells at the
- *  start (as many as allowed, before building), then NO whenever it runs low in a wave. */
-export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleDilate, opts: { mode?: Difficulty; spend?: boolean } = {}) {
+ *  start (as many as allowed, before building), then NO whenever it runs low in a wave. `levels`: between waves it
+ *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. */
+export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleDilate, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean } = {}) {
   const c = freshCareer(); const built: Record<NodeType, number> = { igm: 2, igg: 1, iga: 1, ige: 0 };
   c.difficulty = opts.mode ?? 'normal';
   const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks }[] = [];
@@ -115,7 +116,8 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
       ...(Object.entries(built) as [NodeType, number][]).sort((a, b) => b[1] - a[1]).flatMap(([t]) => [`dmg-${t}`, `dmg-${t}`, `dmg-${t}`] as UpgradeId[]),
       'broad', 'no', 'no', 'extraNode', 'cheapFirst',
     ];
-    for (const id of wish) if (buy(c, id).ok) bought.push(id);
+    // a career that levels nodes keeps about 200 gold back for it: the targets it needs, then upgrades only above that
+    for (const id of wish) { if (opts.levels && !id.startsWith('target-') && c.gold < 200 + 120) continue; if (buy(c, id).ok) bought.push(id); }
     const perks = perksOf(c);
     // a spender buys white cells as the organ starts (before building), and NO whenever it is low in a wave, with energy
     const spend = (st: State) => {
@@ -123,7 +125,13 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
       while (st.phase === 'prep' && st.wave === 1 && buyCell(st)) bought.push('cell');
       if (st.phase === 'combat' && st.no < 25 && buyNo(st)) bought.push('NO');
     };
-    const { s, hp } = play((st) => { spend(st); build(st); }, dilate, 3, i, perks, undefined, spend);
+    const level = (st: State) => {
+      if (!opts.levels || st.phase !== 'prep') return;
+      for (const n of [...st.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0))) {
+        const paid = levelUpNode(st, n.site, c.gold); if (paid) { c.gold -= paid; bought.push('level'); }
+      }
+    };
+    const { s, hp } = play((st) => { spend(st); build(st); level(st); }, dilate, 3, i, perks, undefined, spend);
     for (const n of s.nodes) built[n.type]++;
     onOrganEnd(c, s);
     out.push({ level: i, phase: s.phase, hp, goldBefore, bought, perks });

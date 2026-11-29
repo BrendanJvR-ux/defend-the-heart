@@ -421,7 +421,7 @@ describe('Defend the Heart: balance', () => {
 
   it('for comparison: a career player who can see the waves coming (it wins every organ but perhaps the skin), and one who opens several vessels at once', () => {
     // the contract's career player can't see the waves; for comparison, one who can, and one who opens several vessels
-    const sighted = careerRun(sensibleBuild), multi = careerRun(blindBuild, multiDilate);
+    const sighted = careerRun(sensibleBuild, sensibleDilate, { levels: true }), multi = careerRun(blindBuild, multiDilate);
     const show = (r: ReturnType<typeof careerRun>) => r.map((x) => `${LEVELS[x.level].id} ${x.phase === 'victory' ? x.hp[x.hp.length - 1] : 'lost'}`).join(', ');
     console.log('sighted career:', show(sighted));
     console.log('multi-vessel career:', show(multi));

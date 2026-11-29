@@ -69,8 +69,11 @@ export interface LymphNode {
   paid?: number; discounted?: boolean;
   /** A broad IgG (career upgrade): every bacterium of its target's Gram stain counts as the same shape. */
   broad?: boolean;
-  /** Pathogens it has finished off on this organ: they raise its level (`nodeLevel`). */
+  /** Pathogens it has finished off on this organ. */
   kills?: number;
+  /** Its level, bought with gold between waves (1 when absent), and the gold paid for it. */
+  level?: 2 | 3;
+  levelGold?: number;
 }
 export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; broad?: boolean; power: number; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
 export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'pulse' | 'pop' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
@@ -248,6 +251,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     if (n.type === 'igg' && !targets.length) targets = ['saureus'];
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
+    if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelGold = Math.max(0, (n.levelGold ?? 0) | 0); }
     if (n.type === 'igg' && n.broad && perks.broad) node.broad = true;
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
     s.nodes.push(node);
@@ -339,10 +343,28 @@ export const aliveCells = (s: State) => s.cells.filter((c) => c.hp > 0 && !c.inf
 /** Living cells out on the open vessel: the only ones that fight, pulse or can be infected. */
 export const outCells = (s: State) => aliveCells(s).filter((c) => c.mode === 'out');
 export const nodeAt = (s: State, site: string) => s.nodes.find((n) => n.site === site);
-/** A node's level (1 to 3), from its kills on this organ. */
-export function nodeLevel(n: { kills?: number }): 1 | 2 | 3 {
-  const k = CONFIG.nodeLevels.kills, x = n.kills ?? 0;
-  return x >= k[2] ? 3 : x >= k[1] ? 2 : 1;
+/** A node's level (1 to 3), bought with gold on this organ. */
+export const nodeLevel = (n: { level?: 2 | 3 }): 1 | 2 | 3 => n.level ?? 1;
+/** The gold for the node's next level, or 0 at the top. */
+export const levelUpPrice = (n: { level?: 2 | 3 }) => (nodeLevel(n) < 3 ? CONFIG.nodeLevels.gold[nodeLevel(n)] : 0);
+/** Can this node be levelled up, with `gold` to spend? Between waves, up to level 3. */
+export function levelUpCheck(s: State, siteId: string, gold: number): { ok: boolean; reason: string } {
+  const n = nodeAt(s, siteId);
+  if (!n) return { ok: false, reason: 'No lymph node here.' };
+  if (s.phase !== 'prep') return { ok: false, reason: 'Nodes can only be levelled up between waves.' };
+  if (nodeLevel(n) >= 3) return { ok: false, reason: 'Already at its top level.' };
+  const price = levelUpPrice(n);
+  if (gold < price) return { ok: false, reason: `Needs ${price} gold (you have ${gold}).` };
+  return { ok: true, reason: '' };
+}
+/** Raise the node a level; returns the gold to take from the career (0 if it can't). */
+export function levelUpNode(s: State, siteId: string, gold: number): number {
+  if (!levelUpCheck(s, siteId, gold).ok) return 0;
+  const n = nodeAt(s, siteId)!, price = levelUpPrice(n), site = siteById(siteId);
+  n.level = (nodeLevel(n) + 1) as 2 | 3; n.levelGold = (n.levelGold ?? 0) + price; n.flash = 1;
+  s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: 0.8, kind: 'levelUp' });
+  s.floaters.push({ x: site.x, y: site.y - 46, text: `Level ${n.level}!`, t: 0, color: '#a8741a', size: 19 });
+  return price;
 }
 /** A node's reach, with its organ's handicap and its level. */
 export const nodeRange = (s: State, n: LymphNode) => CONFIG.nodes[n.type].range * (hc(s).range ?? 1) * CONFIG.nodeLevels.range[nodeLevel(n) - 1];
@@ -861,18 +883,10 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   }
 }
 
-/** A node finished a pathogen off: count it, and mark a level-up on the map. */
+/** A node finished a pathogen off: count it. */
 function creditKill(s: State, nodeId: number) {
   const n = s.nodes.find((x) => x.id === nodeId);
-  if (!n) return;
-  const was = nodeLevel(n);
-  n.kills = (n.kills ?? 0) + 1;
-  const now = nodeLevel(n);
-  if (now === was) return;
-  const site = siteById(n.site);
-  n.flash = 1;
-  s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: 0.8, kind: 'levelUp' });
-  s.floaters.push({ x: site.x, y: site.y - 46, text: `Level ${now}!`, t: 0, color: '#a8741a', size: 19 });
+  if (n) n.kills = (n.kills ?? 0) + 1;
 }
 
 function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pathogen {

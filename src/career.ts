@@ -97,7 +97,7 @@ export function buy(c: Career, id: UpgradeId): { ok: boolean; reason: string } {
 /** A build phase, enough to put the player back where they were. */
 export interface RunSave {
   level: number; wave: number; heartHp: number; energy: number; no: number;
-  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; broad?: boolean; paid?: number; discounted?: boolean }[];
+  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelGold?: number; broad?: boolean; paid?: number; discounted?: boolean }[];
   /** IgG targets borrowed for this organ. */
   borrowed?: BacteriumType[];
   /** Liver: where the gallbladder's bile fell (it has burst if any). */
@@ -285,7 +285,7 @@ export function unlockedCount(c: Career): number {
 export function snapshot(s: State): RunSave {
   return {
     level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy, no: s.no,
-    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.broad ? { broad: true } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
+    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelGold: n.levelGold ?? 0 } : {}), ...(n.broad ? { broad: true } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
     borrowed: [...s.borrowed],
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,

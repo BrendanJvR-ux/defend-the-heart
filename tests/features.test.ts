@@ -245,3 +245,28 @@ describe('Play-test: a mixed late-game wave', () => {
     expect(s.stats.kills.antibiotic ?? 0).toBeGreaterThan(0);
   });
 });
+
+describe('Node levels, bought with gold', () => {
+  it('a node goes to level 2 for 40 gold and level 3 for 80 more, between waves only, and no further', async () => {
+    const { levelUpNode, levelUpCheck, nodeLevel, nodeRange, nodeAt: at, placeNode: place, startWave: start } = await import('../src/sim');
+    const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!;
+    expect(place(s, site.id, 'igm')).toBe(true);
+    const n = at(s, site.id)!; expect(nodeLevel(n)).toBe(1);
+    expect(levelUpCheck(s, site.id, 30).ok).toBe(false); // too little gold
+    expect(levelUpNode(s, site.id, 100)).toBe(CONFIG.nodeLevels.gold[1]); expect(nodeLevel(n)).toBe(2);
+    const r2 = nodeRange(s, n);
+    expect(levelUpNode(s, site.id, 100)).toBe(CONFIG.nodeLevels.gold[2]); expect(nodeLevel(n)).toBe(3);
+    expect(nodeRange(s, n)).toBeCloseTo(r2 * CONFIG.nodeLevels.range[2], 5);
+    expect(levelUpNode(s, site.id, 1000)).toBe(0); expect(n.levelGold).toBe(120);
+    // during a wave, no levelling
+    const t = newGame(0); t.energy = 500; place(t, site.id, 'igm'); start(t);
+    expect(levelUpCheck(t, site.id, 1000).ok).toBe(false);
+  });
+  it('kills no longer raise a node\'s level, and a bought level survives a reload', async () => {
+    const { levelUpNode, nodeLevel, nodeAt: at, placeNode: place } = await import('../src/sim');
+    const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!; place(s, site.id, 'igm');
+    const n = at(s, site.id)!; n.kills = 99; expect(nodeLevel(n)).toBe(1);
+    levelUpNode(s, site.id, 100);
+    const back = resumeGame(snapshot(s)); expect(nodeLevel(at(back, site.id)!)).toBe(2); expect(at(back, site.id)!.levelGold).toBe(40);
+  });
+});

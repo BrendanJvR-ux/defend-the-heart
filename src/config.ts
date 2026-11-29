@@ -131,9 +131,10 @@ export const CONFIG = {
   immunePulse: { perWave: 1, bossShare: 1 / 4, ringSeconds: 0.45 },
 
   /** Nitric oxide: the fuel that holds a vessel open during a wave. */
-  /** Lymph node levels: every node starts an organ at level 1 and levels up on its kills there (they reset on the next
-   *  organ). `kills`: kills to reach each level; `damage` and `range`: × at each level. */
-  nodeLevels: { kills: [0, 12, 25], damage: [1, 1.1, 1.2], range: [1, 1, 1.1] },
+  /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with gold, to level 2
+   *  and then 3, for the rest of the organ (the next organ starts afresh). `gold`: the price of each step (to level 2,
+   *  to level 3); `damage` and `range`: × at each level. */
+  nodeLevels: { gold: [0, 40, 80], damage: [1, 1.1, 1.2], range: [1, 1, 1.1] },
   /** IgG damage multipliers: the single best match applies. */
   iggMatch: { species: 3, shape: 2.5, gram: 2, unrelated: 0.5, nonBacterium: 0.25 },
   /** Energy to re-aim a placed IgG node between waves. */

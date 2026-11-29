@@ -1,5 +1,5 @@
 // The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, at one of three levels
-// (from its kills on this organ: gold rims at level 2; gold veins and a halo at level 3, stars along the top for each
+// (bought with gold on this organ: gold rims at level 2; gold veins and a halo at level 3, stars along the top for each
 // level), and an IgG in the look of the family of bacteria it is aimed at (broad: haloed).
 import { inkSprite, seeded } from './ink';
 import type { BacteriumType, NodeType } from './config';
