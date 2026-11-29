@@ -190,12 +190,19 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
         ctx.beginPath(); ctx.roundRect(x - 7, y - 3.2, 14, 6.4, 3.2); fill(gold ? GOLD_L : '#ffffff', 1.5);
       }
     } else if (skin === 'lancet') {
-      // pneumococci: pointed cocci in pairs, each pair in a pale capsule
-      for (const [x, y, a] of [[-29, -5, 0.5], [-24, 10, -0.4], [28, -6, -0.5], [25, 10, 0.4]]) {
-        ctx.fillStyle = 'rgba(240,246,255,0.75)'; ctx.strokeStyle = 'rgba(42,30,24,0.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 11, 6, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // pneumococci: big lancet-shaped cocci in pairs, Gram-positive purple, each pair in a thick capsule poking out of the node
+      for (const [x, a] of [[-40, 0.18], [40, -0.18]]) {
+        ctx.beginPath(); ctx.ellipse(x, 0, 19, 12, a, 0, Math.PI * 2); ctx.fillStyle = 'rgba(246,250,255,0.95)'; ctx.fill();
+        ctx.strokeStyle = gold ? GOLD : 'rgba(42,30,24,0.7)'; ctx.lineWidth = gold ? 2.2 : 1.6; ctx.stroke();
         for (const sd of [-1, 1]) {
-          const cx = x + Math.cos(a) * sd * 4.6, cy = y + Math.sin(a) * sd * 4.6, ux = Math.cos(a) * 4.4, uy = Math.sin(a) * 4.4, vx = -Math.sin(a) * 2.8, vy = Math.cos(a) * 2.8;
-          ctx.beginPath(); ctx.moveTo(cx - ux, cy - uy); ctx.quadraticCurveTo(cx + vx, cy + vy, cx + ux, cy + uy); ctx.quadraticCurveTo(cx - vx, cy - vy, cx - ux, cy - uy); fill(gold ? GOLD_L : col.light, 1.1);
+          const cx = x + Math.cos(a) * sd * 7.6, cy = Math.sin(a) * sd * 7.6, ux = Math.cos(a) * 7.4, uy = Math.sin(a) * 7.4, vx = -Math.sin(a) * 10.5, vy = Math.cos(a) * 10.5;
+          // a lancet: rounded where the pair meets, pointed at its outer end
+          const tip = sd; ctx.beginPath();
+          ctx.moveTo(cx + ux * tip, cy + uy * tip);
+          ctx.quadraticCurveTo(cx + vx * 1.1, cy + vy * 1.1, cx - ux * tip, cy - uy * tip);
+          ctx.quadraticCurveTo(cx - vx * 1.1, cy - vy * 1.1, cx + ux * tip, cy + uy * tip);
+          fill(wash(cx, cy, 9, '#9a6ac8', '#4a1a7a'), 1.8);
+          dot(cx - ux * tip * 0.15 - 1, cy - 2.4, 1.8, '#ffffff', 0.7);
         }
       }
     } else if (skin === 'inclusion') {
