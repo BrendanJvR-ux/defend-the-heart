@@ -21,6 +21,7 @@ import { esc } from './text';
 import { ROUTE_KEYS } from './labels';
 import { draw, vesselWidth, prepareOrgan, type View } from './draw';
 import { icon, nodeIcon } from './icons';
+import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, type Settings } from './settings';
 import { howToPlayHtml } from './howto';
@@ -199,17 +200,19 @@ function choose(v: VesselId) {
 /** The target list for an IgG node: every bacterium with its icon, name and Gram/shape; locked or unusable ones greyed with the reason. */
 function targetButtons(act: string, disabled: (b: BacteriumType) => string): string {
   const fee = CONFIG.borrowTargetGold;
+  // the look the node will take on, aimed at this bacterium (haloed when it is to be broad)
+  const look = (b: BacteriumType) => { const sk = view.broadPick && s.perks.broad && act === 'aim' ? 'halo' : IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
   // grouped by Gram stain, each group headed and each button marked, so the stain a target shares is plain
   const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Gram-positive <small>(stains purple)</small>' : 'Gram-negative <small>(stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
     const st = CONFIG.pathogens[b];
     if (!hasTarget(s, b)) {
       // not unlocked: borrow it for this organ for a little gold
       const can = career.gold >= fee && s.phase === 'prep';
-      return `<button data-act="borrow" data-target="${b}" ${can ? '' : 'disabled'} title="${can ? `Borrow for this organ: ${fee} gold` : `Needs ${fee} gold (you have ${career.gold})`}">${icon(b, 34)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>Borrow for this organ · ${fee} gold</small></span></button>`;
+      return `<button data-act="borrow" data-target="${b}" ${can ? '' : 'disabled'} title="${can ? `Borrow for this organ: ${fee} gold` : `Needs ${fee} gold (you have ${career.gold})`}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>Borrow for this organ · ${fee} gold</small></span></button>`;
     }
     const why = disabled(b), n = aimedAt(s, b, view.selectedSite ?? undefined);
     const count = `${n} of ${CONFIG.iggPerTarget} aimed`;
-    return `<button data-act="${act}" data-target="${b}" ${why ? 'disabled' : ''} title="${esc(why)}">${icon(b, 34)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
+    return `<button data-act="${act}" data-target="${b}" ${why ? 'disabled' : ''} title="${esc(why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
   }).join('')}</div>`;
   return group('+') + group('-');
 }
@@ -231,6 +234,7 @@ const MULT_LINE = '×3 on its target, ×2.5 on the same shape, ×2 on the same G
 function openSite(id: string, mode: View['popMode'] = 'main') {
   if (s.phase !== 'prep') { toast('Lymph nodes can only be placed between waves.'); return; }
   view.selectedSite = id; view.popMode = mode;
+  popover.classList.toggle('wide', mode === 'aim' || mode === 'reaim'); // the target list: wide, so all twelve fit without scrolling
   const site = siteById(id);
   const node = nodeAt(s, id);
   const x = `<button class="x" data-act="close" aria-label="Close">×</button>`;
@@ -270,14 +274,14 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
   const fw = canvas.clientWidth, fh = canvas.clientHeight;
   const pw = popover.offsetWidth, ph = popover.offsetHeight;
   const cx = (site.x / W) * fw, cy = (site.y / H) * fh;
-  const left = site.x > W * 0.6 ? cx - pw - 30 : cx + 30;
+  const wide = popover.classList.contains('wide'), left = wide ? (fw - pw) / 2 : site.x > W * 0.6 ? cx - pw - 30 : cx + 30;
   popover.style.left = `${Math.max(6, Math.min(fw - pw - 6, left))}px`;
-  popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, cy - ph / 2))}px`;
+  popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, wide ? (fh - ph) / 2 : cy - ph / 2))}px`;
   (popover.querySelector('button:not([disabled]):not(.x)') as HTMLButtonElement | null)?.focus({ preventScroll: true });
 }
 function closeSite() {
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.popMode = 'main'; planVessel = null; popover.classList.remove('planPop');
+  popover.hidden = true; view.selectedSite = null; view.popMode = 'main'; planVessel = null; popover.classList.remove('planPop', 'wide');
 }
 popover.addEventListener('click', (e) => {
   if (planVessel) {
@@ -695,7 +699,7 @@ function labHtml(): string {
   if (rep) return `<section class="card lab"><h3>Lab tests <span class="count">bought</span></h3><p class="hint small"><b>${rep.kind === 'gram' ? 'Gram stain' : 'Vessel scan'}:</b> ${esc(rep.text)}</p></section>`;
   const why = labCheck(s, 'gram').reason, whyScan = labCheck(s, 'scan').reason;
   return `<section class="card lab"><h3>Lab tests <span class="count">one a wave</span></h3>
-    <div class="flist"><button data-act="lab" data-kind="gram" ${why ? 'disabled' : ''} title="${esc(why)}">Gram stain · ${labPrice('gram')}<small>the main Gram group of its bacteria</small></button><button data-act="lab" data-kind="scan" ${whyScan ? 'disabled' : ''} title="${esc(whyScan)}">Vessel scan · ${labPrice('scan')}<small>how many bacteria, viruses or a boss up each vessel</small></button></div></section>`;
+    <div class="flist"><button data-act="lab" data-kind="gram" ${why ? 'disabled' : ''} title="${esc(why || 'The main Gram group of this wave\'s bacteria')}">Gram stain · ${labPrice('gram')}</button><button data-act="lab" data-kind="scan" ${whyScan ? 'disabled' : ''} title="${esc(whyScan || 'How many bacteria and viruses, and any boss, come up each vessel')}">Vessel scan · ${labPrice('scan')}</button></div></section>`;
 }
 /** The local antibiotic: the button and what it does during a wave; the treatment choice between waves (Stewardship). */
 function abxHtml(): string {
@@ -706,8 +710,7 @@ function abxHtml(): string {
   const chk = abxCheck(s);
   return `<section class="card abx"><h3>Local antibiotic <span class="count">${A.cost} energy · ${s.abxUsed >= A.perWave ? 'used' : '1 dose'}</span></h3>
     ${s.abx ? `<p class="notice abxOn">Treating the ${esc(vesselName(s.abx.route).toLowerCase())}: ${Math.ceil(s.abx.t)} s left.</p>` : ''}
-    <button data-act="abx" class="abxBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">Local antibiotic<small>${P.now ? `${P.now} at once, then ` : ''}${P.dps}/s for ${P.duration} s on one vessel's bacteria</small></button>
-    <p class="hint small">${A.cost} energy is also two IgM nodes that keep firing in later waves.</p></section>`;
+    <button data-act="abx" class="abxBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || `${A.cost} energy is also two IgM nodes that keep firing in later waves.`)}">Local antibiotic<small>${P.now ? `${P.now} at once, then ` : ''}${P.dps}/s for ${P.duration} s on one vessel's bacteria</small></button></section>`;
 }
 infoBody.addEventListener('click', onAct);
 
@@ -986,11 +989,10 @@ function renderPanel() {
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</li>`).join('')}</ul>
-        <p class="hint small">${view.touch ? 'Tap' : 'Click'} a + site to build; ${view.touch ? 'tap' : 'click'} a new node to cancel it.</p></section>
+      </section>
       ${labHtml()}
-      <section class="card"><h3>Extras <span class="count">${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div>${levelDef(s).cells ? `<p class="hint small">White cells: ${cellCount(s)} this wave</p>` : ''}</section>
+      <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · ` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div></section>
       ${abxHtml()}
-      ${s.endless ? '' : `<p><button data-act="mastery">Mastery · ${sealCount(progress, s.level)} of 3 seals</button></p>`}
       ${lastWaveHtml()}`;
     info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
         <div class="levels">${LEVELS.map((l, i) => `<button data-act="level" data-level="${i}" class="${i === s.level ? 'on' : ''}" ${i < unlocked ? '' : 'disabled'} title="${i < unlocked ? (i === s.level ? 'Restart this organ' : `Play ${esc(l.title)}`) : 'Locked: clear the previous organ'}">${i + 1}<small>${i < unlocked ? esc(organTitle(i)) : 'locked'}</small></button>`).join('')}</div></section>
@@ -1016,14 +1018,11 @@ function renderPanel() {
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
       <section class="card"><h3>Dilate <span class="count"><span data-no>${Math.floor(s.no)}</span> / ${s.perks.noMax} NO</span></h3>
         <p class="nogauge ${noLow ? 'low' : ''}" role="img" aria-label="NO ${Math.floor(s.no)} of ${s.perks.noMax}${noLow ? ', too low to open a vessel' : ''}"><i data-nobar style="width:${Math.min(100, (s.no / s.perks.noMax) * 100)}%"></i></p>${noLow ? '<p class="hint small needs">Too low to open: it refills while all are closed.</p>' : ''}
-        <p class="hint small">${view.touch ? 'Tap a vessel on the map to open or close it.' : 'Click a vessel on the map (or press its number key) to open or close it.'}${s.open.length ? ` Open: ${s.open.map((v) => esc(vesselName(v).toLowerCase())).join(', ')}.` : ''}</p>
-        <div class="flist goldBuys">${buyButtons(['no'])}</div>
+        <div class="hintRow"><p class="hint small">${view.touch ? 'Tap a vessel to open or close it.' : 'Click a vessel or press its key to open or close it.'}${s.open.length ? ` Open: ${s.open.map((v) => esc(vesselName(v).toLowerCase())).join(', ')}.` : ''}</p><div class="flist goldBuys">${buyButtons(['no'])}</div></div>
         ${lungsLine()}</section>
-      <section class="card"><h3>Immune pulse <span class="count">${s.pulsesLeft} left</span></h3>
-        <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Immune pulse${would ? ` · ${would} strike` : ''}` : 'Pulse used'}</button></section>
+      <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Immune pulse${would ? ` · ${would} strike` : ''}` : 'Pulse used'}<small>${s.pulsesLeft} left this wave</small></button>
       <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
-        <p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p>
-        ${levelDef(s).cells ? `<div class="flist goldBuys">${buyButtons(['cell'])}</div>` : ''}
+        <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p>${levelDef(s).cells ? `<div class="flist goldBuys">${buyButtons(['cell'])}</div>` : ''}</div>
         <p class="hint small">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
       ${abxHtml()}${labHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
@@ -1037,7 +1036,9 @@ function renderPanel() {
     if (s.endless && s.phase === 'victory') h = `<h2><small>Stage ${s.stage} cleared</small>The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe</h2><div class="start"><button data-act="nextStage" class="primary">Stage ${s.stage + 1}: ${esc(LEVELS[stageLevel(s.stage + 1)].title)}</button></div>`;
     else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : 'Restart'}</button></div>`;
   }
-  panel.innerHTML = h + (info ? `<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info">Info: ${s.phase === 'prep' ? 'organ, levels, how to build' : 'this wave, how it works'}</button>` : '');
+  // the foot: Mastery (between waves) and Info, side by side
+  const mastery = s.phase === 'prep' && !s.endless ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
+  panel.innerHTML = h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : '');
   infoBody.innerHTML = info;
   if (!info && !infoEl.hidden) setInfo(false);
 }

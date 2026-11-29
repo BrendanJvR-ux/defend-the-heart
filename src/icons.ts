@@ -2,6 +2,7 @@
 // the map's own style, kept as image data.
 import { CONFIG, type NodeType, type PathogenType } from './config';
 import { drawPathogen, drawWhiteCell, drawNodeIcon } from './draw';
+import type { IggSkin } from './nodeArt';
 
 const icons = new Map<string, string>();
 /** An <img> of a pathogen or a white cell, `size` pixels square. */
@@ -17,11 +18,11 @@ export function icon(kind: PathogenType | 'cell', size = 36): string {
   return `<img class="ico" alt="" width="${size}" height="${size}" src="${icons.get(key)}">`;
 }
 /** The image data of a lymph node of this type (for an <img src>). */
-export function nodeIcon(t: NodeType): string {
-  const key = 'node-' + t;
+export function nodeIcon(t: NodeType, skin: IggSkin = 'classic'): string {
+  const key = 'node-' + t + skin;
   if (!icons.has(key)) {
     const c = document.createElement('canvas'); c.width = 88; c.height = 68;
-    const x = c.getContext('2d')!; x.scale(2, 2); drawNodeIcon(x, t, 22, 18, 0.48);
+    const x = c.getContext('2d')!; x.scale(2, 2); drawNodeIcon(x, t, 22, 18, 0.48, 0, 1, skin);
     icons.set(key, c.toDataURL());
   }
   return icons.get(key)!;

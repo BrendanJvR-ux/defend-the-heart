@@ -14,14 +14,14 @@ export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: 
 const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', PINK = '#d89090';
 
 /** IgG's looks: one for each bacterium it can be aimed at (generic for S. aureus, free); broad overrides them all. */
-export type IggSkin = 'classic' | 'crosshair' | 'chained' | 'slim' | 'dashed' | 'speckled' | 'spiked' | 'lobed' | 'capsuled' | 'flagellar' | 'veined' | 'spiral' | 'halo';
+export type IggSkin = 'classic' | 'lancet' | 'chained' | 'comet' | 'kidney' | 'inclusion' | 'spiked' | 'lobed' | 'capsuled' | 'flagellar' | 'veined' | 'spiral' | 'halo';
 export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
   { skin: 'classic', name: 'Generic', targets: 'S. aureus (free)' },
-  { skin: 'crosshair', name: 'Crosshair', targets: 'S. pneumoniae' },
+  { skin: 'lancet', name: 'Lancet pairs', targets: 'S. pneumoniae' },
   { skin: 'chained', name: 'Chained', targets: 'S. pyogenes' },
-  { skin: 'slim', name: 'Slimline', targets: 'Listeria' },
-  { skin: 'dashed', name: 'Dashed edge', targets: 'N. meningitidis' },
-  { skin: 'speckled', name: 'Speckled', targets: 'Chlamydia' },
+  { skin: 'comet', name: 'Comet tails', targets: 'Listeria' },
+  { skin: 'kidney', name: 'Kidney pair', targets: 'N. meningitidis' },
+  { skin: 'inclusion', name: 'Inclusion', targets: 'Chlamydia' },
   { skin: 'spiked', name: 'Spiked', targets: 'M. tuberculosis' },
   { skin: 'lobed', name: 'Lobed', targets: 'E. coli' },
   { skin: 'capsuled', name: 'Capsuled', targets: 'Klebsiella' },
@@ -31,7 +31,7 @@ export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
   { skin: 'halo', name: 'Haloed', targets: 'Broad IgG (any target)' },
 ];
 export const IGG_SKIN_OF: Record<BacteriumType, IggSkin> = {
-  saureus: 'classic', spneumo: 'crosshair', spyogenes: 'chained', listeria: 'slim', nmening: 'dashed', chlamydia: 'speckled',
+  saureus: 'classic', spneumo: 'lancet', spyogenes: 'chained', listeria: 'comet', nmening: 'kidney', chlamydia: 'inclusion',
   mtb: 'spiked', ecoli: 'lobed', kpneumo: 'capsuled', salmonella: 'flagellar', paeruginosa: 'veined', hpylori: 'spiral',
 };
 
@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'slim' ? [44, 19] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [44, 19] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -139,6 +139,19 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     } else if (skin === 'veined') {
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44, '#c8b8f0', '#6a6ac8'));
+    } else if (skin === 'kidney') {
+      // a diplococcus: two kidney-shaped halves, flat sides facing across a narrow gap
+      for (const sx of [-1, 1]) {
+        const cx = sx * 22, n = 60; ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const a = (i / n) * Math.PI * 2, inner = Math.cos(a) * sx < 0 ? 1 : 0;
+          const x = cx + Math.cos(a) * 21 * (inner ? 0.8 : 1) + sx * inner * 5 * Math.exp(-(Math.sin(a) ** 2) / 0.25), y = Math.sin(a) * ry;
+          if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.closePath(); fill(wash(cx, 0, 22), 2.4);
+        outline(ctx, cx + sx * 2, 0, 14, ry - 7, 2); ctx.strokeStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.85 : 0.45; ctx.lineWidth = gold ? 1.8 : 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+        for (const [dx, dy] of [[6, -9], [12, 4], [3, 11]]) dot(cx + sx * dx, dy, 2.4, col.dark, 0.45);
+      }
     } else if (skin === 'capsuled') {
       // a thick pale capsule round the bean, as Klebsiella wears one
       outline(ctx, 0, 0, 52, ry + 8, 5); ctx.fillStyle = 'rgba(232,240,252,0.9)'; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
@@ -153,41 +166,50 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     } else {
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     }
-    if (skin !== 'lobed') capsule(38, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
+    if (skin !== 'lobed' && skin !== 'kidney') capsule(38, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
     if (skin === 'veined') veins(9, 11, 1.6, level >= 2 ? GOLD : '#4a3a9a');
     else if (level === 3) veins(6, 7);
-    const ox = skin === 'dashed' ? 8 : 0;
-    if (skin === 'dashed') {
-      ctx.strokeStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.9 : 0.5; ctx.lineWidth = 2.4; ctx.setLineDash([4, 4]);
-      outline(ctx, 0, 0, 40, ry - 3, 4); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-    } else if (skin === 'slim') {
-      for (let i = 0; i < 9; i++) { const x = -36 + i * 9; if (Math.abs(x) > 16) { ctx.beginPath(); ctx.arc(x, 2, 3, 0, Math.PI * 2); fill('#dde8f6', 1.2); } }
-    } else if (skin === 'classic' || skin === 'crosshair' || skin === 'spiked') {
+    const ox = skin === 'inclusion' ? 17 : 0;
+    if (skin === 'comet') {
+      // short rods, each trailing the actin comet tail Listeria pushes itself along with
+      for (const [x, y] of [[-22, -5], [-27, 8], [23, -6], [27, 8]]) {
+        const d = Math.sign(x), tx = x + d * 17; // the tail streams out behind the rod, towards the edge
+        ctx.beginPath(); ctx.moveTo(x, y - 3); ctx.quadraticCurveTo((x + tx) / 2, y - 2.6, tx, y + 0.6); ctx.quadraticCurveTo((x + tx) / 2, y + 3, x, y + 3); ctx.closePath();
+        fill(gold ? GOLD : col.dark, 1.1);
+        ctx.beginPath(); ctx.roundRect(x - 6, y - 2.6, 11, 5.2, 2.6); fill(gold ? GOLD_L : '#dde8f6', 1.3);
+      }
+    } else if (skin === 'lancet') {
+      // pneumococci: pointed cocci in pairs, each pair in a pale capsule
+      for (const [x, y, a] of [[-29, -5, 0.5], [-24, 10, -0.4], [28, -6, -0.5], [25, 10, 0.4]]) {
+        ctx.fillStyle = 'rgba(240,246,255,0.75)'; ctx.strokeStyle = 'rgba(42,30,24,0.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 11, 6, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        for (const sd of [-1, 1]) {
+          const cx = x + Math.cos(a) * sd * 4.6, cy = y + Math.sin(a) * sd * 4.6, ux = Math.cos(a) * 4.4, uy = Math.sin(a) * 4.4, vx = -Math.sin(a) * 2.8, vy = Math.cos(a) * 2.8;
+          ctx.beginPath(); ctx.moveTo(cx - ux, cy - uy); ctx.quadraticCurveTo(cx + vx, cy + vy, cx + ux, cy + uy); ctx.quadraticCurveTo(cx - vx, cy - vy, cx - ux, cy - uy); fill(gold ? GOLD_L : col.light, 1.1);
+        }
+      }
+    } else if (skin === 'inclusion') {
+      // Chlamydia lives inside the cell: a big pale inclusion packed with tiny elementary bodies, a few larger reticulate ones
+      ctx.fillStyle = 'rgba(240,246,255,0.88)'; ctx.strokeStyle = gold ? GOLD : col.dark; ctx.lineWidth = gold ? 2 : 1.5; ctx.beginPath(); ctx.ellipse(-17, 1, 19, ry - 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const R = seeded(31); for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()); dot(-17 + Math.cos(a) * r * 15, 1 + Math.sin(a) * r * (ry - 10), 1.2 + R() * 0.8, col.dark, 0.75); }
+      for (const [x, y] of [[-24, -4], [-11, 6], [-19, 8]]) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); fill(gold ? GOLD_L : col.light, 1); }
+    } else if (skin === 'classic' || skin === 'spiked') {
       for (let i = 0; i < 7; i++) { const x = -27 + i * 9; dot(x, -ry + 8 + Math.abs(x) * 0.12, 3.2, col.dark, 0.45); dot(x, ry - 6 - Math.abs(x) * 0.12, 2.6, col.dark, 0.35); }
     } else if (skin === 'halo') {
       for (const [x, y, r] of [[-30, -6, 3], [-24, 9, 2.4], [26, -9, 2.6], [32, 6, 3.2], [-12, -15, 2], [14, 15, 2.2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('rgba(255,255,255,0.8)', 1); }
     } else if (skin === 'chained') {
       // a chain of beads along the top and bottom edges, as streptococci grow
       for (const sy of [-1, 1]) for (let i = 0; i < 8; i++) { const x = -31 + i * 8.8, y = sy * (ry - 7 - Math.abs(x) * 0.1); ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2); fill(gold ? GOLD_L : '#dde8f6', 1.1); }
-    } else if (skin === 'speckled') {
-      // small inclusions scattered over it
-      const R = seeded(31); for (let i = 0; i < 22; i++) { const a = R() * Math.PI * 2, r = 22 + R() * 14; dot(Math.cos(a) * r, 2 + Math.sin(a) * r * 0.5, 1.6 + R() * 1.4, i % 4 ? col.dark : '#ffffff', 0.7); }
     } else if (skin === 'lobed' || skin === 'capsuled' || skin === 'flagellar') {
       for (let i = 0; i < 6; i++) { const x = -25 + i * 10; dot(x, -ry + 9, 2.6, col.dark, 0.4); }
     } else if (skin === 'spiral') {
       // a helix curling along each side, as H. pylori is shaped
       for (const sx of [-1, 1]) { const pts: number[][] = []; for (let k = 0; k <= 24; k++) { const u = k / 24; pts.push([sx * (20 + u * 18), 2 + Math.sin(u * Math.PI * 3) * (ry - 9)]); } line(pts, gold ? GOLD : col.dark, 2); }
     }
-    if (skin !== 'lobed') {
-      const rings: [number, number, string][] = skin === 'slim' ? [[16, 2, col.dark]] : [[20, 2, col.dark], [16.5, 1.4, col.light]];
+    if (skin !== 'lobed' && skin !== 'kidney') {
+      const rings: [number, number, string][] = skin === 'comet' ? [[16, 2, col.dark]] : skin === 'inclusion' ? [[15, 2, col.dark], [12, 1.4, col.light]] : [[20, 2, col.dark], [16.5, 1.4, col.light]];
       for (const [r, w, c] of rings) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(ox, 2, Math.min(r, ry - 1), 0, Math.PI * 2); ctx.stroke(); }
     }
-    if (skin === 'crosshair') for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2, r1 = 21, r2 = i % 2 ? ry + 1 : 30;
-      line([[Math.cos(a) * r1, 2 + Math.sin(a) * r1], [Math.cos(a) * r2, 2 + Math.sin(a) * r2]], GOLD, 2.2);
-      ctx.beginPath(); ctx.arc(Math.cos(a) * r2, 2 + Math.sin(a) * r2, 2.6, 0, Math.PI * 2); fill(GOLD_L, 1.2);
-    }
-    badge(ox, 2, 12);
+    badge(ox, 2, skin === 'inclusion' ? 10 : 12);
   } else if (type === 'iga') {
     // L1 thin coat, one drip; L2 the full coat with two drips; L3 a coat with bubbles and a ringed join
     const thin = level === 1;
@@ -231,7 +253,7 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   if (type !== 'igg') skin = 'classic';
   ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12), k * (1 + flash * 0.12));
   inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.55 });
-  const ox = type === 'igg' && skin === 'dashed' ? 8 : 0;
+  const ox = type === 'igg' && skin === 'inclusion' ? 17 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(type === 'igm' ? 'M' : type === 'igg' ? 'G' : type === 'iga' ? 'A' : 'E', ox, 3);
   ctx.textBaseline = 'alphabetic';
