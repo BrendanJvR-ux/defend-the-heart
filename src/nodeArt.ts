@@ -133,11 +133,12 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
         ctx.beginPath(); ctx.arc(x, y, x || y ? 13 : 17, a0, a1); ctx.stroke(); ctx.globalAlpha = 1;
       }
     } else if (skin === 'spiked') {
-      // horns of the capsule, curving out
-      for (const a of [-2.5, -1.57, -0.65, 0.2, 2.94, 1.2, 1.94]) {
-        const bx = Math.cos(a) * 40, by = Math.sin(a) * 19, tx = Math.cos(a) * 56, ty = Math.sin(a) * 31, nx = -Math.sin(a) * 4.5, ny = Math.cos(a) * 4.5;
-        ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.quadraticCurveTo((bx + tx) / 2 + nx * 0.6, (by + ty) / 2 + ny * 0.6, tx + nx * 0.6, ty + ny * 0.6);
-        ctx.lineTo(bx - nx, by - ny); ctx.closePath(); fill(GOLD_L, 1.6);
+      // M. tuberculosis is acid-fast (red in the Ziehl-Neelsen stain): big crimson horns curving out all round
+      // (none straight up, where the level stars go)
+      for (const a of [-2.75, -2.15, -0.95, -0.35, 0.3, 0.95, 1.57, 2.2, 2.85, 3.45]) {
+        const bx = Math.cos(a) * 41, by = Math.sin(a) * 20, tx = Math.cos(a) * 60, ty = Math.sin(a) * 34, nx = -Math.sin(a) * 6.5, ny = Math.cos(a) * 6.5;
+        ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.quadraticCurveTo((bx + tx) / 2 + nx * 0.7, (by + ty) / 2 + ny * 0.7, tx + nx * 0.5, ty + ny * 0.5);
+        ctx.lineTo(bx - nx, by - ny); ctx.closePath(); fill(wash(tx, ty, 12, '#ff9a8a', '#b8202a'), 1.8);
       }
       outline(ctx, 0, 0, 44, ry, 5); fill(wash(0, 0, 44));
     } else if (skin === 'veined') {
@@ -224,7 +225,10 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
       const R = seeded(31);
       for (let i = 0; i < 22; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()); dot(-16 + Math.cos(a) * r * 19, Math.sin(a) * r * (ry - 3), 1.3 + R() * 0.7, '#4a1a5a', 0.8); }
       for (const [x, y, r] of [[-26, -8, 4.6], [-11, -11, 4], [-30, 6, 4.2], [-17, 3, 5], [-6, 9, 3.8], [-20, 14, 3.6]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('#9a4aac', 1.3); dot(x - r * 0.3, y - r * 0.3, r * 0.3, '#ffffff', 0.5); }
-    } else if (skin === 'classic' || skin === 'spiked') {
+    } else if (skin === 'spiked') {
+      // acid-fast rods, red on the blue
+      for (const [x, y, r] of [[-29, -8, 0.4], [-21, 9, -0.3], [24, -9, -0.4], [30, 6, 0.3], [-3, -16, 0.1], [4, 17, -0.1]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.beginPath(); ctx.roundRect(-5.5, -2, 11, 4, 2); fill('#c8303a', 1.1); ctx.restore(); }
+    } else if (skin === 'classic') {
       for (let i = 0; i < 7; i++) { const x = -27 + i * 9; dot(x, -ry + 8 + Math.abs(x) * 0.12, 3.2, col.dark, 0.45); dot(x, ry - 6 - Math.abs(x) * 0.12, 2.6, col.dark, 0.35); }
     } else if (skin === 'halo') {
       for (const [x, y, r] of [[-30, -6, 3], [-24, 9, 2.4], [26, -9, 2.6], [32, 6, 3.2], [-12, -15, 2], [14, 15, 2.2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('rgba(255,255,255,0.8)', 1); }
