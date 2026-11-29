@@ -58,7 +58,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
-  if (type === 'igg') return skin === 'comet' ? [44, 19] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
+  if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
   return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
 }
 
@@ -172,11 +172,15 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     const ox = skin === 'inclusion' ? 17 : 0;
     if (skin === 'comet') {
       // short rods, each trailing the actin comet tail Listeria pushes itself along with
-      for (const [x, y] of [[-22, -5], [-27, 8], [23, -6], [27, 8]]) {
-        const d = Math.sign(x), tx = x + d * 17; // the tail streams out behind the rod, towards the edge
-        ctx.beginPath(); ctx.moveTo(x, y - 3); ctx.quadraticCurveTo((x + tx) / 2, y - 2.6, tx, y + 0.6); ctx.quadraticCurveTo((x + tx) / 2, y + 3, x, y + 3); ctx.closePath();
-        fill(gold ? GOLD : col.dark, 1.1);
-        ctx.beginPath(); ctx.roundRect(x - 6, y - 2.6, 11, 5.2, 2.6); fill(gold ? GOLD_L : '#dde8f6', 1.3);
+      for (const [x, y, w] of [[-17, -6, -1], [-21, 8, 1], [18, -6, 1], [22, 8, -1]]) {
+        // a long ember tail, wavy and tapering, streaming out past the edge of the node
+        const d = Math.sign(x), x0 = x + d * 5, tx = x + d * 38, mx = (x0 + tx) / 2, h = 4.6;
+        ctx.beginPath(); ctx.moveTo(x0, y - h);
+        ctx.bezierCurveTo(mx - d * 4, y - h + w * 5, mx + d * 6, y - 1 - w * 4, tx, y + w * 2);
+        ctx.bezierCurveTo(mx + d * 6, y + 1 - w * 4, mx - d * 4, y + h + w * 5, x0, y + h); ctx.closePath();
+        fill(EMBER, 1.4);
+        line([[x0 + d * 3, y], [mx, y + w * 1.6], [tx - d * 8, y + w * 2]], '#ffd2a8', 1.4);
+        ctx.beginPath(); ctx.roundRect(x - 7, y - 3.2, 14, 6.4, 3.2); fill(gold ? GOLD_L : '#ffffff', 1.5);
       }
     } else if (skin === 'lancet') {
       // pneumococci: pointed cocci in pairs, each pair in a pale capsule
