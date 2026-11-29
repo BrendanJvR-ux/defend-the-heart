@@ -121,10 +121,13 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     const ry = ey;
     if (skin === 'lobed') {
       // a cluster of lobes with seams between
-      for (const [x, y, r] of [[-30, 2, 14], [-14, -10, 14], [-16, 12, 13], [14, -11, 14], [16, 12, 13], [31, 1, 14], [0, 0, 17]]) {
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(wash(x, y, r), 2.2);
-        dot(x - r * 0.3, y - r * 0.3, r * 0.25, '#ffffff', 0.35);
-      }
+      // lobes in two blues, so the cluster reads at a glance, each outer one carrying a small pink rod (E. coli)
+      [[-31, 2, 15], [-14, -11, 14], [-16, 13, 14], [14, -12, 14], [16, 13, 14], [32, 1, 15], [0, 0, 17]].forEach(([x, y, r], i) => {
+        const deep = i % 2 === 1;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(deep ? wash(x, y, r, '#7aa8e8', '#1e4a9a') : wash(x, y, r, '#e4f0fc', '#6a9ade'), 2.8);
+        dot(x - r * 0.3, y - r * 0.3, r * 0.25, '#ffffff', 0.5);
+        if (i < 6) { const a = Math.atan2(y, x) + 1.2; ctx.save(); ctx.translate(x + Math.cos(a - 1.2) * 4, y + Math.sin(a - 1.2) * 3); ctx.rotate(a); ctx.beginPath(); ctx.roundRect(-5, -2.2, 10, 4.4, 2.2); fill('#e0507a', 1.2); ctx.restore(); }
+      });
       for (const [x, y, a0, a1] of [[-14, -10, 2.3, 3.6], [14, -11, -0.5, 0.8], [-16, 12, 2.6, 3.9], [16, 12, -0.8, 0.5], [0, 0, 0.9, 2.2], [0, 0, 4.0, 5.4]]) {
         ctx.strokeStyle = gold ? GOLD : col.dark; ctx.globalAlpha = gold ? 0.95 : 0.5; ctx.lineWidth = gold ? 2 : 1.4;
         ctx.beginPath(); ctx.arc(x, y, x || y ? 13 : 17, a0, a1); ctx.stroke(); ctx.globalAlpha = 1;
