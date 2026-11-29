@@ -6,11 +6,10 @@ import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { layoutLabels, noGauge, KEY_W, type MapLabel } from './labels';
-import { type State, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, nodeRange, surging, openNeed, gallbladderAt } from './sim';
+import { type State, acidOn, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, nodeRange, surging, openNeed, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
-import { drawOrganPic, isPainted, loadOrganPics, pictureReady } from './organPics';
 
 /** Reduced motion (a setting, or the system's): no shaking, throbbing, flashing or breathing of the organ. */
 export const motion = { reduced: false };
@@ -29,8 +28,8 @@ export interface View {
   /** The pathogen whose details card is open (ringed on the map). */
   inspectId?: number | null;
   touch: boolean;
-  /** Choosing a vessel: for the reserve cell, or for the local antibiotic (every vessel is highlighted). */
-  target?: 'reserve' | 'abx' | null;
+  /** Choosing a vessel for the local antibiotic (every vessel is highlighted). */
+  target?: 'abx' | null;
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
    *  vessel whose pop-up is open. */
   planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
@@ -77,7 +76,7 @@ function background(L: LevelDef = LEVEL): HTMLCanvasElement {
 }
 
 /** The local antibiotic in its vessel: a green, stippled wash along it and a countdown where it enters. And while the
- *  player is choosing a vessel (reserve or antibiotic), every vessel glows, dashed, in that choice's colour. */
+ *  player is choosing a vessel for the antibiotic, every vessel glows, dashed, in its colour. */
 function drawTreatment(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   if (view.target) {
     const col = view.target === 'abx' ? 'rgba(90,150,40,0.55)' : 'rgba(232,160,40,0.6)';
@@ -210,11 +209,12 @@ function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: 
     }
     ctx.globalAlpha = 1;
   }
-  const acid = LEVEL.acid;
-  if (acid) {
-    // the acid stretch: a yellow-green wash in the lumen, with bubbles ringed in ink drifting along it
+  const acid = LEVEL.acid, acidK = acid ? acidOn(s, entryOf(v)) : 0;
+  if (acid && acidK > 0.02) {
+    // the acid stretch: a yellow-green wash in the lumen, with bubbles ringed in ink drifting along it, as strong as the
+    // acid lying there now (it sloshes from vessel to vessel)
     const from = ves.length * (1 - acid.fraction);
-    ctx.save(); ctx.lineCap = 'round';
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = acidK;
     ctx.strokeStyle = 'rgba(200,210,90,0.5)'; ctx.lineWidth = w * 0.8; ctx.beginPath();
     for (let d = from; d <= ves.length; d += 8) { const p = pointAt(ves, d); d === from ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
     ctx.stroke();
@@ -310,26 +310,19 @@ function drawHeartBody(ctx: CanvasRenderingContext2D) {
 }
 
 // ── Organ images: each organ's still drawing is made once and reused every frame ──
-/** Painted organs: shown as painted, or put through the ink pass like everything else (`ink`). */
-export const ORGAN_STYLE = { ink: true, painted: true };
-/** Resolves once the painted organs have loaded (the organ images made before then are made again). */
-export const organPicsReady = loadOrganPics().then(() => ORGANS.clear());
 const ORGAN_HALF = ORGAN_SPAN / 2; // map units around the organ's centre that the image covers
 // organ images made so far (the current organ, and one made ahead of time)
 const ORGANS = new Map<string, { img: HTMLCanvasElement; red: HTMLCanvasElement }>();
 function organImages(px: number, L: LevelDef = LEVEL) {
-  const m = L.map, key = organCacheKey(L.id, m.rx, m.ry, px) + (ORGAN_STYLE.painted ? (ORGAN_STYLE.ink ? ':inked' : ':painted') : '');
+  const m = L.map, key = organCacheKey(L.id, m.rx, m.ry, px);
   const have = ORGANS.get(key);
   if (have) return have;
-  // a painted organ whose picture hasn't loaded yet is drawn the old way until it has
-  const painted = ORGAN_STYLE.painted && isPainted(L.id) && pictureReady(L.id);
   if (ORGANS.size >= 2) ORGANS.delete(ORGANS.keys().next().value!);
   const size = Math.ceil(ORGAN_HALF * 2 * px);
   const img = document.createElement('canvas'); img.width = img.height = size;
   const x = img.getContext('2d')!; x.scale(px, px);
   const c = { x: ORGAN_HALF, y: ORGAN_HALF };
-  if (painted) drawOrganPic(x, L.id, c.x, c.y);
-  else if (L.id === 'heart') { x.translate(c.x, c.y); drawHeartBody(x); }
+  if (L.id === 'heart') { x.translate(c.x, c.y); drawHeartBody(x); }
   else if (L.id === 'lungs') drawLungs(x, c, 1, 0);
   else if (L.id === 'liver') drawLiver(x, c, m.rx, m.ry, 1, 0);
   else if (L.id === 'spleen') drawSpleen(x, c, m.rx, m.ry, 1, 0);
@@ -340,7 +333,7 @@ function organImages(px: number, L: LevelDef = LEVEL) {
   else if (L.id === 'eye') drawEye(x, c, m.rx, m.ry, 1, 0);
   else drawKidney(x, c, m.rx, m.ry, 1, 0);
   // darker organs are lifted to a common lightness, so none is solid cross-hatching
-  if (!painted || ORGAN_STYLE.ink) inkify(img, { px, form: 44, level: 0.3 });
+  inkify(img, { px, form: 44, level: 0.3 });
   // a red copy of the same shape, laid over it when the organ is hit
   const red = document.createElement('canvas'); red.width = red.height = size;
   const r = red.getContext('2d')!; r.drawImage(img, 0, 0); r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgb(255,60,50)'; r.fillRect(0, 0, size, size);
@@ -392,26 +385,13 @@ function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
       ctx.strokeStyle = INKC; ctx.lineWidth = 1.6; ctx.stroke();
     } else { ctx.strokeStyle = 'rgba(35,26,20,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]); }
   }
-  // the liver's gallbladder: a swollen green sac by the bead of health at which it bursts, always labelled,
-  // straining and pulsing harder as health nears it
+  // the liver's gallbladder: no picture of it, only a note in ink by the bead of health at which it bursts
   const gb = LEVEL.gallbladder;
   if (gb && !s.bile.length) {
-    const at = Math.floor(n * gb.at), { x, y } = gallbladderAt(s.level), left = s.heartHp - at;
-    const near = left <= 3, k = near && !motion.reduced ? 1 + (0.12 + 0.06 * (3 - left)) * Math.abs(Math.sin(performance.now() / (near && left <= 1 ? 90 : 160))) : 1;
-    const a = Math.atan2(y - HEART.y, x - HEART.x);
-    ctx.save(); ctx.translate(x, y); ctx.scale(k * 2.6, k * 2.6); ctx.rotate(a - Math.PI / 2);
-    ctx.beginPath(); ctx.moveTo(0, -11); ctx.bezierCurveTo(8, -2, 9, 5, 0, 9); ctx.bezierCurveTo(-9, 5, -8, -2, 0, -11); ctx.closePath();
-    ctx.fillStyle = near ? 'rgba(120,170,40,0.95)' : 'rgba(150,190,80,0.85)'; ctx.fill(); ctx.strokeStyle = INKC; ctx.lineWidth = 1.1; ctx.stroke();
-    // a duct back to the organ, and a highlight
-    ctx.beginPath(); ctx.moveTo(0, -11); ctx.quadraticCurveTo(3, -17, 0, -22); ctx.strokeStyle = 'rgba(62,106,30,0.8)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-3, 0, 2, 4, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    // how close it is: the ring bead it bursts at is circled in green
-    const ba = -Math.PI / 2 + ((at - 0.5) / n) * Math.PI * 2;
-    ctx.save(); ctx.strokeStyle = near ? '#5a8a1e' : 'rgba(90,138,30,0.6)'; ctx.lineWidth = near ? 3 : 2; ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.arc(HEART.x + Math.cos(ba) * rx, HEART.y + 4 + Math.sin(ba) * ry, 14, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-    inkText(ctx, left <= 0 ? 'gallbladder' : near ? `gallbladder: bursts in ${left} hit${left === 1 ? '' : 's'}!` : `gallbladder (bursts at ${at})`, x, y + 46, near ? '#6e2622' : '#3e6a1e', near ? 26 : 20);
+    const at = Math.floor(n * gb.at), { x, y } = gallbladderAt(s.level), left = s.heartHp - at, near = left <= 3;
+    inkText(ctx, left <= 0 ? 'gallbladder' : near ? `gallbladder: bursts in ${left} hit${left === 1 ? '' : 's'}!` : `gallbladder (bursts at ${at})`, x, y + 20, near ? '#6e2622' : INKC, near ? 24 : 18);
   }
+
 }
 
 function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {

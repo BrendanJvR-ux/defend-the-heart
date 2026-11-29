@@ -24,8 +24,8 @@ const count = (n: number, of: number, what: string) => `${Math.min(n, of)} of ${
 export const SEALS: Record<string, Seal[]> = {
   heart: [
     clearSeal('First Defence', 'Clear all six waves of the heart.'),
-    { id: 'rapid', title: 'Rapid Response', goal: 'In one run, send a held reserve cell down two different vessels and have it meet a pathogen in each.',
-      met: (s) => s.stats.reserveHits.length >= 2, progress: (s) => count(s.stats.reserveHits.length, 2, 'vessels intercepted from the reserve') },
+    { id: 'pulseEvery', title: 'Rapid Response', goal: 'In one run, fire the immune pulse in every wave of the heart.',
+      met: (s) => s.stats.pulses >= LEVELS[s.level].waves.length, progress: (s) => count(s.stats.pulses, LEVELS[s.level].waves.length, 'waves with a pulse fired') },
     { id: 'lean', title: 'Lean Defence', goal: 'Clear the heart without buying an extra white cell in that run.',
       met: (s) => s.stats.cellsBought === 0, progress: (s) => (s.stats.cellsBought ? 'A white cell was bought this run: not this time.' : 'No white cell bought so far.') },
   ],

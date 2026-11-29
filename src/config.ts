@@ -109,7 +109,7 @@ export const CONFIG = {
     igm: { name: 'IgM lymph node', short: 'IgM', cost: 60, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'Hits every pathogen the same.' },
     igg: { name: 'IgG lymph node', short: 'IgG', cost: 50, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
       blurb: 'Aimed at one bacterium: ×3 on it, ×2.5 on the same shape, ×2 on the same Gram stain, ×0.5 on other bacteria, ×0.25 on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', cost: 40, damage: 7.5, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'Softer hits, but slows what it hits.' },
+    iga: { name: 'IgA lymph node', short: 'IgA', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'Softer hits, but slows what it hits.' },
     ige: { name: 'IgE lymph node', short: 'IgE', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 3,
       blurb: 'Double damage and a long reach, but it burns out after three waves.' },
   } as Record<NodeType, NodeStats>,
@@ -164,7 +164,10 @@ export const CONFIG = {
   energyBuys: { no: { energy: 30, amount: 40 }, cell: { energy: 90, max: 3 } },
   /** Lab tests, bought between waves (one a wave) from the `fromOrgan`th campaign organ on: a Gram stain or a vessel
    *  scan of the coming wave, for `price` energy. */
-  labTests: { price: 20, fromOrgan: 2 },
+  /** Every wave of an organ is tougher than the last: pathogens have this much more health a wave after the first
+   *  (on top of any growth the organ has of its own). */
+  waveHpGrowth: 0.05,
+  labTests: { price: 20, scanPrice: 60, fromOrgan: 2 },
   /** The local antibiotic: unlocked once the `unlockAfter`th campaign organ is cleared, used from the `fromOrgan`th on
    *  (and in endless). One dose a wave, for `cost` energy, into one vessel: every bacterium on it takes damage (a
    *  bacterial boss ×`bossFactor`); viruses and your own cells are untouched.
@@ -190,7 +193,7 @@ export const CONFIG = {
   no: { max: 100, openCost: 15, drainPerSec: 7, regenPerSec: 3, waveTopUp: 35, minOpenSeconds: 1, extraOpenCost: 8, extraDrainPerSec: 3 },
 
   pathogens: {
-    saureus: { name: 'Staphylococcus aureus', plural: 'S. aureus', short: 'Gram+ coccus, in clusters', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' } },
+    saureus: { name: 'Staphylococcus aureus', plural: 'S. aureus', short: 'Gram+ coccus, in clusters, quick', hp: 70, speed: 38, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' } },
     spneumo: { name: 'Streptococcus pneumoniae', plural: 'S. pneumoniae', short: 'Gram+ coccus, in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'spneumo' } },
     listeria: { name: 'Listeria monocytogenes', plural: 'Listeria', short: 'Gram+ rod', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'rod', species: 'listeria' } },
     nmening: { name: 'Neisseria meningitidis', plural: 'N. meningitidis', short: 'Gram− coccus, in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
@@ -201,35 +204,35 @@ export const CONFIG = {
     jumper: { name: 'Jumping virus', plural: 'Jumping viruses', hp: 14, speed: 64, heartDamage: 1, contactDps: 2, bounty: 3, jumps: { at: 0.35 } },
     hijacker: { name: 'Hijacker virus', plural: 'Hijacker viruses', hp: 16, speed: 58, heartDamage: 1, contactDps: 0, bounty: 4, infects: true },
     infected: { name: 'Infected white cell', plural: 'Infected white cells', hp: 55, speed: 46, heartDamage: 3, contactDps: 4, bounty: 6 },
-    colony: { name: 'Staph colony', plural: 'Staph colonies', hp: 380, speed: 15, heartDamage: 6, contactDps: 3, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
+    colony: { name: 'Staph colony', plural: 'Staph colonies', hp: 435, speed: 15, heartDamage: 6, contactDps: 3, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
       splitInto: { type: 'saureus', count: 3, hpFactor: 0.5 }, blurb: 'A grape-bunch of S. aureus. Burst it and three weakened staph spill out. IgG aimed at S. aureus hits it three times as hard.' },
-    flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 420, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
+    flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 485, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       sheds: { type: 'virus', every: 2.4 }, blurb: 'Releases a new virus every few seconds as it travels. Kill it fast: IgM and IgE do it best.' },
-    meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 400, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
+    meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 460, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
       slowImmune: true, blurb: 'A giant N. meningitidis. IgA cannot slow it; IgG aimed at N. meningitidis hits it three times as hard.' },
-    hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 520, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
+    hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 600, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       regen: 9, blurb: 'Heals itself as it travels. Damage must outpace its regrowth: IgM and IgE, not IgG.' },
-    sepsis: { name: 'Sepsis hijacker', plural: 'Sepsis hijackers', hp: 340, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
+    sepsis: { name: 'Sepsis hijacker', plural: 'Sepsis hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
       infects: true, infectsMany: true, blurb: 'A giant hijacker: it infects every white cell it touches and keeps going.' },
-    mtb: { name: 'Mycobacterium tuberculosis', plural: 'M. tuberculosis', short: 'Acid-fast rod, slow and tough', hp: 120, speed: 24, heartDamage: 3, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
+    mtb: { name: 'Mycobacterium tuberculosis', plural: 'M. tuberculosis', short: 'Acid-fast rod, slow and very tough', hp: 220, speed: 24, heartDamage: 3, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       lodges: { perWave: 2 } },
-    granuloma: { name: 'Tuberculous granuloma', plural: 'Granulomas', hp: 500, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
+    granuloma: { name: 'Tuberculous granuloma', plural: 'Granulomas', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       walled: { hits: 40, factor: 0.25 }, blurb: 'M. tuberculosis walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A pulse breaks it at once.' },
     hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'Gram− curved rod, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       lodges: { perWave: 1, only: 'stomach', cancer: true } },
     salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'Gram− rod, fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' } },
-    burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 620, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
-      burrows: { every: 5, for: 1.6, speed: 3 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining of the vessel, where nothing can touch it, and tunnels on three times as fast.' },
+    burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
+      burrows: { every: 5, for: 1.6, speed: 3 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', plural: 'S. pyogenes', short: 'Gram+ coccus, in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' } },
     paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'Gram− rod, one whip-like flagellum', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' } },
     chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'Gram− coccoid, lives inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' } },
-    necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 520, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
+    necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 600, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       frenzy: { per: 0.02, max: 2.2 }, blurb: 'Necrotising fasciitis: S. pyogenes tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or kill it fast with IgE.' },
-    herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 480, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
+    herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 550, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       dormant: { times: 2, for: 3, heal: 0.25 }, blurb: 'Herpes simplex, which hides in nerves. Twice, when its health falls to half, it goes dormant for 3 s, out of reach, and comes back with a quarter of its health restored. IgM and IgE.' },
-    hiv: { name: 'HIV', plural: 'HIV', hp: 460, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, switchesOffNodes: true,
+    hiv: { name: 'HIV', plural: 'HIV', hp: 530, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, switchesOffNodes: true,
       blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave. Kill it before it gets far: IgM and IgE.' },
-    plasmodium: { name: 'Plasmodium', plural: 'Plasmodia', hp: 560, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
+    plasmodium: { name: 'Plasmodium', plural: 'Plasmodia', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       hides: { every: 6, for: 2 }, blurb: 'The malaria parasite. Every few seconds it hides inside a red blood cell, where nothing can touch it. Not a bacterium: IgM and IgE, not IgG.' },
   } as Record<PathogenType, PathogenStats>,
 };
@@ -290,8 +293,11 @@ export interface LevelDef {
   respawn?: { after: number; cost: number };
   /** Bone marrow: each cleared wave adds `perWave` white cells, up to `max`. */
   cellGrowth?: { perWave: number; max: number };
-  /** Stomach: on the last `fraction` of every vessel, acid costs pathogens `dps` health a second (not the acid-proof). */
-  acid?: { fraction: number; dps: number };
+  /** Stomach: acid pools on the last `fraction` of the vessels, sloshing round from vessel to vessel (it takes `every`
+   *  seconds to move on to the next, and lies on about `width` of them at once). Where it lies it costs pathogens up to
+   *  `dps` health a second; the acid-proof (H. pylori) feed on it instead, healing `proofHeal` a second and shrugging
+   *  off `proofGuard` of every hit. */
+  acid?: { fraction: number; dps: number; every: number; width: number; proofHeal: number; proofGuard: number };
   /** Liver: when its health first falls to `at` (a share of full health) or below, the gallbladder bursts and
    *  bile destroys `nodes` lymph nodes at random. */
   gallbladder?: { at: number; nodes: number };
@@ -326,7 +332,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, dilating with NO during the wave, and the pulse.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    hp: 20, startEnergy: 100, cells: 2,
+    hp: 20, startEnergy: 110, cells: 2,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8],
       vessels: [
@@ -378,7 +384,7 @@ export const LEVELS: LevelDef[] = [
           { type: 'hijacker', vessel: 'left', count: 7, start: 3, interval: 1 },
           { type: 'hijacker', vessel: 'lower', count: 7, start: 10, interval: 1 },
           { type: 'hijacker', vessel: 'right', count: 5, start: 18, interval: 1 },
-          { type: 'saureus', vessel: 'right', count: 9, start: 1, interval: 2.6 },
+          { type: 'saureus', vessel: 'right', count: 7, start: 1, interval: 3 },
           { type: 'virus', vessel: 'upper', count: 14, start: 6, interval: 0.3 },
           { type: 'saureus', vessel: 'lower', count: 5, start: 4, interval: 3 },
           { type: 'saureus', vessel: 'left', count: 5, start: 14, interval: 3 },
@@ -396,17 +402,37 @@ export const LEVELS: LevelDef[] = [
     id: 'lungs', title: 'The Lungs', organ: 'Lung', tagline: 'Every breath drags the infection deeper.',
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward, but every breath also brings 20 NO.',
     feature: 'Breathing surges; each breath brings 20 NO',
-    handicap: { text: 'Short of breath: NO refills 25% slower.', noRegen: 0.75 },
-    hp: 20, startEnergy: 120, cells: 2,
+    handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
+    hp: 20, startEnergy: 590, cells: 2,
     surge: { every: 6, length: 1.4, factor: 2.2, noRefill: 20 },
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8],
       vessels: [
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 300 }, { x: 180, y: 300 }, { x: 320, y: 410 }, { x: 460, y: 480 }, { x: 592, y: 480 }] },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 720 }, { x: 1400, y: 720 }, { x: 1250, y: 590 }, { x: 1120, y: 500 }, { x: 1008, y: 480 }] },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 560, y: 1040 }, { x: 560, y: 900 }, { x: 700, y: 820 }, { x: 790, y: 740 }, { x: 800, y: 640 }] },
-        { id: 'upperLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 380, y: -40 }, { x: 400, y: 110 }, { x: 540, y: 210 }, { x: 655, y: 318 }] },
-        { id: 'upperRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1220, y: -40 }, { x: 1200, y: 110 }, { x: 1060, y: 210 }, { x: 945, y: 318 }] },
+        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 300 }, { x: 180, y: 300 }, { x: 320, y: 410 }],
+          fork: { branches: [
+            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 450, y: 519 }, { x: 613, y: 526 }] },
+            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 470, y: 441 }, { x: 590, y: 431 }] },
+          ] } },
+        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 720 }, { x: 1400, y: 720 }, { x: 1250, y: 590 }],
+          fork: { branches: [
+            { id: 'rightUpper', name: 'Upper right branch', label: 'Right upper', pts: [{ x: 1137, y: 464 }, { x: 1010, y: 431 }] },
+            { id: 'rightLower', name: 'Lower right branch', label: 'Right lower', pts: [{ x: 1103, y: 536 }, { x: 987, y: 526 }] },
+          ] } },
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 560, y: 1040 }, { x: 560, y: 900 }, { x: 700, y: 820 }],
+          fork: { branches: [
+            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 825, y: 759 }, { x: 872, y: 632 }] },
+            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 755, y: 721 }, { x: 728, y: 632 }] },
+          ] } },
+        { id: 'upperLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 380, y: -40 }, { x: 400, y: 110 }, { x: 540, y: 210 }],
+          fork: { branches: [
+            { id: 'upperLeftOuter', name: 'Outer upper-left branch', label: 'Upper left outer', pts: [{ x: 570, y: 293 }, { x: 618, y: 350 }] },
+            { id: 'upperLeftInner', name: 'Inner upper-left branch', label: 'Upper left inner', pts: [{ x: 625, y: 235 }, { x: 701, y: 294 }] },
+          ] } },
+        { id: 'upperRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1220, y: -40 }, { x: 1200, y: 110 }, { x: 1060, y: 210 }],
+          fork: { branches: [
+            { id: 'upperRightInner', name: 'Inner upper-right branch', label: 'Upper right inner', pts: [{ x: 975, y: 235 }, { x: 899, y: 294 }] },
+            { id: 'upperRightOuter', name: 'Outer upper-right branch', label: 'Upper right outer', pts: [{ x: 1030, y: 293 }, { x: 982, y: 350 }] },
+          ] } },
       ],
     },
     waves: [
@@ -441,9 +467,21 @@ export const LEVELS: LevelDef[] = [
             { id: 'arteryLower', name: 'Lower artery branch', label: 'Artery lower', pts: [{ x: 1200, y: 690 }, { x: 1100, y: 580 }, { x: 1000, y: 480 }] },
             { id: 'arteryUpper', name: 'Upper artery branch', label: 'Artery upper', pts: [{ x: 1320, y: 640 }, { x: 1250, y: 520 }, { x: 1172, y: 432 }] },
           ] } },
-        { id: 'upperRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1500, y: -40 }, { x: 1450, y: 100 }, { x: 1300, y: 180 }, { x: 1130, y: 262 }] },
-        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 420, y: -40 }, { x: 440, y: 100 }, { x: 560, y: 180 }, { x: 710, y: 236 }] },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 1000, y: 1040 }, { x: 960, y: 900 }, { x: 860, y: 780 }, { x: 900, y: 512 }] },
+        { id: 'upperRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1500, y: -40 }, { x: 1450, y: 100 }, { x: 1300, y: 180 }],
+          fork: { branches: [
+            { id: 'upperRightInner', name: 'Inner upper-right branch', label: 'Upper right inner', pts: [{ x: 1198, y: 185 }, { x: 1070, y: 235 }] },
+            { id: 'upperRightOuter', name: 'Outer upper-right branch', label: 'Upper right outer', pts: [{ x: 1232, y: 257 }, { x: 1174, y: 296 }] },
+          ] } },
+        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 420, y: -40 }, { x: 440, y: 100 }, { x: 560, y: 180 }],
+          fork: { branches: [
+            { id: 'upperLeft', name: 'Left upper branch', label: 'Upper left', pts: [{ x: 621, y: 245 }, { x: 651, y: 265 }] },
+            { id: 'upperRight', name: 'Right upper branch', label: 'Upper right', pts: [{ x: 649, y: 171 }, { x: 782, y: 215 }] },
+          ] } },
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 1000, y: 1040 }, { x: 960, y: 900 }, { x: 860, y: 780 }],
+          fork: { branches: [
+            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 920, y: 652 }, { x: 980, y: 507 }] },
+            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 840, y: 640 }, { x: 820, y: 507 }] },
+          ] } },
       ],
     },
     waves: [
@@ -464,7 +502,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Poor blood supply: 10% less energy.', income: 0.9 },
-    hp: 20, startEnergy: 420, cells: 2, income: 0.4, waveHpGrowth: 0.2,
+    hp: 20, startEnergy: 470, cells: 2, income: 0.4, waveHpGrowth: 0.2,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8],
@@ -484,8 +522,16 @@ export const LEVELS: LevelDef[] = [
             { id: 'upperInner', name: 'Upper inner branch', label: 'Upper inner', pts: [{ x: 900, y: 200 }, { x: 830, y: 286 }] },
             { id: 'upperOuter', name: 'Upper outer branch', label: 'Upper outer', pts: [{ x: 1020, y: 260 }, { x: 905, y: 355 }] },
           ] } },
-        { id: 'topLeft', name: 'Top-left vessel', label: 'Top left', pts: [{ x: 400, y: -40 }, { x: 450, y: 120 }, { x: 600, y: 220 }, { x: 720, y: 320 }] },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 300, y: 1040 }, { x: 380, y: 870 }, { x: 560, y: 790 }, { x: 700, y: 710 }, { x: 770, y: 654 }] },
+        { id: 'topLeft', name: 'Top-left vessel', label: 'Top left', pts: [{ x: 400, y: -40 }, { x: 450, y: 120 }, { x: 600, y: 220 }],
+          fork: { branches: [
+            { id: 'topLeftLower', name: 'Lower top-left branch', label: 'Top left lower', pts: [{ x: 634, y: 301 }, { x: 692, y: 363 }] },
+            { id: 'topLeftUpper', name: 'Upper top-left branch', label: 'Top left upper', pts: [{ x: 686, y: 239 }, { x: 755, y: 291 }] },
+          ] } },
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 300, y: 1040 }, { x: 380, y: 870 }, { x: 560, y: 790 }],
+          fork: { branches: [
+            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 722, y: 744 }, { x: 810, y: 659 }] },
+            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 678, y: 676 }, { x: 733, y: 632 }] },
+          ] } },
       ],
     },
     waves: [
@@ -526,8 +572,16 @@ export const LEVELS: LevelDef[] = [
             { id: 'lowerLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 640, y: 740 }, { x: 720, y: 660 }] },
             { id: 'lowerLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 540, y: 680 }, { x: 668, y: 585 }] },
           ] } },
-        { id: 'lowerRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1300, y: 1040 }, { x: 1220, y: 880 }, { x: 1060, y: 780 }, { x: 890, y: 650 }] },
-        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 600, y: -40 }, { x: 660, y: 90 }, { x: 790, y: 170 }, { x: 800, y: 270 }] },
+        { id: 'lowerRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1300, y: 1040 }, { x: 1220, y: 880 }, { x: 1060, y: 780 }],
+          fork: { branches: [
+            { id: 'lowerRightInner', name: 'Inner lower-right branch', label: 'Lower right inner', pts: [{ x: 999, y: 683 }, { x: 920, y: 609 }] },
+            { id: 'lowerRightOuter', name: 'Outer lower-right branch', label: 'Lower right outer', pts: [{ x: 951, y: 747 }, { x: 853, y: 678 }] },
+          ] } },
+        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 600, y: -40 }, { x: 660, y: 90 }, { x: 790, y: 170 }],
+          fork: { branches: [
+            { id: 'upperLeft', name: 'Left upper branch', label: 'Upper left', pts: [{ x: 755, y: 224 }, { x: 763, y: 277 }] },
+            { id: 'upperRight', name: 'Right upper branch', label: 'Upper right', pts: [{ x: 835, y: 216 }, { x: 837, y: 277 }] },
+          ] } },
         { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 1000, y: 1040 }, { x: 960, y: 900 }, { x: 860, y: 800 }, { x: 800, y: 690 }] },
       ],
     },
@@ -549,7 +603,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: you start with 2, and every cleared wave adds one more, up to 5.',
     feature: 'A white cell more every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 150, cells: 2, income: 0.8,
+    hp: 24, startEnergy: 185, cells: 2, income: 0.8,
     cellGrowth: { perWave: 1, max: 5 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8],
@@ -586,7 +640,7 @@ export const LEVELS: LevelDef[] = [
       { title: 'Seeded in the bone', hint: 'Tuberculosis from both sides, hijackers from below.',
         groups: [g('mtb', 'topLeft', 5, 1, 3.2), g('mtb', 'bottomRight', 4, 4, 3.2), g('ecoli', 'topMid', 7, 6, 3), g('hijacker', 'bottomMid', 4, 9, 1), g('saureus', 'bottomLeft', 6, 3, 3), g('virus', 'topRight', 10, 14, 0.3)] },
       { title: 'Every side', hint: 'Five white cells now: spread them where the bacteria are thickest.',
-        groups: [g('mtb', 'bottomLeft', 6, 1, 3), g('saureus', 'topRight', 9, 2, 2.6), g('ecoli', 'bottomRight', 6, 4, 3.2), g('mtb', 'topMid', 4, 6, 3.2), g('hijacker', 'topLeft', 5, 10, 1), g('virus', 'bottomMid', 12, 14, 0.3)] },
+        groups: [g('mtb', 'bottomLeft', 5, 1, 3.2), g('saureus', 'topRight', 9, 2, 2.6), g('ecoli', 'bottomRight', 6, 4, 3.2), g('mtb', 'topMid', 3, 6, 3.4), g('hijacker', 'topLeft', 5, 10, 1), g('virus', 'bottomMid', 12, 14, 0.3)] },
       { title: 'Boss: the granuloma', hint: 'A tuberculous granuloma: bacteria walled in by your own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A pulse breaks it at once.',
         groups: [g('granuloma', 'topLeft', 1, 2, 1), g('mtb', 'bottomRight', 6, 6, 3), g('virus', 'topRight', 10, 12, 0.3)] },
     ],
@@ -597,8 +651,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: NO drains 15% faster.', noDrain: 1.15 },
-    hp: 28, startEnergy: 430, cells: 2, income: 0.45,
-    acid: { fraction: 0.33, dps: 2 },
+    hp: 28, startEnergy: 590, cells: 2, income: 0.45,
+    acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
       center: { x: 800, y: 500 }, rx: 200, ry: 150, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8],
       vessels: [
@@ -613,7 +667,11 @@ export const LEVELS: LevelDef[] = [
             { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1100, y: 300 }, { x: 972, y: 424 }] },
             { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1010, y: 220 }, { x: 894, y: 368 }] },
           ] } },
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 500 }, { x: 180, y: 470 }, { x: 400, y: 510 }, { x: 600, y: 500 }] },
+        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 500 }, { x: 180, y: 470 }, { x: 400, y: 510 }],
+          fork: { branches: [
+            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 502, y: 545 }, { x: 608, y: 542 }] },
+            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 498, y: 465 }, { x: 608, y: 458 }] },
+          ] } },
         { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 500 }, { x: 1420, y: 530 }, { x: 1200, y: 490 }, { x: 1000, y: 500 }] },
         { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', pts: [{ x: 180, y: 1040 }, { x: 240, y: 880 }, { x: 410, y: 800 }],
           fork: { branches: [
@@ -628,16 +686,16 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'Something it ate', hint: 'Salmonella: fast, in groups. The acid on the last third of each vessel wears down everything that gets that far, so slow them before they arrive.',
+      { title: 'Something it ate', hint: 'Salmonella: fast, in groups. The acid sloshes from vessel to vessel, pooling on the last third of whichever it lies in: it wears down everything that gets that far, so slow them before they arrive.',
         groups: [g('salmonella', 'left', 5, 1, 1.8), g('salmonella', 'bottomLeft', 4, 5, 1.8), g('saureus', 'right', 7, 4, 3), g('virus', 'top', 9, 8, 0.35)] },
       { title: 'Acid-proof', hint: 'H. pylori shrugs off acid and does double harm to the stomach: kill it before it arrives. An IgG aimed at H. pylori (Upgrades) hits it three times as hard.',
-        groups: [g('hpylori', 'topLeft', 3, 1, 3.2), g('hpylori', 'bottomRight', 3, 4, 3.2), g('hpylori', 'top', 2, 7, 3.2), g('salmonella', 'right', 8, 3, 1.8), g('salmonella', 'bottomLeft', 7, 8, 1.8), g('saureus', 'left', 10, 6, 3), g('virus', 'top', 15, 10, 0.3)] },
+        groups: [g('hpylori', 'topLeft', 2, 1, 3.2), g('hpylori', 'bottomRight', 3, 4, 3.2), g('hpylori', 'top', 2, 7, 3.2), g('salmonella', 'right', 8, 3, 1.8), g('salmonella', 'bottomLeft', 7, 8, 1.8), g('saureus', 'left', 10, 6, 3), g('virus', 'top', 15, 10, 0.3)] },
       { title: 'Ulcer', hint: 'H. pylori from both upper sides, hijackers from above, and jumping viruses: a third of the way in, each leaps once to another vessel.',
-        groups: [g('hpylori', 'topRight', 4, 1, 3), g('hpylori', 'topLeft', 3, 5, 3.2), g('hpylori', 'bottomLeft', 3, 3, 3.2), g('hpylori', 'left', 3, 8, 3.2), g('salmonella', 'left', 12, 3, 1.6), g('salmonella', 'bottomLeft', 11, 9, 1.6), g('hijacker', 'top', 10, 9, 1), g('saureus', 'right', 14, 2, 3), g('jumper', 'bottomRight', 15, 14, 0.4)] },
+        groups: [g('hpylori', 'topRight', 3, 1, 3), g('hpylori', 'topLeft', 3, 5, 3.2), g('hpylori', 'bottomLeft', 2, 3, 3.2), g('hpylori', 'left', 3, 8, 3.2), g('salmonella', 'left', 9, 3, 1.8), g('salmonella', 'bottomLeft', 11, 9, 1.6), g('hijacker', 'top', 10, 9, 1), g('saureus', 'right', 14, 2, 3), g('jumper', 'bottomRight', 15, 14, 0.4)] },
       { title: 'Every side', hint: 'Everything at once. The acid helps against all but H. pylori.',
-        groups: [g('hpylori', 'bottomLeft', 5, 1, 3.2), g('salmonella', 'topRight', 12, 2, 1.6), g('salmonella', 'bottomRight', 11, 8, 1.6), g('saureus', 'left', 14, 4, 2.8), g('hpylori', 'right', 5, 6, 3), g('hpylori', 'topRight', 5, 9, 3), g('hijacker', 'topLeft', 10, 10, 1), g('jumper', 'bottomRight', 18, 14, 0.4)] },
-      { title: 'Boss: the burrowing swarm', hint: 'A swarm of H. pylori comes up the upper-left vessel first, then one up every other vessel. It is acid-proof, and every few seconds it burrows into the lining, where nothing can touch it, and tunnels on three times as fast. Build most on the upper left, and hit it hard while it is out.',
-        groups: [g('burrower', 'topLeft', 1, 2, 1), g('hpylori', 'bottomLeft', 4, 4, 3), g('hpylori', 'topRight', 4, 8, 3), g('salmonella', 'bottomRight', 10, 6, 1.6), g('salmonella', 'right', 9, 10, 1.6), g('virus', 'right', 25, 12, 0.3)] },
+        groups: [g('hpylori', 'bottomLeft', 4, 1, 3.2), g('salmonella', 'topRight', 12, 2, 1.6), g('salmonella', 'bottomRight', 11, 8, 1.6), g('saureus', 'left', 14, 4, 2.8), g('hpylori', 'right', 4, 6, 3), g('hpylori', 'topRight', 3, 9, 3.4), g('hijacker', 'topLeft', 10, 10, 1), g('jumper', 'bottomRight', 18, 14, 0.4)] },
+      { title: 'Boss: the burrowing swarm', hint: 'A swarm of H. pylori comes up the upper-left vessel first, then one up every other vessel. It is acid-proof, and every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel. Guard every vessel, and hit it hard while it is out.',
+        groups: [g('burrower', 'topLeft', 1, 2, 1), g('hpylori', 'bottomLeft', 3, 4, 3), g('hpylori', 'topRight', 3, 8, 3), g('salmonella', 'bottomRight', 10, 6, 1.6), g('salmonella', 'right', 9, 10, 1.6), g('virus', 'right', 25, 12, 0.3)] },
     ],
   },
   {
@@ -645,7 +703,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    hp: 26, startEnergy: 340, cells: 3, income: 0.6,
+    hp: 26, startEnergy: 450, cells: 3, income: 0.6,
     weakens: { per: 0.1, min: 0.5 },
     map: {
       center: { x: 800, y: 500 }, rx: 190, ry: 150, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8],
@@ -697,7 +755,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    hp: 20, startEnergy: 610, cells: 3, income: 0.25,
+    hp: 20, startEnergy: 680, cells: 3, income: 0.25,
     wounds: { from: 0.2, to: 0.5 },
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.2, 0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,
@@ -736,7 +794,7 @@ export const LEVELS: LevelDef[] = [
       { title: 'Cellulitis', hint: 'The infection spreads under the skin: every vessel at once, and a few hijackers. Keep your white cells away from them.',
         groups: [g('paeruginosa', 'bottomLeft', 7, 1, 2.6), g('paeruginosa', 'left', 6, 5, 2.6), g('saureus', 'right', 7, 2, 2.4), g('saureus', 'topMid', 6, 7, 2.4), g('spyogenes', 'bottomRight', 6, 4, 2.6), g('spyogenes', 'bottomMid', 6, 8, 2.6), g('paeruginosa', 'topMid', 5, 12, 2.8), g('paeruginosa', 'right', 5, 14, 2.8), g('hijacker', 'left', 3, 16, 1.2), g('jumper', 'bottomMid', 12, 14, 0.4)] },
       { title: 'Boss: flesh-eating strep', hint: 'Necrotising fasciitis. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or hit it hard and fast with IgE. Strep and Pseudomonas pour in through the wounds behind it.',
-        groups: [g('necrotizer', 'left', 1, 2, 1), g('paeruginosa', 'bottomRight', 14, 4, 1.8), g('paeruginosa', 'topMid', 12, 7, 1.8), g('spyogenes', 'bottomLeft', 12, 3, 1.8), g('spyogenes', 'right', 12, 9, 1.8), g('saureus', 'bottomMid', 12, 6, 1.8), g('saureus', 'left', 10, 12, 2), g('hijacker', 'topMid', 3, 16, 1.2), g('virus', 'right', 17, 14, 0.3)] },
+        groups: [g('necrotizer', 'left', 1, 2, 1), g('paeruginosa', 'bottomRight', 14, 4, 1.8), g('paeruginosa', 'topMid', 10, 7, 2), g('spyogenes', 'bottomLeft', 12, 3, 1.8), g('spyogenes', 'right', 12, 9, 1.8), g('saureus', 'bottomMid', 9, 6, 2), g('saureus', 'left', 10, 12, 2), g('hijacker', 'topMid', 3, 16, 1.2), g('virus', 'right', 17, 14, 0.3)] },
     ],
   },
   {
@@ -758,8 +816,16 @@ export const LEVELS: LevelDef[] = [
             { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1040, y: 330 }, { x: 906, y: 394 }] },
             { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1100, y: 400 }, { x: 941, y: 449 }] },
           ] } },
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 640 }, { x: 250, y: 680 }, { x: 450, y: 600 }, { x: 655, y: 539 }] },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 640 }, { x: 1350, y: 680 }, { x: 1150, y: 600 }, { x: 945, y: 539 }] },
+        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 640 }, { x: 250, y: 680 }, { x: 450, y: 600 }],
+          fork: { branches: [
+            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 564, y: 608 }, { x: 667, y: 569 }] },
+            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 541, y: 531 }, { x: 650, y: 507 }] },
+          ] } },
+        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 640 }, { x: 1350, y: 680 }, { x: 1150, y: 600 }],
+          fork: { branches: [
+            { id: 'rightUpper', name: 'Upper right branch', label: 'Right upper', pts: [{ x: 1059, y: 531 }, { x: 950, y: 507 }] },
+            { id: 'rightLower', name: 'Lower right branch', label: 'Right lower', pts: [{ x: 1036, y: 608 }, { x: 933, y: 569 }] },
+          ] } },
         { id: 'bottom', name: 'Lower vessel', label: 'Lower', pts: [{ x: 800, y: 1040 }, { x: 760, y: 900 }, { x: 800, y: 790 }],
           fork: { branches: [
             { id: 'bottomLeft', name: 'Lower left branch', label: 'Left', pts: [{ x: 700, y: 720 }, { x: 725, y: 630 }] },

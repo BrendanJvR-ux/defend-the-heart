@@ -55,7 +55,9 @@ function build(s: State, k: Skill, r: () => number) {
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
-      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
+      // a fork's stem sites first (they guard both branches), then the one furthest in
+      const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
+      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => covers(b) - covers(a) || b.index - a.index)[0];
       if (!site) continue;
       const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
       let want: NodeType = guards(v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';

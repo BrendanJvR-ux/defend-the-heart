@@ -52,6 +52,9 @@ export function atlasOrganHtml(p: Progress, career: Career, i: number, unlocked:
     <button data-menu="atlas">Back to the Atlas</button></div></div>`;
 }
 
+/** How many of an organ's three seals have been earned. */
+export const sealCount = (p: Progress, level: number) => SEALS[LEVELS[level].id].filter((x) => sealsOf(p, LEVELS[level].id).includes(x.id)).length;
+
 /** The mastery card for the organ being prepared: each seal with its progress so far. */
 export function masteryCardHtml(s: State, p: Progress): string {
   if (s.endless) return '';

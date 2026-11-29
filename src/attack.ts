@@ -4,8 +4,8 @@
 // Nothing here reads or writes the career or its saves.
 import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
-import { routesOf, entryOf, VESSEL_IDS, VESSELS, entryLength } from './level';
-import { newGame, startWave, step, buyNo, toggleRoute, pulseTargets, firePulse, type Spawn, type State } from './sim';
+import { routesOf, entryOf, VESSEL_IDS, VESSELS, SITES, entryLength } from './level';
+import { newGame, startWave, step, buyNo, toggleRoute, pulseTargets, firePulse, placeNode, nodeAt, type Spawn, type State } from './sim';
 import { blindBuild, buildOn, guardsOn, danger } from './defender';
 
 export interface AttackGroup {
@@ -31,11 +31,11 @@ export const ATTACK = {
   /** Health is priced a little more than in proportion (a tough pathogen outlasts several hits): (health / 10) to this power. */
   toughness: 1.25,
   /** A boss's traits make it dearer than its stats alone, by this factor. */
-  bossPremium: 1,
+  bossPremium: 1.1,
   /** What infecting white cells adds to a price (a hijacker's lead takes the defender's cells for the rest). */
   infectCost: 3,
   /** Each organ's budget, scaled to give an attack an even chance against it (tuned on simulated matches). */
-  scale: { heart: 1.07, lungs: 0.745, liver: 0.815, kidney: 1.21, spleen: 0.69, marrow: 0.89, stomach: 0.98, lymphnode: 0.785, skin: 0.845, eye: 0.76 } as Record<string, number>,
+  scale: { heart: 1.05, lungs: 0.969, liver: 0.978, kidney: 1.452, spleen: 0.862, marrow: 0.979, stomach: 1.323, lymphnode: 0.903, skin: 0.845, eye: 0.912 } as Record<string, number>,
   /** The budget: this much per point of the organ's health and per point of its defender's starting energy. */
   budget: { perHp: 8, perEnergy: 0.5 },
   /** A match is the best of three attacks on one organ. */
@@ -195,13 +195,20 @@ export function launchAttack(level: number, plan: AttackGroup[], learnt: Learnt 
 export function defenderBuild(s: State, seen: Record<VesselId, number> = {}, learnt: BacteriumType[] = []) {
   // IgG for the kinds it has learnt first, then its organ's own
   const bugs = [...learnt, ...organBacteria(s.level)];
-  if (!Object.keys(seen).length) { for (let i = 0; i < 20; i++) { const before = s.energy; blindBuild(s); if (s.energy === before) break; } return; }
+  if (!Object.keys(seen).length) { for (let i = 0; i < 20; i++) { const before = s.energy; blindBuild(s); if (s.energy === before) break; } spendRest(s); return; }
   // having seen earlier attacks: one node at a time, on the route with the fewest nodes for its weight
   const w = learntWeight(s.level, seen), full = new Set<VesselId>();
   for (let i = 0; i < 200 && full.size < VESSEL_IDS.length; i++) {
     const v = VESSEL_IDS.filter((r) => !full.has(r)).sort((a, b) => guardsOn(s, a) / w(a) - guardsOn(s, b) / w(b))[0];
     if (!buildOn(s, v, bugs)) full.add(v);
   }
+  spendRest(s);
+}
+
+/** What is left, too little for the node it wanted, goes on cheap IgAs at free sites (a fork's stem first). */
+function spendRest(s: State) {
+  const free = SITES.filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(!!b.stem) - Number(!!a.stem));
+  for (const x of free) if (!placeNode(s, x.id, 'iga')) break;
 }
 
 /** The defender's pulse: at a boss once it is `ATTACK.bossPulseAt` of the way in, or at a tough one (40+ health left)

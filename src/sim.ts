@@ -25,14 +25,15 @@ export interface Pathogen {
   shedT?: number;
   /** A jumping virus that has made its one jump. */
   jumped?: boolean;
+  /** A burrowing boss: underground at the last step (it comes up in another vessel). */
+  burrowed?: boolean;
   /** An infected white cell going for a lymph node (the site it is heading to), not the organ: it knocks it out. */
   goalSite?: string;
 }
 /** home: waiting at the organ; out: travelling and fighting along the open vessel; returning: heading home, not fighting. */
 export type CellMode = 'home' | 'out' | 'returning';
 export interface WhiteCell { id: number; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; targetId: number | null; mode: CellMode; infected: boolean;
-  /** Sent out from the reserve (it counts for Rapid Response when it meets a pathogen). */
-  fromReserve?: boolean }
+}
 /** What dealt a pathogen its final blow. */
 export type KillMethod = 'node' | 'cell' | 'pulse' | 'antibiotic' | 'organ';
 /** A lab test bought for a wave, and its report. */
@@ -41,8 +42,6 @@ export interface LabReport { wave: number; kind: 'gram' | 'scan'; text: string }
 export interface Treatment { route: VesselId; t: number; dur: number; dps: number; profile: 'standard' | 'burst' }
 /** What happened in this organ so far, for its mastery seals (kept in the save between waves). */
 export interface RunStats {
-  /** Vessels (as they enter the map) where a cell sent from the reserve met a pathogen. */
-  reserveHits: VesselId[];
   /** Vessels where any white cell met a pathogen. */
   cellHits: VesselId[];
   cellsBought: number; noBought: number; pulses: number; infections: number; doses: number; remade: number;
@@ -56,7 +55,7 @@ export interface RunStats {
   /** Stewardship: doses used in the marked wave, and bacteria they defeated. */
   stewardDoses: number; stewardKills: number;
 }
-export const freshStats = (): RunStats => ({ reserveHits: [], cellHits: [], cellsBought: 0, noBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, labWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
+export const freshStats = (): RunStats => ({ cellHits: [], cellsBought: 0, noBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, labWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
 /** `targets`: what an IgG node is aimed at (one); empty for other types.
  *  `wavesFought`: cleared waves since it was placed (IgE burns out). */
 export interface LymphNode {
@@ -151,9 +150,6 @@ export interface State {
   recallTime: number;
   lastPulseHits: number;
   message: string;
-  /** Hold one white cell in reserve at the organ (`reserveId`: which; null when none is held yet). */
-  reserve: boolean;
-  reserveId: number | null;
   /** This wave's lab report (shown while `wave` matches), and the wave plan it was read from (used when it starts). */
   lab: LabReport | null;
   plan: Spawn[] | null;
@@ -190,7 +186,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
     perks, endless: stage > 0, stage, extraCells: 0, lodged: {}, borrowed: [], wounds: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     pulsesLeft: 0, waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, recallTime: 0, lastPulseHits: 0, message: '',
-    reserve: false, reserveId: null, lab: null, plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
+    lab: null, plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
   };
   for (const n of L.startingNodes ?? []) {
     const site = SITES.find((x) => x.vessel === n.vessel && x.index === n.site);
@@ -210,14 +206,17 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
 }
 
 /** Every vessel without a lymph node gets one free IgM: on its second site out (its first if it has only one),
- *  on the shared stem of a fork. */
+ *  on the shared stem of a fork; a fork whose stem has no site gets one on each branch instead. */
 function giveFreeNodes(s: State) {
   for (const e of ENTRY_IDS) {
     if (s.nodes.some((n) => entryOf(n.vessel) === e)) continue;
     const all = SITES.filter((x) => entryOf(x.vessel) === e), stem = all.filter((x) => x.stem);
-    const mine = (stem.length ? stem : all).sort((a, b) => a.index - b.index);
-    const site = mine.find((x) => x.index === 1 && !s.nodes.some((n) => n.site === x.id)) ?? mine.find((x) => !s.nodes.some((n) => n.site === x.id));
-    if (site) s.nodes.push({ id: s.nextId++, site: site.id, vessel: site.vessel, type: 'igm', cd: 0, flash: 0, targets: [], wavesFought: 0 });
+    const groups = stem.length ? [stem] : routesOf(e).map((r) => all.filter((x) => x.vessel === r));
+    for (const g of groups) {
+      const mine = g.sort((a, b) => a.index - b.index);
+      const site = mine.find((x) => x.index === 1 && !s.nodes.some((n) => n.site === x.id)) ?? mine.find((x) => !s.nodes.some((n) => n.site === x.id));
+      if (site) s.nodes.push({ id: s.nextId++, site: site.id, vessel: site.vessel, type: 'igm', cd: 0, flash: 0, targets: [], wavesFought: 0 });
+    }
   }
 }
 
@@ -235,7 +234,6 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.no = Math.max(0, Math.min(perks.noMax + CONFIG.energyBuys.no.amount, run.no));
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
-  s.reserve = run.reserve === true;
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) } };
   // a lab test bought for this wave stays bought: the same report, read from the same (fixed) wave plan
   if (run.lab && run.lab.wave === s.wave && (run.lab.kind === 'gram' || run.lab.kind === 'scan') && typeof run.lab.text === 'string') { s.lab = { ...run.lab }; s.plan = waveSpawns(s.wave, s.level, s.stage, perks.mode); }
@@ -308,11 +306,22 @@ export function filtered(s: State, p: { vessel: VesselId; s: number }): boolean 
   return !!f && p.s >= VESSELS[p.vessel].length * (1 - f.fraction);
 }
 /** Speed multiplier from the organ itself (surges, filtration). */
-/** Stomach: true when a pathogen is in the acid on the last stretch of its vessel. */
-export function inAcid(s: State, p: { vessel: VesselId; s: number }): boolean {
+/** Stomach: how much acid lies on an entry vessel's last stretch now, 0 to 1. It sloshes round the vessels in turn,
+ *  lying fully on one and partly on its neighbours. */
+export function acidOn(s: State, entry: VesselId): number {
   const a = LEVELS[s.level].acid;
-  return !!a && p.s >= VESSELS[p.vessel].length * (1 - a.fraction);
+  if (!a) return 0;
+  const n = ENTRY_IDS.length, i = ENTRY_IDS.indexOf(entry), at = (s.waveTime / a.every) % n;
+  const d = Math.min(Math.abs(i - at), n - Math.abs(i - at));
+  return Math.max(0, Math.min(1, (a.width - d) / 0.6));
 }
+/** Stomach: how strong the acid is where a pathogen is (0 when it is not on an acid stretch). */
+export function acidAt(s: State, p: { vessel: VesselId; s: number }): number {
+  const a = LEVELS[s.level].acid;
+  return a && p.s >= VESSELS[p.vessel].length * (1 - a.fraction) ? acidOn(s, entryOf(p.vessel)) : 0;
+}
+/** Stomach: true when a pathogen is in the acid. */
+export const inAcid = (s: State, p: { vessel: VesselId; s: number }) => acidAt(s, p) > 0.3;
 
 export function organFlow(s: State, p: Pathogen): number {
   let k = 1;
@@ -544,7 +553,7 @@ export function dilateCheck(s: State, r: VesselId): { ok: boolean; reason: strin
   if (s.no < openNeed()) return { ok: false, reason: `Not enough NO to open the ${VESSELS[r].name.toLowerCase()}.` };
   const sibling = s.open.find((x) => x !== r && entryOf(x) === entryOf(r)); // the other branch of a fork: switching
   // one vessel may always be open (even with no cells left, it still turns pathogens at a fork); more need a cell each
-  if (!sibling && s.open.length >= Math.max(1, deployable(s).length)) return { ok: false, reason: s.reserveId != null && deployable(s).length <= s.open.length ? 'Every white cell not held in reserve already has a vessel: close one, or deploy the reserve.' : 'Every white cell already has a vessel: close one first.' };
+  if (!sibling && s.open.length >= Math.max(1, deployable(s).length)) return { ok: false, reason: 'Every white cell already has a vessel: close one first.' };
   return { ok: true, reason: '' };
 }
 
@@ -571,10 +580,8 @@ export function closeRoute(s: State, r?: VesselId) {
   shareCells(s);
 }
 
-/** The living white cells that go out on vessels: all but the one held in reserve. */
-export const deployable = (s: State) => aliveCells(s).filter((c) => c.id !== s.reserveId);
-/** The cell held in reserve, if any (at the organ, or on its way back to be held). */
-export const reserveCell = (s: State) => (s.reserveId == null ? null : aliveCells(s).find((c) => c.id === s.reserveId) ?? null);
+/** The living white cells that go out on vessels. */
+const deployable = (s: State) => aliveCells(s);
 
 /** How many cells each open vessel should have: as even as can be, the first-opened vessels getting any extra. */
 function shares(s: State): Map<VesselId, number> {
@@ -608,73 +615,16 @@ function deployHome(s: State) {
   }
 }
 
-// ── The reserve: one white cell held back at the organ ──────────────────────
-
-/** Choose the cell to hold: one waiting at the organ, else the one nearest home on its way back, else the one out
- *  nearest the organ, which turns for home (normal travel time). */
-function pickReserve(s: State) {
-  if (reserveCell(s) || !aliveCells(s).length) return;
-  const home = aliveCells(s).find((c) => c.mode === 'home');
-  const back = aliveCells(s).filter((c) => c.mode === 'returning').sort((a, b) => b.s - a.s)[0];
-  const out = outCells(s).sort((a, b) => b.s - a.s)[0];
-  const c = home ?? back ?? out;
-  if (!c) return;
-  s.reserveId = c.id;
-  if (c.mode === 'out') { c.mode = 'returning'; c.targetId = null; }
-  shareCells(s); // the others share the open vessels without it
-}
-/** Hold one cell in reserve, or stop holding it (it rejoins the others). Between waves it only sets the choice. */
-export function setReserve(s: State, on: boolean) {
-  s.reserve = on;
-  if (s.phase !== 'combat') { if (!on) s.reserveId = null; return; }
-  if (on) pickReserve(s);
-  else { s.reserveId = null; deployHome(s); }
-}
-/** The reserve right now: cells out, heading home, and the held one ('home': at the organ, 'returning': on its way). */
-export function cellStatus(s: State) {
-  const r = reserveCell(s);
-  return {
-    out: outCells(s).length,
-    returning: aliveCells(s).filter((c) => c.mode === 'returning' && c !== r).length,
-    reserve: r ? (r.mode === 'home' ? 'home' as const : 'returning' as const) : null,
-  };
-}
-/** Whether the held cell can be sent down route r now: it must be at the organ; a closed vessel opens as usual (its
- *  NO cost, and the usual limits, counting the released cell). */
-export function deployReserveCheck(s: State, r: VesselId): { ok: boolean; reason: string } {
-  if (s.phase !== 'combat') return { ok: false, reason: 'The reserve is deployed during a wave.' };
-  const c = reserveCell(s);
-  if (!c) return { ok: false, reason: 'No white cell is held in reserve.' };
-  if (c.mode !== 'home') return { ok: false, reason: 'The reserve cell is still on its way back to the organ.' };
-  if (!VESSELS[r]) return { ok: false, reason: 'Not a vessel of this organ.' };
-  if (s.open.includes(r)) return { ok: true, reason: '' };
-  const keep = s.reserveId; s.reserveId = null;
-  const chk = dilateCheck(s, r);
-  s.reserveId = keep;
-  return chk;
-}
-/** Send the held cell down route r (opening it if need be, paying its NO). The reserve choice turns off. */
-export function deployReserve(s: State, r: VesselId): boolean {
-  if (!deployReserveCheck(s, r).ok) return false;
-  const c = reserveCell(s)!;
-  s.reserveId = null; s.reserve = false;
-  if (!s.open.includes(r)) toggleRoute(s, r);
-  if (c.mode !== 'out' || c.vessel !== r) {
-    const i = outCells(s).filter((o) => o.vessel === r).length;
-    c.vessel = r; c.s = VESSELS[r].length - 8 - i * 30; c.mode = 'out'; c.targetId = null;
-  }
-  c.fromReserve = true;
-  return true;
-}
-
 // ── Lab tests: one report a wave, read from the wave that is coming ────────
 
 export function labAvailable(s: State) { return s.endless ? s.stage >= CONFIG.labTests.fromOrgan : s.level >= CONFIG.labTests.fromOrgan - 1; }
-export function labCheck(s: State): { ok: boolean; reason: string } {
+/** What a lab test costs: a vessel scan, which says what comes up every vessel, costs more than a Gram stain. */
+export const labPrice = (kind: 'gram' | 'scan') => (kind === 'scan' ? CONFIG.labTests.scanPrice : CONFIG.labTests.price);
+export function labCheck(s: State, kind: 'gram' | 'scan' = 'gram'): { ok: boolean; reason: string } {
   if (!labAvailable(s)) return { ok: false, reason: `Lab tests begin with the ${ordinal(CONFIG.labTests.fromOrgan)} organ.` };
   if (s.phase !== 'prep') return { ok: false, reason: 'Lab tests are run between waves.' };
   if (s.lab && s.lab.wave === s.wave) return { ok: false, reason: 'One lab test a wave: this wave\'s report is in.' };
-  if (s.energy < CONFIG.labTests.price) return { ok: false, reason: `Needs ${CONFIG.labTests.price} energy (you have ${s.energy}).` };
+  if (s.energy < labPrice(kind)) return { ok: false, reason: `Needs ${labPrice(kind)} energy (you have ${s.energy}).` };
   return { ok: true, reason: '' };
 }
 const ordinal = (n: number) => ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][n - 1] ?? `${n}th`;
@@ -688,20 +638,27 @@ export function gramReport(plan: Spawn[]): string {
   return (pos > neg ? 'Mostly Gram-positive bacteria.' : 'Mostly Gram-negative bacteria.') + note;
 }
 /** A vessel scan of a wave plan: the vessel (or vessels, if tied) bringing the most pathogens. */
+/** A vessel scan of a wave plan: every vessel, busiest first, with how many come up it and of what kind (bacteria,
+ *  viruses, a boss); which species, and when, stay hidden. */
 export function scanReport(plan: Spawn[]): string {
-  const n = new Map<VesselId, number>();
-  for (const x of plan) { const e = entryOf(x.vessel); n.set(e, (n.get(e) ?? 0) + 1); }
-  const most = Math.max(0, ...n.values()), top = [...n].filter(([, k]) => k === most).map(([e]) => entryDef(e)?.name.toLowerCase() ?? e);
-  if (!top.length) return 'Nothing scheduled on any vessel.';
-  const list = top.length === 1 ? `the ${top[0]}` : `${top.slice(0, -1).map((x) => `the ${x}`).join(', ')} and the ${top[top.length - 1]} (tied)`;
-  return `Most pathogens: ${list}. (What they are, and when they come, stay hidden.)`;
+  const n = new Map<VesselId, { all: number; bacteria: number; viruses: number; boss: number }>();
+  for (const x of plan) {
+    const e = entryOf(x.vessel), st = CONFIG.pathogens[x.type], r = n.get(e) ?? { all: 0, bacteria: 0, viruses: 0, boss: 0 };
+    r.all++; if (st.boss) r.boss++; else if (st.taxon) r.bacteria++; else r.viruses++;
+    n.set(e, r);
+  }
+  if (!n.size) return 'Nothing scheduled on any vessel.';
+  const kinds = (r: { bacteria: number; viruses: number; boss: number }) => [r.boss ? `a boss` : '', r.bacteria ? `${r.bacteria} bacteri${r.bacteria === 1 ? 'um' : 'a'}` : '', r.viruses ? `${r.viruses} virus${r.viruses === 1 ? '' : 'es'}` : ''].filter(Boolean).join(', ');
+  const rows = [...n].sort((a, b) => b[1].all - a[1].all).map(([e, r]) => `the ${entryDef(e)?.name.toLowerCase() ?? e}: ${kinds(r)}`);
+  const quiet = ENTRY_IDS.filter((e) => !n.has(e)).map((e) => entryDef(e)?.name.toLowerCase() ?? e);
+  return `${rows.join('; ')}${quiet.length ? `; nothing up the ${quiet.join(' or the ')}` : ''}. (Which species, and when, stay hidden.)`;
 }
 /** Buy this wave's lab test: the plan is fixed now and used when the wave starts, so the report holds. */
 export function buyLab(s: State, kind: 'gram' | 'scan'): boolean {
-  if (!labCheck(s).ok) return false;
+  if (!labCheck(s, kind).ok) return false;
   const plan = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode);
   s.plan = plan;
-  s.energy -= CONFIG.labTests.price;
+  s.energy -= labPrice(kind);
   s.lab = { wave: s.wave, kind, text: kind === 'gram' ? gramReport(plan) : scanReport(plan) };
   if (!s.stats.labWaves.includes(s.wave)) s.stats.labWaves.push(s.wave);
   return true;
@@ -786,8 +743,6 @@ export function startWave(s: State): boolean {
   for (const n of s.nodes) { n.cd = 0.3; n.power = 1; n.off = false; delete n.paid; delete n.discounted; }
   s.cells = [];
   for (let i = 0; i < cellCount(s); i++) s.cells.push(newCell(s, i));
-  s.reserveId = null;
-  if (s.reserve) pickReserve(s);
   s.message = '';
   return true;
 }
@@ -870,6 +825,9 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     if (struck) { p.wallHits = (p.wallHits ?? 0) + 1; if (p.wallHits >= wall.hits) wallBroken(s, p); }
   }
   if (p.swarm) dmg *= 1 - p.swarm.guard;
+  // H. pylori in the stomach's acid: strengthened by it, it shrugs off part of every hit
+  const acid = LEVELS[s.level].acid;
+  if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
   p.hp -= dmg;
   p.hit = 0.15;
   const fz = CONFIG.pathogens[p.type].frenzy;
@@ -919,8 +877,9 @@ function creditKill(s: State, nodeId: number) {
 
 function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pathogen {
   const st = CONFIG.pathogens[type];
+  // every wave tougher than the last, and an organ's own growth (the kidney's) on top
   const grow = LEVELS[s.level].waveHpGrowth;
-  let hp = grow ? st.hp * (1 + grow * (s.wave - 1)) : st.hp;
+  let hp = st.hp * (1 + CONFIG.waveHpGrowth * (s.wave - 1)) * (grow ? 1 + grow * (s.wave - 1) : 1);
   if (st.boss) hp *= CONFIG.bossEveryVessel.hpShare; // one comes up every vessel (an endless stage's random boss is one of them)
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
@@ -1107,14 +1066,17 @@ export function step(s: State, dtRaw: number) {
     // a jumping virus leaps, once, to another vessel, landing as far along it
     const jp = CONFIG.pathogens[p.type].jumps;
     if (jp && !p.jumped && p.hp > 0 && p.s >= VESSELS[p.vessel].length * jp.at) jump(s, p);
+    // a burrowing boss tunnels under the tissue between vessels: it comes up in another one
+    if (CONFIG.pathogens[p.type].burrows && p.hp > 0 && p.s > 0) { const h = hidden(s, p); if (p.burrowed && !h) burrowAcross(s, p); p.burrowed = h; }
     // a dormant boss wakes when its time is up, a quarter healed
     if ((p.dormantT ?? 0) > 0) { p.dormantT! -= dt; if (p.dormantT! <= 0) { p.dormantT = 0; p.hp = Math.min(p.maxHp, p.hp + CONFIG.pathogens[p.type].dormant!.heal * p.maxHp); } }
     const st = CONFIG.pathogens[p.type];
     if (st.regen && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
     const acid = LEVELS[s.level].acid;
-    if (acid && p.hp > 0 && p.s > 0 && inAcid(s, p)) {
-      if (st.acidProof) p.hp = Math.min(p.maxHp, p.hp + acid.dps * dt); // H. pylori feeds on the acid
-      else hurt(s, p, acid.dps * dt, false, 'organ');
+    const k = acid && p.hp > 0 && p.s > 0 ? acidAt(s, p) : 0;
+    if (k > 0) {
+      if (st.acidProof) p.hp = Math.min(p.maxHp, p.hp + acid!.proofHeal * k * dt); // H. pylori feeds on the acid
+      else hurt(s, p, acid!.dps * k * dt, false, 'organ');
     }
     if (st.sheds && p.hp > 0 && p.s > 0) {
       p.shedT = (p.shedT ?? st.sheds.every) - dt;
@@ -1226,7 +1188,6 @@ export function step(s: State, dtRaw: number) {
       for (const p of near) hurt(s, p, WC.dps * dt, false, 'cell');
       const e = entryOf(c.vessel);
       if (!s.stats.cellHits.includes(e)) s.stats.cellHits.push(e);
-      if (c.fromReserve && !s.stats.reserveHits.includes(e)) s.stats.reserveHits.push(e);
       for (const p of near) { c.hp -= CONFIG.pathogens[p.type].contactDps * (LEVELS[s.level].damageMul?.[p.type] ?? 1) * dt; c.hit = 0.12; }
       if (c.hp <= 0) { const q = cellPos(c); s.rings.push({ x: q.x, y: q.y, r: 30, t: 0, dur: 0.6, kind: 'cellDown' }); s.floaters.push({ x: q.x, y: q.y - 24, text: 'White cell lost', t: 0, color: '#c8402a' }); loseCell(s); }
     }
@@ -1282,6 +1243,18 @@ function jump(s: State, p: Pathogen) {
   const to = pathogenPos(p);
   s.rings.push({ x: from.x, y: from.y, r: 22, t: 0, dur: 0.4, kind: 'cancel' }, { x: to.x, y: to.y, r: 28, t: 0, dur: 0.5, kind: 'jump' });
   s.floaters.push({ x: to.x, y: to.y - 26, text: 'Jumped!', t: 0, color: '#8a2ab8', size: 16 });
+}
+
+/** A burrowing boss surfaces in a neighbouring vessel (the next one round, as they enter the map), as far along it. */
+function burrowAcross(s: State, p: Pathogen) {
+  const e = entryOf(p.vessel), i = ENTRY_IDS.indexOf(e);
+  if (ENTRY_IDS.length < 2) return;
+  const next = ENTRY_IDS[(i + (rand(s) < 0.5 ? 1 : ENTRY_IDS.length - 1)) % ENTRY_IDS.length];
+  const from = pathogenPos(p), share = p.s / VESSELS[p.vessel].length, r = routesOf(next)[Math.floor(rand(s) * routesOf(next).length)];
+  p.vessel = r; p.s = share * VESSELS[r].length; p.committed = p.s >= forkAt(r);
+  const to = pathogenPos(p);
+  s.rings.push({ x: from.x, y: from.y, r: 30, t: 0, dur: 0.5, kind: 'cancel' }, { x: to.x, y: to.y, r: 40, t: 0, dur: 0.6, kind: 'jump' });
+  s.floaters.push({ x: to.x, y: to.y - 40, text: 'Burrowed across!', t: 0, color: '#6a2a1a', size: 18 });
 }
 
 /** An undecided pathogen reaches its vessel's fork: it takes the branch that is not dilated;

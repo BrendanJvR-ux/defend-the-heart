@@ -55,13 +55,15 @@ export function layoutLabels(widthOf: (text: string) => number, withKeys = true)
     const ves = VESSELS[v], tw = widthOf(text) + (key ? KEY_W : 0), half = tw / 2;
     let best: MapLabel | null = null, bestCost = Infinity;
     // a branch tries its outer two sides all along its stretch before its inner two; anything else, all four as it goes
-    for (const sides of sibling ? [[0, 1], [2, 3]] : [[0, 1, 2, 3]]) {
+    for (const sides of sibling ? [[0, 1], [2, 3], [4, 5, 6, 7], [8, 9, 10, 11]] : [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]) {
       for (const at of along(start, from, to)) {
         const p = pointAt(ves, at);
         // preferred side first: right of a vessel from the top edge, above any other
-        const spots: Vec[] = top
+        const near: Vec[] = top
           ? [{ x: p.x + 40 + half, y: p.y + 6 }, { x: p.x - 40 - half, y: p.y + 6 }, { x: p.x, y: p.y - 40 }, { x: p.x, y: p.y + 52 }]
           : [{ x: p.x, y: p.y - 40 }, { x: p.x, y: p.y + 52 }, { x: p.x + 40 + half, y: p.y + 6 }, { x: p.x - 40 - half, y: p.y + 6 }];
+        // and a little further out, for crowded networks of vessels
+        const spots: Vec[] = [...near, ...[1.6, 2.3].flatMap((k) => near.map((q) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * (k + 0.1) })))];
         // a fork's branch has its name on the outer side, away from its sibling, not squeezed between the two
         if (sibling) {
           const q = pointAt(VESSELS[sibling], Math.min(at, VESSELS[sibling].length)), far = (o: Vec) => -Math.hypot(o.x - q.x, o.y - q.y);
@@ -80,11 +82,11 @@ export function layoutLabels(widthOf: (text: string) => number, withKeys = true)
   };
   for (const e of ENTRY_IDS) {
     const rs = routesOf(e), first = VESSELS[rs[0]], top = first.pts[0].y < 0;
-    const stemEnd = Math.min(forkAt(rs[0]) - 40, first.length * 0.6);
-    place(rs[0], 90, stemEnd, Math.min(150, stemEnd), rs.length > 1 ? entryDef(e).label : first.label, top, false);
+    const stemEnd = Math.min(forkAt(rs[0]) - 20, first.length * 0.6);
+    place(rs[0], 60, stemEnd, Math.min(150, stemEnd), rs.length > 1 ? entryDef(e).label : first.label, top, false);
     for (const r of rs.length > 1 ? rs : []) {
       const f = forkAt(r), L = VESSELS[r].length;
-      place(r, f + 40, L - 70, f + (L - f) * 0.45, VESSELS[r].label, false, true, rs.find((o) => o !== r));
+      place(r, f + 20, L - 50, f + (L - f) * 0.45, VESSELS[r].label, false, true, rs.find((o) => o !== r));
     }
   }
   return out;

@@ -1,11 +1,11 @@
-// The reserve cell, lab tests, the local antibiotic, kill credit, organ mastery, the Field Guide's progress and the
+// Lab tests, the local antibiotic, kill credit, organ mastery, the Field Guide's progress and the
 // backup of permanent progress, played on the real simulation.
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import {
-  type State, newGame, startWave, step, toggleRoute, closeRoute, outCells, aliveCells, pulsePairs, firePulse, setReserve, reserveCell, cellStatus, deployReserve,
-  deployReserveCheck, labAvailable, labCheck, buyLab, gramReport, scanReport, waveSpawns, abxAvailable, abxCheck, deployAntibiotic, resumeGame, buyCell, hurt,
+  type State, newGame, startWave, step, toggleRoute, closeRoute, aliveCells,
+  labAvailable, labCheck, labPrice, buyLab, gramReport, scanReport, waveSpawns, abxAvailable, abxCheck, deployAntibiotic, resumeGame, buyCell, hurt,
 } from '../src/sim';
 import { NO_PERKS, freshCareer, snapshot, saveCareer, loadCareer, perksOf, type KV, type Perks } from '../src/career';
 import { SEALS, STEWARDSHIP, sealsEarned } from '../src/mastery';
@@ -20,65 +20,6 @@ const withAbx: Perks = { ...NO_PERKS, antibiotic: true };
 function keepAlive(s: State) { const k = mk(s, 'virus', M.VESSEL_IDS[M.VESSEL_IDS.length - 1], 0); k.hp = k.maxHp = 1e9; k.slow = 1e-6; k.slowT = 1e9; }
 /** A wave in progress with nothing coming (pathogens are added by hand), no lymph nodes, NO plentiful. */
 function combat(level: number, perks = NO_PERKS): State { const s = newGame(level, perks); s.nodes = []; startWave(s); quiet(s); keepAlive(s); s.no = 999; return s; }
-
-describe('The reserve cell', () => {
-  it('held from the start of a wave: one cell stays at the organ, the others go out', () => {
-    const s = newGame(idx('lymphnode')); setReserve(s, true); startWave(s); quiet(s); keepAlive(s); s.no = 999;
-    const v = M.VESSEL_IDS[0]; toggleRoute(s, v); tick(s, 0.2);
-    const r = reserveCell(s)!;
-    expect(r.mode).toBe('home');
-    expect(outCells(s).length).toBe(aliveCells(s).length - 1);
-    expect(cellStatus(s)).toEqual({ out: aliveCells(s).length - 1, returning: 0, reserve: 'home' });
-  });
-  it('turned on with every cell out: one is recalled at normal speed, shown returning until it is home', () => {
-    const s = combat(0); toggleRoute(s, 'left'); tick(s, 3);
-    expect(outCells(s).length).toBe(aliveCells(s).length);
-    setReserve(s, true);
-    expect(cellStatus(s).reserve).toBe('returning');
-    let n = 0; while (cellStatus(s).reserve === 'returning' && n++ < 600) step(s, 1 / 30);
-    expect(cellStatus(s).reserve).toBe('home'); expect(n).toBeGreaterThan(5); // it travelled, not teleported
-  });
-  it('recalling the last living cell: it comes home, and no vessel can take a cell until it is deployed', () => {
-    const s = combat(0); toggleRoute(s, 'left'); tick(s, 2);
-    for (const c of aliveCells(s).slice(1)) c.hp = 0;
-    setReserve(s, true); let n = 0; while (reserveCell(s)?.mode !== 'home' && n++ < 600) step(s, 1 / 30);
-    expect(outCells(s).length).toBe(0);
-    expect(reserveCell(s)?.mode).toBe('home');
-  });
-  it('a held cell at the organ is out of the immune pulse\'s reach', () => {
-    const s = combat(0); setReserve(s, true); toggleRoute(s, 'left'); tick(s, 2);
-    const r = reserveCell(s)!;
-    mk(s, 'saureus', 'left', M.VESSELS.left.length - 5).hp = 999; // right by the organ
-    expect(pulsePairs(s).some((x) => x.cell === r)).toBe(false);
-    firePulse(s); expect(r.hp).toBeGreaterThan(0);
-  });
-  it('deployed into an open vessel: it goes at once, the reserve turns off, nothing is paid', () => {
-    const s = combat(0); setReserve(s, true); toggleRoute(s, 'left'); tick(s, 1);
-    const r = reserveCell(s)!, no = s.no;
-    expect(deployReserve(s, 'left')).toBe(true);
-    expect([r.mode, r.vessel, s.reserve, s.reserveId, s.no]).toEqual(['out', 'left', false, null, no]);
-  });
-  it('deployed into a closed vessel: it opens at the normal NO cost; unaffordable keeps the cell, spends nothing', () => {
-    const s = combat(0); setReserve(s, true); toggleRoute(s, 'left'); tick(s, 1);
-    s.no = 5; // too little to open another
-    expect(deployReserveCheck(s, 'right').ok).toBe(false);
-    expect(deployReserve(s, 'right')).toBe(false);
-    expect([s.no, reserveCell(s)?.mode, s.open]).toEqual([5, 'home', ['left']]);
-    s.no = 100;
-    expect(deployReserve(s, 'right')).toBe(true);
-    expect(s.open).toEqual(['left', 'right']); expect(s.no).toBe(100 - CONFIG.no.extraOpenCost);
-  });
-  it('a cell sent from the reserve that meets a pathogen counts for Rapid Response, once per vessel', () => {
-    const s = combat(0); setReserve(s, true); toggleRoute(s, 'left'); tick(s, 1);
-    deployReserve(s, 'right'); mk(s, 'saureus', 'right', M.VESSELS.right.length - 60).hp = 9999;
-    tick(s, 3);
-    expect(s.stats.reserveHits).toEqual(['right']);
-  });
-  it('the choice is kept in the save between waves', () => {
-    const s = newGame(1); setReserve(s, true);
-    expect(resumeGame(snapshot(s)).reserve).toBe(true);
-  });
-});
 
 describe('Lab tests', () => {
   it('start on the second organ, cost 20 energy once, one a wave', () => {
@@ -106,11 +47,12 @@ describe('Lab tests', () => {
     expect(gramReport([sp('virus'), sp('jumper')])).toMatch(/^No bacteria detected\./);
     expect(gramReport([sp('virus')])).toContain('Viruses are outside the scope');
   });
-  it('vessel scan: the busiest vessel, ties named, nothing about identity or timing', () => {
+  it('vessel scan: every vessel, busiest first, with its bacteria, viruses and any boss; not which species, nor when', () => {
     newGame(0);
-    const r = scanReport([{ type: 'saureus', vessel: 'left', at: 1 }, { type: 'virus', vessel: 'left', at: 9 }, { type: 'saureus', vessel: 'right', at: 2 }]);
-    expect(r).toMatch(/^Most pathogens: the left vessel\./); expect(r).not.toMatch(/aureus|virus|\d s/i);
-    expect(scanReport([{ type: 'saureus', vessel: 'left', at: 1 }, { type: 'virus', vessel: 'right', at: 9 }])).toContain('(tied)');
+    const r = scanReport([{ type: 'saureus', vessel: 'left', at: 1 }, { type: 'virus', vessel: 'left', at: 9 }, { type: 'saureus', vessel: 'right', at: 2 }, { type: 'colony', vessel: 'lower', at: 3 }]);
+    expect(r).toMatch(/^the left vessel: 1 bacterium, 1 virus; the right vessel: 1 bacterium; the lower vessel: a boss; nothing up the upper vessel\./);
+    expect(r).not.toMatch(/aureus|colony|\d s\b/i);
+    expect(labPrice('scan')).toBeGreaterThan(labPrice('gram'));
   });
   it('a reload keeps the bought report and the energy paid: no reroll, no second test', () => {
     const s = newGame(2); buyLab(s, 'scan');
@@ -209,16 +151,11 @@ describe('Organ mastery', () => {
       for (const x of seals) expect(x.goal.length, `${L.id} ${x.id}`).toBeGreaterThan(20);
     }
   });
-  it('the heart, won with a reserve cell meeting pathogens in two vessels and no cell bought, earns all three seals', () => {
-    const s = newGame(0); s.nodes = []; setReserve(s, true); startWave(s); quiet(s); keepAlive(s); s.no = 999;
-    toggleRoute(s, 'left'); tick(s, 1); deployReserve(s, 'right'); mk(s, 'saureus', 'right', M.VESSELS.right.length - 60).hp = 50; tick(s, 4);
-    setReserve(s, true); let n = 0; while (reserveCell(s)?.mode !== 'home' && n++ < 900) step(s, 1 / 30);
-    // the second trip: down the other open vessel (both cells already have one, so a closed vessel couldn't open)
-    expect(deployReserveCheck(s, 'upper').ok).toBe(false);
-    expect(deployReserve(s, 'left')).toBe(true); mk(s, 'saureus', 'left', M.VESSELS.left.length - 60).hp = 300; tick(s, 4);
-    expect(SEALS.heart[1].progress!(s)).toBe('2 of 2 vessels intercepted from the reserve');
+  it('the heart, won with the pulse fired in every wave and no cell bought, earns all three seals', () => {
+    const s = newGame(0); s.stats.pulses = LEVELS[0].waves.length;
+    expect(SEALS.heart[1].progress!(s)).toBe(`${LEVELS[0].waves.length} of ${LEVELS[0].waves.length} waves with a pulse fired`);
     s.phase = 'victory';
-    expect(sealsEarned(s)).toEqual(['clear', 'rapid', 'lean']);
+    expect(sealsEarned(s)).toEqual(['clear', 'pulseEvery', 'lean']);
   });
   it('buying a white cell forfeits Lean Defence; a loss earns nothing, not even the clear', () => {
     const s = newGame(0); s.energy = 999; buyCell(s); s.phase = 'victory';
@@ -287,12 +224,12 @@ describe('The Field Guide and permanent progress', () => {
 });
 
 describe('Play-test: a mixed late-game wave', () => {
-  it('Gram stain, one cell held back, a bacterial lane treated, the reserve sent into a different lane', () => {
+  it('Gram stain, a bacterial lane treated, a second lane opened for the cells', () => {
     const LN = idx('lymphnode'), s = newGame(LN, withAbx); s.wave = 4; s.energy = 600;
     expect(buyLab(s, 'gram')).toBe(true);
     console.log('wave 4 of the lymph node, Gram stain:', s.lab!.text);
     expect(s.lab!.text).toMatch(/Gram/);
-    setReserve(s, true); startWave(s); s.no = 999;
+    startWave(s); s.no = 999;
     tick(s, 6);
     const lanes = new Map<string, number>(); for (const p of s.pathogens) if (CONFIG.pathogens[p.type].taxon) lanes.set(p.vessel, (lanes.get(p.vessel) ?? 0) + 1);
     const bact = [...lanes].sort((a, b) => b[1] - a[1])[0][0] as M.Vessel['id'];
@@ -300,7 +237,7 @@ describe('Play-test: a mixed late-game wave', () => {
     expect(deployAntibiotic(s, bact)).toBe(true);
     const other = M.VESSEL_IDS.find((v) => M.entryOf(v) !== M.entryOf(bact) && s.pathogens.some((p) => p.vessel === v))!;
     tick(s, 1);
-    expect(deployReserve(s, other)).toBe(true);
+    expect(toggleRoute(s, other)).toBe(true);
     expect(s.open).toContain(other); expect(s.abx?.route).toBe(bact);
     finishWave(s);
     console.log('…the wave ended:', s.phase, 'health', s.heartHp, 'kills by method', JSON.stringify(s.stats.kills));

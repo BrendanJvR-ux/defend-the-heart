@@ -110,8 +110,6 @@ export interface RunSave {
   lodged?: Partial<Record<PathogenType, number>>;
   /** Saved since every vessel started with a free IgM (older saves get theirs when they are continued). */
   freeNodes?: boolean;
-  /** Hold one white cell in reserve. */
-  reserve?: boolean;
   /** This wave's lab test, bought (its report stays: a reload can't reroll it). */
   lab?: LabReport;
   /** What happened in this organ so far, for its mastery seals. */
@@ -294,7 +292,6 @@ export function snapshot(s: State): RunSave {
     ...(s.stage ? { stage: s.stage } : {}),
     ...(s.extraCells ? { extraCells: s.extraCells } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
-    ...(s.reserve ? { reserve: true } : {}),
     ...(s.lab && s.lab.wave === s.wave ? { lab: { ...s.lab } } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };

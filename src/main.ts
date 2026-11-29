@@ -7,11 +7,11 @@ import {
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck,
   cellCount, lodgeCost, stageLevel,
-  setReserve, reserveCell, cellStatus, deployReserve, deployReserveCheck, labAvailable, labCheck, buyLab, abxAvailable, abxCheck, deployAntibiotic,
+  labAvailable, labCheck, labPrice, buyLab, abxAvailable, abxCheck, deployAntibiotic,
 } from './sim';
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup, importBackup, type Progress } from './progress';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
-import { atlasHtml, atlasOrganHtml, masteryCardHtml, guideHtml, guideEntryHtml } from './rewards';
+import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
 import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx } from './sound';
@@ -199,17 +199,19 @@ function choose(v: VesselId) {
 /** The target list for an IgG node: every bacterium with its icon, name and Gram/shape; locked or unusable ones greyed with the reason. */
 function targetButtons(act: string, disabled: (b: BacteriumType) => string): string {
   const fee = CONFIG.borrowTargetGold;
-  return `<div class="types targets">${BACTERIA.map((b) => {
+  // grouped by Gram stain, each group headed and each button marked, so the stain a target shares is plain
+  const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Gram-positive <small>(stains purple)</small>' : 'Gram-negative <small>(stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
     const st = CONFIG.pathogens[b];
     if (!hasTarget(s, b)) {
       // not unlocked: borrow it for this organ for a little gold
       const can = career.gold >= fee && s.phase === 'prep';
-      return `<button data-act="borrow" data-target="${b}" ${can ? '' : 'disabled'} title="${can ? `Borrow for this organ: ${fee} gold` : `Needs ${fee} gold (you have ${career.gold})`}">${icon(b, 34)}<span><b><i>${esc(st.plural)}</i></b><small>Borrow for this organ · ${fee} gold</small></span></button>`;
+      return `<button data-act="borrow" data-target="${b}" ${can ? '' : 'disabled'} title="${can ? `Borrow for this organ: ${fee} gold` : `Needs ${fee} gold (you have ${career.gold})`}">${icon(b, 34)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>Borrow for this organ · ${fee} gold</small></span></button>`;
     }
     const why = disabled(b), n = aimedAt(s, b, view.selectedSite ?? undefined);
     const count = `${n} of ${CONFIG.iggPerTarget} aimed`;
-    return `<button data-act="${act}" data-target="${b}" ${why ? 'disabled' : ''} title="${esc(why)}">${icon(b, 34)}<span><b><i>${esc(st.plural)}</i></b><small>${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
+    return `<button data-act="${act}" data-target="${b}" ${why ? 'disabled' : ''} title="${esc(why)}">${icon(b, 34)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
   }).join('')}</div>`;
+  return group('+') + group('-');
 }
 
 /** Borrow an IgG target for the rest of this organ, paying gold from the career. */
@@ -479,7 +481,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'confirmNew' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' };
+type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'confirmNew' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -524,6 +526,8 @@ function renderMenu() {
     h = organPickerHtml();
   } else if (menuPage.page === 'attackPlan') {
     h = organPickerHtml();
+  } else if (menuPage.page === 'mastery') {
+    h = `${masteryCardHtml(s, progress)}<p><button data-menu="close" class="primary">Close</button></p>`;
   } else if (menuPage.page === 'guide') {
     h = guideHtml(progress);
   } else if (menuPage.page === 'guideEntry') {
@@ -631,12 +635,11 @@ function onAct(e: MouseEvent) {
   if (a === 'restart') restart();
   if (a === 'level') playLevel(Number(el.dataset.level));
   if (a === 'shop') openMenu({ page: 'shop' });
+  if (a === 'mastery') openMenu({ page: 'mastery' });
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
   if (a === 'buyNo') buyWithEnergy('no');
   if (a === 'buyCell') buyWithEnergy('cell');
   if (a === 'nextStage') nextStage();
-  if (a === 'reserve') { setReserve(s, !s.reserve); if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); } lastSig = ''; }
-  if (a === 'deployReserve') startTarget('reserve');
   if (a === 'abx') startTarget('abx');
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
   if (a === 'cancelTarget') cancelTarget();
@@ -651,10 +654,10 @@ panel.addEventListener('click', (e) => {
   if (m && !m.disabled) attackMenu(m.dataset.menu!, m);
 });
 
-// ── Choosing a vessel: for the reserve cell, or for the local antibiotic. Map taps, the panel's vessel buttons and the
+// ── Choosing a vessel for the local antibiotic. Map taps, the panel's vessel buttons and the
 // route keys pick one; Cancel or Escape leaves without spending anything. ──
-function startTarget(kind: 'reserve' | 'abx') {
-  const why = kind === 'abx' ? abxCheck(s).reason : !reserveCell(s) ? 'No white cell is held in reserve.' : reserveCell(s)!.mode !== 'home' ? 'The reserve cell is still on its way back to the organ.' : '';
+function startTarget(kind: 'abx') {
+  const why = abxCheck(s).reason;
   if (why) { toast(why); return; }
   view.target = kind; closeInspect(); lastSig = '';
 }
@@ -662,11 +665,7 @@ function cancelTarget() { view.target = null; lastSig = ''; }
 function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
-  if (kind === 'reserve') {
-    const chk = deployReserveCheck(s, v);
-    if (!chk.ok) { toast(`${chk.reason} The cell stays in reserve.`); return; }
-    deployReserve(s, v); toast(`The reserve cell sets out along the ${vesselName(v).toLowerCase()}.`);
-  } else {
+  {
     const chk = abxCheck(s, v);
     if (!chk.ok) { toast(chk.reason); view.target = null; lastSig = ''; return; }
     const profile = progress.stewardship ? progress.abxProfile : 'standard';
@@ -679,35 +678,24 @@ function commitTarget(v: VesselId) {
 function targetHtml(): string {
   if (s.phase !== 'combat' || !view.target) return '';
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'];
-  const head = view.target === 'reserve' ? 'Deploy the reserve: choose a vessel' : 'Local antibiotic: choose a vessel';
-  const info = view.target === 'reserve'
-    ? 'An open vessel takes the cell at once. A closed one opens as usual, for its NO, if the usual limits allow.'
-    : `${A.cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every bacterium in that vessel, including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
+  const head = 'Local antibiotic: choose a vessel';
+  const info = `${A.cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every bacterium in that vessel, including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
   const rows = map.VESSEL_IDS.map((v, i) => {
-    const note = view.target === 'reserve'
-      ? (s.open.includes(v) ? 'open: goes at once' : deployReserveCheck(s, v).ok ? `opens: ${openCost(s)} NO` : 'can\'t open now')
-      : `${A.cost} energy`;
+    const note = `${A.cost} energy`;
     return `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${esc(note)}${view.touch ? '' : ` · key ${ROUTE_KEYS[i]}`}</small></button>`;
   }).join('');
   return `<section class="card targeting"><h3>${esc(head)}</h3><p class="hint small">${esc(info)} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
 }
-/** The reserve toggle, and during a wave how the cells stand, beside the white-cell count. */
-function reserveHtml(): string {
-  if (!levelDef(s).cells) return '';
-  const st = cellStatus(s), r = reserveCell(s);
-  const status = s.phase === 'combat' ? `<p class="hint small">${st.out} deployed · ${st.returning} returning · ${st.reserve === 'home' ? '1 in reserve' : st.reserve === 'returning' ? '<b>Returning to reserve</b>' : '0 in reserve'}</p>` : '';
-  return `${status}<div class="flist reserve"><button data-act="reserve" aria-pressed="${s.reserve}" class="${s.reserve ? 'on' : ''}">Hold 1 in reserve<small>${s.reserve ? 'on' : 'off'}</small></button>${s.phase === 'combat' ? `<button data-act="deployReserve" ${r && r.mode === 'home' ? '' : 'disabled'} title="${r ? (r.mode === 'home' ? '' : 'Still on its way back') : 'Nothing held in reserve'}">Deploy reserve<small>choose a vessel</small></button>` : ''}</div>`;
-}
 /** Lab tests between waves (one a wave), and the report, kept through the wave. */
 function labHtml(): string {
   if (!labAvailable(s)) return '';
-  const price = CONFIG.labTests.price, rep = s.lab && s.lab.wave === s.wave ? s.lab : null;
+  const rep = s.lab && s.lab.wave === s.wave ? s.lab : null;
   if (s.phase === 'combat') return rep ? `<p class="notice lab"><b>Lab report (${rep.kind === 'gram' ? 'Gram stain' : 'vessel scan'}):</b> ${esc(rep.text)}</p>` : '';
   if (s.phase !== 'prep') return '';
   if (rep) return `<section class="card lab"><h3>Lab tests <span class="count">bought</span></h3><p class="hint small"><b>${rep.kind === 'gram' ? 'Gram stain' : 'Vessel scan'}:</b> ${esc(rep.text)}</p></section>`;
-  const why = labCheck(s).reason;
-  return `<section class="card lab"><h3>Lab tests <span class="count">${price} energy, one a wave</span></h3>
-    <div class="flist"><button data-act="lab" data-kind="gram" ${why ? 'disabled' : ''} title="${esc(why)}">Gram stain<small>the main Gram group of its bacteria</small></button><button data-act="lab" data-kind="scan" ${why ? 'disabled' : ''} title="${esc(why)}">Vessel scan<small>the busiest vessel</small></button></div></section>`;
+  const why = labCheck(s, 'gram').reason, whyScan = labCheck(s, 'scan').reason;
+  return `<section class="card lab"><h3>Lab tests <span class="count">one a wave</span></h3>
+    <div class="flist"><button data-act="lab" data-kind="gram" ${why ? 'disabled' : ''} title="${esc(why)}">Gram stain · ${labPrice('gram')}<small>the main Gram group of its bacteria</small></button><button data-act="lab" data-kind="scan" ${whyScan ? 'disabled' : ''} title="${esc(whyScan)}">Vessel scan · ${labPrice('scan')}<small>how many bacteria, viruses or a boss up each vessel</small></button></div></section>`;
 }
 /** The local antibiotic: the button and what it does during a wave; the treatment choice between waves (Stewardship). */
 function abxHtml(): string {
@@ -930,7 +918,7 @@ window.addEventListener('keydown', (e) => {
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, s.reserve, reserveCell(s)?.mode, cellStatus(s).out, cellStatus(s).returning, s.lab?.wave, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, s.stats.reserveHits.length, career.gold, s.extraCells, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, outCells(s).length, s.lab?.wave, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.extraCells, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
 }
 
 
@@ -1000,9 +988,9 @@ function renderPanel() {
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</li>`).join('')}</ul>
         <p class="hint small">${view.touch ? 'Tap' : 'Click'} a + site to build; ${view.touch ? 'tap' : 'click'} a new node to cancel it.</p></section>
       ${labHtml()}
-      <section class="card"><h3>Extras <span class="count">${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div>${levelDef(s).cells ? `<p class="hint small">White cells: ${cellCount(s)} this wave</p>` : ''}${reserveHtml()}</section>
+      <section class="card"><h3>Extras <span class="count">${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div>${levelDef(s).cells ? `<p class="hint small">White cells: ${cellCount(s)} this wave</p>` : ''}</section>
       ${abxHtml()}
-      ${masteryCardHtml(s, progress)}
+      ${s.endless ? '' : `<p><button data-act="mastery">Mastery · ${sealCount(progress, s.level)} of 3 seals</button></p>`}
       ${lastWaveHtml()}`;
     info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
         <div class="levels">${LEVELS.map((l, i) => `<button data-act="level" data-level="${i}" class="${i === s.level ? 'on' : ''}" ${i < unlocked ? '' : 'disabled'} title="${i < unlocked ? (i === s.level ? 'Restart this organ' : `Play ${esc(l.title)}`) : 'Locked: clear the previous organ'}">${i + 1}<small>${i < unlocked ? esc(organTitle(i)) : 'locked'}</small></button>`).join('')}</div></section>
@@ -1028,8 +1016,7 @@ function renderPanel() {
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
       <section class="card"><h3>Dilate <span class="count"><span data-no>${Math.floor(s.no)}</span> / ${s.perks.noMax} NO</span></h3>
         <p class="nogauge ${noLow ? 'low' : ''}" role="img" aria-label="NO ${Math.floor(s.no)} of ${s.perks.noMax}${noLow ? ', too low to open a vessel' : ''}"><i data-nobar style="width:${Math.min(100, (s.no / s.perks.noMax) * 100)}%"></i></p>${noLow ? '<p class="hint small needs">Too low to open: it refills while all are closed.</p>' : ''}
-        <div class="choice">${map.VESSEL_IDS.map((v, i) => `<button data-act="dilate" data-v="${v}" aria-pressed="${s.open.includes(v)}" class="${s.open.includes(v) ? 'on' : ''}" ${dilateCheck(s, v).ok ? '' : 'disabled'} title="${esc(dilateCheck(s, v).reason)}">${vesselName(v)}<small>${s.open.includes(v) ? (view.touch ? 'open · tap to close' : `open · key ${ROUTE_KEYS[i]}`) : (view.touch ? 'resting' : `key ${ROUTE_KEYS[i]}`)}</small></button>`).join('')}</div>
-        <p class="hint small tapHint">Tap a vessel on the map to open or close it.</p>
+        <p class="hint small">${view.touch ? 'Tap a vessel on the map to open or close it.' : 'Click a vessel on the map (or press its number key) to open or close it.'}${s.open.length ? ` Open: ${s.open.map((v) => esc(vesselName(v).toLowerCase())).join(', ')}.` : ''}</p>
         <div class="flist goldBuys">${buyButtons(['no'])}</div>
         ${lungsLine()}</section>
       <section class="card"><h3>Immune pulse <span class="count">${s.pulsesLeft} left</span></h3>
@@ -1037,7 +1024,7 @@ function renderPanel() {
       <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
         <p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p>
         ${levelDef(s).cells ? `<div class="flist goldBuys">${buyButtons(['cell'])}</div>` : ''}
-        <p class="hint small">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p>${reserveHtml()}</section>
+        <p class="hint small">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
       ${abxHtml()}${labHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
       <section class="card"><h3>Dilating</h3><p class="hint">Open as many vessels as you have white cells: they are split evenly among them. Opening costs ${CONFIG.no.openCost} NO (you need ${openNeed()} to open), and an open vessel drains ${CONFIG.no.drainPerSec} a second; each more vessel costs only ${CONFIG.no.extraOpenCost} to open and drains ${CONFIG.no.extraDrainPerSec} more a second, and while all are closed NO refills ${CONFIG.no.regenPerSec} a second. When NO runs out every vessel closes.</p></section>
@@ -1176,7 +1163,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'antibiotic', when: () => abxAvailable(s) && (s.phase === 'prep' || s.phase === 'combat'), title: 'Local antibiotic',
     body: `Unlocked. Once a wave, for ${CONFIG.antibiotic.cost} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s: every bacterium in it takes damage, including any that enter while it lasts; viruses and your cells are untouched. During a wave, choose Local antibiotic, then a vessel.` },
   { id: 'lab', when: () => labAvailable(s) && s.phase === 'prep', title: 'Lab tests',
-    body: `Before a wave you can buy one lab test for ${CONFIG.labTests.price} energy: a Gram stain (the main Gram group of its bacteria) or a vessel scan (the busiest vessel). The report stays through the wave.` },
+    body: `Before a wave you can buy one lab test: a Gram stain for ${CONFIG.labTests.price} energy (the main Gram group of its bacteria) or a vessel scan for ${CONFIG.labTests.scanPrice} (how many bacteria, viruses or a boss come up each vessel). The report stays through the wave.` },
   { id: 'hidden', when: () => s.phase === 'prep' && s.level > 0, title: 'You won\'t see what is coming',
     body: 'A wave\'s pathogens, and the vessels they take, show only once it starts. After each wave, the side panel lists what came up each vessel and what it cost: build for the next from that.' },
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',

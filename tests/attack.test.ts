@@ -129,7 +129,7 @@ describe('attack mode: the limit per vessel', () => {
     expect(checkPlan(0, [{ type: 'virus', vessel: v, count: N, delay: 0 }, { type: 'saureus', vessel: v, count: N / 2 + 1, delay: 0 }]).ok).toBe(false);
     expect(perVessel([{ type: 'virus', vessel: v, count: 4, delay: 0 }, { type: 'flu', vessel: v, count: 1, delay: 0 }], v)).toBe(3);
     // another vessel has its own room
-    expect(checkPlan(0, [{ type: 'saureus', vessel: v, count: N, delay: 0 }, { type: 'saureus', vessel: vessels(0)[1], count: 2, delay: 0 }]).ok).toBe(true);
+    expect(checkPlan(0, [{ type: 'virus', vessel: v, count: N, delay: 0 }, { type: 'virus', vessel: vessels(0)[1], count: 2, delay: 0 }]).ok).toBe(true);
   });
 });
 
