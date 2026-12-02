@@ -1187,8 +1187,8 @@ describe('Defend the Heart: the new rules', () => {
     const hp = s.heartHp, b = mk(s, 'flu', v, M.VESSELS[v].length - 0.1); b.hp = 9999; mk(s, 'saureus', M.VESSEL_IDS[1], 0); step(s, 1 / 30);
     expect(hp - s.heartHp).toBe(Math.round(CONFIG.pathogens.flu.heartDamage * CONFIG.bossEveryVessel.hpShare));
   });
-  it('the meningococcus has 460 health (bosses are 15% tougher); every boss wave\'s bosses carry 65% of their health each', () => {
-    expect(CONFIG.pathogens.meningo.hp).toBe(460); expect(CONFIG.bossEveryVessel.hpShare).toBe(0.65);
+  it('the meningococcus has 460 health (bosses are 15% tougher); every boss wave\'s bosses carry 60% of their health each', () => {
+    expect(CONFIG.pathogens.meningo.hp).toBe(460); expect(CONFIG.bossEveryVessel.hpShare).toBe(0.6);
   });
 });
 

@@ -158,9 +158,9 @@ export const CONFIG = {
    *  Every wave survived pays `goldPerWave`; each difficulty keeps your best `boardSize` runs. */
   endless: { energyGrowth: 0.03, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10 },
   /** The last wave sends its boss up every vessel, a few seconds apart; each has this share of the boss's health. */
-  bossEveryVessel: { gap: 3, hpShare: 0.65 },
+  bossEveryVessel: { gap: 3, hpShare: 0.6 },
   /** Every organ is tougher than the one before: pathogens have this much more health for each organ before it. */
-  levelHpGrowth: 0.02,
+  levelHpGrowth: 0.015,
   /** Seconds of warning before a boss comes onto the map. */
   bossWarning: 5,
   /** Gold for every wave cleared in a campaign organ, won or lost: this + `perOrgan` × the organ's number (0 for the
@@ -171,8 +171,8 @@ export const CONFIG = {
   difficulty: {
     easy: { name: 'Easy', blurb: 'Weaker pathogens, fewer of them, more energy.', hp: 0.8, count: 0.85, energy: 1.15, gold: 1.15 },
     normal: { name: 'Normal', blurb: 'The game as designed.', hp: 1, count: 1, energy: 1, gold: 1 },
-    hard: { name: 'Hard', blurb: 'Tougher pathogens, more of them, less gold.', hp: 1.1, count: 1.05, energy: 1, gold: 0.85 },
-    brutal: { name: 'Brutal', blurb: 'Much tougher, many more, and little to spare.', hp: 1.15, count: 1.1, energy: 0.95, gold: 0.7 },
+    hard: { name: 'Hard', blurb: 'Tougher pathogens, more of them, less gold.', hp: 1.07, count: 1.05, energy: 1, gold: 0.85 },
+    brutal: { name: 'Brutal', blurb: 'Much tougher, many more, and little to spare.', hp: 1.12, count: 1.1, energy: 0.95, gold: 0.7 },
   } as Record<Difficulty, { name: string; blurb: string; hp: number; count: number; energy: number; gold: number }>,
   /** Gold for clearing an organ the first time: this × the organ's number, + 4 per organ health left (a quarter on a
    *  replay), × the difficulty's gold. */
@@ -182,7 +182,7 @@ export const CONFIG = {
   energyBuys: { no: { energy: 30, amount: 40 }, cell: { energy: 90, max: 3 } },
   /** Every wave of an organ is tougher than the last: pathogens have this much more health a wave after the first
    *  (on top of any growth the organ has of its own). */
-  waveHpGrowth: 0.05,
+  waveHpGrowth: 0.045,
   /** The local antibiotics: bought once in the shop, then used on any organ. One dose a wave, for `cost` energy (× the
    *  organ's own `abxCost`), into one vessel: every bacterium on it takes damage (a bacterial boss ×`bossFactor`);
    *  viruses and your own cells are untouched. Two drugs to choose from at each dose: each works fully on one Gram
@@ -375,7 +375,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, dilating with NO during the wave, and the pulse.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    hp: 20, startEnergy: 110, cells: 2,
+    hp: 20, startEnergy: 120, cells: 2,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
@@ -446,7 +446,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward, but every breath also brings 20 NO.',
     feature: 'Breathing surges; each breath brings 20 NO',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    hp: 20, startEnergy: 590, cells: 2,
+    hp: 20, startEnergy: 635, cells: 2,
     surge: { every: 6, length: 1.4, factor: 2.2, noRefill: 20 }, intoOrgan: true,
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -496,7 +496,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The portal vein brings a long column of gut bacteria, but the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
-    hp: 24, startEnergy: 250, cells: 2, regenPerWave: 2, income: 0.65, gallbladder: { at: 0.5, nodes: 2 },
+    hp: 24, startEnergy: 270, cells: 2, regenPerWave: 2, income: 0.65, gallbladder: { at: 0.5, nodes: 2 },
     map: {
       center: { x: 900, y: 360 }, rx: 300, ry: 150, siteFractions: [0.18, 0.36, 0.54, 0.72, 0.88],
       vessels: [
@@ -545,7 +545,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Poor blood supply: 10% less energy.', income: 0.9 },
-    hp: 20, startEnergy: 470, cells: 2, income: 0.4, waveHpGrowth: 0.2,
+    hp: 20, startEnergy: 510, cells: 2, income: 0.4, waveHpGrowth: 0.2,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -595,7 +595,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It remakes white cells: a lost white cell returns 8 seconds later, but each one costs the spleen 1 health.',
     feature: 'Remakes lost white cells',
     handicap: { text: 'Enlarged: white cells move 15% slower.', cellSpeed: 0.85 },
-    hp: 22, startEnergy: 265, cells: 2, income: 0.55,
+    hp: 22, startEnergy: 285, cells: 2, income: 0.55,
     respawn: { after: 8, cost: 1 },
     map: {
       center: { x: 800, y: 480 }, rx: 150, ry: 210, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -646,7 +646,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: you start with 2, and every cleared wave adds one more, up to 5.',
     feature: 'A white cell more every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 185, cells: 2, income: 0.8,
+    hp: 24, startEnergy: 200, cells: 2, income: 0.8,
     cellGrowth: { perWave: 1, max: 5 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -694,7 +694,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: NO drains 15% faster.', noDrain: 1.15 },
-    hp: 28, startEnergy: 650, cells: 2, income: 0.45,
+    hp: 28, startEnergy: 700, cells: 2, income: 0.45,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
       // seven vessels and a boss that tunnels between them: the stomach keeps five sites a vessel
@@ -747,7 +747,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    hp: 26, startEnergy: 450, cells: 3, income: 0.6,
+    hp: 26, startEnergy: 485, cells: 3, income: 0.6,
     weakens: { per: 0.1, min: 0.5 },
     map: {
       center: { x: 800, y: 500 }, rx: 190, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -799,7 +799,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave, and the waves run long.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    hp: 20, startEnergy: 600, cells: 3, income: 0.25, countMul: 1.25,
+    hp: 20, startEnergy: 650, cells: 3, income: 0.25, countMul: 1.25,
     wounds: { from: 0.2, to: 0.5 },
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,
@@ -846,7 +846,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells come to the eye, so there is no pulse. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    hp: 22, startEnergy: 270, cells: 0, income: 0.35, abxCost: 0.5,
+    hp: 22, startEnergy: 290, cells: 0, income: 0.35, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
       vessels: [
