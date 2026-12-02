@@ -10,14 +10,16 @@ function play(s: State, t: Tutorial, seconds: number, each?: () => void) {
 }
 
 describe('Tutorial: the guided first wave', () => {
-  it('walks through welcome, build, start, open, NO, pulse and done, waiting for each', () => {
+  it('walks through welcome, map, build, nodes, start, open, NO, pulse and done, waiting for each', () => {
     const s = newGame(0); const t = startTutorial(s);
     expect(t.step).toBe('welcome');
     tutorialTick(t, s); expect(t.step).toBe('welcome'); // waits for Next
-    tutorialNext(t); expect(t.step).toBe('build');
+    tutorialNext(t); expect(t.step).toBe('map');
+    tutorialTick(t, s); expect(t.step).toBe('map'); tutorialNext(t); expect(t.step).toBe('build');
     const target = tutorialTarget(t, s)!; // a free site beside the left vessel
     expect(M.SITES.find((x) => x.id === target.site)!.vessel).toBe('left'); expect(nodeAt(s, target.site!)).toBeUndefined();
-    placeNode(s, target.site!, 'igm'); tutorialTick(t, s); expect(t.step).toBe('start');
+    placeNode(s, target.site!, 'igm'); tutorialTick(t, s); expect(t.step).toBe('nodes');
+    tutorialTick(t, s); expect(t.step).toBe('nodes'); tutorialNext(t); expect(t.step).toBe('start');
     startWave(s); tutorialTick(t, s); expect(t.step).toBe('open');
     // no hold until a pathogen is well on its way in
     expect(tutorialHolds(t, s)).toBe(false);
@@ -43,7 +45,7 @@ describe('Tutorial: the guided first wave', () => {
 
   it('only the open and pulse steps ever hold the game', () => {
     const s = newGame(0); const t = startTutorial(s); startWave(s);
-    for (const st of ['welcome', 'build', 'start', 'no', 'done'] as const) { t.step = st; expect(tutorialHolds(t, s)).toBe(false); }
+    for (const st of ['welcome', 'map', 'build', 'nodes', 'start', 'no', 'done'] as const) { t.step = st; expect(tutorialHolds(t, s)).toBe(false); }
     t.step = null; expect(tutorialHolds(t, s)).toBe(false);
   });
 

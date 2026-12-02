@@ -11,6 +11,17 @@ export function howToPlayHtml(): string {
     <div class="howto">
       <section><h3>${icon('saureus', 30)} The goal</h3>
         <p>Pathogens come up the vessels towards the organ in the middle. Each one that reaches it costs health. Survive every wave and the organ is safe; lose all its health and it fails.</p></section>
+      <section><h3>Your first organ: the heart</h3>
+        <p>The heart teaches one thing a wave. A guided tutorial plays the first wave with you, and a short note before each wave after it explains what is new.</p>
+        <ol class="sub">
+          <li><b>Wave 1:</b> place a lymph node, start the wave, open a vessel for your white cells, fire the pulse.</li>
+          <li><b>Wave 2:</b> two vessels at once; IgA slows fast viruses.</li>
+          <li><b>Wave 3:</b> aim an IgG at staph; it hits three times as hard.</li>
+          <li><b>Wave 4:</b> a virus swarm; level up your best nodes.</li>
+          <li><b>Wave 5:</b> hijacker viruses; keep your white cells away from them.</li>
+          <li><b>Wave 6:</b> the boss; save the pulse for it.</li>
+        </ol>
+        <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger. The menu's Tutorial button replays the guided wave and the notes.</p></section>
       <section><h3>Build between waves</h3>
         <p>Tap a <b>+</b> site beside a vessel and choose a lymph node. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund.</p>
         <ul class="key">${nodes}</ul>

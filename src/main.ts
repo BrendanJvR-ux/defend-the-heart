@@ -449,7 +449,7 @@ function renderCoach() {
   coachSig = sig;
   document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
   if (!tut || !text) { coachEl.hidden = true; return; }
-  const sel = target?.panel === 'start' ? '[data-act=start]' : target?.panel === 'no' ? '.nogauge' : target?.panel === 'pulse' ? '[data-act=pulse]' : '';
+  const sel = target?.panel === 'start' ? '[data-act=start]' : target?.panel === 'no' ? '.nogauge' : target?.panel === 'pulse' ? '[data-act=pulse]' : target?.panel === 'energy' ? '.nodesCard' : '';
   if (sel) panel.querySelector(sel)?.classList.add('coach-hl');
   coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
   coachEl.hidden = false;
@@ -457,7 +457,7 @@ function renderCoach() {
   const fw = canvas.clientWidth, fh = canvas.clientHeight, cw = coachEl.offsetWidth, ch = coachEl.offsetHeight;
   if (target?.at) {
     const x = (target.at.x / W) * fw, y = (target.at.y / H) * fh;
-    const left = target.at.x > W * 0.5 ? x - cw - 40 : x + 40;
+    const left = (target.side ? target.side === 'left' : target.at.x > W * 0.5) ? x - cw - 40 : x + 40;
     coachEl.style.left = `${Math.max(6, Math.min(fw - cw - 6, left))}px`;
     coachEl.style.top = `${Math.max(6, Math.min(fh - ch - 6, y - ch / 2))}px`;
   } else { coachEl.style.left = '12px'; coachEl.style.top = `${Math.max(6, fh - ch - 12)}px`; }
@@ -843,7 +843,8 @@ menuEl.addEventListener('click', (e) => {
   }
   else if (a === 'close') { gameShown = true; closeMenu(); }
   else if (a === 'level') { gameShown = true; playLevel(Number(el.dataset.level)); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
-  else if (a === 'tutorial') { wantTutorial = true; gameShown = true; playLevel(0); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
+  else if (a === 'tutorial') { wantTutorial = true; career.tips = career.tips.filter((x) => !x.startsWith('heart')); // the heart's notes come again too
+    gameShown = true; playLevel(0); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
   else if (a === 'switchYes') { gameShown = true; pausedBeforeMenu = false; playLevel(Number(el.dataset.level), true); s.paused = false; }
 });
 /** The attack planner's buttons: pick an organ, change groups, launch. */
@@ -1040,7 +1041,7 @@ function renderPanel() {
       ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)}. Buy it for good in the shop after this run, or borrow it now.</p>
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
-      <section class="card"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
+      <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
       ${lymphHtml()}
@@ -1267,12 +1268,25 @@ function describeMap() {
 }
 
 // ── One-time tips: each new rule explained once, the first time it matters ──
+/** Before wave n of the heart, in a campaign (not endless). */
+const heartWave = (n: number) => s.level === 0 && !s.endless && s.phase === 'prep' && s.wave === n;
 const tipEl = $('tip');
 let tipShown: string | null = null;
 const TIPS: { id: string; when: () => boolean; title: string; body: string }[] = [
+  // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
+  { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
+    body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the hint at the top says which). An IgA slows the viruses so your other nodes can hit them. White cells and NO are full again every wave.' },
+  { id: 'heart3', when: () => heartWave(3), title: 'Aim an IgG',
+    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at S. aureus: it hits staph three times as hard as an IgM, but barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
+  { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
+    body: 'A virus swarm on every side. Sites are few, so make nodes stronger: click one and Level up (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
+  { id: 'heart5', when: () => heartWave(5), title: 'Hijackers',
+    body: 'A hijacker virus takes over any white cell it touches, and the cell goes for your nearest lymph node. Kill hijackers far out, and keep a vessel closed until its hijackers are dead.' },
+  { id: 'heart6', when: () => heartWave(6), title: 'The boss',
+    body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. The pulse takes only a quarter of a boss's health, so save it for the colony. It bursts into three bacteria: keep nodes further in to catch them.` },
   { id: 'antibiotics', when: () => abxAvailable(s) && s.phase === 'combat', title: 'Two antibiotics',
     body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is strong on Gram-positive bacteria, gentamicin on Gram-negative: click a pathogen to see its Gram stain, then pick the drug that matches what is coming.` },
-  { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Level up your lymph nodes',
+  { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Level up your lymph nodes',
     body: `Energy can make a node stronger for the rest of this organ. Between waves, click a node and Level up: level 2 for ${CONFIG.nodeLevels.energy[1]} energy, level 3 for ${CONFIG.nodeLevels.energy[2]} more. IgM, IgG and IgE hit harder; IgA slows harder and for longer. A gold arrow marks the nodes you can afford to level. With fewer sites to build on, levels are how a defence grows.` },
   { id: 'lymph', when: () => s.phase === 'prep' && !!levelDef(s).cells && s.level > 0, title: 'Lymph vessels',
     body: `Between waves you can join two neighbouring vessels with a lymph vessel (${CONFIG.lymph.cost} energy). When you open one vessel and close the other, its white cells cross straight over instead of going home first.` },
@@ -1284,7 +1298,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: 'Click or tap any pathogen (or press I) to see its details: its health, speed, how hard your IgG hits it, and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
     body: `Bacteria come here that you have no IgG target for. Buy one for good in the shop after a run (120 gold), or borrow it for this organ only for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
-  { id: 'multi', when: () => s.phase === 'combat' && s.level > 0 && aliveCells(s).length >= 2 && s.open.length === 1, title: 'Open more than one vessel',
+  { id: 'multi', when: () => s.phase === 'combat' && (s.level > 0 || s.wave >= 2) && aliveCells(s).length >= 2 && s.open.length === 1, title: 'Open more than one vessel',
     body: 'You can open as many vessels as you have white cells: they split evenly between them. Each more vessel is cheap to open and drains NO only a little faster.' },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',
     body: 'If the liver falls to half health, its gallbladder bursts and bile destroys two of your lymph nodes. The green drop on the health ring marks the point.' },
