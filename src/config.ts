@@ -127,7 +127,7 @@ export const CONFIG = {
 
   whiteCell: {
     hp: 90,
-    speed: 62,
+    speed: 75,
     recallSpeed: 210,
     attackRange: 26,
     /** Damage a second to every pathogen it touches. */
@@ -545,7 +545,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Poor blood supply: 10% less energy.', income: 0.9 },
-    hp: 20, startEnergy: 510, cells: 2, income: 0.4, waveHpGrowth: 0.2,
+    hp: 20, startEnergy: 540, cells: 2, income: 0.4, waveHpGrowth: 0.2,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -722,9 +722,10 @@ export const LEVELS: LevelDef[] = [
             { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 500, y: 700 }, { x: 628, y: 576 }] },
             { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 590, y: 780 }, { x: 706, y: 632 }] },
           ] } },
-        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1420, y: 1040 }, { x: 1360, y: 880 }, { x: 1190, y: 800 }],
+        // (it comes up from the bottom left of the corner the small map covers, so its stem has room for sites)
+        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1300, y: 1040 }, { x: 1230, y: 900 }, { x: 1110, y: 810 }],
           fork: { branches: [
-            { id: 'bottomRightOuter', name: 'Lower-right outer branch', label: 'Outer', pts: [{ x: 1100, y: 700 }, { x: 972, y: 576 }] },
+            { id: 'bottomRightOuter', name: 'Lower-right outer branch', label: 'Outer', pts: [{ x: 1080, y: 700 }, { x: 972, y: 576 }] },
             { id: 'bottomRightInner', name: 'Lower-right inner branch', label: 'Inner', pts: [{ x: 1010, y: 780 }, { x: 894, y: 632 }] },
           ] } },
       ],

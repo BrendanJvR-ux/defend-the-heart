@@ -478,8 +478,10 @@ describe('Defend the Heart: organ levels', () => {
       expect(s.heartHp).toBe(LEVELS[i].hp);
       expect(totalWaves(s)).toBe(LEVELS[i].waves.length);
       expect(M.ENTRY_IDS).toEqual(LEVELS[i].map.vessels.map((v) => v.id));
-      // one free IgM on every vessel, on its shared stem if it forks
-      expect(s.nodes.length).toBe(M.ENTRY_IDS.length);
+      // one free IgM on every vessel, on its shared stem if it forks (one on each branch where the stem has no site:
+      // the marrow's lower-right fork starts under the small map, which no site sits beneath)
+      const stemless = (e: string) => M.routesOf(e).length > 1 && !M.SITES.some((x) => x.stem && M.entryOf(x.vessel) === e);
+      expect(s.nodes.length).toBe(M.ENTRY_IDS.reduce((a, e) => a + (stemless(e) ? M.routesOf(e).length : 1), 0));
       expect(s.nodes.every((n) => n.type === 'igm')).toBe(true);
       expect(new Set(s.nodes.map((n) => M.entryOf(n.vessel))).size).toBe(M.ENTRY_IDS.length);
       // every route has at least two sites guarding it (its own, or its fork's shared stem)
@@ -497,6 +499,13 @@ describe('Defend the Heart: organ levels', () => {
     LEVELS.forEach((_, i) => {
       newGame(i);
       for (const x of M.SITES) expect(M.siteLabel(x), x.id).toMatch(/^site \d+ of \d+, (far out|midway|near the organ)$/);
+    });
+  });
+
+  it('no build site sits under the small map in the bottom-right corner (26% of the map wide, 16:10)', () => {
+    LEVELS.forEach((_, i) => {
+      newGame(i);
+      for (const x of M.SITES) expect(x.x > M.W * 0.74 && x.y > M.H - M.W * 0.26 * 0.625, `${LEVELS[i].id} ${x.id}`).toBe(false);
     });
   });
 
