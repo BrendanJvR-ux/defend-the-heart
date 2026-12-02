@@ -1312,6 +1312,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: 'The last wave sends HIV up every vessel. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave: kill it far out, with IgM and IgE.' },
 ];
 function tips() {
+  placeTip();
   if (tut || menuPage || !gameShown || inAttack()) { tipEl.hidden = true; return; }
   if (tipShown) return;
   const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
@@ -1319,6 +1320,15 @@ function tips() {
   tipShown = t.id;
   tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(t.body))}</p><button data-act="tipOk">Got it</button>`;
   tipEl.hidden = false;
+}
+/** A tip floats over the map's corner; while a result or pause card is up, it sits at the top of that card instead,
+ *  so it never covers the card's buttons. (Re-placed every frame: the card is rebuilt whenever it changes.) */
+function placeTip() {
+  const plate = overlay.hidden ? null : overlay.querySelector('.plate');
+  if (plate ? tipEl.parentElement !== plate : tipEl.parentElement !== overlay.parentElement) {
+    if (plate) plate.prepend(tipEl); else overlay.before(tipEl);
+  }
+  tipEl.classList.toggle('inPlate', !!plate);
 }
 tipEl.addEventListener('click', (e) => {
   if (!(e.target as HTMLElement).closest('[data-act=tipOk]') || !tipShown) return;
