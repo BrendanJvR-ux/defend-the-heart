@@ -113,6 +113,8 @@ export interface RunSave {
   stage?: number;
   /** White cells bought with gold for this organ. */
   extraCells?: number;
+  /** Mast cells bought and not yet sent. */
+  mastStock?: number;
   /** Infections lodged in the organ, by kind. */
   lodged?: Partial<Record<PathogenType, number>>;
   /** Saved since every vessel started with a free IgM (older saves get theirs when they are continued). */
@@ -271,7 +273,7 @@ function validRun(r: unknown): r is RunSave {
       && n.targets.every((b) => (BACTERIA as string[]).includes(b)))
     && (x.borrowed === undefined || (Array.isArray(x.borrowed) && x.borrowed.every((b) => (BACTERIA as string[]).includes(b))))
     // the newer fields: whole, non-negative counts where present
-    && [x.stage, x.extraCells, x.vary, x.goldEarned].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
+    && [x.stage, x.extraCells, x.mastStock, x.vary, x.goldEarned].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
     && (x.lymph === undefined || (Array.isArray(x.lymph) && x.lymph.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'))))
     && (x.lodged === undefined || (typeof x.lodged === 'object' && x.lodged !== null && Object.values(x.lodged).every((n) => Number.isInteger(n) && (n as number) >= 0)));
 }
@@ -297,6 +299,7 @@ export function snapshot(s: State): RunSave {
     freeNodes: true,
     ...(s.stage ? { stage: s.stage } : {}),
     ...(s.extraCells ? { extraCells: s.extraCells } : {}),
+    ...(s.mastStock ? { mastStock: s.mastStock } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),

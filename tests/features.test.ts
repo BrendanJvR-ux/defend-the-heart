@@ -332,14 +332,19 @@ describe('The gameplay rework', () => {
 describe('Mast cells', () => {
   it('cost energy during a wave, run out along the vessel, burst at the first pathogen and hurt only those close by', async () => {
     const { mastCheck, sendMast, step } = await import('../src/sim');
+    const { buyMast } = await import('../src/sim');
     const s = newGame(0); s.energy = 100;
-    expect(mastCheck(s).ok).toBe(false); // between waves
+    expect(mastCheck(s).ok).toBe(false); // none waiting, and between waves
+    expect(buyMast(s)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.mastStock).toBe(1); // bought between waves
+    expect(mastCheck(s).ok).toBe(false); // sent only during a wave
+    expect(resumeGame(snapshot(s)).mastStock).toBe(1); // kept in the save
     startWave(s); quiet(s); s.nodes = []; // nothing else hurts them
     const v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
     const near = mk(s, 'saureus', v, L * 0.3), close = mk(s, 'saureus', v, L * 0.3 - 30), far = mk(s, 'saureus', v, 10);
     for (const p of [near, close, far]) { p.hp = p.maxHp = 500; }
     const hp = near.hp;
-    expect(sendMast(s, v)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.masts.length).toBe(1);
+    expect(sendMast(s, v)).toBe(true); expect(s.mastStock).toBe(0); expect(s.masts.length).toBe(1);
+    expect(sendMast(s, v)).toBe(false); // none left
     let t = 0; while (s.masts.length && t < 20) { step(s, 0.05); t += 0.05; }
     expect(s.masts.length).toBe(0); // it burst, and is gone
     expect(near.hp).toBeLessThanOrEqual(hp - CONFIG.mastCell.damage + 1);
@@ -347,11 +352,14 @@ describe('Mast cells', () => {
     expect(far.hp).toBe(500);
     expect(s.rings.some((r) => r.kind === 'mast')).toBe(true);
   });
-  it('with no pathogen on the vessel it bursts at the far end; too little energy refuses', async () => {
-    const { mastCheck, sendMast, step } = await import('../src/sim');
+  it('with no pathogen on the vessel it bursts at the far end; buying needs the energy, and at most a few wait at once', async () => {
+    const { sendMast, step } = await import('../src/sim');
+    const { buyMast, buyMastCheck } = await import('../src/sim');
     const s = newGame(0); startWave(s); quiet(s); s.energy = CONFIG.mastCell.energy - 1;
-    expect(mastCheck(s).reason).toMatch(/energy/); expect(sendMast(s, M.VESSEL_IDS[0])).toBe(false);
-    s.energy = 100; sendMast(s, M.VESSEL_IDS[0]);
+    expect(buyMastCheck(s).reason).toMatch(/energy/); expect(buyMast(s)).toBe(false);
+    s.energy = 1000; for (let i = 0; i < CONFIG.mastCell.max; i++) expect(buyMast(s)).toBe(true); // bought mid-wave too
+    expect(buyMastCheck(s).reason).toMatch(/At most/);
+    sendMast(s, M.VESSEL_IDS[0]);
     let t = 0; while (s.masts.length && t < 30) { step(s, 0.05); t += 0.05; }
     expect(s.masts.length).toBe(0); expect(t).toBeLessThan(30);
   });

@@ -180,10 +180,10 @@ export const CONFIG = {
   /** Bought with the organ's energy, during it: NO at once (`amount`, may go one purchase past the gauge's top), and a
    *  white cell for the rest of the organ (at most `max`). */
   energyBuys: { no: { energy: 30, amount: 40 }, cell: { energy: 90, max: 3 } },
-  /** A mast cell, bought with `energy` during a wave and sent up one vessel at once: it runs out along it at `speed`
-   *  and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
+  /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
+   *  wave: one runs out along it at `speed` and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
    *  every pathogen within `radius` on that vessel, and dies. */
-  mastCell: { energy: 25, speed: 170, trigger: 36, radius: 90, damage: 80 },
+  mastCell: { energy: 25, max: 3, speed: 170, trigger: 36, radius: 90, damage: 80 },
   /** Every wave of an organ is tougher than the last: pathogens have this much more health a wave after the first
    *  (on top of any growth the organ has of its own). */
   waveHpGrowth: 0.045,

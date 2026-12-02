@@ -5,7 +5,7 @@ import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
   type State, newGame, step, advance, nextSpeed, sendCell, spareCells, cellsOn, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
-  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck, mastCheck, sendMast,
+  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck, mastCheck, sendMast, buyMast, buyMastCheck,
   cellCount, lodgeCost, stageLevel,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play, cellPos,
 } from './sim';
@@ -694,6 +694,7 @@ function onAct(e: MouseEvent) {
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
   if (a === 'buyNo') buyWithEnergy('no');
   if (a === 'buyCell') buyWithEnergy('cell');
+  if (a === 'buyMast') buyWithEnergy('mast');
   if (a === 'nextStage') nextStage();
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
   if (a === 'mast') startTarget('mast');
@@ -721,7 +722,7 @@ function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
   if (kind === 'mast') {
-    if (sendMast(s, v)) { sfx.coin(); toast(`A mast cell sets out along the ${vesselName(v).toLowerCase()}: it bursts at the first pathogen it meets (−${CONFIG.mastCell.energy} energy).`); }
+    if (sendMast(s, v)) { sfx.coin(); toast(`A mast cell sets out along the ${vesselName(v).toLowerCase()}: it bursts at the first pathogen it meets (${s.mastStock} left).`); }
     else toast(mastCheck(s, v).reason);
   } else {
     const chk = abxCheck(s, v);
@@ -737,8 +738,8 @@ function targetHtml(): string {
   if (s.phase !== 'combat' || !view.target) return '';
   if (view.target === 'mast') {
     const M = CONFIG.mastCell;
-    const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${M.energy} energy${view.touch ? '' : ` · key ${ROUTE_KEYS[i]}`}</small></button>`).join('');
-    return `<section class="card targeting"><h3>Mast cell: choose a vessel</h3><p class="hint small">${M.energy} energy. It runs out along the vessel and bursts at the first pathogen it meets, dealing ${M.damage} damage to every pathogen close by, then dies. Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
+    const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i]}`}</small></button>`).join('');
+    return `<section class="card targeting"><h3>Mast cell: choose a vessel</h3><p class="hint small">${s.mastStock} ready. It runs out along the vessel and bursts at the first pathogen it meets, dealing ${M.damage} damage to every pathogen close by, then dies. Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
@@ -760,25 +761,31 @@ function abxHtml(): string {
 infoBody.addEventListener('click', onAct);
 
 /** Spend the organ's energy during it: NO at once, or a white cell for the rest of the organ. */
-function buyWithEnergy(what: 'no' | 'cell') {
-  const chk = what === 'no' ? buyNoCheck(s) : buyCellCheck(s);
+type Buy = 'no' | 'cell' | 'mast';
+const buyCheckOf = (w: Buy) => (w === 'no' ? buyNoCheck(s) : w === 'cell' ? buyCellCheck(s) : buyMastCheck(s));
+const priceOf = (w: Buy) => (w === 'mast' ? CONFIG.mastCell.energy : CONFIG.energyBuys[w].energy);
+function buyWithEnergy(what: Buy) {
+  const chk = buyCheckOf(what);
   if (!chk.ok) { toast(chk.reason); return; }
-  if (!(what === 'no' ? buyNo(s) : buyCell(s))) return;
+  if (!(what === 'no' ? buyNo(s) : what === 'cell' ? buyCell(s) : buyMast(s))) return;
   sfx.coin();
   // between waves the save is updated; mid-wave a reload goes back to the wave's start, energy and all, so nothing is lost
   if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); }
   lastSig = '';
-  const price = CONFIG.energyBuys[what].energy;
-  toast(what === 'no' ? `+${CONFIG.energyBuys.no.amount} NO (−${price} energy).` : `A white cell joins you for the rest of this organ (−${price} energy).`);
+  const price = priceOf(what);
+  toast(what === 'no' ? `+${CONFIG.energyBuys.no.amount} NO (−${price} energy).` : what === 'cell' ? `A white cell joins you for the rest of this organ (−${price} energy).`
+    : `A mast cell waits at the ${levelDef(s).organ.toLowerCase()}: ${s.mastStock} ready (−${price} energy). During a wave, send it up a vessel.`);
 }
-/** A mast cell: bought and sent up a vessel in one go, during a wave. */
+/** During a wave: send a waiting mast cell up a vessel (it bursts at the first pathogen it meets). */
 const mastButton = () => {
   const chk = mastCheck(s);
-  return `<button data-act="mast" class="buy mastBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'Send a mast cell up a vessel: it bursts at the first pathogen it meets.')}">Mast cell<small>${CONFIG.mastCell.energy} energy · bursts once</small></button>`;
+  return `<button data-act="mast" class="buy mastBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'Send a mast cell up a vessel: it bursts at the first pathogen it meets.')}">Send mast cell<small>${s.mastStock} ready · bursts once</small></button>`;
 };
-const buyButtons = (which: ('no' | 'cell')[]) => which.map((w) => {
-  const price = CONFIG.energyBuys[w].energy, chk = w === 'no' ? buyNoCheck(s) : buyCellCheck(s);
-  return `<button data-act="${w === 'no' ? 'buyNo' : 'buyCell'}" class="buy" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${w === 'no' ? `+${CONFIG.energyBuys.no.amount} NO` : '+1 white cell'}<small>${price} energy${w === 'cell' ? '<span class="thisOrgan"> · this organ</span>' : ''}</small></button>`;
+const buyButtons = (which: Buy[]) => which.map((w) => {
+  const price = priceOf(w), chk = buyCheckOf(w), act = w === 'no' ? 'buyNo' : w === 'cell' ? 'buyCell' : 'buyMast';
+  const label = w === 'no' ? `+${CONFIG.energyBuys.no.amount} NO` : w === 'cell' ? '+1 white cell' : '+1 mast cell';
+  const note = w === 'cell' ? '<span class="thisOrgan"> · this organ</span>' : w === 'mast' ? `<span class="thisOrgan"> · ${s.mastStock} of ${CONFIG.mastCell.max}</span>` : '';
+  return `<button data-act="${act}" class="buy" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || (w === 'mast' ? 'A mast cell to send up a vessel during a wave: it bursts at the first pathogen it meets.' : ''))}">${label}<small>${price} energy${note}</small></button>`;
 }).join('');
 panel.addEventListener('pointerover', (e) => { if ((e.target as HTMLElement).closest('[data-act=pulse]')) view.showPulseRadius = true; const site = (e.target as HTMLElement).closest('[data-site]') as HTMLElement | null; view.hoverSite = site?.dataset.site ?? view.hoverSite; });
 panel.addEventListener('pointerout', (e) => { if ((e.target as HTMLElement).closest('[data-act=pulse]')) view.showPulseRadius = false; });
@@ -973,7 +980,7 @@ window.addEventListener('keydown', (e) => {
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, outCells(s).length, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.extraCells, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, outCells(s).length, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.extraCells, s.mastStock, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
 }
 
 
@@ -1051,7 +1058,7 @@ function renderPanel() {
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
-      <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `<span class="cellsNote">${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · </span>` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div></section>
+      <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `<span class="cellsNote">${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · </span>` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell', 'mast'])}</div></section>
       ${abxHtml()}
       ${lastWaveHtml()}`;
     info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
@@ -1083,7 +1090,8 @@ function renderPanel() {
         ${lungsLine()}</section>
       <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Immune pulse${would ? ` · ${would} strike` : ''}` : 'Pulse used'}<small>${s.pulsesLeft} left this wave</small></button>
       <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
-        <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p><div class="flist goldBuys">${levelDef(s).cells ? buyButtons(['cell']) : ''}${mastButton()}</div></div>
+        <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p><div class="flist goldBuys">${levelDef(s).cells ? buyButtons(['cell']) : ''}</div></div>
+        <div class="hintRow mastRow"><div class="flist goldBuys">${buyButtons(['mast'])}${mastButton()}</div></div>
         <p class="hint small where">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
       ${abxHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>

@@ -99,6 +99,8 @@ export interface State {
   stage: number;
   /** White cells bought with gold for the rest of this organ. */
   extraCells: number;
+  /** Mast cells bought and waiting to be sent up a vessel (they last the rest of the organ). */
+  mastStock: number;
   /** Pathogens lodged in the organ (M. tuberculosis; H. pylori in the stomach): each costs health at every wave's end. */
   lodged: Partial<Record<PathogenType, number>>;
   /** IgG targets borrowed for this organ only (bought with energy; gone when the organ ends). */
@@ -201,7 +203,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   const L = LEVELS[level];
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)), open: [], sent: {}, no: perks.noMax, noOuts: 0,
-    perks, endless: stage > 0, stage, extraCells: 0, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
+    perks, endless: stage > 0, stage, extraCells: 0, mastStock: 0, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     pulsesLeft: 0, waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, recallTime: 0, lastPulseHits: 0, message: '',
     plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
@@ -258,6 +260,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   const s = newGame(run.level, perks, undefined, Math.max(0, Math.floor(run.stage ?? 0)));
   const L = LEVELS[run.level];
   s.wave = Math.max(1, Math.min(L.waves.length, Math.floor(run.wave)));
+  s.mastStock = Math.max(0, Math.min(CONFIG.mastCell.max, Math.floor(run.mastStock ?? 0)));
   s.extraCells = Math.max(0, Math.min(L.cells ? CONFIG.energyBuys.cell.max : 0, Math.floor(run.extraCells ?? 0)));
   for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType]?.lodges && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
@@ -612,18 +615,32 @@ export function buyCell(s: State): boolean {
 
 // ── Mast cells: bought with energy during a wave and sent up a vessel, where each bursts once ──
 
+export function buyMastCheck(s: State): { ok: boolean; reason: string } {
+  const M = CONFIG.mastCell;
+  if (s.phase !== 'prep' && s.phase !== 'combat') return { ok: false, reason: 'Buy mast cells during an organ.' };
+  if (s.mastStock >= M.max) return { ok: false, reason: `At most ${M.max} mast cells waiting at once.` };
+  if (s.energy < M.energy) return { ok: false, reason: `Needs ${M.energy} energy (you have ${s.energy}).` };
+  return { ok: true, reason: '' };
+}
+/** One more mast cell waiting at the organ, paid for with energy, to send up a vessel in a wave. */
+export function buyMast(s: State): boolean {
+  if (!buyMastCheck(s).ok) return false;
+  s.energy -= CONFIG.mastCell.energy;
+  s.mastStock++;
+  return true;
+}
+/** Can a waiting mast cell be sent (up vessel v) now? */
 export function mastCheck(s: State, v?: VesselId): { ok: boolean; reason: string } {
-  const cost = CONFIG.mastCell.energy;
   if (s.phase !== 'combat') return { ok: false, reason: 'Send a mast cell during a wave.' };
   if (s.paused) return { ok: false, reason: 'Paused.' };
-  if (s.energy < cost) return { ok: false, reason: `Needs ${cost} energy (you have ${s.energy}).` };
+  if (s.mastStock <= 0) return { ok: false, reason: 'No mast cell waiting: buy one first.' };
   if (v && !VESSELS[v]) return { ok: false, reason: 'Not a vessel of this organ.' };
   return { ok: true, reason: '' };
 }
-/** Pay for a mast cell and send it out from the organ along vessel v. */
+/** Send a waiting mast cell out from the organ along vessel v. */
 export function sendMast(s: State, v: VesselId): boolean {
   if (!mastCheck(s, v).ok) return false;
-  s.energy -= CONFIG.mastCell.energy;
+  s.mastStock--;
   s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 });
   return true;
 }
