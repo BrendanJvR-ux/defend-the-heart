@@ -3,7 +3,7 @@ import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, type Drug, t
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
-  type State, newGame, step, advance, nextSpeed, toggleRoute, dilateCheck, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
+  type State, newGame, step, advance, nextSpeed, sendCell, spareCells, cellsOn, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck,
   cellCount, lodgeCost, stageLevel,
@@ -209,14 +209,19 @@ function siteAt(p: { x: number; y: number }): string | null {
   return best;
 }
 
+/** A click on a vessel (on the map, the minimap, its button or its key): send one white cell up it, opening it if it is
+ *  closed; with no cell to spare, the click closes it. */
 function choose(v: VesselId) {
-  const was = [...s.open], c = dilateCheck(s, v), cost = openCost(s);
-  if (!c.ok || !toggleRoute(s, v)) { toast(c.reason || 'Dilate during the wave.'); return; }
-  const n = s.open.length, split = n > 1 ? ` Your white cells are split ${n} ways.` : '';
-  if (was.includes(v)) toast(`The ${vesselName(v).toLowerCase()} relaxes; its white cells head home${n ? ' and on to the open vessels' : ''}.`);
+  const cost = openCost(s), was = [...s.open];
+  const r = sendCell(s, v);
+  if (!r.did) { toast(r.reason || 'Dilate during the wave.'); return; }
+  const name = vesselName(v), on = cellsOn(s, v), spare = spareCells(s);
+  const left = spare ? ` ${spare} white cell${spare === 1 ? '' : 's'} to spare: click again to send another.` : ' No white cell to spare: click it again to close it.';
+  if (r.did === 'closed') toast(`The ${name.toLowerCase()} relaxes; its white cells head home.`);
+  else if (r.did === 'sent') toast(`Another white cell up the ${name.toLowerCase()} (${on} on it).${left}`);
   else {
     const closed = was.find((x) => !s.open.includes(x));
-    toast(`${vesselName(v)} dilated (−${closed ? CONFIG.no.openCost : cost} NO)${closed ? `; the ${vesselName(closed).toLowerCase()} relaxes` : ''}.${split}`);
+    toast(`${name} dilated (−${closed ? CONFIG.no.openCost : cost} NO)${closed ? `; the ${vesselName(closed).toLowerCase()} relaxes` : ''}: ${on === 1 ? 'one white cell' : `${on} white cells`} on its way.${left}`);
   }
   lastSig = '';
 }
@@ -1071,12 +1076,13 @@ function renderPanel() {
     const out = outCells(s).length, returning = aliveCells(s).some((c) => c.mode === 'returning');
     const organ = esc(levelDef(s).organ.toLowerCase());
     const openNames = s.open.map((v) => esc(vesselName(v).toLowerCase()));
-    const where = s.open.length ? (out ? `Patrolling the ${openNames.join(' and the ')}${s.open.length > 1 ? `, split ${s.open.length} ways` : ''}.` : `Heading home before setting out along the ${openNames.join(' and the ')}.`) : returning ? `Returning to the ${organ}.` : `Waiting at the ${organ}: open a vessel to send them out.`;
+    const spare = spareCells(s), onEach = s.open.map((v) => `${cellsOn(s, v)} on the ${esc(vesselName(v).toLowerCase())}`).join(', ');
+    const where = s.open.length ? (out ? `${onEach}${spare ? ` · ${spare} to spare` : ''}.` : `Heading home before setting out along the ${openNames.join(' and the ')}.`) : returning ? `Returning to the ${organ}.` : `Waiting at the ${organ}: open a vessel to send them out.`;
     const noLow = s.no < openNeed() && !s.open.length;
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
       <section class="card"><h3>Dilate <span class="count"><span data-no>${Math.floor(s.no)}</span> / ${s.perks.noMax} NO</span></h3>
         <p class="nogauge ${noLow ? 'low' : ''}" role="img" aria-label="NO ${Math.floor(s.no)} of ${s.perks.noMax}${noLow ? ', too low to open a vessel' : ''}"><i data-nobar style="width:${Math.min(100, (s.no / s.perks.noMax) * 100)}%"></i></p>${noLow ? '<p class="hint small needs">Too low to open: it refills while all are closed.</p>' : ''}
-        <div class="hintRow"><p class="hint small">${view.touch ? 'Tap a vessel to open or close it.' : 'Click a vessel or press its key to open or close it.'}${s.open.length ? ` Open: ${s.open.map((v) => esc(vesselName(v).toLowerCase())).join(', ')}.` : ''}</p><div class="flist goldBuys">${buyButtons(['no'])}</div></div>
+        <div class="hintRow"><p class="hint small">${view.touch ? 'Tap a vessel to send a white cell up it; tap again for another. With none to spare, a tap closes it.' : 'Click a vessel (or press its key) to send a white cell up it; again for another. With none to spare, a click closes it.'}${s.open.length ? ` Open: ${s.open.map((v) => esc(vesselName(v).toLowerCase())).join(', ')}.` : ''}</p><div class="flist goldBuys">${buyButtons(['no'])}</div></div>
         ${lungsLine()}</section>
       <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Immune pulse${would ? ` · ${would} strike` : ''}` : 'Pulse used'}<small>${s.pulsesLeft} left this wave</small></button>
       <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
@@ -1084,7 +1090,7 @@ function renderPanel() {
         <p class="hint small where">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
       ${abxHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
-      <section class="card"><h3>Dilating</h3><p class="hint">Open as many vessels as you have white cells: they are split evenly among them. Opening costs ${CONFIG.no.openCost} NO (you need ${openNeed()} to open), and an open vessel drains ${CONFIG.no.drainPerSec} a second; each more vessel costs only ${CONFIG.no.extraOpenCost} to open and drains ${CONFIG.no.extraDrainPerSec} more a second, and while all are closed NO refills ${CONFIG.no.regenPerSec} a second. When NO runs out every vessel closes.</p></section>
+      <section class="card"><h3>Dilating</h3><p class="hint">Each click on a vessel sends one white cell up it, opening it if it is closed; with no cell to spare, a click closes it and its cells head home. Opening costs ${CONFIG.no.openCost} NO (you need ${openNeed()} to open), and an open vessel drains ${CONFIG.no.drainPerSec} a second; each more vessel costs only ${CONFIG.no.extraOpenCost} to open and drains ${CONFIG.no.extraDrainPerSec} more a second, and while all are closed NO refills ${CONFIG.no.regenPerSec} a second. When NO runs out every vessel closes.</p></section>
       <section class="card"><h3>White cells</h3><p class="hint">${s.infections ? `${s.infections} infected by hijacker viruses: each goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there.` : 'Keep them clear of hijacker viruses: an infected cell knocks out the first lymph node it reaches.'}</p></section>
       <section class="card"><h3>Immune pulse</h3><p class="hint">${s.pulsesLeft > 0 ? `Each white cell touching a pathogen destroys it (a boss loses a third of its health) and dies doing it; lost cells return next wave. <b>Right now ${would ? `${would} cell${would === 1 ? '' : 's'} would strike` : 'no cell is touching a pathogen'}.</b> Space bar works too.` : 'One pulse per wave. It returns next wave.'}</p></section>`;
   } else if (s.phase === 'recall') {
@@ -1303,7 +1309,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
     body: `Bacteria come here that you have no IgG target for. Buy one for good in the shop after a run (120 gold), or borrow it for this organ only for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
   { id: 'multi', when: () => s.phase === 'combat' && (s.level > 0 || s.wave >= 2) && aliveCells(s).length >= 2 && s.open.length === 1, title: 'Open more than one vessel',
-    body: 'You can open as many vessels as you have white cells: they split evenly between them. Each more vessel is cheap to open and drains NO only a little faster.' },
+    body: 'Each click sends one white cell, so you choose where they go: click another vessel to send a spare cell there instead. Each more vessel is cheap to open and drains NO only a little faster.' },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',
     body: 'If the liver falls to half health, its gallbladder bursts and bile destroys two of your lymph nodes. The green drop on the health ring marks the point.' },
   { id: 'jumper', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.type === 'jumper' && p.s > 0), title: 'Jumping viruses',

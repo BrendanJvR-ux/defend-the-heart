@@ -83,9 +83,9 @@ export function tutorialText(t: Tutorial, s: State): { title: string; body: stri
     case 'build': return { title: 'Place a lymph node', body: 'Every vessel starts with one free IgM lymph node. Add another: click the + marked here, beside the left vessel, and choose IgM. Lymph nodes fire antibodies at pathogens on their vessel.' };
     case 'start': return { title: 'Start the wave', body: 'Press Start wave when you are ready. You can build more between waves.' };
     case 'open': return tutorialHolds(t, s)
-      ? { title: 'Open the vessel', body: 'The bacteria are on their way in. Click the left vessel to open it: your white cells go out along it to fight. (Time waits for you.)' }
+      ? { title: 'Open the vessel', body: 'The bacteria are on their way in. Click the left vessel to open it: each click sends one white cell up it to fight. (Time waits for you.)' }
       : { title: 'Watch them come', body: 'Bacteria are coming up the left vessel. When they are a third of the way in, you will open it for your white cells.' };
-    case 'no': return { title: 'NO keeps it open', body: 'Holding a vessel open uses NO (the bar under the heart and in the panel). Click the vessel again to close it when it is clear, and NO refills. Later you can open more than one vessel: your white cells split between them, and each drains NO.', button: 'Got it' };
+    case 'no': return { title: 'NO keeps it open', body: 'One white cell is on its way. Click the vessel again to send your second. Holding a vessel open uses NO (the bar in the panel); once no cell is spare, a click closes the vessel and calls its cells home, and NO refills. Later, send cells up different vessels: each open vessel drains NO.', button: 'Got it' };
     case 'pulse': return tutorialHolds(t, s)
       ? { title: 'Fire the immune pulse', body: 'A white cell is touching a pathogen. Press Immune pulse (or Space): each white cell touching a pathogen destroys it, and dies doing it (you get it back next wave). Once per wave, so later on, save it for something tough. (Time waits for you.)' }
       : { title: 'The immune pulse', body: 'Once per wave, each white cell can give its life to destroy the pathogen it is touching. Wait until a pathogen reaches them.' };

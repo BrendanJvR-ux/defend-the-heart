@@ -129,6 +129,9 @@ export interface State {
   energy: number;
   /** Vessels open (dilated) right now; each drains NO and takes a share of the white cells. */
   open: VesselId[];
+  /** White cells the player has sent up each open vessel, one a click (sendCell). A vessel opened by toggleRoute alone
+   *  has no count here and shares the cells left over evenly. */
+  sent: Partial<Record<VesselId, number>>;
   /** Nitric oxide left: opening a vessel costs it, an open vessel drains it. */
   no: number;
   /** Times NO has run dry (the UI toasts when it changes). */
@@ -201,7 +204,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   loadLevel(level, stage ? stageMap(stage) : {});
   const L = LEVELS[level];
   const s: State = {
-    level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)), open: [], no: perks.noMax, noOuts: 0,
+    level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)), open: [], sent: {}, no: perks.noMax, noOuts: 0,
     perks, endless: stage > 0, stage, extraCells: 0, lodged: {}, borrowed: [], wounds: [], lymph: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     pulsesLeft: 0, waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, recallTime: 0, lastPulseHits: 0, message: '',
@@ -657,7 +660,9 @@ export function toggleRoute(s: State, r: VesselId): boolean {
   if (!dilateCheck(s, r).ok) return false;
   if (s.open.includes(r)) { closeRoute(s, r); return true; }
   const sibling = s.open.find((x) => x !== r && entryOf(x) === entryOf(r));
+  const carried = sibling ? s.sent[sibling] : undefined; // switching branches keeps the cells sent
   if (sibling) closeRoute(s, sibling);
+  if (carried) s.sent[r] = carried;
   s.no -= openCost(s);
   s.open.push(r);
   // cells still heading home along this vessel turn round where they are
@@ -670,6 +675,7 @@ export function toggleRoute(s: State, r: VesselId): boolean {
 export function closeRoute(s: State, r?: VesselId) {
   const closing = r ? [r] : [...s.open];
   s.open = s.open.filter((x) => !closing.includes(x));
+  for (const x of closing) delete s.sent[x];
   for (const c of aliveCells(s)) if (c.mode === 'out' && closing.includes(c.vessel)) { c.mode = 'returning'; c.targetId = null; }
   // a cell crossing a lymph vessel to a vessel that closes turns for home: back along its own vessel, or, once it is
   // across, along the one it reached
@@ -721,11 +727,44 @@ export function buildLymph(s: State, pair: [VesselId, VesselId]): boolean {
   return true;
 }
 
-/** How many cells each open vessel should have: as even as can be, the first-opened vessels getting any extra. */
+/** How many cells each open vessel should have: the cells sent up a vessel first (in the order the vessels opened, as
+ *  far as the living cells go), then any left over shared evenly among open vessels with no count. */
 function shares(s: State): Map<VesselId, number> {
-  const n = deployable(s).length, k = s.open.length, out = new Map<VesselId, number>();
-  s.open.forEach((v, i) => out.set(v, Math.floor(n / k) + (i < n % k ? 1 : 0)));
+  let n = deployable(s).length;
+  const out = new Map<VesselId, number>();
+  for (const v of s.open) if (s.sent[v] !== undefined) { const w = Math.min(s.sent[v]!, n); out.set(v, w); n -= w; }
+  const even = s.open.filter((v) => s.sent[v] === undefined), k = even.length;
+  even.forEach((v, i) => out.set(v, Math.floor(n / k) + (i < n % k ? 1 : 0)));
   return out;
+}
+/** Living white cells not wanted on any open vessel: the ones a click can send. */
+export function spareCells(s: State): number {
+  let used = 0;
+  for (const w of shares(s).values()) used += w;
+  return Math.max(0, deployable(s).length - used);
+}
+/** White cells wanted on vessel v right now. */
+export const cellsOn = (s: State, v: VesselId) => (s.open.includes(v) ? shares(s).get(v) ?? 0 : 0);
+
+/** The player's click on a vessel during a wave: each click sends ONE white cell up it. A closed vessel opens (paying
+ *  NO) with one cell; an open one gets one more while a cell is spare; with none spare, the click closes it and its
+ *  cells head home. */
+export function sendCell(s: State, v: VesselId): { did: 'opened' | 'sent' | 'closed' | null; reason: string } {
+  if (s.open.includes(v)) {
+    const c = dilateCheck(s, v);
+    if (!c.ok) return { did: null, reason: c.reason };
+    if (spareCells(s) > 0) { s.sent[v] = cellsOn(s, v) + 1; shareCells(s); return { did: 'sent', reason: '' }; }
+    closeRoute(s, v);
+    return { did: 'closed', reason: '' };
+  }
+  const sibling = s.open.find((x) => x !== v && entryOf(x) === entryOf(v));
+  // a new vessel needs a spare cell (the other branch of a fork takes its sibling's; with no cells at all, one may open)
+  if (!sibling && s.open.length && deployable(s).length && spareCells(s) === 0) return { did: null, reason: 'No white cell to spare: click an open vessel with none to spare to call its cells home.' };
+  const c = dilateCheck(s, v);
+  if (!c.ok) return { did: null, reason: c.reason };
+  if (!sibling) s.sent[v] = 1; // set first, so toggleRoute's share-out sends just the one
+  if (!toggleRoute(s, v)) { delete s.sent[v]; return { did: null, reason: c.reason }; }
+  return { did: 'opened', reason: '' };
 }
 
 /** Share the white cells out: a vessel with more than its share sends the extra home (to be sent on), and cells
@@ -850,7 +889,7 @@ export function cellCount(s: State): number {
 export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;
   s.phase = 'combat';
-  s.open = [];
+  s.open = []; s.sent = {};
   s.waveTime = 0;
   s.spawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
   s.plan = null;
@@ -1441,7 +1480,7 @@ function recall(s: State, dt: number) {
   const contracted = VESSEL_IDS.every((v) => s.width[v] <= 0.001);
   if (allHome && contracted) {
     s.cells = [];
-    s.open = [];
+    s.open = []; s.sent = {};
     s.pulsesLeft = 0;
     // every node has fought one more wave; IgE nodes burn out after their last
     for (const n of s.nodes) n.wavesFought++;

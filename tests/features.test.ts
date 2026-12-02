@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import {
   type State, newGame, startWave, step, toggleRoute, closeRoute, aliveCells,
-  waveSpawns, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, buyCell, hurt,
+  waveSpawns, sendCell, spareCells, cellsOn, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, buyCell, hurt,
 } from '../src/sim';
 import { NO_PERKS, freshCareer, snapshot, saveCareer, loadCareer, perksOf, type KV, type Perks } from '../src/career';
 import { SEALS, STEWARDSHIP, sealsEarned } from '../src/mastery';
@@ -354,5 +354,34 @@ describe('The gameplay rework', () => {
     const sal = mk(s, 'salmonella', M.VESSEL_IDS[1], 10); hurt(s, sal, 1, true, 'node', 'igm'); expect(sal.sprintT).toBeGreaterThan(0);
     const pn = mk(s, 'spneumo', M.VESSEL_IDS[1], 10), h = pn.hp; hurt(s, pn, 10, true, 'node', 'igm'); expect(h - pn.hp).toBeCloseTo(10 * CONFIG.pathogens.spneumo.resists!.igm!, 5);
     const v = mk(s, 'virus', M.VESSEL_IDS[1], 10); v.hp = v.maxHp = 100; hurt(s, v, 10, false, 'cell'); expect(v.hp).toBe(95);
+  });
+});
+
+describe('White cells: one per click', () => {
+  const ready = () => { const s = newGame(0); startWave(s); keepAlive(s); return s; };
+  const out = (s: State, v: string) => aliveCells(s).filter((c) => c.mode === 'out' && c.vessel === v).length;
+  it('a click opens a closed vessel with one white cell; the next sends a second; with none spare, a click closes it', () => {
+    const s = ready(), [a] = M.VESSEL_IDS, n = aliveCells(s).length;
+    expect(n).toBe(2);
+    expect(sendCell(s, a).did).toBe('opened'); expect(cellsOn(s, a)).toBe(1); expect(spareCells(s)).toBe(1); expect(out(s, a)).toBe(1);
+    expect(sendCell(s, a).did).toBe('sent'); expect(cellsOn(s, a)).toBe(2); expect(spareCells(s)).toBe(0); expect(out(s, a)).toBe(2);
+    expect(sendCell(s, a).did).toBe('closed'); expect(s.open).toEqual([]); expect(s.sent[a]).toBeUndefined();
+  });
+  it('a spare cell can go up a second vessel; with none spare, a new vessel will not open', () => {
+    const s = ready(), [a, b, c] = M.VESSEL_IDS;
+    sendCell(s, a); expect(sendCell(s, b).did).toBe('opened');
+    expect(cellsOn(s, a)).toBe(1); expect(cellsOn(s, b)).toBe(1); expect(out(s, b)).toBe(1);
+    const r = sendCell(s, c); expect(r.did).toBeNull(); expect(r.reason).toMatch(/spare/); expect(s.open).toEqual([a, b]);
+    // closing one frees its cell to be sent elsewhere
+    expect(sendCell(s, a).did).toBe('closed'); expect(spareCells(s)).toBe(1);
+  });
+  it('the second cell costs no more NO; opening does', () => {
+    const s = ready(), [a] = M.VESSEL_IDS, no = s.no;
+    sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
+    sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
+  });
+  it('a vessel opened by toggleRoute (the scripted players) still shares the cells left over evenly', () => {
+    const s = ready(), [a] = M.VESSEL_IDS;
+    toggleRoute(s, a); expect(cellsOn(s, a)).toBe(2); expect(spareCells(s)).toBe(0);
   });
 });
