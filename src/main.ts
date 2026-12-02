@@ -5,7 +5,7 @@ import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
   type State, newGame, step, advance, nextSpeed, sendCell, spareCells, cellsOn, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
-  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck,
+  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck, mastCheck, sendMast,
   cellCount, lodgeCost, stageLevel,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play, cellPos,
 } from './sim';
@@ -696,6 +696,7 @@ function onAct(e: MouseEvent) {
   if (a === 'buyCell') buyWithEnergy('cell');
   if (a === 'nextStage') nextStage();
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
+  if (a === 'mast') startTarget('mast');
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
   if (a === 'cancelTarget') cancelTarget();
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
@@ -710,8 +711,8 @@ panel.addEventListener('click', (e) => {
 
 // ── Choosing a vessel for the local antibiotic. Map taps, the panel's vessel buttons and the
 // route keys pick one; Cancel or Escape leaves without spending anything. ──
-function startTarget(kind: 'abx') {
-  const why = abxCheck(s).reason;
+function startTarget(kind: 'abx' | 'mast') {
+  const why = (kind === 'mast' ? mastCheck(s) : abxCheck(s)).reason;
   if (why) { toast(why); return; }
   view.target = kind; closeInspect(); lastSig = '';
 }
@@ -719,7 +720,10 @@ function cancelTarget() { view.target = null; lastSig = ''; }
 function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
-  {
+  if (kind === 'mast') {
+    if (sendMast(s, v)) { sfx.coin(); toast(`A mast cell sets out along the ${vesselName(v).toLowerCase()}: it bursts at the first pathogen it meets (−${CONFIG.mastCell.energy} energy).`); }
+    else toast(mastCheck(s, v).reason);
+  } else {
     const chk = abxCheck(s, v);
     if (!chk.ok) { toast(chk.reason); view.target = null; lastSig = ''; return; }
     const profile = progress.stewardship ? progress.abxProfile : 'standard', drug = view.abxDrug ?? 'vanco', cost = abxCost(s);
@@ -731,6 +735,11 @@ function commitTarget(v: VesselId) {
 /** The vessel list shown while choosing a vessel, with what each would cost. */
 function targetHtml(): string {
   if (s.phase !== 'combat' || !view.target) return '';
+  if (view.target === 'mast') {
+    const M = CONFIG.mastCell;
+    const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${M.energy} energy${view.touch ? '' : ` · key ${ROUTE_KEYS[i]}`}</small></button>`).join('');
+    return `<section class="card targeting"><h3>Mast cell: choose a vessel</h3><p class="hint small">${M.energy} energy. It runs out along the vessel and bursts at the first pathogen it meets, dealing ${M.damage} damage to every pathogen close by, then dies. Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
+  }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
   const info = `${cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every Gram-${D.gram === '+' ? 'positive' : 'negative'} bacterium in that vessel (${Math.round(D.other * 100)}% on the others), including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
@@ -762,6 +771,11 @@ function buyWithEnergy(what: 'no' | 'cell') {
   const price = CONFIG.energyBuys[what].energy;
   toast(what === 'no' ? `+${CONFIG.energyBuys.no.amount} NO (−${price} energy).` : `A white cell joins you for the rest of this organ (−${price} energy).`);
 }
+/** A mast cell: bought and sent up a vessel in one go, during a wave. */
+const mastButton = () => {
+  const chk = mastCheck(s);
+  return `<button data-act="mast" class="buy mastBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'Send a mast cell up a vessel: it bursts at the first pathogen it meets.')}">Mast cell<small>${CONFIG.mastCell.energy} energy · bursts once</small></button>`;
+};
 const buyButtons = (which: ('no' | 'cell')[]) => which.map((w) => {
   const price = CONFIG.energyBuys[w].energy, chk = w === 'no' ? buyNoCheck(s) : buyCellCheck(s);
   return `<button data-act="${w === 'no' ? 'buyNo' : 'buyCell'}" class="buy" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${w === 'no' ? `+${CONFIG.energyBuys.no.amount} NO` : '+1 white cell'}<small>${price} energy${w === 'cell' ? '<span class="thisOrgan"> · this organ</span>' : ''}</small></button>`;
@@ -1069,7 +1083,7 @@ function renderPanel() {
         ${lungsLine()}</section>
       <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Immune pulse${would ? ` · ${would} strike` : ''}` : 'Pulse used'}<small>${s.pulsesLeft} left this wave</small></button>
       <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
-        <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p>${levelDef(s).cells ? `<div class="flist goldBuys">${buyButtons(['cell'])}</div>` : ''}</div>
+        <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p><div class="flist goldBuys">${levelDef(s).cells ? buyButtons(['cell']) : ''}${mastButton()}</div></div>
         <p class="hint small where">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
       ${abxHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>

@@ -6,7 +6,7 @@ import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { noGauge } from './labels';
-import { type State, acidOn, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
+import { type State, acidOn, cellPos, mastPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -31,7 +31,7 @@ export interface View {
   /** Energy the player could spend on node levels right now (between waves, outside Attack mode), else 0. */
   levelGold?: number;
   /** Choosing a vessel for the local antibiotic (every vessel is highlighted), and which drug. */
-  target?: 'abx' | null;
+  target?: 'abx' | 'mast' | null;
   abxDrug?: Drug;
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
    *  vessel whose pop-up is open. */
@@ -82,7 +82,7 @@ function background(L: LevelDef = LEVEL): HTMLCanvasElement {
  *  player is choosing a vessel for the antibiotic, every vessel glows, dashed, in its colour. */
 function drawTreatment(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   if (view.target) {
-    const col = view.target === 'abx' ? 'rgba(90,150,40,0.55)' : 'rgba(232,160,40,0.6)';
+    const col = view.target === 'abx' ? 'rgba(90,150,40,0.55)' : view.target === 'mast' ? 'rgba(150,70,170,0.5)' : 'rgba(232,160,40,0.6)';
     ctx.save(); ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 30; ctx.lineCap = 'round';
     for (const v of VESSEL_IDS) { ctx.strokeStyle = col; ctx.lineWidth = vesselWidth(s, v) + 26; course(ctx, VESSELS[v]); ctx.stroke(); }
     ctx.restore();
@@ -821,6 +821,16 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     bar(ctx, q.x, q.y - 38, 40, c.hp / c.maxHp, WASH.blue);
   }
 
+  // mast cells: a round cell packed with dark purple granules, racing out along their vessels
+  for (const m of s.masts) {
+    const q = mastPos(m), R = seeded(m.id * 7 + 3);
+    ctx.save(); ctx.fillStyle = '#f2dcef'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(q.x, q.y, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#6a2a78';
+    for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, d = R() * 16; ctx.beginPath(); ctx.arc(q.x + Math.cos(a + t * 2) * d, q.y + Math.sin(a + t * 2) * d, 2 + R() * 1.8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+
   if (view.coachAt) {
     // the tutorial points here
     const k = 0.5 + 0.5 * Math.sin(t * 5), q = view.coachAt;
@@ -857,6 +867,14 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     } else if (r.kind === 'cellDown' || r.kind === 'infect' || r.kind === 'jump' || r.kind === 'knock' || r.kind === 'lodge') {
       ctx.strokeStyle = r.kind === 'cellDown' ? `rgba(110,38,34,${1 - k})` : `rgba(90,40,120,${1 - k})`; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.5 + k), 0, Math.PI * 2); ctx.stroke();
+    } else if (r.kind === 'mast') {
+      // a mast cell bursts: a purple flash and its granules thrown out
+      const R = seeded(Math.round(r.x * 3 + r.y * 7)), e = 1 - Math.pow(1 - k, 3);
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = 'rgba(176,90,190,0.35)'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r * e, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(106,42,120,0.9)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#6a2a78';
+      for (let i = 0; i < 18; i++) { const a = R() * Math.PI * 2, d = r.r * e * (0.3 + R() * 0.8); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + R() * 2.5, 0, Math.PI * 2); ctx.fill(); }
     } else if (r.kind === 'burst') {
       // the gallbladder bursts: a green flash over the whole organ, then a splash of bile with drops flying out
       const R = seeded(Math.round(r.x * 5 + r.y * 11)), e = 1 - Math.pow(1 - Math.min(1, k * 2), 3);

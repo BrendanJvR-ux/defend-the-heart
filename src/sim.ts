@@ -77,7 +77,7 @@ export interface LymphNode {
   levelPaid?: number;
 }
 export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; broad?: boolean; power: number; level: 1 | 2 | 3; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'pulse' | 'pop' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'pulse' | 'pop' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
   /** Bile: where the spray came from. */ from?: Vec }
 export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
@@ -148,6 +148,8 @@ export interface State {
   nodes: LymphNode[];
   pathogens: Pathogen[];
   cells: WhiteCell[];
+  /** Mast cells on their way out along a vessel, each to burst at the first pathogen it meets. */
+  masts: { id: number; vessel: VesselId; s: number }[];
   shots: Shot[];
   rings: Ring[];
   floaters: Floater[];
@@ -200,7 +202,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)), open: [], sent: {}, no: perks.noMax, noOuts: 0,
     perks, endless: stage > 0, stage, extraCells: 0, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
-    width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
+    width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     pulsesLeft: 0, waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, recallTime: 0, lastPulseHits: 0, message: '',
     plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
   };
@@ -608,6 +610,39 @@ export function buyCell(s: State): boolean {
   return true;
 }
 
+// ── Mast cells: bought with energy during a wave and sent up a vessel, where each bursts once ──
+
+export function mastCheck(s: State, v?: VesselId): { ok: boolean; reason: string } {
+  const cost = CONFIG.mastCell.energy;
+  if (s.phase !== 'combat') return { ok: false, reason: 'Send a mast cell during a wave.' };
+  if (s.paused) return { ok: false, reason: 'Paused.' };
+  if (s.energy < cost) return { ok: false, reason: `Needs ${cost} energy (you have ${s.energy}).` };
+  if (v && !VESSELS[v]) return { ok: false, reason: 'Not a vessel of this organ.' };
+  return { ok: true, reason: '' };
+}
+/** Pay for a mast cell and send it out from the organ along vessel v. */
+export function sendMast(s: State, v: VesselId): boolean {
+  if (!mastCheck(s, v).ok) return false;
+  s.energy -= CONFIG.mastCell.energy;
+  s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 });
+  return true;
+}
+export const mastPos = (m: { vessel: VesselId; s: number }) => pointAt(VESSELS[m.vessel], m.s);
+/** Mast cells run out along their vessels; each bursts at the first pathogen it reaches (or the vessel's end). */
+function moveMasts(s: State, dt: number) {
+  const M = CONFIG.mastCell;
+  for (const m of s.masts) {
+    m.s -= M.speed * pace(m.vessel) * dt;
+    const q = mastPos(m), e = entryOf(m.vessel);
+    const near = (r: number) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && entryOf(p.vessel) === e && !hidden(s, p) && dist(pathogenPos(p), q) <= r);
+    if (m.s > 0 && !near(M.trigger).length) continue;
+    for (const p of near(M.radius)) hurt(s, p, M.damage, false, 'cell');
+    s.rings.push({ x: q.x, y: q.y, r: M.radius, t: 0, dur: 0.7, kind: 'mast' });
+    m.s = -1;
+  }
+  s.masts = s.masts.filter((m) => m.s >= 0);
+}
+
 /** A white cell waiting at the organ. */
 function newCell(s: State, i: number): WhiteCell {
   const v = VESSEL_IDS[0], hp = Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1));
@@ -823,7 +858,7 @@ export function startWave(s: State): boolean {
   s.plan = null;
   s.wounds = woundsFor(s);
   s.warnings = [];
-  s.abx = null; s.abxUsed = 0;
+  s.abx = null; s.abxUsed = 0; s.masts = [];
   // what this wave brings, by vessel and kind: shown once it is over
   const came: { entry: VesselId; type: PathogenType; n: number }[] = [];
   for (const sp of s.spawns) {
@@ -1257,6 +1292,8 @@ export function step(s: State, dtRaw: number) {
   }
   s.shots = s.shots.filter((sh) => sh.t < sh.dur);
 
+  moveMasts(s, dt);
+
   // NO: every open vessel drains it; when it runs dry they all close. All closed, it slowly refills.
   if (s.open.length) {
     s.no -= noDrain(s) * dt;
@@ -1439,7 +1476,7 @@ function recall(s: State, dt: number) {
     const regen = L.regenPerWave ? Math.min(L.regenPerWave, L.hp - s.heartHp) : 0;
     s.heartHp += regen;
     s.wave += 1;
-    s.phase = 'prep';
+    s.phase = 'prep'; s.masts = [];
     s.wounds = woundsFor(s);
     s.message = `Wave cleared: +${bonus} energy${regen > 0 ? `, the ${L.organ.toLowerCase()} regrows +${regen} health` : ''}. Every vessel is resting again; dilate during the next wave.`;
   }

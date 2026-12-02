@@ -329,6 +329,34 @@ describe('The gameplay rework', () => {
   });
 });
 
+describe('Mast cells', () => {
+  it('cost energy during a wave, run out along the vessel, burst at the first pathogen and hurt only those close by', async () => {
+    const { mastCheck, sendMast, step } = await import('../src/sim');
+    const s = newGame(0); s.energy = 100;
+    expect(mastCheck(s).ok).toBe(false); // between waves
+    startWave(s); quiet(s); s.nodes = []; // nothing else hurts them
+    const v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
+    const near = mk(s, 'saureus', v, L * 0.3), close = mk(s, 'saureus', v, L * 0.3 - 30), far = mk(s, 'saureus', v, 10);
+    for (const p of [near, close, far]) { p.hp = p.maxHp = 500; }
+    const hp = near.hp;
+    expect(sendMast(s, v)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.masts.length).toBe(1);
+    let t = 0; while (s.masts.length && t < 20) { step(s, 0.05); t += 0.05; }
+    expect(s.masts.length).toBe(0); // it burst, and is gone
+    expect(near.hp).toBeLessThanOrEqual(hp - CONFIG.mastCell.damage + 1);
+    expect(close.hp).toBeLessThan(500);
+    expect(far.hp).toBe(500);
+    expect(s.rings.some((r) => r.kind === 'mast')).toBe(true);
+  });
+  it('with no pathogen on the vessel it bursts at the far end; too little energy refuses', async () => {
+    const { mastCheck, sendMast, step } = await import('../src/sim');
+    const s = newGame(0); startWave(s); quiet(s); s.energy = CONFIG.mastCell.energy - 1;
+    expect(mastCheck(s).reason).toMatch(/energy/); expect(sendMast(s, M.VESSEL_IDS[0])).toBe(false);
+    s.energy = 100; sendMast(s, M.VESSEL_IDS[0]);
+    let t = 0; while (s.masts.length && t < 30) { step(s, 0.05); t += 0.05; }
+    expect(s.masts.length).toBe(0); expect(t).toBeLessThan(30);
+  });
+});
+
 describe('White cells: one per click', () => {
   const ready = () => { const s = newGame(0); startWave(s); keepAlive(s); return s; };
   const out = (s: State, v: string) => aliveCells(s).filter((c) => c.mode === 'out' && c.vessel === v).length;
