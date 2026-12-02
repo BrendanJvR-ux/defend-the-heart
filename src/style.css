@@ -129,6 +129,9 @@ details summary { cursor: pointer; font-size: 13px; color: var(--soft); margin-t
 
 .types.targets { display: grid; grid-template-columns: 1fr 1fr; }
 .types.targets button { align-items: center; padding: 4px 6px; min-height: 0; }
+/* a bacterium that never comes to this organ: greyed, still pickable */
+.types.targets button.away { opacity: 0.5; filter: grayscale(1); }
+.types.targets button.away:hover:not(:disabled) { opacity: 0.75; }
 .types.targets .ico { flex: none; }
 .types.targets small { display: block; color: var(--soft); font-size: 12px; }
 

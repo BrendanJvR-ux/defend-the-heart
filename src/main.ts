@@ -225,6 +225,10 @@ function choose(v: VesselId) {
 /** The target list for an IgG node: every bacterium with its icon, name and Gram/shape; locked or unusable ones greyed with the reason. */
 function targetButtons(act: string, disabled: (b: BacteriumType) => string): string {
   const fee = CONFIG.borrowTargetEnergy;
+  // bacteria that never come to this organ: greyed (still pickable: a same-shape or same-stain match still helps)
+  const here = organBacteria(s.level), away = (b: BacteriumType) => !here.includes(b);
+  const awayCls = (b: BacteriumType) => (away(b) ? ' class="away"' : '');
+  const awayNote = (b: BacteriumType) => (away(b) ? 'Not in this organ · ' : '');
   // the look the node will take on, aimed at this bacterium (haloed when it is to be broad)
   const look = (b: BacteriumType) => { const sk = view.broadPick && s.perks.broad && act === 'aim' ? 'halo' : IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
   // grouped by Gram stain, each group headed and each button marked, so the stain a target shares is plain
@@ -233,11 +237,11 @@ function targetButtons(act: string, disabled: (b: BacteriumType) => string): str
     if (!hasTarget(s, b)) {
       // not unlocked: borrow it for this organ for some energy
       const why = borrowCheck(s, b).reason;
-      return `<button data-act="borrow" data-target="${b}" ${why ? 'disabled' : ''} title="${esc(why || `Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>Borrow for this organ · ${fee} energy</small></span></button>`;
+      return `<button data-act="borrow" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(why || `${awayNote(b)}Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${awayNote(b)}Borrow · ${fee} energy</small></span></button>`;
     }
     const why = disabled(b), n = aimedAt(s, b, view.selectedSite ?? undefined);
     const count = `${n} of ${CONFIG.iggPerTarget} aimed`;
-    return `<button data-act="${act}" data-target="${b}" ${why ? 'disabled' : ''} title="${esc(why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
+    return `<button data-act="${act}" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(awayNote(b) + why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${esc(awayNote(b))}${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
   }).join('')}</div>`;
   return group('+') + group('-');
 }
