@@ -9,7 +9,7 @@ import { NO_PERKS, perksOf, freshCareer, snapshot, onOrganEnd, buy, type Perks, 
 // live bindings: always the currently loaded organ
 const M = map;
 import { acidOn,
-  newGame, toggleRoute, dilateCheck, openNeed, outCells, pulseCheck, covers, infect, surging, activeBoss, filtered, totalWaves, canStartWave, startWave, step, firePulse, pulseTargets, aliveCells, pathogenPos,
+  newGame, toggleRoute, sendCell, dilateCheck, openNeed, outCells, pulseCheck, covers, infect, surging, activeBoss, filtered, totalWaves, canStartWave, startWave, step, firePulse, pulseTargets, aliveCells, pathogenPos,
   placeNode, buildCheck, endlessWave, waveSpawns, resumeGame, nodeAt, hurt, hidden, iggMultiplier, retargetNode, advance, nextSpeed, SPEEDS, leakSummary, type State, type Pathogen,
   cancelNode, cancelCheck, stageLevel, stageMap, BOSSES, nodeCost, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck,
 } from '../src/sim';
@@ -32,16 +32,16 @@ describe('Defend the Heart: NO and mid-wave dilation', () => {
   it('opening costs NO, an open route drains it, a closed one regains it', () => {
     const s = newGame(0); startWave(s); quiet(s); mk(s, 'saureus', 'upper', 10);
     toggleRoute(s, 'left'); expect(s.no).toBe(CONFIG.no.max - CONFIG.no.openCost);
-    const a = s.no; tick(s, 1); expect(a - s.no).toBeCloseTo(CONFIG.no.drainPerSec, 0);
+    const a = s.no; tick(s, 1); expect(a - s.no).toBeCloseTo(2 * CONFIG.no.drainPerCell, 0); // both cells went up it
     toggleRoute(s, 'left'); expect(s.open).toEqual([]);
     const b = s.no; tick(s, 1); expect(s.no - b).toBeCloseTo(CONFIG.no.regenPerSec, 0);
   });
-  it('a second vessel can be opened while there is a white cell for it; it costs and drains less than the first; too little NO refuses', () => {
+  it('a second vessel can be opened while there is a white cell for it; it costs less to open, and drains by the cell; too little NO refuses', () => {
     const s = newGame(0); startWave(s); quiet(s); mk(s, 'saureus', 'upper', 10);
     toggleRoute(s, 'left'); toggleRoute(s, 'right');
     expect(s.open).toEqual(['left', 'right']); expect(s.no).toBe(CONFIG.no.max - CONFIG.no.openCost - CONFIG.no.extraOpenCost);
-    const drain = CONFIG.no.drainPerSec + CONFIG.no.extraDrainPerSec;
-    const a = s.no; tick(s, 1); expect(a - s.no).toBeGreaterThan(0.9 * drain); expect(a - s.no).toBeLessThan(1.1 * drain); // the second drains less
+    const drain = 2 * CONFIG.no.drainPerCell; // one cell each
+    const a = s.no; tick(s, 1); expect(a - s.no).toBeGreaterThan(0.9 * drain); expect(a - s.no).toBeLessThan(1.1 * drain);
     // two white cells on the heart: a third vessel has no cell to send
     expect(toggleRoute(s, 'lower')).toBe(false); expect(dilateCheck(s, 'lower').reason).toMatch(/Every white cell already has a vessel/);
     toggleRoute(s, 'right'); s.no = CONFIG.no.openCost - 1; expect(toggleRoute(s, 'lower')).toBe(false); expect(s.open).toEqual(['left']);
@@ -65,12 +65,12 @@ describe('Defend the Heart: NO and mid-wave dilation', () => {
   });
   it('opening needs enough NO to stay open for a moment, not just the opening cost', () => {
     const s = newGame(0); startWave(s); quiet(s); mk(s, 'saureus', 'upper', 0);
-    const need = CONFIG.no.openCost + CONFIG.no.drainPerSec * CONFIG.no.minOpenSeconds;
+    const need = CONFIG.no.openCost + CONFIG.no.drainPerCell * CONFIG.no.minOpenSeconds;
     expect(openNeed()).toBe(need);
     s.no = need - 0.5;
     expect(toggleRoute(s, 'left')).toBe(false);
     expect(dilateCheck(s, 'left').reason).toBe('Not enough NO to open the left vessel.');
-    s.no = need; expect(toggleRoute(s, 'left')).toBe(true);
+    s.no = need; expect(sendCell(s, 'left').did).toBe('opened'); // one cell, at one cell's drain
     tick(s, CONFIG.no.minOpenSeconds * 0.9); expect(s.open).toEqual(['left']);
   });
 

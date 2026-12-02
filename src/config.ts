@@ -127,7 +127,7 @@ export const CONFIG = {
 
   whiteCell: {
     hp: 90,
-    speed: 75,
+    speed: 94,
     recallSpeed: 210,
     attackRange: 26,
     /** Damage a second to every pathogen it touches. */
@@ -208,10 +208,10 @@ export const CONFIG = {
    *  matched the shape (×2.5). */
   broadIggCost: 60,
 
-  /** NO: capacity, opening cost, drain a second while a vessel is open, refill a second while all are closed, the top-up
-   *  after a cleared wave. Every vessel opened beyond the first costs and drains less (`extraOpenCost`, `extraDrainPerSec`). */
+  /** NO: capacity, opening cost, drain a second for each white cell sent up an open vessel, refill a second while all
+   *  are closed. Every vessel opened beyond the first costs less to open (`extraOpenCost`). */
   /** NO is full again at the start of every wave. */
-  no: { max: 100, openCost: 15, drainPerSec: 7, regenPerSec: 3, minOpenSeconds: 1, extraOpenCost: 8, extraDrainPerSec: 3 },
+  no: { max: 100, openCost: 15, drainPerCell: 3.5, regenPerSec: 3, minOpenSeconds: 1, extraOpenCost: 8 },
 
   pathogens: {
     saureus: { name: 'Staphylococcus aureus', plural: 'S. aureus', short: 'Gram+ coccus, in clusters, quick', hp: 70, speed: 38, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
@@ -643,7 +643,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: you start with 2, and every cleared wave adds one more, up to 5.',
     feature: 'A white cell more every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 200, cells: 2, income: 0.8,
+    hp: 24, startEnergy: 180, cells: 2, income: 0.8,
     cellGrowth: { perWave: 1, max: 5 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],

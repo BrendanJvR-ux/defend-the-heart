@@ -73,7 +73,7 @@ export function multiDilate(s: State) {
   const N = CONFIG.no;
   for (const v of [...s.open]) if (danger(s, v) === 0) toggleRoute(s, v);
   const want = [...M.VESSEL_IDS].filter((v) => danger(s, v) > 0 && !s.open.includes(v)).sort((a, b) => danger(s, b) - danger(s, a));
-  for (const v of want) if (s.no >= N.openCost + 2 * N.drainPerSec * (s.open.length + 1) && dilateCheck(s, v).ok) toggleRoute(s, v);
+  for (const v of want) if (s.no >= N.openCost + 2 * 2 * N.drainPerCell * (s.open.length + 1) && dilateCheck(s, v).ok) toggleRoute(s, v);
 }
 /** A clumsy new player: spends all energy on IgM, on the first free sites in list order. */
 export function clumsyBuild(s: State) {
@@ -86,7 +86,7 @@ export function clumsyDilate(s: State) {
   if (s.open[0]) { if (!count(s.open[0])) toggleRoute(s, s.open[0]); return; }
   const late = M.VESSEL_IDS.filter((v) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && p.s > 0.8 * M.VESSELS[v].length));
   const v = late.sort((a, b) => count(b) - count(a))[0];
-  if (v && s.no >= CONFIG.no.openCost + CONFIG.no.drainPerSec) toggleRoute(s, v);
+  if (v && s.no >= CONFIG.no.openCost + 2 * CONFIG.no.drainPerCell) toggleRoute(s, v);
 }
 export function play(prep: (s: State) => void, dilate: (s: State) => void = sensibleDilate, pulseMin = 3, level = 0, perks: Perks = NO_PERKS, seed?: number, each?: (s: State) => void) {
   const s = newGame(level, perks, seed); const hp: number[] = [];

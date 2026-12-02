@@ -623,11 +623,16 @@ export function canStartWave(s: State): { ok: boolean; reason: string } {
 
 /** NO to open one more vessel: the full cost for the first, less for each beyond it. */
 export const openCost = (s: State) => (s.open.length ? CONFIG.no.extraOpenCost : CONFIG.no.openCost);
-/** NO drained a second by the vessels open now: the first at the full rate, each beyond it at less. */
-export const noDrain = (s: State) => (s.open.length ? (CONFIG.no.drainPerSec + (s.open.length - 1) * CONFIG.no.extraDrainPerSec) * (hc(s).noDrain ?? 1) : 0);
+/** NO drained a second by the white cells sent up open vessels: the same for each cell, so one cell drains half what
+ *  two do (an open vessel counts as at least one). */
+export const noDrain = (s: State) => {
+  if (!s.open.length) return 0;
+  const sent = s.open.reduce((n, v) => n + Math.max(1, cellsOn(s, v)), 0);
+  return CONFIG.no.drainPerCell * sent * (hc(s).noDrain ?? 1);
+};
 
 /** NO needed to open a vessel: its cost, plus enough to hold it open for a moment. */
-export const openNeed = () => CONFIG.no.openCost + CONFIG.no.drainPerSec * CONFIG.no.minOpenSeconds;
+export const openNeed = () => CONFIG.no.openCost + CONFIG.no.drainPerCell * CONFIG.no.minOpenSeconds;
 
 /** Can vessel r be opened (or, if it is open, closed) right now? Each open vessel needs a white cell of its own. */
 export function dilateCheck(s: State, r: VesselId): { ok: boolean; reason: string } {

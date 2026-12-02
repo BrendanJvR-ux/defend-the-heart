@@ -86,8 +86,8 @@ function fight(s: State, k: Skill, memo: { next: number }) {
   if (dBest > 0 && !s.open.includes(best)) {
     const cur = s.open[0];
     const room = k.u > 0.75 ? 2 : 1;
-    if (s.open.length < room && s.no >= N.openCost + 2 * N.drainPerSec && dilateCheck(s, best).ok) toggleRoute(s, best);
-    else if (cur && dBest > 2 * danger(s, cur, k.watch) && s.no >= N.openCost + 2 * N.drainPerSec) { toggleRoute(s, cur); toggleRoute(s, best); }
+    if (s.open.length < room && s.no >= N.openCost + 2 * N.drainPerCell * 2 && dilateCheck(s, best).ok) toggleRoute(s, best);
+    else if (cur && dBest > 2 * danger(s, cur, k.watch) && s.no >= N.openCost + 2 * N.drainPerCell * 2) { toggleRoute(s, cur); toggleRoute(s, best); }
   }
   if (k.pulses && s.pulsesLeft > 0 && pulseTargets(s).some((p) => CONFIG.pathogens[p.type].boss || (p.hp >= 40 && p.s > 0.85 * M.VESSELS[p.vessel].length))) firePulse(s);
   if (k.extras) {

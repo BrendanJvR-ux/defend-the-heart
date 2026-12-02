@@ -30,9 +30,9 @@ export function sensibleDilate(s: State) {
   if (cur && hijacked(s, cur)) toggleRoute(s, cur); // the sepsis hijacker is coming up it: call the cells off
   if (!best) return;
   if (danger(s, best) === 0) { if (s.open[0]) toggleRoute(s, s.open[0]); return; }
-  if (!s.open[0]) { if (s.no >= N.openCost + 2 * N.drainPerSec) toggleRoute(s, best); return; }
+  if (!s.open[0]) { if (s.no >= N.openCost + 2 * 2 * N.drainPerCell) toggleRoute(s, best); return; }
   // switch (this player keeps one vessel open at a time): close the open one, open the busier
-  if (best !== cur && danger(s, best) > 2 * danger(s, cur) && s.no >= N.openCost + 2 * N.drainPerSec) { toggleRoute(s, cur); toggleRoute(s, best); }
+  if (best !== cur && danger(s, best) > 2 * danger(s, cur) && s.no >= N.openCost + 2 * 2 * N.drainPerCell) { toggleRoute(s, cur); toggleRoute(s, best); }
 }
 
 /** A player who, like a real one, can't see what the next wave brings: builds round the vessels, least defended

@@ -223,7 +223,7 @@ function defenderPulse(s: State) {
 const waiting = new WeakMap<State, { v: VesselId; since: number }>();
 function slowDilate(s: State) {
   const N = CONFIG.no, best = [...VESSEL_IDS].sort((a, b) => danger(s, b) - danger(s, a))[0], cur = s.open[0];
-  const spare = s.no >= N.openCost + 2 * N.drainPerSec;
+  const spare = s.no >= N.openCost + 2 * 2 * N.drainPerCell;
   if (danger(s, best) === 0) { if (cur) toggleRoute(s, cur); waiting.delete(s); return; }
   if (!cur) { if (spare) toggleRoute(s, best); waiting.delete(s); return; }
   if (best === cur || danger(s, best) <= 2 * danger(s, cur)) { waiting.delete(s); return; }

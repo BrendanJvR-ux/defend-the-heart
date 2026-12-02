@@ -347,10 +347,13 @@ describe('White cells: one per click', () => {
     // closing one frees its cell to be sent elsewhere
     expect(sendCell(s, a).did).toBe('closed'); expect(spareCells(s)).toBe(1);
   });
-  it('the second cell costs no more NO; opening does', () => {
+  it('the second cell costs nothing to send, but one cell drains half the NO that two do', async () => {
+    const { noDrain } = await import('../src/sim');
     const s = ready(), [a] = M.VESSEL_IDS, no = s.no;
     sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
+    const one = noDrain(s);
     sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
+    expect(noDrain(s)).toBeCloseTo(2 * one); expect(one).toBeCloseTo(CONFIG.no.drainPerCell);
   });
   it('a vessel opened by toggleRoute (the scripted players) still shares the cells left over evenly', () => {
     const s = ready(), [a] = M.VESSEL_IDS;
