@@ -204,9 +204,6 @@ export const CONFIG = {
   iggPerTarget: 2,
   /** Energy to borrow an IgG target for the rest of one organ (gone when it ends; a permanent target costs 120 gold). */
   borrowTargetEnergy: 40,
-  /** Lymph vessels: built between waves for `cost` energy, joining two neighbouring vessels; white cells cross by one,
-   *  at `speed`, instead of going home and out again. At most `max` on an organ. */
-  lymph: { cost: 60, speed: 260, max: 3 },
   /** Energy for a broad IgG node (career upgrade): it hits every bacterium of its target's Gram stain as if it
    *  matched the shape (×2.5). */
   broadIggCost: 60,

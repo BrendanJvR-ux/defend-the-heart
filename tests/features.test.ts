@@ -271,34 +271,6 @@ describe('Node levels, bought with energy', () => {
 
 
 describe('The gameplay rework', () => {
-  it('lymph vessels: built between waves for energy, between neighbouring vessels only, at most three', async () => {
-    const { lymphPairs, lymphCheck, buildLymph } = await import('../src/sim');
-    const s = newGame(1); s.energy = 1000;
-    const pairs = lymphPairs(); expect(pairs.length).toBe(M.ENTRY_IDS.length);
-    expect(buildLymph(s, pairs[0])).toBe(true); expect(s.energy).toBe(1000 - CONFIG.lymph.cost);
-    expect(lymphCheck(s, [pairs[0][1], pairs[0][0]]).ok).toBe(false); // already joined, either way round
-    const far = M.ENTRY_IDS.find((e) => !pairs.some((p) => p.includes(e) && p.includes(pairs[0][0])) && e !== pairs[0][0])!;
-    expect(lymphCheck(s, [pairs[0][0], far]).reason).toMatch(/neighbouring/);
-    buildLymph(s, pairs[1]); buildLymph(s, pairs[2]); expect(buildLymph(s, pairs[3])).toBe(false);
-    expect(lymphCheck(newGame(idx('eye')), pairs[0]).ok).toBe(false); // no white cells to carry
-    const back = resumeGame(snapshot(s)); expect(back.lymph.length).toBe(3);
-  });
-  it('a white cell switched between two joined vessels crosses the lymph vessel instead of going home', async () => {
-    const { lymphPairs, buildLymph, outCells } = await import('../src/sim');
-    const run = (join: boolean) => {
-      const s = newGame(1); s.energy = 1000; const [a, b] = lymphPairs()[0];
-      if (join) buildLymph(s, [a, b]);
-      startWave(s); quiet(s); keepAlive(s); s.no = 999;
-      const ra = M.routesOf(a)[0], rb = M.routesOf(b)[0];
-      toggleRoute(s, ra); tick(s, 4);
-      toggleRoute(s, ra); toggleRoute(s, rb);
-      let t = 0; while (!outCells(s).some((c) => c.vessel === rb && c.s < M.VESSELS[rb].length * 0.75) && t < 30) { tick(s, 0.25); t += 0.25; }
-      return { t, crossed: s.cells.some((c) => c.mode === 'crossing') || t < 30 };
-    };
-    const joined = run(true), apart = run(false);
-    console.log('seconds until a cell is out midway on the other vessel: joined', joined.t, 'apart', apart.t);
-    expect(joined.t).toBeLessThan(apart.t);
-  });
   it('the vessels the pathogens take are shuffled per game (when the page asks), the same organ and counts; a reload keeps the shuffle', async () => {
     const { play, mixOf } = await import('../src/sim');
     play.vary = true;

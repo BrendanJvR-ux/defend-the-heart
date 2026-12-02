@@ -99,7 +99,7 @@ export function buy(c: Career, id: UpgradeId): { ok: boolean; reason: string } {
 export interface RunSave {
   level: number; wave: number; heartHp: number; energy: number; no: number;
   nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelPaid?: number; broad?: boolean; paid?: number; discounted?: boolean }[];
-  /** Lymph vessels built, each joining two vessels (entry ids). */
+  /** Lymph vessels from an older version (no longer built; ignored). */
   lymph?: [string, string][];
   /** This game's shuffle of the vessels the pathogens take (absent: as listed). */
   vary?: number;
@@ -298,7 +298,6 @@ export function snapshot(s: State): RunSave {
     ...(s.stage ? { stage: s.stage } : {}),
     ...(s.extraCells ? { extraCells: s.extraCells } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
-    ...(s.lymph.length ? { lymph: s.lymph.map((p) => [p[0], p[1]] as [string, string]) } : {}),
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,

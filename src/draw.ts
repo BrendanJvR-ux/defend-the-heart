@@ -6,7 +6,7 @@ import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { noGauge } from './labels';
-import { type State, acidOn, lymphAt, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
+import { type State, acidOn, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -644,23 +644,6 @@ function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, fra
 
 let flowT = 0, lastT = 0;
 
-/** Lymph vessels: pale yellow channels joining two vessels, with lymph drifting along them. */
-function drawLymph(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  for (const [a, b] of s.lymph) {
-    if (!VESSELS[routesOf(a)[0]] || !VESSELS[routesOf(b)[0]]) continue;
-    const p = lymphAt(a), q = lymphAt(b), mx = (p.x + q.x) / 2 + (HEART.x - (p.x + q.x) / 2) * -0.12, my = (p.y + q.y) / 2 + (HEART.y - (p.y + q.y) / 2) * -0.12;
-    const path = () => { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(mx, my, q.x, q.y); };
-    ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = INKC; ctx.lineWidth = 20; path(); ctx.stroke();
-    ctx.strokeStyle = '#f1e6a6'; ctx.lineWidth = 15; path(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(160,140,40,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([8, 12]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 30; path(); ctx.stroke(); ctx.setLineDash([]);
-    // a small lymph node bead where it bends
-    const bx = (p.x + 2 * mx + q.x) / 4, by = (p.y + 2 * my + q.y) / 4;
-    ctx.fillStyle = '#e8d27a'; ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(bx, by, 14, 10, Math.atan2(q.y - p.y, q.x - p.x), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-}
-
 /** Lungs: the end of each vessel drawn again over the organ, so it plainly runs on into the lung. */
 function drawVesselTip(ctx: CanvasRenderingContext2D, s: State, v: VesselId) {
   const ves = VESSELS[v], w = vesselWidth(s, v);
@@ -726,7 +709,6 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, r = 36 + R() * 14; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.8, 2 + R() * 3, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
-  drawLymph(ctx, s, t);
   // (planning an attack: no sites, since the defender builds only once it launches)
   if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);

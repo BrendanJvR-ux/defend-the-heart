@@ -7,7 +7,7 @@ import {
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck,
   cellCount, lodgeCost, stageLevel,
-  abxAvailable, abxCheck, abxCost, deployAntibiotic, play, buildLymph, lymphCheck, lymphPairs, samePair, lymphAt, cellPos,
+  abxAvailable, abxCheck, abxCost, deployAntibiotic, play, cellPos,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
@@ -698,11 +698,6 @@ function onAct(e: MouseEvent) {
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
   if (a === 'cancelTarget') cancelTarget();
-  if (a === 'lymph') {
-    const pair = el.dataset.pair!.split('|') as [VesselId, VesselId], chk = lymphCheck(s, pair);
-    if (buildLymph(s, pair)) { sfx.coin(); career.run = snapshot(s); saveNow(); toast(`Lymph vessel built between the ${map.entryDef(pair[0]).name.toLowerCase()} and the ${map.entryDef(pair[1]).name.toLowerCase()} (−${CONFIG.lymph.cost} energy).`); } else toast(chk.reason);
-    lastSig = '';
-  }
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
 }
 panel.addEventListener('click', onAct);
@@ -964,7 +959,7 @@ window.addEventListener('keydown', (e) => {
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, outCells(s).length, s.lymph.length, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.extraCells, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, outCells(s).length, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.extraCells, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
 }
 
 
@@ -995,17 +990,6 @@ function bossWarningHtml(): string {
   if (!bosses.length) return '';
   const every = s.wave === totalWaves(s) ? ' It comes up every vessel, one after another.' : '';
   return `<section class="card bossWarn"><h3>⚠ Boss next wave</h3>${bosses.map((t) => `<p class="hint small"><b>${esc(CONFIG.pathogens[t].name)}.</b> ${esc(CONFIG.pathogens[t].blurb ?? '')}${every}</p>`).join('')}</section>`;
-}
-
-/** Lymph vessels: build one between two neighbouring vessels, so white cells cross between them fast. */
-function lymphHtml(): string {
-  if (!levelDef(s).cells || inAttack()) return '';
-  const L = CONFIG.lymph, name = (e: VesselId) => esc(map.entryDef(e).label);
-  const pairs = lymphPairs().map((p) => {
-    const built = s.lymph.some((x) => samePair(x, p)), why = built ? '' : lymphCheck(s, p).reason;
-    return `<button data-act="lymph" data-pair="${p[0]}|${p[1]}" ${built || why ? 'disabled' : ''} class="${built ? 'on' : ''}" title="${esc(built ? 'Built' : why || `Join these two vessels: ${L.cost} energy`)}">${name(p[0])} ↔ ${name(p[1])}${built ? '<small>built</small>' : ''}</button>`;
-  }).join('');
-  return `<section class="card lymph"><h3>Lymph vessels <span class="count">${s.lymph.length} of ${L.max} · ${L.cost} energy</span></h3><p class="hint small">Join two neighbouring vessels: white cells moving between them cross over fast instead of going home first.</p><div class="flist">${pairs}</div></section>`;
 }
 
 /** Infections lodged in the organ, and what they cost at every wave's end. */
@@ -1053,7 +1037,6 @@ function renderPanel() {
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
-      ${lymphHtml()}
       <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `<span class="cellsNote">${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · </span>` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'cell'])}</div></section>
       ${abxHtml()}
       ${lastWaveHtml()}`;
@@ -1232,7 +1215,6 @@ function drawMinimap() {
     mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = open ? 64 : 40; mctx.stroke();
     mctx.strokeStyle = open ? '#7ec4e0' : hot ? '#f2c8b8' : '#e6c2b6'; mctx.lineWidth = open ? 48 : 26; mctx.stroke();
   }
-  for (const [a, b] of s.lymph) { const p = lymphAt(a), q = lymphAt(b); mctx.strokeStyle = '#c8b040'; mctx.lineWidth = 16; mctx.beginPath(); mctx.moveTo(p.x, p.y); mctx.lineTo(q.x, q.y); mctx.stroke(); }
   const L = levelDef(s);
   mctx.fillStyle = '#c8554e'; mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = 10;
   mctx.beginPath(); mctx.ellipse(map.HEART.x, map.HEART.y, L.map.rx * 0.8, L.map.ry * 0.8, 0, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
@@ -1298,8 +1280,6 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is strong on Gram-positive bacteria, gentamicin on Gram-negative: click a pathogen to see its Gram stain, then pick the drug that matches what is coming.` },
   { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Level up your lymph nodes',
     body: `Energy can make a node stronger for the rest of this organ. Between waves, click a node and Level up: level 2 for ${CONFIG.nodeLevels.energy[1]} energy, level 3 for ${CONFIG.nodeLevels.energy[2]} more. IgM, IgG and IgE hit harder; IgA slows harder and for longer. A gold arrow marks the nodes you can afford to level. With fewer sites to build on, levels are how a defence grows.` },
-  { id: 'lymph', when: () => s.phase === 'prep' && !!levelDef(s).cells && s.level > 0, title: 'Lymph vessels',
-    body: `Between waves you can join two neighbouring vessels with a lymph vessel (${CONFIG.lymph.cost} energy). When you open one vessel and close the other, its white cells cross straight over instead of going home first.` },
   { id: 'shop', when: () => s.phase === 'victory' || s.phase === 'defeat', title: 'The shop',
     body: 'Every run pays gold for each wave it clears, won or lost, and a win adds a bonus. Spend it in the shop, between runs, on upgrades that last.' },
   { id: 'hidden', when: () => s.phase === 'prep' && s.level > 0, title: 'You won\'t see what is coming',

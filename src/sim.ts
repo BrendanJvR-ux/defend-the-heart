@@ -35,12 +35,8 @@ export interface Pathogen {
   sprintT?: number; sprinted?: boolean;
 }
 /** home: waiting at the organ; out: travelling and fighting along the open vessel; returning: heading home, not fighting. */
-export type CellMode = 'home' | 'out' | 'returning' | 'crossing';
-export interface WhiteCell { id: number; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; targetId: number | null; mode: CellMode; infected: boolean;
-  /** Crossing by a lymph vessel to route `to`: first along its own vessel to the link (`leg` 0), then across it (`leg` 1,
-   *  `t` from 0 to 1). */
-  cross?: { to: VesselId; leg: 0 | 1; t: number };
-}
+export type CellMode = 'home' | 'out' | 'returning';
+export interface WhiteCell { id: number; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; targetId: number | null; mode: CellMode; infected: boolean }
 /** What dealt a pathogen its final blow. */
 export type KillMethod = 'node' | 'cell' | 'pulse' | 'antibiotic' | 'organ';
 /** The local antibiotic, working in one vessel. */
@@ -109,8 +105,6 @@ export interface State {
   borrowed: BacteriumType[];
   /** Skin: this wave's wounds, where its pathogens come in (a route and how far along it), marked on the map. */
   wounds: { vessel: VesselId; at: number }[];
-  /** Lymph vessels built on this organ: each joins two neighbouring vessels (by their entry ids). */
-  lymph: [VesselId, VesselId][];
   /** This game's shuffle of which vessel each group of pathogens takes (0: as the organ lists them). */
   vary: number;
   /** Gold earned so far on this organ (paid when it ends, won or lost). */
@@ -205,7 +199,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   const L = LEVELS[level];
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)), open: [], sent: {}, no: perks.noMax, noOuts: 0,
-    perks, endless: stage > 0, stage, extraCells: 0, lodged: {}, borrowed: [], wounds: [], lymph: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
+    perks, endless: stage > 0, stage, extraCells: 0, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     pulsesLeft: 0, waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, recallTime: 0, lastPulseHits: 0, message: '',
     plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
@@ -270,8 +264,6 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
   s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
-  const pairs = lymphPairs();
-  s.lymph = (run.lymph ?? []).filter((x) => Array.isArray(x) && pairs.some((p) => samePair(p, x))).slice(0, CONFIG.lymph.max);
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
@@ -464,10 +456,6 @@ export function pathogenPos(p: Pathogen): Vec & { angle: number } {
   return { x: q.x - Math.sin(q.angle) * off, y: q.y + Math.cos(q.angle) * off, angle: q.angle };
 }
 export function cellPos(c: WhiteCell): Vec & { angle: number } {
-  if (c.mode === 'crossing' && c.cross?.leg === 1) {
-    const a = lymphAt(entryOf(c.vessel)), b = lymphAt(entryOf(c.cross.to)), k = c.cross.t;
-    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: Math.atan2(b.y - a.y, b.x - a.x) };
-  }
   const q = pointAt(VESSELS[c.vessel], c.s);
   return { x: q.x - Math.sin(q.angle) * c.side, y: q.y + Math.cos(q.angle) * c.side, angle: q.angle };
 }
@@ -677,55 +665,14 @@ export function closeRoute(s: State, r?: VesselId) {
   s.open = s.open.filter((x) => !closing.includes(x));
   for (const x of closing) delete s.sent[x];
   for (const c of aliveCells(s)) if (c.mode === 'out' && closing.includes(c.vessel)) { c.mode = 'returning'; c.targetId = null; }
-  // a cell crossing a lymph vessel to a vessel that closes turns for home: back along its own vessel, or, once it is
-  // across, along the one it reached
-  for (const c of aliveCells(s)) if (c.mode === 'crossing' && closing.includes(c.cross!.to)) {
-    if (c.cross!.leg === 1) { c.vessel = c.cross!.to; c.s = lymphAt(entryOf(c.vessel)).s; }
-    c.mode = 'returning'; delete c.cross;
-  }
   shareCells(s);
 }
 
 /** The living white cells that go out on vessels. */
 const deployable = (s: State) => aliveCells(s);
 
-/** Cells out on route v, or on their way to it across a lymph vessel. */
-const boundFor = (s: State, v: VesselId) => aliveCells(s).filter((c) => (c.mode === 'out' && c.vessel === v) || (c.mode === 'crossing' && c.cross!.to === v)).length;
-
-// ── Lymph vessels: built between waves, each joining two neighbouring vessels; white cells cross by them ──
-
-/** Where a vessel's lymph vessel meets it: midway along its stem (before any fork), as a point and a distance along. */
-export function lymphAt(entry: VesselId): Vec & { s: number } {
-  const r = routesOf(entry)[0], v = VESSELS[r], at = Math.min(v.length * 0.5, isFinite(forkAt(r)) ? forkAt(r) * 0.8 : Infinity), q = pointAt(v, at);
-  return { x: q.x, y: q.y, s: at };
-}
-/** The pairs of neighbouring vessels (going round the organ) a lymph vessel can join. */
-export function lymphPairs(): [VesselId, VesselId][] {
-  const round = [...ENTRY_IDS].sort((a, b) => { const p = lymphAt(a), q = lymphAt(b); return Math.atan2(p.y - HEART.y, p.x - HEART.x) - Math.atan2(q.y - HEART.y, q.x - HEART.x); });
-  if (round.length < 2) return [];
-  if (round.length === 2) return [[round[0], round[1]]];
-  return round.map((e, i) => [e, round[(i + 1) % round.length]] as [VesselId, VesselId]);
-}
-export const samePair = (a: VesselId[], b: VesselId[]) => (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
-/** The vessel joined to entry `e` by a lymph vessel that leads to entry `to`, if any is built. */
-const linked = (s: State, e: VesselId, to: VesselId) => s.lymph.some((p) => samePair(p, [e, to]));
-export function lymphCheck(s: State, pair: [VesselId, VesselId]): { ok: boolean; reason: string } {
-  if (s.phase !== 'prep') return { ok: false, reason: 'Lymph vessels are built between waves.' };
-  if (!LEVELS[s.level].cells) return { ok: false, reason: `No white cells come to the ${LEVELS[s.level].organ.toLowerCase()}: a lymph vessel would carry none.` };
-  if (!lymphPairs().some((p) => samePair(p, pair))) return { ok: false, reason: 'A lymph vessel joins two neighbouring vessels.' };
-  if (s.lymph.some((p) => samePair(p, pair))) return { ok: false, reason: 'Already joined.' };
-  if (s.lymph.length >= CONFIG.lymph.max) return { ok: false, reason: `At most ${CONFIG.lymph.max} lymph vessels on an organ.` };
-  if (s.energy < CONFIG.lymph.cost) return { ok: false, reason: `Needs ${CONFIG.lymph.cost} energy (you have ${s.energy}).` };
-  return { ok: true, reason: '' };
-}
-export function buildLymph(s: State, pair: [VesselId, VesselId]): boolean {
-  if (!lymphCheck(s, pair).ok) return false;
-  s.energy -= CONFIG.lymph.cost;
-  s.lymph.push([pair[0], pair[1]]);
-  const a = lymphAt(pair[0]), b = lymphAt(pair[1]);
-  s.rings.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 40, t: 0, dur: 0.5, kind: 'build' });
-  return true;
-}
+/** Cells out on route v. */
+const boundFor = (s: State, v: VesselId) => aliveCells(s).filter((c) => c.mode === 'out' && c.vessel === v).length;
 
 /** How many cells each open vessel should have: the cells sent up a vessel first (in the order the vessels opened, as
  *  far as the living cells go), then any left over shared evenly among open vessels with no count. */
@@ -776,31 +723,7 @@ function shareCells(s: State) {
     const mine = outCells(s).filter((c) => c.vessel === v).sort((a, b) => b.s - a.s); // nearest the organ first
     for (const c of mine.slice(0, Math.max(0, mine.length - (want.get(v) ?? 0)))) { c.mode = 'returning'; c.targetId = null; }
   }
-  // a cell heading home along a vessel joined by a lymph vessel to one that is short crosses over instead
-  for (const v of s.open) {
-    for (const c of aliveCells(s).filter((x) => x.mode === 'returning' && entryOf(x.vessel) !== entryOf(v) && linked(s, entryOf(x.vessel), entryOf(v)))) {
-      if (boundFor(s, v) >= (want.get(v) ?? 0)) break;
-      c.mode = 'crossing'; c.cross = { to: v, leg: 0, t: 0 }; c.targetId = null;
-    }
-  }
   deployHome(s);
-}
-
-/** Cells crossing by lymph vessels: along their own vessel to the link, then across it, fast; out on the far side. */
-function crossLymph(s: State, dt: number) {
-  const sp = CONFIG.lymph.speed * dt;
-  for (const c of aliveCells(s)) {
-    if (c.mode !== 'crossing' || !c.cross) continue;
-    const from = lymphAt(entryOf(c.vessel)), to = lymphAt(entryOf(c.cross.to));
-    if (c.cross.leg === 0) {
-      const gap = from.s - c.s;
-      c.s += Math.sign(gap) * Math.min(Math.abs(gap), sp * pace(c.vessel));
-      if (Math.abs(from.s - c.s) < 1) c.cross.leg = 1;
-    } else {
-      c.cross.t = Math.min(1, c.cross.t + sp / Math.max(1, dist(from, to)));
-      if (c.cross.t >= 1) { c.vessel = c.cross.to; c.s = to.s; c.mode = 'out'; delete c.cross; }
-    }
-  }
 }
 
 /** Cells waiting at the organ set out along the open vessels that are short of their share. */
@@ -1338,7 +1261,6 @@ export function step(s: State, dtRaw: number) {
   // White cells: returning ones head home (then out again along any open vessel); only cells out fight.
   const WC = CONFIG.whiteCell;
   returnHome(s, dt);
-  crossLymph(s, dt);
   // the spleen remakes lost white cells: they appear at home, then set out along any open vessel
   while (s.respawns.length && s.respawns[0] <= s.waveTime) {
     s.respawns.shift();
