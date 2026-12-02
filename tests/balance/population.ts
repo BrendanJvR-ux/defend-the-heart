@@ -108,7 +108,7 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
   while (s.phase === 'prep') {
     build(s, k, r);
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
-    if (k.levels && s.wave > 1) for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) { const paid = levelUpNode(s, n.site, c.gold); c.gold -= paid; }
+    if (k.levels && s.wave > 1) for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) levelUpNode(s, n.site);
     startWave(s); memo.next = 0;
     let n = 0;
     while (fighting(s) && n++ < 30 * 400) { step(s, 1 / 30); fight(s, k, memo); }

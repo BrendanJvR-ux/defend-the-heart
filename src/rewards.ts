@@ -42,7 +42,7 @@ export function atlasHtml(p: Progress, unlocked: number): string {
 export function atlasOrganHtml(p: Progress, career: Career, i: number, unlocked: number): string {
   const L = LEVELS[i], got = sealsOf(p, L.id), known = i < unlocked || got.length > 0;
   const seals = SEALS[L.id].map((x, k) => `<li class="${got.includes(x.id) ? 'done' : ''}">${sealMark(k, got.includes(x.id))}<span><b>${esc(x.title)}</b>${got.includes(x.id) ? ' <small>earned</small>' : ''}<small>${esc(x.goal)}</small></span></li>`).join('');
-  const stew = L.id === STEWARDSHIP.organ && (career.cleared[CONFIG.antibiotic.unlockAfter - 1] || p.stewardship)
+  const stew = L.id === STEWARDSHIP.organ && (!!career.bought.antibiotic || p.stewardship)
     ? `<h3>Antibiotic mastery</h3><ul class="sealList"><li class="${p.stewardship ? 'done' : ''}"><span class="seal ${p.stewardship ? 'on' : ''}" aria-hidden="true">${p.stewardship ? '✚' : '✛'}</span><span><b>${STEWARDSHIP.title}</b>${p.stewardship ? ' <small>earned: Burst treatment unlocked</small>' : ''}<small>${esc(STEWARDSHIP.goal)}</small></span></li></ul>` : '';
   const n = SEALS[L.id].filter((x) => got.includes(x.id)).length;
   return `<div class="atlasPage"><img class="atlasPic ${!known ? 'unknown' : n === 3 ? 'colour' : got.includes('clear') ? 'ink' : 'faint'}" alt="" src="${organPic(i)}">

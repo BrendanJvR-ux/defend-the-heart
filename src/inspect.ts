@@ -34,23 +34,27 @@ export function inspectHtml(s: State, q: Pathogen): string {
     rows.push(`<p><b>IgG</b> ×${best} at best with your targets${s.perks.broad ? ' (broad)' : ''}${hasTarget(s, tx.species) ? '' : ` (×3 once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
   } else rows.push('<p><b>IgG</b> ×0.25: not a bacterium. IgM and IgE are best.</p>');
   const traits: string[] = [];
+  // its own trick first, in a sentence
+  if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);
+  if ((q.sprintT ?? 0) > 0) traits.push('<b>Sprinting now.</b>');
+  if (q.divideT != null) traits.push(`Divides in ${Math.ceil(q.divideT)} s.`);
   if (q.swarm) traits.push(`<b>Swarm</b>: ${Math.round((q.swarm.speed - 1) * 100)}% faster, and shrugs off ${Math.round(q.swarm.guard * 100)}% of every hit.`);
   if (q.harm && q.harm > 1) traits.push('Sent alone, it does its full harm when it arrives.');
-  if (st.infects) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
-  if (st.acidProof) traits.push('Acid-proof: stomach acid heals it.');
-  if (st.slowImmune) traits.push('IgA cannot slow it.');
-  if (st.regen) traits.push(`Heals ${st.regen} a second.`);
+  if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
+  if (st.acidProof && !st.ability) traits.push('Acid-proof: stomach acid heals it.');
+  if (st.slowImmune && st.boss) traits.push('IgA cannot slow it.');
+  if (st.regen && st.boss) traits.push(`Heals ${st.regen} a second.`);
   if (st.sheds) traits.push(`Releases a ${CONFIG.pathogens[st.sheds.type].name.toLowerCase()} every ${st.sheds.every} s.`);
   if (st.splitInto) traits.push(`Bursts into ${st.splitInto.count} ${CONFIG.pathogens[st.splitInto.type].plural}.`);
-  if (st.walled) traits.push(wallLeft(q) > 0 ? `Walled: a quarter damage until ${wallLeft(q)} more antibody strikes break the wall.` : 'Its wall is broken.');
-  if (st.hides || st.burrows) traits.push(hidden(s, q) ? `<b>${st.burrows ? 'Burrowed' : 'Hiding'} now</b>: nothing can touch it.` : st.burrows ? 'Burrows into the lining every few seconds.' : 'Hides in a red blood cell every few seconds.');
+  if (st.walled && st.boss) traits.push(wallLeft(q) > 0 ? `Walled: a quarter damage until ${wallLeft(q)} more antibody strikes break the wall.` : 'Its wall is broken.');
+  if ((st.hides || st.burrows) && st.boss) traits.push(hidden(s, q) ? `<b>${st.burrows ? 'Burrowed' : 'Hiding'} now</b>: nothing can touch it.` : st.burrows ? 'Burrows into the lining every few seconds.' : 'Hides in a red blood cell every few seconds.');
   if (st.frenzy) traits.push(`Every antibody strike makes it faster: now ×${(q.frenzy ?? 1).toFixed(2)}, up to ×${st.frenzy.max}.`);
   if (st.dormant) traits.push((q.dormantT ?? 0) > 0 ? '<b>Dormant now</b>: nothing can touch it, and it wakes a quarter healed.' : `Goes dormant at half health (${st.dormant.times - (q.dormantUsed ?? 0)} more time${st.dormant.times - (q.dormantUsed ?? 0) === 1 ? '' : 's'}).`);
-  if (st.ignoresCells) traits.push('White cells can\'t touch it.');
+  if (st.ignoresCells && st.boss) traits.push('White cells can\'t touch it.');
   if (st.switchesOffNodes) traits.push('Switches off every lymph node it passes, for the rest of the wave.');
-  if (st.jumps) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
+  if (st.jumps && !st.ability) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
   if (st.lodges && (!st.lodges.only || st.lodges.only === L.id)) traits.push(`<b>Lodges</b> if it reaches the ${esc(L.organ.toLowerCase())}: −${st.lodges.perWave} at the end of every wave until the organ ends.`);
   if (q.goalSite) { const site = siteById(q.goalSite); traits.push(`<b>Going for the lymph node</b> beside the ${esc((VESSELS[site.vessel]?.name ?? 'vessel').toLowerCase())}: it knocks it out for the wave if it gets there.`); }
-  if (traits.length) rows.push(`<p class="sub">${traits.join(' ')}</p>`);
+  if (traits.filter(Boolean).length) rows.push(`<p class="sub">${traits.filter(Boolean).join(' ')}</p>`);
   return `<button class="x" data-act="closeInspect" aria-label="Close">×</button><h3>${st.boss ? '<span class="bossTag">BOSS</span> ' : ''}<i>${esc(st.name)}</i></h3>${rows.join('')}`;
 }

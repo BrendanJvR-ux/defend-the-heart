@@ -5,10 +5,10 @@ import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type Difficulty, type Nod
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, type Perks, type UpgradeId } from '../src/career';
 import {
-  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyCell, buyNo, levelUpNode,
+  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyCell, buyNo,
   type State, type Pathogen,
 } from '../src/sim';
-import { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild } from '../src/defender';
+import { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild, levelUp } from '../src/defender';
 export { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild };
 
 export function tick(s: State, seconds: number, each?: (s: State) => void) { for (let t = 0; t < seconds; t += 1 / 30) { step(s, 1 / 30); each?.(s); } }
@@ -52,6 +52,8 @@ export function sensibleBuild(s: State) {
     }
     if (!placed) break;
   }
+  // nowhere left to build on the threatened vessels: grow what is there
+  if (order.every((v) => guarding(v).every((x) => nodeAt(s, x.id)))) levelUp(s);
 }
 /** The IgG aim (one target) from the unlocked targets that does the most to this vessel's wave — or null when IgG
  *  would do no better on average than an IgM's ×1. */
@@ -127,9 +129,8 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
     };
     const level = (st: State) => {
       if (!opts.levels || st.phase !== 'prep') return;
-      for (const n of [...st.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0))) {
-        const paid = levelUpNode(st, n.site, c.gold); if (paid) { c.gold -= paid; bought.push('level'); }
-      }
+      const before = st.nodes.reduce((a, n) => a + (n.level ?? 1), 0); levelUp(st);
+      for (let k = st.nodes.reduce((a, n) => a + (n.level ?? 1), 0) - before; k > 0; k--) bought.push('level');
     };
     const { s, hp } = play((st) => { spend(st); build(st); level(st); }, dilate, 3, i, perks, undefined, spend);
     for (const n of s.nodes) built[n.type]++;

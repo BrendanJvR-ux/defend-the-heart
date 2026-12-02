@@ -286,11 +286,18 @@ The first six have 70 health and the same speed, but *S. aureus* is quicker (38 
 
 **Pathogens:** the twelve bacteria above (slow, tough), viruses (small, fast, in groups), jumping viruses, and **hijacker viruses**: if one reaches a white cell it gets inside, the cell is lost, and it becomes an **infected white cell** that goes for the **nearest lymph node on its vessel** (back the way it came if need be) and knocks it out for the rest of the wave if it gets there; with no node to go for, it heads for the organ. The heart's five waves introduce these one at a time; later organs mix them.
 
-### Lab tests and the local antibiotic
+### The gameplay rework (December 2026)
 
-**Lab tests** (from the second organ on, between waves, one a wave): a **Gram stain** (**20 energy**) reports the main Gram group among the wave's scheduled bacteria ("Mixed Gram result" on a tie, "No bacteria detected" for a wave without them; viruses are outside its scope), and a **vessel scan** (**60 energy**) lists every vessel, busiest first, with how many bacteria, how many viruses and whether a boss comes up it, and which vessels bring nothing, without saying which species or when. The report is read from the wave's actual plan, which is fixed when the test is bought and used when the wave starts; it stays on screen through the wave, is kept in the save (a reload can't reroll it or charge twice), and opening, closing or rereading the panel is free.
-
-**Local antibiotic** (unlocked once the fifth organ is cleared, used from the sixth organ on, and in endless; existing careers that have cleared the fifth get it): once a wave, **120 energy**, into one vessel for **6 s**. Every bacterium in that vessel takes **16 a second** (a bacterial boss 30% of that), including any that enter while it lasts; viruses, parasites and your own cells are untouched, and it stays in its vessel if dilation changes. Choosing **Local antibiotic** highlights every vessel and shows the cost, duration and effect; picking a vessel commits the dose (energy is spent only then); cancelling is free. The treated vessel glows green with a countdown ring. 120 energy is also two IgM nodes that keep firing for the rest of the organ, which is the trade-off. A one-time tip introduces it.
+- **The shop** (permanent upgrades) opens only between runs: from the menu with no game in progress, and from the end-of-run screen, won or lost. Every campaign wave cleared earns gold (8 + 2 × the organ's number, scaled by difficulty), paid when the organ ends, won or lost; a win adds the organ's bonus. Endless pays 6 gold for every wave survived.
+- **Energy, not gold, during a run:** node levels (50, then 100), borrowing an IgG target for the organ (40), lymph vessels (60). IgA levels deepen its slow (to 80% then 62% of its slow, for 1.25× then 1.5× as long) instead of its damage.
+- **Fewer build sites:** four a vessel on most organs (the liver and stomach five; the skin's four sit inside the wound zone), so levels are how a defence grows.
+- **Lymph vessels:** between waves, join two neighbouring vessels (at most three an organ). A white cell sent from one to the other crosses straight over.
+- **The two antibiotics**, bought once in the shop (300 gold): once a wave, 100 energy (half in the eye), one vessel for 6 s at 20 a second. Vancomycin works fully on Gram-positive bacteria (20% on Gram-negative); gentamicin on Gram-negative (30% on Gram-positive). The lab tests (Gram stain, vessel scan) are gone.
+- **NO is full again at the start of every wave.**
+- **Every pathogen has its own trick** (`ability` in the config): S. aureus's clot shield (its first 2 antibody hits do half), S. pneumoniae's capsule (IgM ×0.75), Listeria hides from white cells, E. coli divides once, Klebsiella heals, Salmonella bolts when first hit, S. pyogenes' toxin hurts white cells fast, Pseudomonas's biofilm (antibiotics ×0.25), Chlamydia ducks out of reach, viruses shrug off half of what white cells do. M. tuberculosis now lodges for 1 health a wave.
+- **Harder:** the heart's staph colony moves twice as fast; boss-wave bosses carry 65% of their health each (was 55%); every organ's pathogens have 2% more health per organ before it; the skin starts with less energy (600), its waves are 25% longer and its cuts move every wave.
+- **Every game shuffles which vessel each group comes up** (the tutorial's wave excepted); the wave hint names the shuffled vessel. Bosses are announced 5 s before they enter, and a card warns of a boss wave between waves.
+- **On the map:** vessel name tags are gone; a small map in the bottom right opens and closes vessels; tapping the organ shows its health, feature and handicap; the lungs' vessels run on into the lobes; the side panel's node list is one node to a row.
 
 ### Mastery, the Field Guide and the Anatomy Atlas
 
@@ -309,7 +316,7 @@ These are permanent: kept in this browser apart from the career (a new career ke
 | Stomach | **No Ulcers**: no *H. pylori* lodged. **Acid Test**: the acid deals the final blow to 10 pathogens. |
 | Lymph node | **Full Strength**: no lymph node weakened below 80%. **Pulse Discipline**: clear without the immune pulse. |
 | Skin | **Close Quarters**: white cells (contact or pulse) deal the final blow to 25 pathogens. **Field Rations**: buy no NO or white cells. |
-| Eye | **Read the Signs**: buy a lab test before every wave. **Sharp-Eyed**: lose at most 3 health. |
+| Eye | **Eye Drops**: use an antibiotic dose in every wave. **Sharp-Eyed**: lose at most 3 health. |
 
 **Stewardship** (on the lymph node, once the local antibiotic is unlocked): *Clear the organ. During the marked wave (wave 1, streptococci with viruses), use exactly one antibiotic dose and defeat at least three bacteria with that dose.* Kills are credited to the dose by final blow. It permanently unlocks a choice, made between waves, between **Standard** (16 a second for 6 s: suits a stream of arrivals) and **Burst** (60 at once, then 18 a second for 2 s: suits a group already in place). Both cost the same, treat one vessel, once a wave, the same bacteria and bosses; against a bacterium there throughout they deal the same 96. Measured on the simulation: against a clustered group the two deal the same total (483 against 480 over five bacteria), against a staggered stream Standard deals far more (414 against 149).
 

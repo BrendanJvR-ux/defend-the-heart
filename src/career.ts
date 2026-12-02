@@ -1,13 +1,13 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
-import type { State, LabReport, RunStats } from './sim';
+import type { State, RunStats } from './sim';
 
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
   | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige'
   | `target-${Exclude<BacteriumType, 'saureus'>}`
-  | 'broad' | 'no' | 'extraNode' | 'cheapFirst';
+  | 'broad' | 'no' | 'extraNode' | 'cheapFirst' | 'antibiotic';
 
 /** The shop: what each upgrade is called, does and costs per level. S. aureus is always unlocked. */
 export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: number[] }> = {
@@ -30,6 +30,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   no: { name: 'More NO', blurb: '+20 NO capacity, per level.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
+  antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (strong on Gram-positive bacteria) or gentamicin (strong on Gram-negative). Pick the one that matches what is coming.', prices: [300] },
 };
 
 /** What the career's upgrades do in play. */
@@ -44,7 +45,7 @@ export interface Perks {
   noMax: number;
   extraNode: boolean;
   cheapFirst: boolean;
-  /** The local antibiotic is unlocked (the fifth campaign organ has been cleared). */
+  /** The local antibiotics are bought. */
   antibiotic?: boolean;
 }
 export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], broad: false, mode: 'normal', noMax: CONFIG.no.max, extraNode: false, cheapFirst: false, antibiotic: false };
@@ -56,7 +57,7 @@ export function perksOf(c: Career): Perks {
     dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige') },
     targets: BACTERIA.filter((b) => b === 'saureus' || lvl(`target-${b}` as UpgradeId) > 0),
     broad: lvl('broad') > 0, mode: c.difficulty, noMax: CONFIG.no.max + 20 * lvl('no'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
-    antibiotic: !!c.cleared[CONFIG.antibiotic.unlockAfter - 1],
+    antibiotic: lvl('antibiotic') > 0,
   };
 }
 
@@ -97,7 +98,13 @@ export function buy(c: Career, id: UpgradeId): { ok: boolean; reason: string } {
 /** A build phase, enough to put the player back where they were. */
 export interface RunSave {
   level: number; wave: number; heartHp: number; energy: number; no: number;
-  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelGold?: number; broad?: boolean; paid?: number; discounted?: boolean }[];
+  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelPaid?: number; broad?: boolean; paid?: number; discounted?: boolean }[];
+  /** Lymph vessels built, each joining two vessels (entry ids). */
+  lymph?: [string, string][];
+  /** This game's shuffle of the vessels the pathogens take (absent: as listed). */
+  vary?: number;
+  /** Gold earned so far on this organ, paid when it ends. */
+  goldEarned?: number;
   /** IgG targets borrowed for this organ. */
   borrowed?: BacteriumType[];
   /** Liver: where the gallbladder's bile fell (it has burst if any). */
@@ -110,8 +117,6 @@ export interface RunSave {
   lodged?: Partial<Record<PathogenType, number>>;
   /** Saved since every vessel started with a free IgM (older saves get theirs when they are continued). */
   freeNodes?: boolean;
-  /** This wave's lab test, bought (its report stays: a reload can't reroll it). */
-  lab?: LabReport;
   /** What happened in this organ so far, for its mastery seals. */
   stats?: RunStats;
 }
@@ -266,7 +271,8 @@ function validRun(r: unknown): r is RunSave {
       && n.targets.every((b) => (BACTERIA as string[]).includes(b)))
     && (x.borrowed === undefined || (Array.isArray(x.borrowed) && x.borrowed.every((b) => (BACTERIA as string[]).includes(b))))
     // the newer fields: whole, non-negative counts where present
-    && [x.stage, x.extraCells].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
+    && [x.stage, x.extraCells, x.vary, x.goldEarned].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
+    && (x.lymph === undefined || (Array.isArray(x.lymph) && x.lymph.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'))))
     && (x.lodged === undefined || (typeof x.lodged === 'object' && x.lodged !== null && Object.values(x.lodged).every((n) => Number.isInteger(n) && (n as number) >= 0)));
 }
 
@@ -285,14 +291,16 @@ export function unlockedCount(c: Career): number {
 export function snapshot(s: State): RunSave {
   return {
     level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy, no: s.no,
-    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelGold: n.levelGold ?? 0 } : {}), ...(n.broad ? { broad: true } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
+    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.broad ? { broad: true } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
     borrowed: [...s.borrowed],
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,
     ...(s.stage ? { stage: s.stage } : {}),
     ...(s.extraCells ? { extraCells: s.extraCells } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
-    ...(s.lab && s.lab.wave === s.wave ? { lab: { ...s.lab } } : {}),
+    ...(s.lymph.length ? { lymph: s.lymph.map((p) => [p[0], p[1]] as [string, string]) } : {}),
+    ...(s.vary ? { vary: s.vary } : {}),
+    ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }
@@ -310,18 +318,17 @@ export function recordEndless(c: Career, stages: number, waves: number, date: st
 /** Where the last endless run placed on its board (1 = best, 0 = off it), for the end screen. */
 export let lastPlace = 0;
 
-/** An organ was won or lost: record it, pay gold for a win and end the run. Returns the gold paid. In endless, a stage
- *  won pays a little gold and the run goes on (the caller starts the next stage); a stage lost ends the run, which
- *  goes on the leaderboard. */
+/** An organ was won or lost: record it, pay the gold earned for every wave cleared (and a bonus for a win) and end the
+ *  run. Returns the gold paid. In endless, a stage won pays its waves and the run goes on (the caller starts the next
+ *  stage); a stage lost pays its waves and ends the run, which goes on the leaderboard. */
 export function onOrganEnd(c: Career, s: State, date = new Date().toISOString()): number {
-  let paid = 0;
+  let paid = s.goldEarned;
+  c.gold += paid;
   if (s.endless) {
     if (s.phase === 'victory') {
-      paid = Math.round(CONFIG.endless.goldPerStage * CONFIG.difficulty[c.difficulty].gold);
-      c.gold += paid;
       // the run goes on: saved as the next stage's start, so leaving now and coming back carries on from there
       const k = s.stage + 1, next = LEVELS[(k - 1) % LEVELS.length];
-      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), no: s.perks.noMax, nodes: [], stage: k };
+      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), no: s.perks.noMax, nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}) };
       return paid;
     }
     lastPlace = recordEndless(c, s.stage - 1, Math.max(0, s.wave - 1), date);
@@ -329,8 +336,8 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     return paid;
   }
   if (s.phase === 'victory') {
-    paid = goldFor(s.level, s.heartHp, !c.cleared[s.level], c.difficulty);
-    c.gold += paid;
+    const bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], c.difficulty);
+    c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;
     c.best[s.level] = Math.max(c.best[s.level] ?? 0, s.heartHp);
   }

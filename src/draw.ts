@@ -1,12 +1,12 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
-import { CONFIG, LEVELS, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
+import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
-import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, type Vec, type Vessel } from './level';
+import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { layoutLabels, noGauge, KEY_W, type MapLabel } from './labels';
-import { type State, acidOn, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
+import { noGauge } from './labels';
+import { type State, acidOn, lymphAt, cellPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -28,10 +28,11 @@ export interface View {
   /** The pathogen whose details card is open (ringed on the map). */
   inspectId?: number | null;
   touch: boolean;
-  /** Gold the player could spend on node levels right now (between waves, outside Attack mode), else 0. */
+  /** Energy the player could spend on node levels right now (between waves, outside Attack mode), else 0. */
   levelGold?: number;
-  /** Choosing a vessel for the local antibiotic (every vessel is highlighted). */
+  /** Choosing a vessel for the local antibiotic (every vessel is highlighted), and which drug. */
   target?: 'abx' | null;
+  abxDrug?: Drug;
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
    *  vessel whose pop-up is open. */
   planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
@@ -642,7 +643,55 @@ function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, fra
 
 
 let flowT = 0, lastT = 0;
-let labelCache: { level: unknown; keys: boolean; labels: MapLabel[] } = { level: null, keys: true, labels: [] };
+
+/** Lymph vessels: pale yellow channels joining two vessels, with lymph drifting along them. */
+function drawLymph(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  for (const [a, b] of s.lymph) {
+    if (!VESSELS[routesOf(a)[0]] || !VESSELS[routesOf(b)[0]]) continue;
+    const p = lymphAt(a), q = lymphAt(b), mx = (p.x + q.x) / 2 + (HEART.x - (p.x + q.x) / 2) * -0.12, my = (p.y + q.y) / 2 + (HEART.y - (p.y + q.y) / 2) * -0.12;
+    const path = () => { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(mx, my, q.x, q.y); };
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = INKC; ctx.lineWidth = 20; path(); ctx.stroke();
+    ctx.strokeStyle = '#f1e6a6'; ctx.lineWidth = 15; path(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(160,140,40,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([8, 12]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 30; path(); ctx.stroke(); ctx.setLineDash([]);
+    // a small lymph node bead where it bends
+    const bx = (p.x + 2 * mx + q.x) / 4, by = (p.y + 2 * my + q.y) / 4;
+    ctx.fillStyle = '#e8d27a'; ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(bx, by, 14, 10, Math.atan2(q.y - p.y, q.x - p.x), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Lungs: the end of each vessel drawn again over the organ, so it plainly runs on into the lung. */
+function drawVesselTip(ctx: CanvasRenderingContext2D, s: State, v: VesselId) {
+  const ves = VESSELS[v], w = vesselWidth(s, v);
+  let from = ves.length;
+  while (from > 0 && organClearance(pointAt(ves, from)) < -20) from -= 6;
+  if (from >= ves.length - 6) return;
+  const path = () => { ctx.beginPath(); for (let d = from; d <= ves.length; d += 6) { const p = pointAt(ves, d); d === from ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); } const e = pointAt(ves, ves.length); ctx.lineTo(e.x, e.y); };
+  // narrower than outside and faintly see-through: a vessel running on under the pleura, not over the lung
+  const k = 0.55 * w;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = C.ink; ctx.lineWidth = k + 6; path(); ctx.stroke();
+  ctx.strokeStyle = '#e8b4aa'; ctx.lineWidth = k + 2; path(); ctx.stroke();
+  ctx.strokeStyle = '#f2d6cc'; ctx.lineWidth = k * 0.5; path(); ctx.stroke();
+  ctx.restore();
+}
+
+/** A boss about to come onto the map: a red tag pulsing where it will enter, counting down. */
+function drawBossWarnings(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  if (s.phase !== 'combat') return;
+  for (const w of s.warnings) {
+    const left = w.at - s.waveTime;
+    if (left <= -1 || !VESSELS[w.vessel]) continue;
+    const q = pointAt(VESSELS[w.vessel], 90), x = Math.max(90, Math.min(W - 90, q.x)), y = Math.max(40, Math.min(H - 40, q.y));
+    const k = motion.reduced ? 1 : 1 + 0.08 * Math.sin(t * 8);
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    inkTag(ctx, -78, -24, 156, 44, WASH.red, 8);
+    ctx.font = '900 22px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK_RED;
+    ctx.fillText(left > 0 ? `BOSS · ${Math.ceil(left)} s` : 'BOSS!', 0, 6);
+    ctx.restore();
+  }
+}
 export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
   flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1);
@@ -652,33 +701,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   for (const v of order) drawVessel(ctx, s, v, view, t, flowT);
   for (const v of VESSEL_IDS) if (isFinite(forkAt(v)) && routesOf(entryOf(v))[0] === v) drawJunction(ctx, s, v);
   drawTreatment(ctx, s, view, t);
-  // vessel names, laid out once per organ to clear the sites, the organ, the next-wave tags and each other
-  ctx.font = '700 24px Palatino, Georgia, serif'; ctx.textAlign = 'center';
-  // the key rings only where there is a keyboard
-  if (labelCache.level !== LEVEL || labelCache.keys === view.touch) labelCache = { level: LEVEL, keys: !view.touch, labels: layoutLabels((text) => ctx.measureText(text).width, !view.touch) };
-  const avoid: { x: number; y: number; w: number; h: number }[] = [];
-  for (const { v, lx, ly, text, key, branch } of labelCache.labels) {
-    ctx.font = '700 24px Palatino, Georgia, serif';
-    const nw = ctx.measureText(text).width, tw = nw + (key ? KEY_W : 0), left = lx - tw / 2;
-    avoid.push({ x: left - 10, y: ly - 23, w: tw + 20, h: s.open.includes(v) ? 66 : 32 });
-    ctx.fillStyle = 'rgba(244,234,216,0.9)'; ctx.fillRect(left - 10, ly - 23, tw + 20, 32);
-    ctx.fillStyle = C.ink; ctx.fillText(text, left + tw - nw / 2, ly);
-    if (key) {
-      // the key that opens this route in a wave, in a small inked ring before its name
-      const bx = left + 11, by = ly - 8;
-      ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2);
-      ctx.fillStyle = s.phase === 'combat' ? WASH.blue : 'rgba(244,234,216,1)'; ctx.fill();
-      ctx.strokeStyle = INK_BLUE; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.fillStyle = INK_BLUE; ctx.font = '700 17px Palatino, Georgia, serif'; ctx.fillText(key, bx, by + 6);
-      ctx.font = '700 24px Palatino, Georgia, serif';
-    }
-    // the DILATED tag goes on the open route's own label: a branch's, or an unforked vessel's
-    if (s.open.includes(v) && (branch || routesOf(entryOf(v)).length === 1)) {
-      inkTag(ctx, lx - 58, ly + 13, 116, 30, WASH.blue, 8);
-      ctx.fillStyle = INK_BLUE; ctx.font = 'italic 700 17px Palatino, Georgia, serif'; ctx.fillText('DILATED', lx, ly + 34);
-    }
-  }
-  // skin wounds: a dark cut across the vessel where pathogens have come in, kept for the rest of the organ
+  // skin wounds: a dark cut across the vessel where this wave's pathogens come in (they move every wave)
   for (const w of s.wounds) {
     if (!VESSELS[w.vessel]) continue;
     const q = pointAt(VESSELS[w.vessel], w.at), nx = -Math.sin(q.angle), ny = Math.cos(q.angle), tx = Math.cos(q.angle), ty = Math.sin(q.angle);
@@ -703,9 +726,12 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, r = 36 + R() * 14; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.8, 2 + R() * 3, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
+  drawLymph(ctx, s, t);
   // (planning an attack: no sites, since the defender builds only once it launches)
   if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);
+  if (LEVEL.intoOrgan) for (const v of order) drawVesselTip(ctx, s, v);
+  drawBossWarnings(ctx, s, t);
 
   for (const sh of s.shots) drawAntibody(ctx, sh.type, sh.x, sh.y, Math.atan2(sh.y - sh.sy, sh.x - sh.sx));
 
@@ -891,8 +917,9 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     }
     ctx.restore();
   }
-  // floating words: in ink, nudged up until they clear the vessel names and each other
+  // floating words: in ink, nudged up until they clear each other
   ctx.font = 'italic 700 24px Palatino, Georgia, serif';
+  const avoid: { x: number; y: number; w: number; h: number }[] = [];
   for (const f of s.floaters) {
     const size = Math.round((f.size ?? 24) * 0.8);
     ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`;
@@ -912,7 +939,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
 }
 
 
-/** A small gold up-arrow in a ring, bobbing gently: this node can be levelled up with gold. */
+/** A small gold up-arrow in a ring, bobbing gently: this node can be levelled up with the energy to hand. */
 function levelArrow(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
   const b = Math.sin(t * 3) * 2;
   ctx.save(); ctx.translate(x, y + b); ctx.scale(1.5, 1.5);

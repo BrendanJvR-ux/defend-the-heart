@@ -253,17 +253,17 @@ describe('Career: endless leaderboard', () => {
     expect(recordEndless(c, 0, 1, '2026-11-21')).toBe(0); // off the board
     c.difficulty = 'hard'; expect(recordEndless(c, 1, 0, '2026-11-22')).toBe(1); // a board of its own
   });
-  it('an endless stage won pays a little gold and the run goes on; a stage lost puts the run on the board', () => {
-    const c = freshCareer(); const s = newGame(3, undefined, undefined, 4); s.phase = 'victory';
-    expect(onOrganEnd(c, s)).toBe(CONFIG.endless.goldPerStage); expect(c.gold).toBe(CONFIG.endless.goldPerStage);
+  it('an endless stage pays a little gold for every wave it survived and the run goes on; a stage lost puts the run on the board', () => {
+    const c = freshCareer(); const s = newGame(3, undefined, undefined, 4); s.phase = 'victory'; s.goldEarned = 5 * CONFIG.endless.goldPerWave;
+    expect(onOrganEnd(c, s)).toBe(5 * CONFIG.endless.goldPerWave); expect(c.gold).toBe(5 * CONFIG.endless.goldPerWave);
     expect(c.cleared[3]).toBe(false); expect(c.endless).toEqual({});
     // the next stage is saved, so leaving at the stage-cleared screen and coming back carries on there
     expect(c.run).toMatchObject({ level: 4, wave: 1, stage: 5, nodes: [] });
     const next = resumeGame(c.run!, { ...NO_PERKS, extraNode: true });
     expect([next.level, next.stage, next.wave, next.heartHp]).toEqual([4, 5, 1, LEVELS[4].hp]);
     expect(next.nodes.length).toBe(M.ENTRY_IDS.length + 1); // the free IgMs, and the extra starting node
-    const t = newGame(4, undefined, undefined, 5); t.wave = 3; t.phase = 'defeat';
-    expect(onOrganEnd(c, t, '2026-11-24T09:00:00Z')).toBe(0);
+    const t = newGame(4, undefined, undefined, 5); t.wave = 3; t.phase = 'defeat'; t.goldEarned = 2 * CONFIG.endless.goldPerWave;
+    expect(onOrganEnd(c, t, '2026-11-24T09:00:00Z')).toBe(2 * CONFIG.endless.goldPerWave); // the waves it survived still pay
     expect(c.endless.normal).toEqual([{ stages: 4, waves: 2, date: '2026-11-24' }]); expect(c.run).toBeNull();
   });
   it('a game saved in the old one-organ endless (no stage) is not continued', () => {

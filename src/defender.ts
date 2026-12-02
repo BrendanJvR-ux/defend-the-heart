@@ -3,7 +3,7 @@
 import { CONFIG, type BacteriumType, type NodeType, type VesselId } from './config';
 import * as M from './level';
 import { organBacteria } from './career';
-import { toggleRoute, covers, pulseTargets, firePulse, placeNode, hasTarget, aimedAt, nodeAt, type State } from './sim';
+import { toggleRoute, covers, pulseTargets, firePulse, placeNode, hasTarget, aimedAt, nodeAt, levelUpNode, nodeLevel, type State } from './sim';
 
 /** The sites that guard route r: its own, and its fork's shared stem sites. */
 export const guarding = (r: VesselId) => M.SITES.filter((x) => x.vessel === r || (x.stem && M.entryOf(x.vessel) === M.entryOf(r)));
@@ -43,6 +43,15 @@ export function blindBuild(s: State) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guardsOn(s, a) - guardsOn(s, b))) if (buildOn(s, v)) placed = true;
     if (!placed) break;
+  }
+  // every site taken: the energy goes on levels instead
+  if (M.SITES.every((x) => nodeAt(s, x.id))) levelUp(s);
+}
+
+/** Spend energy on node levels: the nodes that have killed most first (the busiest stretches), level 2 before 3. */
+export function levelUp(s: State) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const n of [...s.nodes].filter((x) => nodeLevel(x) === pass + 1).sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0))) levelUpNode(s, n.site);
   }
 }
 

@@ -87,8 +87,8 @@ export const SEALS: Record<string, Seal[]> = {
   ],
   eye: [
     clearSeal('Clear Sight', 'Clear all five waves of the eye.'),
-    { id: 'readTheSigns', title: 'Read the Signs', goal: 'Buy a lab test before every wave of the eye.',
-      met: (s) => s.stats.labWaves.length >= totalWaves(s), progress: (s) => count(s.stats.labWaves.length, totalWaves(s), 'waves tested') },
+    { id: 'readTheSigns', title: 'Eye Drops', goal: 'Use an antibiotic dose in every wave of the eye (the antibiotics are bought in the shop).',
+      met: (s) => s.stats.doseWaves.length >= totalWaves(s), progress: (s) => count(s.stats.doseWaves.length, totalWaves(s), 'waves treated') },
     { id: 'sharpEyed', title: 'Sharp-Eyed', goal: 'Finish with at most 3 health lost.',
       met: (s) => s.heartHp >= levelDef(s).hp - 3, progress: (s) => `${levelDef(s).hp - s.heartHp} health lost so far.` },
   ],

@@ -104,7 +104,8 @@ function build(def: { id: VesselId; name: string; label: string; pts: Vec[] }, e
     const lim = d <= fork ? fork : Infinity;
     const a = centre(d - 6, lim), b = centre(Math.min(lim, d + 6), lim), m = centre(d, lim);
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
-    const k = isFinite(q) ? MEANDER * Math.min(1, (path.length - d) / FADE) * wave(d, q, phase) : 0;
+    // (where the vessels run on into the organ's picture, the lungs', they straighten out sooner, so they enter cleanly)
+    const k = isFinite(q) ? MEANDER * Math.min(1, (path.length - d) / (LEVEL.intoOrgan ? FADE * 2.5 : FADE)) * wave(d, q, phase) : 0;
     return { x: m.x - Math.sin(ang) * k, y: m.y + Math.cos(ang) * k };
   };
   // walk the winding course finely, measuring it: that measure is how far along the route anything is
