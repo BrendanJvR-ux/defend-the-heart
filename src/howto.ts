@@ -14,7 +14,7 @@ export function howToPlayHtml(): string {
       <section><h3>Your first organ: the heart</h3>
         <p>The heart teaches one thing a wave. A guided tutorial plays the first wave with you, and a short note before each wave after it explains what is new.</p>
         <ol class="sub">
-          <li><b>Wave 1:</b> place a lymph node, start the wave, open a vessel for your white cells, fire the pulse.</li>
+          <li><b>Wave 1:</b> place a lymph node, start the wave, open a vessel for your white cells (a few come up a second vessel), fire the pulse.</li>
           <li><b>Wave 2:</b> two vessels at once; IgA slows fast viruses.</li>
           <li><b>Wave 3:</b> aim an IgG at staph; it hits three times as hard.</li>
           <li><b>Wave 4:</b> a virus swarm; level up your best nodes.</li>

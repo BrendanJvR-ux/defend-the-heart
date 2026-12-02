@@ -385,8 +385,8 @@ export const LEVELS: LevelDef[] = [
     waves: [
       {
         title: 'First infection',
-        hint: 'Staph comes up the left vessel. Step 1: click a + beside it and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click the left vessel to open it and send a white cell to meet them (click again to send another). Opening and holding it open costs NO.',
-        groups: [{ type: 'saureus', vessel: 'left', count: 7, start: 1, interval: 3.4 }],
+        hint: 'Staph comes up the left vessel. Step 1: click a + beside it and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click the left vessel to open it and send a white cell to meet them (click again to send another). Opening and holding it open costs NO. Two more come up the lower vessel later: send your other white cell up it.',
+        groups: [{ type: 'saureus', vessel: 'left', count: 5, start: 1, interval: 3.4 }, { type: 'saureus', vessel: 'lower', count: 2, start: 14, interval: 3.4 }],
       },
       {
         title: 'Two fronts',

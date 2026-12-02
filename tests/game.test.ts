@@ -466,7 +466,20 @@ describe('Defend the Heart: balance', () => {
   it('never building loses every organ but the heart, even with every upgrade', () => {
     for (let i = 1; i < LEVELS.length; i++) expect(play(noBuild, sensibleDilate, 3, i, ALL_PERKS).s.phase, LEVELS[i].id).toBe('defeat');
   });
+  it('no wave sends all its pathogens up one vessel (every organ, every difficulty, endless stages too)', () => {
+    try {
+      LEVELS.forEach((L, li) => {
+        map.loadLevel(li);
+        if (map.ENTRY_IDS.length < 2) return;
+        for (const mode of Object.keys(CONFIG.difficulty) as (keyof typeof CONFIG.difficulty)[]) for (const stage of [0, 1, 3]) for (let n = 1; n <= L.waves.length; n++) {
+          const entries = new Set(waveSpawns(n, li, stage, mode).map((x) => map.entryOf(x.vessel)));
+          expect(entries.size, `${L.id} wave ${n}, ${mode}, stage ${stage}`).toBeGreaterThan(1);
+        }
+      });
+    } finally { map.loadLevel(0); }
+  });
 });
+
 
 
 describe('Defend the Heart: organ levels', () => {
