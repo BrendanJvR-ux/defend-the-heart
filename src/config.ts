@@ -184,7 +184,7 @@ export const CONFIG = {
    *  replay), × the difficulty's gold. */
   goldPerOrgan: 88,
   /** The first waves of an organ never bring a big swarm: in waves up to `waves`, a group has at most `max` pathogens. */
-  earlyGroupCap: { waves: 3, max: 8 },
+  earlyGroupCap: { waves: 3, max: 5 },
   /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid. */
   defeatGoldLoss: 0.1,
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a

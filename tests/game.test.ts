@@ -935,7 +935,7 @@ describe('Defend the Heart: the new rules', () => {
   it('the difficulty scales pathogen health, group sizes and starting energy', () => {
     const hard = { ...NO_PERKS, mode: 'brutal' as const }, D = CONFIG.difficulty.brutal;
     expect(newGame(1, hard).energy).toBe(Math.round(LEVELS[1].startEnergy * D.energy));
-    const n = waveSpawns(1, 1).length, m = waveSpawns(1, 1, 0, 'brutal').length; expect(m).toBeGreaterThan(n);
+    const n = waveSpawns(4, 1).length, m = waveSpawns(4, 1, 0, 'brutal').length; expect(m).toBeGreaterThan(n); // (past the first waves' cap)
     const s = newGame(1, hard); startWave(s); tick(s, 4);
     const p = s.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.levelHpGrowth) * D.hp * (LEVELS[1].handicap.hp ?? 1)));
   });
@@ -1240,7 +1240,7 @@ describe('Defend the Heart: organ images', () => {
 });
 
 describe('Defend the Heart: the first waves', () => {
-  it('no group in waves 1 to 3 brings more than eight pathogens, on any organ or difficulty; later waves may', () => {
+  it('no group in waves 1 to 3 brings more than five pathogens, on any organ or difficulty; later waves may', () => {
     for (let i = 0; i < LEVELS.length; i++) for (const mode of DIFFICULTIES) for (let n = 1; n <= 3; n++) {
       newGame(i);
       const byGroup = new Map<string, number>();
