@@ -213,7 +213,7 @@ describe('Play-test: a mixed late-game wave', () => {
 });
 
 describe('Node levels, bought with energy', () => {
-  it('a node goes to level 2 for 50 energy and level 3 for 100 more, between waves only, and no further', async () => {
+  it('a node goes to level 2 for 35 energy and level 3 for 85 more, between waves only, and no further', async () => {
     const { levelUpNode, levelUpCheck, nodeLevel, nodeRange, nodeAt: at, placeNode: place, startWave: start } = await import('../src/sim');
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!;
     expect(place(s, site.id, 'igm')).toBe(true);
@@ -225,7 +225,8 @@ describe('Node levels, bought with energy', () => {
     const r2 = nodeRange(s, n);
     expect(levelUpNode(s, site.id)).toBe(CONFIG.nodeLevels.energy[2]); expect(nodeLevel(n)).toBe(3);
     expect(nodeRange(s, n)).toBeCloseTo(r2 * CONFIG.nodeLevels.range[2], 5);
-    expect(levelUpNode(s, site.id)).toBe(0); expect(n.levelPaid).toBe(150);
+    expect(CONFIG.nodeLevels.energy).toEqual([0, 35, 85]);
+    expect(levelUpNode(s, site.id)).toBe(0); expect(n.levelPaid).toBe(120);
     // during a wave, no levelling
     const t = newGame(0); t.energy = 500; place(t, site.id, 'igm'); start(t);
     expect(levelUpCheck(t, site.id).ok).toBe(false);
@@ -256,7 +257,7 @@ describe('Node levels, bought with energy', () => {
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!; place(s, site.id, 'igm');
     const n = at(s, site.id)!; n.kills = 99; expect(nodeLevel(n)).toBe(1);
     levelUpNode(s, site.id);
-    const back = resumeGame(snapshot(s)); expect(nodeLevel(at(back, site.id)!)).toBe(2); expect(at(back, site.id)!.levelPaid).toBe(50);
+    const back = resumeGame(snapshot(s)); expect(nodeLevel(at(back, site.id)!)).toBe(2); expect(at(back, site.id)!.levelPaid).toBe(35);
   });
 });
 
@@ -403,5 +404,31 @@ describe('Cells sent up the vessels', () => {
     s.energy = 100; buyUnit(s, 'basophil'); expect(sendUnit(s, 'basophil', v)).toBe(true);
     tick(s, 8); expect(boss.marked).toBe(true); expect(s.cells.length).toBe(0);
     const hp = boss.hp; hurt(s, boss, 10, true, 'node', 'igm'); expect(hp - boss.hp).toBeCloseTo(10 * CONFIG.cells.basophil.factor * (CONFIG.pathogens.colony.walled ? CONFIG.pathogens.colony.walled.factor : 1), 5);
+  });
+});
+
+describe('Lymphocytes', () => {
+  const ready = () => { const s = newGame(0); s.nodes = []; startWave(s); quiet(s); keepAlive(s); return s; };
+  it('a level-1 lymphocyte passes bacteria by and kills one virus, then dies; level 3 kills three', async () => {
+    const { lymphoLevelUp, lymphoPrice } = await import('../src/sim');
+    const s = ready(), v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
+    const bug = mk(s, 'saureus', v, L * 0.8), viruses = [0.6, 0.5, 0.4].map((f) => mk(s, 'virus', v, L * f));
+    for (const p of [bug, ...viruses]) { p.hp = p.maxHp = 300; p.slow = 1e-6; p.slowT = 1e9; }
+    s.energy = 500; expect(buyUnit(s, 'lymphocyte')).toBe(true); expect(sendUnit(s, 'lymphocyte', v)).toBe(true);
+    tick(s, 10);
+    expect(bug.hp).toBe(300); expect(viruses.filter((p) => s.pathogens.includes(p)).length).toBe(2); expect(s.cells.length).toBe(0);
+    const t = ready(), ps = [0.6, 0.5, 0.4, 0.3].map((f) => mk(t, 'virus', v, L * f)); for (const p of ps) { p.hp = 300; p.slow = 1e-6; p.slowT = 1e9; }
+    t.energy = 500; const price = lymphoPrice(t);
+    expect(lymphoLevelUp(t)).toBe(true); expect(t.energy).toBe(500 - price); expect(lymphoLevelUp(t)).toBe(true); expect(t.lymphoLevel).toBe(3);
+    buyUnit(t, 'lymphocyte'); sendUnit(t, 'lymphocyte', v); tick(t, 12);
+    expect(ps.filter((p) => t.pathogens.includes(p)).length).toBe(1);
+    expect(resumeGame(snapshot(t)).lymphoLevel).toBe(3); // kept for the organ
+  });
+  it('levels go no higher than five; a boss virus loses a quarter of its health and counts as one', async () => {
+    const { lymphoLevelUp, lymphoLevelCheck } = await import('../src/sim');
+    const s = newGame(0); s.energy = 9999; while (lymphoLevelUp(s)); expect(s.lymphoLevel).toBe(5); expect(lymphoLevelCheck(s).reason).toMatch(/top level/);
+    const b = ready(), v = M.VESSEL_IDS[0], boss = mk(b, 'herpes', v, M.VESSELS[v].length * 0.5); boss.hp = boss.maxHp = 1000; boss.slow = 1e-6; boss.slowT = 1e9;
+    b.energy = 100; buyUnit(b, 'lymphocyte'); sendUnit(b, 'lymphocyte', v); tick(b, 8);
+    expect(boss.hp).toBeCloseTo(750, 0); expect(b.cells.length).toBe(0);
   });
 });

@@ -109,6 +109,8 @@ export interface RunSave {
   extraCells?: number;
   /** Cells bought (or given) and not yet sent, by kind. */
   stock?: Partial<Record<Unit, number>>;
+  /** The lymphocyte's level for the organ (1 when absent). */
+  lymphoLevel?: number;
   /** (Old saves: mast cells bought and not yet sent.) */
   mastStock?: number;
   /** Infections lodged in the organ, by kind. */
@@ -281,7 +283,7 @@ function validRun(r: unknown): r is RunSave {
       && n.targets.every((b) => (BACTERIA as string[]).includes(b)))
     && (x.borrowed === undefined || (Array.isArray(x.borrowed) && x.borrowed.every((b) => (BACTERIA as string[]).includes(b))))
     // the newer fields: whole, non-negative counts where present
-    && [x.stage, x.extraCells, x.mastStock, x.vary, x.goldEarned].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
+    && [x.stage, x.extraCells, x.mastStock, x.vary, x.goldEarned, x.lymphoLevel].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
     && (x.stock === undefined || (typeof x.stock === 'object' && x.stock !== null && Object.values(x.stock).every((n) => Number.isInteger(n) && (n as number) >= 0)))
     && (x.lymph === undefined || (Array.isArray(x.lymph) && x.lymph.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'))))
     && (x.lodged === undefined || (typeof x.lodged === 'object' && x.lodged !== null && Object.values(x.lodged).every((n) => Number.isInteger(n) && (n as number) >= 0)));
@@ -308,6 +310,7 @@ export function snapshot(s: State): RunSave {
     freeNodes: true,
     ...(s.stage ? { stage: s.stage } : {}),
     ...(Object.values(s.stock).some(Boolean) ? { stock: { ...s.stock } } : {}),
+    ...(s.lymphoLevel > 1 ? { lymphoLevel: s.lymphoLevel } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),

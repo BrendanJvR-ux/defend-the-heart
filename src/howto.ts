@@ -21,7 +21,7 @@ export function howToPlayHtml(): string {
           <li><b>Wave 5:</b> hijacker viruses; keep your white cells away from them.</li>
           <li><b>Wave 6:</b> the boss; a basophil makes it far easier to kill.</li>
         </ol>
-        <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger. The menu's Tutorial button replays the guided wave and the notes.</p></section>
+        <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger. If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. The menu's Tutorial button replays the guided wave and the notes.</p></section>
       <section><h3>Build between waves</h3>
         <p>Tap a <b>+</b> site beside a vessel and choose a lymph node. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund.</p>
         <ul class="key">${nodes}</ul>
@@ -33,6 +33,7 @@ export function howToPlayHtml(): string {
         <ul class="sub">
           <li><b>Neutrophil</b> (${C.neutrophil.energy}): engulfs the first bacterium it meets, and dies doing it. It passes viruses by. A boss loses ${Math.round(C.neutrophil.bossShare * 100)}% of its full health.</li>
           <li><b>Basophil</b> (${C.basophil.energy}): clings to the first pathogen it meets, of any kind; from then on everything does it ×${C.basophil.factor} damage. Best on a boss.</li>
+          <li><b>Lymphocyte</b> (${C.lymphocyte.energy}): kills the viruses it meets, as many as its level, then dies; it passes bacteria by. Level it up with energy, to ${CONFIG.lymphocyteLevels.max}, for the rest of the organ.</li>
           <li><b>Mast cell</b> (${CONFIG.mastCell.energy}): bursts at the first pathogen it meets: ${CONFIG.mastCell.damage} damage to every pathogen close by.</li>
         </ul>
         <p class="sub">Keep white cells away from hijacker viruses: an infected cell turns on your nodes.</p></section>
@@ -47,7 +48,7 @@ export function howToPlayHtml(): string {
         <p>Play the infection. Choose an organ and win a <b>best of ${ATTACK.rounds}</b> match: each attack is planned on the organ's map: tap a vessel to choose what to send up it (pathogen, how many, when), within a budget, and you win an attack by bringing the organ's health to 0. At most <b>${ATTACK.maxPerVessel} pathogens up one vessel</b> (a virus counts as half).</p>
         <p class="sub"><b>${ATTACK.swarm.from} or more viruses</b> in a group are a swarm: faster, and they shrug off part of every hit. A boss comes alone and does its full harm. The defender builds without seeing your plan, has one white cell a wave and is <b>slow to decide</b> where to send it: time groups to reach the organ together (the planner shows when each arrives). After each attack it builds more on the vessels you used and aims IgG at the bacteria you sent, so change both. Nothing in attack mode touches your career.</p></section>
       <section><h3>Keys</h3>
-        <p class="sub">1–9, 0, -, =: send the chosen cell (a white cell if none is chosen) up a vessel · P: pause · I: pathogen details · M: sound and music · Escape: close.</p></section>
+        <p class="sub">1–9, 0, -, =: send the chosen cell (a white cell if none is chosen) up a vessel · W, N, B, L, K: pick a white cell, neutrophil, basophil, lymphocyte or mast cell · Enter: start the wave · P: pause · S: speed · I: pathogen details · M: sound and music · Escape: close. Change any of them (but the vessels' keys) in Settings.</p></section>
     </div>
     <p><button data-menu="back" class="primary">Back</button></p>`;
 }

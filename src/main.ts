@@ -3,7 +3,7 @@ import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, type Drug, t
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
-  type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed,
+  type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, igeLife,
   lodgeCost, stageLevel,
@@ -26,7 +26,7 @@ import { draw, vesselWidth, prepareOrgan, type View } from './draw';
 import { icon, nodeIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
-import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, type Settings } from './settings';
+import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { createNotices } from './notices';
 import { launchAttack, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, ATTACK_TYPES, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
@@ -216,7 +216,7 @@ function sendWith(u: Unit, v: VesselId) {
   const chk = sendUnitCheck(s, u, v);
   if (!chk.ok) { toast(u === 'white' && s.phase === 'combat' && !s.stock.white ? (unitAllowed(s, 'white') ? 'No white cell waiting: buy one in the panel, or pick another cell to send.' : `No white cells come to the ${levelDef(s).organ.toLowerCase()}.`) : chk.reason); return; }
   sendUnit(s, u, v); sfx.coin();
-  const what: Record<Unit, string> = { white: 'fights its way out', neutrophil: 'engulfs the first bacterium it meets', basophil: 'clings to the first pathogen it meets', mast: 'bursts at the first pathogen it meets' };
+  const what: Record<Unit, string> = { white: 'fights its way out', neutrophil: 'engulfs the first bacterium it meets', basophil: 'clings to the first pathogen it meets', lymphocyte: `kills the viruses it meets, ${s.lymphoLevel} at most`, mast: 'bursts at the first pathogen it meets' };
   toast(`${unitName(u)} up the ${vesselName(v).toLowerCase()}: it ${what[u]} (${s.stock[u]} left).`);
   lastSig = '';
 }
@@ -406,7 +406,24 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; });
 
-function restart() { if (inAttack()) { replan(); return; } const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), perksOf(career), undefined, 1) : newGame(s.level, perksOf(career)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
+/** The build phase before the wave being fought (or just lost): Retry this wave goes back there. */
+let retryRun: ReturnType<typeof snapshot> | null = null;
+/** Retry this wave: back to the start of its build phase, with the health, energy, nodes and cells it had then. After
+ *  a loss the gold its cleared waves earned has been paid, so it isn't counted again. */
+const canRetry = () => !inAttack() && !!retryRun && retryRun.level === s.level && (s.phase === 'combat' || (s.phase === 'defeat' && !s.endless));
+function retryWave() {
+  if (!canRetry() || !retryRun) return;
+  const sp = s.speed, lost = s.phase === 'defeat';
+  s = resumeGame(retryRun, perksOf(career)); s.speed = sp;
+  if (lost) s.goldEarned = 0;
+  career.run = snapshot(s); saveNow();
+  lastPhase = `${s.level}:${s.wave}:${s.phase}`; spentToasted = 0; closeSite(); closeInspect(); lastSig = ''; overlaySig = '';
+  toast(`Back to the start of wave ${s.wave}: build, then try it again.`);
+}
+function restart() { if (inAttack()) { replan(); return; }
+  // the gold this organ's cleared waves have earned is kept, not thrown away with the run
+  if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
+  const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), perksOf(career), undefined, 1) : newGame(s.level, perksOf(career)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
 /** A run worth asking about before it is thrown away: past the first wave, or with nodes built. */
 const runInProgress = () => !inAttack() && (s.phase === 'prep' || s.phase === 'combat') && (s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
 // ── The guided first wave on the heart ─────────────────────────────────────
@@ -507,6 +524,7 @@ function autosave() {
   if (!gameShown || key === lastPhase || inAttack()) return;
   lastPhase = key;
   if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); }
+  else if (s.phase === 'combat') retryRun = career.run; // the build phase just left: where Retry this wave goes back to
   else if (s.phase === 'victory' || s.phase === 'defeat') {
     lastFirstClear = s.phase === 'victory' && !s.endless && !career.cleared[s.level]; lastPaid = onOrganEnd(career, s); unlocked = unlockedCount(career); saveNow(); lastSig = '';
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
@@ -577,7 +595,7 @@ function renderMenu() {
   } else if (menuPage.page === 'howto') {
     h = howToPlayHtml();
   } else if (menuPage.page === 'settings') {
-    h = settingsHtml(settings);
+    h = settingsHtml(settings, keyWaiting);
   } else if (menuPage.page === 'backup') {
     h = `<h2>Back up or restore</h2>
       <p class="sub">Your career (organs cleared, gold, upgrades, endless runs, the game in progress) and your permanent progress (organ seals, the Field Guide, Stewardship) are kept in this browser only. Copy this code somewhere safe, or to another device, to bring it back there.</p>
@@ -672,6 +690,7 @@ function onAct(e: MouseEvent) {
   if (a === 'mastery') openMenu({ page: 'mastery' });
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
   if (a === 'buy') buyWithEnergy(el.dataset.u as Unit);
+  if (a === 'lymphoUp') { if (lymphoLevelUp(s)) { sfx.coin(); if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); } toast(`Lymphocytes now kill ${s.lymphoLevel} viruses each, for the rest of this organ.`); lastSig = ''; } else toast(lymphoLevelCheck(s).reason); }
   if (a === 'nextStage') nextStage();
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
   if (a === 'send') startTarget(el.dataset.u as Unit);
@@ -713,6 +732,7 @@ const UNIT_BLURB: Record<Unit, string> = {
   white: 'Walks out from the organ, stopping to fight everything it touches, until it dies or leaves the map.',
   neutrophil: `Engulfs the first bacterium it meets and dies doing it (a boss loses ${Math.round(CONFIG.cells.neutrophil.bossShare * 100)}% of its health). It passes viruses by.`,
   basophil: `Clings to the first pathogen it meets: from then on everything does it ×${CONFIG.cells.basophil.factor} damage. Best on a boss.`,
+  lymphocyte: `Kills the viruses it meets, as many as its level (level up to ${CONFIG.lymphocyteLevels.max} with energy), then dies. It passes bacteria by; a boss virus loses ${Math.round(CONFIG.cells.lymphocyte.bossShare * 100)}% of its health.`,
   mast: `Bursts at the first pathogen it meets: ${CONFIG.mastCell.damage} damage to every pathogen close by.`,
 };
 /** The vessel list shown while choosing a vessel, with what each would cost. */
@@ -760,7 +780,8 @@ function cellsHtml(): string {
   const rows = units.map((u) => {
     const buy = buyUnitCheck(s, u), send = sendUnitCheck(s, u), price = unitPrice(s, u), on = view.target === u;
     const sendBtn = s.phase === 'combat' ? `<button data-act="send" data-u="${u}" class="buy${on ? ' on' : ''}" ${send.ok ? '' : 'disabled'} title="${esc(send.reason || `Send one up a vessel${u === 'white' ? ' (or just click the vessel)' : ''}`)}">Send<small>${s.stock[u]} waiting</small></button>` : `<span class="waiting">${s.stock[u]} waiting</span>`;
-    return `<li title="${esc(UNIT_BLURB[u])}"><span class="unitIcon unit-${u}"></span><b>${esc(unitName(u))}</b><span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span></li>`;
+    const lv = u === 'lymphocyte' ? (() => { const chk = lymphoLevelCheck(s), top = s.lymphoLevel >= CONFIG.lymphocyteLevels.max; return `<button data-act="lymphoUp" class="buy lvUp" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'For the rest of this organ')}">${top ? `Lymphocytes at level ${s.lymphoLevel}: each kills ${s.lymphoLevel} viruses` : `Level ${s.lymphoLevel + 1}: each kills ${s.lymphoLevel + 1} viruses · ${lymphoPrice(s)} energy`}</button>`; })() : '';
+    return `<li title="${esc(UNIT_BLURB[u])}"><span class="unitIcon unit-${u}"></span><b>${esc(unitName(u))}${u === 'lymphocyte' ? ` <small class="lv">lv ${s.lymphoLevel}</small>` : ''}</b><span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span>${lv}</li>`;
   }).join('');
   const hint = s.phase === 'combat' ? (view.touch ? 'Tap a vessel to send a waiting white cell up it, or pick a cell here first.' : 'Click a vessel (or press its key) to send a waiting white cell up it, or pick a cell here first.')
     : unitAllowed(s, 'white') ? 'One white cell comes free every wave. Buy more, or other cells, to send up the vessels in the wave.' : 'No white cells come to the eye; mast cells still do.';
@@ -772,6 +793,7 @@ overlay.addEventListener('click', (e) => {
   if (a?.dataset.act === 'attackNewMatch') { replan(); if (draft) match = freshMatch(draft.level); renderMenu(); return; }
   if (a?.dataset.act === 'attackOrgans') { replan(); openMenu({ page: 'attack' }); return; }
   if (a?.dataset.act === 'restart') restart();
+  if (a?.dataset.act === 'retry') retryWave();
   if (a?.dataset.act === 'level') playLevel(Number(a.dataset.level));
   if (a?.dataset.act === 'resume') { s.paused = false; lastSig = ''; }
   if (a?.dataset.act === 'shop' && shopOpen()) openMenu({ page: 'shop' });
@@ -818,6 +840,8 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'atlas') openMenu({ page: 'atlas' });
   else if (a === 'atlasOrgan') openMenu({ page: 'atlasOrgan', level: Number(el.dataset.level) });
   else if (a === 'settings') openMenu({ page: 'settings' });
+  else if (a === 'bindKey') { keyWaiting = el.dataset.action as KeyAction; renderMenu(); }
+  else if (a === 'resetKeys') { settings = { ...settings, keys: { ...DEFAULT_KEYS } }; saveSettings(settings); keyWaiting = null; renderMenu(); toast('Keys back to how they started.'); }
   else if (a === 'set') {
     const k = el.dataset.key as keyof Settings, v = el.dataset.value!;
     settings = { ...settings, [k]: v }; saveSettings(settings); applySettings(settings); renderMenu();
@@ -924,37 +948,56 @@ setUpLandscape($<HTMLButtonElement>('btnLandscape'));
 fitToVisibleScreen();
 const toggleSound = () => { unlockAudio(); setMuted(!isMuted()); toast(isMuted() ? 'Sound off.' : 'Sound on.'); };
 $('btnSound').addEventListener('click', toggleSound);
+// a top-bar button gives up the focus once clicked: left focused, Enter or Space would press it again (and Enter starts a wave)
+document.querySelector('.hud-buttons')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
 // browsers only allow sound after the player has touched the page
 window.addEventListener('pointerdown', unlockAudio, { capture: true });
 window.addEventListener('keydown', unlockAudio, { capture: true });
 // Restart mid-way through an endless run would throw the run away: ask first, and put it on the board if it goes
 $('btnRestart').addEventListener('click', () => { const live = s.phase === 'prep' || s.phase === 'combat'; if (s.endless && live && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else restart(); });
+/** Settings: the action waiting for its new key (the next key pressed is assigned to it). */
+let keyWaiting: KeyAction | null = null;
 window.addEventListener('keydown', (e) => {
   const tag = (e.target as HTMLElement).tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  const k = keyName(e), K = settings.keys;
+  if (keyWaiting) {
+    e.preventDefault();
+    if (k !== 'escape') {
+      if (!assignable(k)) { toast(`${keyLabel(k)} can't be assigned: the number keys, - and = are the vessels'.`); return; }
+      settings = { ...settings, keys: bindKey(settings.keys, keyWaiting, k) }; saveSettings(settings);
+    }
+    keyWaiting = null; renderMenu(); return;
+  }
   const keyed = e.key.length === 1 && ROUTE_KEYS.includes(e.key) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(e.key)] : undefined;
-  if ((e.key === 'm' || e.key === 'M') && tag !== 'INPUT' && tag !== 'TEXTAREA') { toggleSound(); return; }
+  if (k === K.sound) { toggleSound(); return; }
   if (menuPage) { if (e.key === 'Escape' && gameShown && menuPage.page !== 'switch') { if (menuPage.page === 'main') closeMenu(); else openMenu({ page: 'main' }); } return; }
-  if (inAttack() && (keyed || e.key === 'Enter' || e.key === ' ')) { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
+  if (inAttack() && (keyed || k === K.start || e.key === ' ')) { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
+  // a cell's key picks it to send (the next vessel clicked, or its key, sends it)
+  const unit = (['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'] as const).find((u) => K[u] === k);
   if (keyed) { if (view.target && s.phase === 'combat') commitTarget(keyed); else choose(keyed); }
+  else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit); }
   else if (e.key === 'Escape' && view.target) cancelTarget();
   // Esc closes a pathogen's details first, then steps back from the IgG target list, then closes the build menu
   else if (e.key === 'Escape' && !infoEl.hidden) setInfo(false);
   else if (e.key === 'Escape') { if (view.inspectId != null) closeInspect(); else if (view.selectedSite && view.popMode !== 'main') openSite(view.selectedSite, 'main'); else closeSite(); }
-  // I steps through the pathogens on the map, the one nearest the organ first, showing each one's details
-  else if ((e.key === 'i' || e.key === 'I') && s.phase === 'combat') {
+  // the details key steps through the pathogens on the map, the one nearest the organ first, showing each one's details
+  else if (k === K.inspect && s.phase === 'combat') {
     const on = s.pathogens.filter((p) => p.hp > 0 && p.s > 0).sort((a, b) => b.s / map.VESSELS[b.vessel].length - a.s / map.VESSELS[a.vessel].length);
     if (!on.length) { toast('No pathogens on the map yet.'); return; }
     const i = on.findIndex((p) => p.id === view.inspectId), next = on[(i + 1) % on.length];
     view.inspectId = next.id; inspectSig = ''; inspectEl.hidden = false; updateInspect();
   }
-  else if (e.key === 'Enter' && tag !== 'BUTTON' && s.phase === 'prep') { if (startWave(s)) { closeSite(); lastSig = ''; } }
-  else if (e.key === 'p' || e.key === 'P') togglePause();
+  else if (k === K.start && tag !== 'BUTTON' && s.phase === 'prep') { e.preventDefault(); if (startWave(s)) { closeSite(); lastSig = ''; } }
+  else if (k === K.pause) { e.preventDefault(); togglePause(); }
+  else if (k === K.speed) { s.speed = nextSpeed(s.speed); }
 });
+
 
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
 }
 
 
@@ -1093,7 +1136,8 @@ function renderHud() {
   $('btnPause').textContent = s.paused ? 'Resume' : 'Pause';
   // on a phone the words in .wide go and the note in .narrow shows, so the four buttons fit one row
   setHtml($('btnSpeed'), `<span class="wide">Speed </span>×${s.speed}`);
-  setHtml($('btnSound'), `<span class="wide">Sound</span><span class="narrow" aria-hidden="true">♪</span> ${isMuted() ? 'off' : 'on'}`);
+  setHtml($('btnSound'), `<span class="wide">Sound: </span><span class="narrow" aria-hidden="true">${isMuted() ? '🔇' : '🔊'}</span> ${isMuted() ? 'off' : 'on'}`);
+  $('btnSound').setAttribute('aria-pressed', String(!isMuted()));
   document.body.dataset.phase = s.phase;
 }
 
@@ -1145,10 +1189,10 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat') {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared · ${career.gold} in all</p><button data-act="restart" class="primary">Restart</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button></div>`;
   } else if (s.paused) {
     overlay.hidden = false; overlay.className = 'paused';
-    overlay.innerHTML = `<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> <button data-act="restart">Restart</button> <button data-act="guide">Field Guide</button></div>`;
+    overlay.innerHTML = `<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> ${canRetry() ? `<button data-act="retry">Retry this wave</button> ` : ''}<button data-act="restart">Restart the organ</button> <button data-act="guide">Field Guide</button><p class="sub">Retry goes back to the start of this wave's build; restarting keeps the gold the organ has earned so far.</p></div>`;
   } else { overlay.hidden = true; overlay.innerHTML = ''; }
 }
 

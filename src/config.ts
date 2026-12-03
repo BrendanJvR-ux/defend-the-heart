@@ -137,17 +137,22 @@ export const CONFIG = {
   /** Cells bought with the organ's energy (up to `max` of each waiting) and sent up a vessel during a wave. The white
    *  cell fights its way out; the neutrophil engulfs the first bacterium it meets (a boss loses `bossShare` of its full
    *  health instead) and dies doing it, passing viruses by; the basophil attaches to the first pathogen it meets, which
-   *  then takes `factor` × damage from everything until it dies. */
+   *  then takes `factor` × damage from everything until it dies; the lymphocyte kills the viruses it meets, as many as
+   *  its level, passing bacteria by (a boss virus loses `bossShare` of its health, and counts as one). */
   cells: {
-    white: { name: 'White cell', energy: 30, max: 3 },
-    neutrophil: { name: 'Neutrophil', energy: 25, max: 3, speed: 165, trigger: 30, bossShare: 1 / 4 },
-    basophil: { name: 'Basophil', energy: 30, max: 3, speed: 150, trigger: 30, factor: 2 },
+    white: { name: 'White cell', energy: 25, max: 3 },
+    neutrophil: { name: 'Neutrophil', energy: 15, max: 3, speed: 165, trigger: 30, bossShare: 1 / 4 },
+    basophil: { name: 'Basophil', energy: 20, max: 3, speed: 150, trigger: 30, factor: 2 },
+    lymphocyte: { name: 'Lymphocyte', energy: 20, max: 3, speed: 150, trigger: 30, bossShare: 1 / 4 },
   },
+  /** The lymphocyte's level for the organ (1 to 5): each one sent kills that many viruses before it dies. `energy`: the
+   *  price of each step up, to level 2, 3, 4 and 5. It lasts the rest of the organ. */
+  lymphocyteLevels: { max: 5, energy: [30, 40, 50, 60] },
   /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
    *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,
    *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's
    *  speed × `igaSlow` more, for `igaSlowTime` × as long. */
-  nodeLevels: { energy: [0, 50, 100], damage: [1, 1.1, 1.2], range: [1, 1, 1.1], igaSlow: [1, 0.8, 0.62], igaSlowTime: [1, 1.25, 1.5] },
+  nodeLevels: { energy: [0, 35, 85], damage: [1, 1.1, 1.2], range: [1, 1, 1.1], igaSlow: [1, 0.8, 0.62], igaSlowTime: [1, 1.25, 1.5] },
   /** IgG damage multipliers: the single best match applies. */
   iggMatch: { species: 3, shape: 2.5, gram: 2, unrelated: 0.5, nonBacterium: 0.25 },
   /** Energy to re-aim a placed IgG node between waves. */

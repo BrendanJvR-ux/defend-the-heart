@@ -653,6 +653,15 @@ export function drawNeutrophil(ctx: CanvasRenderingContext2D, x: number, y: numb
   for (const [a, b] of lobes) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, r * 0.24, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
+/** A lymphocyte: a small round cell almost filled by its dark, dense nucleus, a thin rim of pale blue around it. */
+export function drawLymphocyte(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  ctx.fillStyle = '#cfe2f2'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2a3a7a'; ctx.beginPath(); ctx.arc(x - r * 0.08, y + r * 0.04, r * 0.74, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.28, r * 0.18, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
 /** A basophil: a round cell crowded with coarse dark blue-violet granules. */
 export function drawBasophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) {
   const R = seeded(Math.round(r * 13) + 5);
@@ -792,11 +801,18 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 30, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
   }
 
-  // basophils clinging to the pathogens they marked: a small cell dark with granules, on its shoulder
+  // pathogens a basophil has marked: a violet ring turning round it, the basophil clinging on its shoulder, and the
+  // damage it now takes written beside it, so a marked one stands out at a glance
   for (const p of s.pathogens) {
     if (!p.marked || p.hp <= 0) continue;
-    const q = pathogenPos(p), off = CONFIG.pathogens[p.type].boss ? 40 : 16;
-    drawBasophil(ctx, q.x + off, q.y - off, 10, t + p.id);
+    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 62 : 26, off = boss ? 44 : 18;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(58,42,138,0.9)'; ctx.lineWidth = boss ? 4 : 3; ctx.setLineDash([7, 5]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 20;
+    ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(200,180,230,0.18)'; ctx.fill();
+    ctx.restore();
+    drawBasophil(ctx, q.x + off, q.y - off, boss ? 13 : 10, t + p.id);
+    inkText(ctx, `×${CONFIG.cells.basophil.factor}`, q.x - off - (boss ? 6 : 2), q.y - off + 2, '#3a2a8a', boss ? 20 : 15);
   }
 
   for (const c of s.cells) {
@@ -804,6 +820,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     const q = cellPos(c);
     if (c.kind === 'neutrophil') { drawNeutrophil(ctx, q.x, q.y, 18, t + c.id); continue; }
     if (c.kind === 'basophil') { drawBasophil(ctx, q.x, q.y, 17, t + c.id); continue; }
+    if (c.kind === 'lymphocyte') { drawLymphocyte(ctx, q.x, q.y, 15); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 17, q.y - 15, '#1e3a6e', 14); continue; }
     drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.45);
     bar(ctx, q.x, q.y - 38, 40, c.hp / c.maxHp, WASH.blue);
   }

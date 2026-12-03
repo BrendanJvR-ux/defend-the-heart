@@ -14,7 +14,6 @@ export function playSounds(s: State, dt: number) {
     else if (r.kind === 'heart') sfx.hit();
     else if (r.kind === 'sacrifice') sfx.sacrifice();
     else if (r.kind === 'cellDown' || r.kind === 'infect') sfx.cellLost();
-    else if (r.kind === 'build') sfx.build();
     else if (r.kind === 'jump') sfx.jump();
     else if (r.kind === 'knock') sfx.knock();
     else if (r.kind === 'lodge') sfx.lodge();

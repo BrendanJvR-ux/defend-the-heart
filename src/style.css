@@ -708,7 +708,7 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 
 /* ── Cells to send up the vessels: one row each, its picture, name, and buy / send buttons ── */
 .cellsCard .units { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.cellsCard .units li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cellsCard .units li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .cellsCard .units li > b { flex: 1 1 auto; min-width: 0; font-size: 14px; }
 .cellsCard .unitBtns { display: flex; gap: 4px; flex: none; align-items: center; }
 .cellsCard .unitBtns button { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; min-height: 34px; padding: 2px 8px; font-size: 13px; }
@@ -727,3 +727,15 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .cellsCard .unitBtns button small, .cellsCard .waiting { font-size: 8.5px; }
   .unitIcon { width: 16px; height: 16px; }
 }
+
+.unitIcon.unit-lymphocyte { background: #cfe2f2; background-image: radial-gradient(circle at 46% 52%, #2a3a7a 0 7px, transparent 7.5px); }
+.cellsCard .units li > b small.lv { font-weight: 400; font-size: 11px; color: var(--soft); }
+
+/* Settings: the keys, one button an action with its key on the right */
+.keyList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.keyList button { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; text-align: left; }
+.keyList button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
+.keyList kbd { font: 700 13px ui-monospace, Menlo, monospace; border: 1.2px solid var(--ink); border-radius: 4px; padding: 1px 6px; background: #fbf6ea; white-space: nowrap; }
+@media (max-width: 520px) { .keyList { grid-template-columns: 1fr; } }
+.cellsCard .units button.lvUp { flex: 1 1 100%; min-height: 28px; font-size: 12px; padding: 2px 8px; }
+@media (orientation: landscape) and (max-height: 540px) { .cellsCard .units button.lvUp { min-height: 22px; font-size: 9.5px; } }

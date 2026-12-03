@@ -40,12 +40,16 @@ export interface Pathogen {
 }
 /** The cells sent up a vessel during a wave: the white cell (fights its way out), the neutrophil (engulfs the first
  *  bacterium it meets) and the basophil (attaches to the first pathogen it meets, which then takes more damage). */
-export type CellKind = 'white' | 'neutrophil' | 'basophil';
+export type CellKind = 'white' | 'neutrophil' | 'basophil' | 'lymphocyte';
 /** Everything bought with energy to send up a vessel: the cells and the mast cell (bursts at the first pathogen). */
 export type Unit = CellKind | 'mast';
-export const UNITS: Unit[] = ['white', 'neutrophil', 'basophil', 'mast'];
+export const UNITS: Unit[] = ['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'];
 /** A cell sent up a vessel, walking out from the organ (its `s` falling) until it is used up, dies or leaves the map. */
-export interface WhiteCell { id: number; kind: CellKind; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; infected: boolean }
+export interface WhiteCell { id: number; kind: CellKind; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; infected: boolean;
+  /** A lymphocyte: viruses it may still kill. */
+  left?: number }
+/** The viruses (what a lymphocyte kills): not bacteria, an infected cell or a parasite. */
+export const isVirus = (t: PathogenType) => !CONFIG.pathogens[t].taxon && t !== 'infected' && t !== 'plasmodium';
 /** What dealt a pathogen its final blow. */
 export type KillMethod = 'node' | 'cell' | 'pulse' | 'antibiotic' | 'organ';
 /** The local antibiotic, working in one vessel. */
@@ -106,6 +110,8 @@ export interface State {
   stage: number;
   /** Cells bought (and the white cell given each wave) waiting to be sent up a vessel; they last the rest of the organ. */
   stock: Record<Unit, number>;
+  /** The lymphocyte's level for this organ (1 to 5): how many viruses each one sent kills. */
+  lymphoLevel: number;
   /** A neutrophil has been sent this wave (for the seal that wants one every wave). */
   neutroWave: boolean;
   /** Pathogens lodged in the organ (M. tuberculosis; H. pylori in the stomach): each costs health at every wave's end. */
@@ -196,7 +202,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   const L = LEVELS[level];
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)),
-    perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, mast: 0 }, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
+    perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: 1, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
     plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
@@ -257,6 +263,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     const n = u === 'mast' ? run.stock?.mast ?? run.mastStock : run.stock?.[u];
     if (unitAllowed(s, u)) s.stock[u] = Math.max(0, Math.min(unitConf(u).max, Math.floor(n ?? 0)));
   }
+  s.lymphoLevel = Math.max(1, Math.min(CONFIG.lymphocyteLevels.max, Math.floor(run.lymphoLevel ?? 1)));
   for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType]?.lodges && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
   s.energy = Math.max(0, Math.floor(run.energy));
@@ -605,9 +612,26 @@ export function sendUnit(s: State, u: Unit, v: VesselId): boolean {
   if (u === 'mast') { s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 }); return true; }
   const hp = u === 'white' ? Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1) * cellBoost(s)) : 1;
   const out = s.cells.filter((c) => c.vessel === v).length;
-  s.cells.push({ id: s.nextId++, kind: u, vessel: v, s: VESSELS[v].length - 8, hp, maxHp: hp, hit: 0, side: (out % 2 ? 1 : -1) * 9, infected: false });
+  s.cells.push({ id: s.nextId++, kind: u, vessel: v, s: VESSELS[v].length - 8, hp, maxHp: hp, hit: 0, side: (out % 2 ? 1 : -1) * 9, infected: false, ...(u === 'lymphocyte' ? { left: s.lymphoLevel } : {}) });
   if (u === 'neutrophil' && !s.neutroWave) { s.neutroWave = true; s.stats.pulses++; }
   s.stats.maxOut = Math.max(s.stats.maxOut, aliveCells(s).length);
+  return true;
+}
+/** Energy to raise the lymphocyte a level (0 at the top). */
+export const lymphoPrice = (s: State) => (s.lymphoLevel < CONFIG.lymphocyteLevels.max ? CONFIG.lymphocyteLevels.energy[s.lymphoLevel - 1] : 0);
+export function lymphoLevelCheck(s: State): { ok: boolean; reason: string } {
+  if (s.phase !== 'prep' && s.phase !== 'combat') return { ok: false, reason: 'Level up lymphocytes during an organ.' };
+  if (!unitAllowed(s, 'lymphocyte')) return { ok: false, reason: `No lymphocytes come to the ${LEVELS[s.level].organ.toLowerCase()}.` };
+  if (s.lymphoLevel >= CONFIG.lymphocyteLevels.max) return { ok: false, reason: 'Lymphocytes are at their top level.' };
+  const price = lymphoPrice(s);
+  if (s.energy < price) return { ok: false, reason: `Needs ${price} energy (you have ${s.energy}).` };
+  return { ok: true, reason: '' };
+}
+/** Raise the lymphocyte's level for the rest of the organ: each one sent from now kills one more virus. */
+export function lymphoLevelUp(s: State): boolean {
+  if (!lymphoLevelCheck(s).ok) return false;
+  s.energy -= lymphoPrice(s);
+  s.lymphoLevel++;
   return true;
 }
 // (mast cells, as they were first written)
@@ -1179,9 +1203,12 @@ function moveCells(s: State, dt: number) {
       c.s -= WC.speed * slow * k * dt;
     } else {
       const conf = C[c.kind];
-      const want = c.kind === 'neutrophil' ? mine.filter((p) => isBacterium(p.type)) : mine.filter((p) => !p.marked);
+      const want = c.kind === 'neutrophil' ? mine.filter((p) => isBacterium(p.type)) : c.kind === 'lymphocyte' ? mine.filter((p) => isVirus(p.type)) : mine.filter((p) => !p.marked);
       const hit = want.filter((p) => Math.abs(p.s - c.s) <= conf.trigger * k).sort((a, b) => b.s - a.s)[0];
-      if (hit) { if (c.kind === 'neutrophil') engulf(s, c, hit); else attach(s, c, hit); continue; }
+      if (hit) {
+        if (c.kind === 'neutrophil') engulf(s, c, hit); else if (c.kind === 'lymphocyte') killVirus(s, c, hit); else attach(s, c, hit);
+        continue;
+      }
       c.s -= conf.speed * slow * k * dt;
     }
     if (c.s <= 0) c.hp = 0; // off the map's edge
@@ -1201,6 +1228,17 @@ function engulf(s: State, c: WhiteCell, p: Pathogen) {
   if (p.hp > 0 && !boss) p.hp = 0; // (whatever shrugs off part of a hit is still engulfed whole)
   c.hp = 0;
   s.floaters.push({ x: q.x, y: q.y - 30, text: 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
+}
+
+/** A lymphocyte kills a virus (a boss virus loses a share of its full health): one of its kills, and when it has none
+ *  left it dies. */
+function killVirus(s: State, c: WhiteCell, p: Pathogen) {
+  const tq = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss;
+  s.rings.push({ x: tq.x, y: tq.y, r: boss ? 46 : 22, t: 0, dur: 0.8, kind: 'struck' });
+  hurt(s, p, boss ? p.maxHp * CONFIG.cells.lymphocyte.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1), false, 'cell');
+  if (p.hp > 0 && !boss) p.hp = 0;
+  c.left = (c.left ?? 1) - 1;
+  if (c.left <= 0) { c.hp = 0; const q = cellPos(c); s.rings.push({ x: q.x, y: q.y, r: 26, t: 0, dur: 0.6, kind: 'sacrifice' }); }
 }
 
 /** A basophil clings to a pathogen: from now on everything does it more damage. The basophil is used up. */

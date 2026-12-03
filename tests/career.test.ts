@@ -75,7 +75,7 @@ describe('Career: continuing a game', () => {
   it('snapshot and resume round-trip a build phase: wave, health, energy, cells waiting, nodes with targets and waves fought', () => {
     const s = midGame(); const run = snapshot(s);
     const r = resumeGame(run);
-    expect([r.level, r.phase, r.wave, r.heartHp, r.energy, r.stock]).toEqual([1, 'prep', 3, 13, 140, { white: 0, neutrophil: 2, basophil: 0, mast: 1 }]);
+    expect([r.level, r.phase, r.wave, r.heartHp, r.energy, r.stock]).toEqual([1, 'prep', 3, 13, 140, { white: 0, neutrophil: 2, basophil: 0, lymphocyte: 0, mast: 1 }]);
     const sig = (x: State) => x.nodes.map((n) => [n.site, n.type, n.targets.join(), n.wavesFought].join(':')).sort();
     expect(sig(r)).toEqual(sig(s));
     expect(startWave(r)).toBe(true); step(r, 0.1);

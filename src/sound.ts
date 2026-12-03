@@ -1,4 +1,4 @@
-// Sound, made on the fly with the Web Audio API (no sound files): a pen scratch for building, soft plucks for
+// Sound, made on the fly with the Web Audio API (no sound files): soft plucks for
 // kills, a thud when the organ is hit, a chime when a white cell gives its life, a low horn for a boss, a heartbeat
 // that quickens as the organ weakens, a few notes for winning and losing, and background music (music.ts). Silent until the player
 // has touched the page (browsers require it), and mutable with the HUD button or M.
@@ -61,8 +61,6 @@ function noise(dur: number, freq: number, q: number, vol: number) {
 
 let lastPop = 0;
 export const sfx = {
-  /** A lymph node placed: a quick scratch of the pen. */
-  build() { noise(0.09, 3200, 1.2, 0.5); noise(0.06, 1800, 2, 0.3); },
   /** A pathogen destroyed: a soft pluck (no more than ten a second). */
   pop() {
     if (!ac) return;
