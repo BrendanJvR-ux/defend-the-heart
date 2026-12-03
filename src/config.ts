@@ -527,7 +527,7 @@ export const LEVELS: LevelDef[] = [
     },
     waves: [
       { title: 'From the gut', hint: 'E. coli comes up the long portal vein. Line it with nodes; IgG aimed at E. coli (or any Gram-negative rod) hits hard.',
-        groups: [g('ecoli', 'portal', 10, 1, 3), g('virus', 'upperRight', 11, 10, 0.35)] },
+        groups: [g('ecoli', 'portal', 7, 1, 3), g('virus', 'upperRight', 11, 10, 0.35)] },
       { title: 'Two supplies', hint: 'The gut keeps sending bacteria; viruses arrive by the artery and from above.',
         groups: [g('ecoli', 'portal', 13, 1, 2.6), g('virus', 'artery', 16, 6, 0.3), g('virus', 'upper', 11, 14, 0.3), g('saureus', 'upperRight', 6, 4, 3)] },
       { title: 'Abscess', hint: 'Klebsiella from below, with viruses by the artery and from above.',
