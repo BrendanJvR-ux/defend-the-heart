@@ -206,11 +206,8 @@ export const CONFIG = {
   },
   /** At most this many IgG nodes may be aimed at any one bacterium on an organ . */
   iggPerTarget: 2,
-  /** Energy to borrow an IgG target for the rest of one organ (gone when it ends; a permanent target costs 120 gold). */
+  /** Energy to borrow an IgG target for the rest of one organ (gone when it ends; S. aureus needs none). */
   borrowTargetEnergy: 40,
-  /** Energy for a broad IgG node (career upgrade): it hits every bacterium of its target's Gram stain as if it
-   *  matched the shape (×2.5). */
-  broadIggCost: 60,
 
   /** NO: capacity, opening cost, drain a second for each white cell sent up an open vessel, refill a second while all
    *  are closed. Every vessel opened beyond the first costs less to open (`extraOpenCost`). */
@@ -596,7 +593,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It remakes white cells: a lost white cell returns 8 seconds later, but each one costs the spleen 1 health.',
     feature: 'Remakes lost white cells',
     handicap: { text: 'Enlarged: white cells move 15% slower.', cellSpeed: 0.85 },
-    hp: 22, startEnergy: 285, cells: 2, income: 0.55,
+    hp: 22, startEnergy: 340, cells: 2, income: 0.55,
     respawn: { after: 8, cost: 1 },
     map: {
       center: { x: 800, y: 480 }, rx: 150, ry: 210, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -647,7 +644,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: you start with 2, and every cleared wave adds one more, up to 5.',
     feature: 'A white cell more every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 190, cells: 2, income: 0.8,
+    hp: 24, startEnergy: 320, cells: 2, income: 0.8,
     cellGrowth: { perWave: 1, max: 5 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -695,7 +692,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: NO drains 15% faster.', noDrain: 1.15 },
-    hp: 28, startEnergy: 700, cells: 2, income: 0.45,
+    hp: 28, startEnergy: 760, cells: 2, income: 0.45,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
       // seven vessels and a boss that tunnels between them: the stomach keeps five sites a vessel
@@ -848,7 +845,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells come to the eye, so there is no pulse. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    hp: 22, startEnergy: 290, cells: 0, income: 0.35, abxCost: 0.5,
+    hp: 22, startEnergy: 320, cells: 0, income: 0.35, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
       vessels: [

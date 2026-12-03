@@ -145,35 +145,48 @@ describe('Career: gold and the shop', () => {
   });
 
   it('buying spends exact gold, climbs a level, refuses when poor or maxed without spending', () => {
-    const c = freshCareer(); c.gold = 80;
+    const c = freshCareer(); c.gold = 20;
     expect(buy(c, 'dmg-igm')).toEqual({ ok: true, reason: '' }); expect(c.gold).toBe(0); expect(c.bought['dmg-igm']).toBe(1);
     expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Not enough gold.' }); expect(c.bought['dmg-igm']).toBe(1);
-    c.gold = 1000; buy(c, 'dmg-igm'); buy(c, 'dmg-igm');
-    expect([c.bought['dmg-igm'], c.gold]).toEqual([3, 1000 - 160 - 240]);
-    expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top level.' }); expect(c.gold).toBe(600);
+    c.gold = 1000; for (let i = 0; i < 9; i++) expect(buy(c, 'dmg-igm').ok).toBe(true);
+    expect([c.bought['dmg-igm'], c.gold]).toEqual([10, 1000 - (30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110)]);
+    expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top level.' }); expect(c.gold).toBe(370);
   });
 
-  it('prices match the design', () => {
-    expect(UPGRADES['dmg-igg'].prices).toEqual([80, 160, 240]);
-    expect(UPGRADES['target-ecoli'].prices).toEqual([120]);
-    expect(UPGRADES.broad.prices).toEqual([400]);
+  it('prices match the design: ten damage levels, no IgG targets or broad IgG for sale', () => {
+    expect(UPGRADES['dmg-igg'].prices).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 110]);
     expect(UPGRADES.no.prices).toEqual([100, 200]);
     expect([UPGRADES.extraNode.prices, UPGRADES.cheapFirst.prices]).toEqual([[150], [150]]);
-    expect('target-saureus' in UPGRADES).toBe(false);
+    expect(Object.keys(UPGRADES).filter((k) => k.startsWith('target-') || k === 'broad')).toEqual([]);
   });
 
-  it('perks: damage +15% per level, targets, broad IgG, NO capacity, the difficulty', () => {
+  it('perks: damage +5% per level, S. aureus the only target, NO capacity, the difficulty', () => {
     const c = freshCareer(); expect(perksOf(c)).toEqual(NO_PERKS);
-    c.bought = { 'dmg-iga': 2, 'target-ecoli': 1, broad: 1, no: 2, extraNode: 1, cheapFirst: 1 }; c.difficulty = 'hard';
+    c.bought = { 'dmg-iga': 7, no: 2, extraNode: 1, cheapFirst: 1 }; c.difficulty = 'hard';
     const p = perksOf(c);
-    expect(p.dmg.iga).toBeCloseTo(1.3); expect(p.dmg.igm).toBe(1);
-    expect(p.targets).toEqual(['saureus', 'ecoli']);
-    expect([p.broad, p.noMax, p.extraNode, p.cheapFirst, p.mode]).toEqual([true, 140, true, true, 'hard']);
+    expect(p.dmg.iga).toBeCloseTo(1.35); expect(p.dmg.igm).toBe(1);
+    expect(p.targets).toEqual(['saureus']);
+    expect([p.noMax, p.extraNode, p.cheapFirst, p.mode]).toEqual([140, true, true, 'hard']);
   });
-  it('a save that bought dual-target IgG has broad IgG instead; the difficulty is read back, normal if missing', () => {
-    const c = loadCareer(memory({ [SAVE_KEY]: JSON.stringify({ version: 1, bought: { dual: 1 }, difficulty: 'brutal' }) }));
-    expect(c.bought).toEqual({ broad: 1 }); expect(c.difficulty).toBe('brutal');
+  it('a career from the old shop: targets and broad IgG are refunded, each old damage level becomes three; read once', () => {
+    const old = { version: 1, gold: 50, difficulty: 'brutal', bought: { 'dmg-igg': 2, 'dmg-igm': 3, 'target-ecoli': 1, 'target-listeria': 1, broad: 1, dual: 1, no: 1 } };
+    const kv = memory({ [SAVE_KEY]: JSON.stringify(old) });
+    const c = loadCareer(kv);
+    expect(c.bought).toEqual({ 'dmg-igg': 6, 'dmg-igm': 9, no: 1 });
+    expect(c.gold).toBe(50 + 120 + 120 + 400); // dual and broad were one purchase
+    expect(c.difficulty).toBe('brutal'); expect(c.shop).toBe(2);
+    // saved again, it is read as it is (not converted twice)
+    saveCareer(kv, c); expect(loadCareer(kv)).toEqual(c);
     expect(loadCareer(memory({ [SAVE_KEY]: JSON.stringify({ version: 1, difficulty: 'impossible' }) })).difficulty).toBe('normal');
+  });
+  it('an old-shop run in progress keeps its IgG nodes\' targets, borrowed for that organ', () => {
+    const s = newGame(1, { ...NO_PERKS, targets: ['saureus', 'spneumo', 'ecoli'] }); s.energy = 999;
+    const free = M.SITES.filter((x) => !nodeAt(s, x.id));
+    placeNode(s, free[0].id, 'igg', ['ecoli']); placeNode(s, free[1].id, 'igg', ['saureus']);
+    const c = loadCareer(memory({ [SAVE_KEY]: JSON.stringify({ version: 1, bought: { 'target-ecoli': 1 }, run: snapshot(s) }) }));
+    expect(c.run?.borrowed).toEqual(['ecoli']);
+    const r = resumeGame(c.run!, perksOf(c));
+    expect(r.nodes.filter((n) => n.type === 'igg').map((n) => n.targets.join('+')).sort()).toEqual(['ecoli', 'saureus']);
   });
 });
 
@@ -185,9 +198,9 @@ describe('Career: hostile saves', () => {
     expect(loadCareer(withRun({ ...base, level: 2 })).run?.level).toBe(2);
   });
   it('upgrade levels in a save must be whole numbers within range, for known upgrades only', () => {
-    const kv = memory({ [SAVE_KEY]: JSON.stringify({ version: 1, gold: 500, bought: { 'dmg-igm': -1, 'dmg-iga': 1.5, 'dmg-igg': 9, dual: 1, nonsense: 2 } }) });
+    const kv = memory({ [SAVE_KEY]: JSON.stringify({ version: 1, shop: 2, gold: 500, bought: { 'dmg-igm': -1, 'dmg-iga': 1.5, 'dmg-igg': 99, broad: 1, nonsense: 2 } }) });
     const c = loadCareer(kv);
-    expect(c.bought).toEqual({ 'dmg-igg': 3, broad: 1 }); // dual-target became broad
+    expect(c.bought).toEqual({ 'dmg-igg': 10 }); expect(c.gold).toBe(500);
     expect(buy(c, 'dmg-igm').ok).toBe(true); expect(Number.isFinite(c.gold)).toBe(true);
   });
 });
@@ -204,15 +217,15 @@ describe('Career: more hostile saves', () => {
     expect(Object.keys(kv.data).filter((k) => k.startsWith(BACKUP_KEY)).length).toBe(2);
   });
 
-  it('resumed IgG nodes only keep targets this career has unlocked, and broad only with the upgrade', () => {
-    const s = newGame(1, { ...NO_PERKS, targets: ['saureus', 'spneumo', 'ecoli'], broad: true }); s.energy = 999;
+  it('resumed IgG nodes only keep targets this organ has (S. aureus, or borrowed)', () => {
+    const s = newGame(1, { ...NO_PERKS, targets: ['saureus', 'spneumo', 'ecoli'] }); s.energy = 999;
     const free = M.SITES.filter((x) => !nodeAt(s, x.id));
-    placeNode(s, free[0].id, 'igg', ['ecoli'], true); placeNode(s, free[1].id, 'igg', ['spneumo']);
+    placeNode(s, free[0].id, 'igg', ['ecoli']); placeNode(s, free[1].id, 'igg', ['spneumo']);
     const run = snapshot(s);
-    const r = resumeGame(run, NO_PERKS); // nothing unlocked but S. aureus, no broad
-    expect(r.nodes.filter((n) => n.type === 'igg').map((n) => `${n.targets.join('+')}${n.broad ? ' broad' : ''}`)).toEqual(['saureus', 'saureus']);
-    const d = resumeGame(run, { ...NO_PERKS, targets: ['saureus', 'ecoli'], broad: true });
-    expect(d.nodes.filter((n) => n.type === 'igg').map((n) => `${n.targets.join('+')}${n.broad ? ' broad' : ''}`)).toEqual(['ecoli broad', 'saureus']);
+    const r = resumeGame(run, NO_PERKS); // nothing borrowed: S. aureus only
+    expect(r.nodes.filter((n) => n.type === 'igg').map((n) => n.targets.join('+'))).toEqual(['saureus', 'saureus']);
+    const d = resumeGame({ ...run, borrowed: ['ecoli'] }, NO_PERKS);
+    expect(d.nodes.filter((n) => n.type === 'igg').map((n) => n.targets.join('+'))).toEqual(['ecoli', 'saureus']);
   });
 });
 

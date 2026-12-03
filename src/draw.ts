@@ -20,8 +20,6 @@ export interface View {
   selectedSite: string | null;
   /** Which page of the build popover is open. */
   popMode: 'main' | 'aim' | 'reaim';
-  /** Placing an IgG: make it broad (career upgrade). */
-  broadPick: boolean;
   showPulseRadius: boolean;
   /** The tutorial's map pointer: a pulsing ring here. */
   coachAt: Vec | null;
@@ -485,7 +483,7 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.globalAlpha = 1;
       // between waves, a gold arrow on each node the player has the gold to level up
       if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node)) levelArrow(ctx, site.x + 40, site.y - 26, t);
-      // a node that can still be cancelled wears a small dashed ring (a broad IgG is drawn haloed)
+      // a node that can still be cancelled wears a small dashed ring
       if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (node.off) {
         // switched off by HIV: struck through in violet ink

@@ -1,6 +1,6 @@
 // The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, at one of three levels
 // (bought with gold on this organ: gold rims at level 2; gold veins and a halo at level 3, stars along the top for each
-// level), and an IgG in the look of the family of bacteria it is aimed at (broad: haloed).
+// level), and an IgG in the look of the family of bacteria it is aimed at.
 import { inkSprite, seeded } from './ink';
 import type { BacteriumType, NodeType } from './config';
 
@@ -13,8 +13,8 @@ export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: 
 
 const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', PINK = '#d89090';
 
-/** IgG's looks: one for each bacterium it can be aimed at (generic for S. aureus, free); broad overrides them all. */
-export type IggSkin = 'classic' | 'lancet' | 'chained' | 'comet' | 'kidney' | 'inclusion' | 'spiked' | 'lobed' | 'capsuled' | 'flagellar' | 'veined' | 'spiral' | 'halo';
+/** IgG's looks: one for each bacterium it can be aimed at (generic for S. aureus, free). */
+export type IggSkin = 'classic' | 'lancet' | 'chained' | 'comet' | 'kidney' | 'inclusion' | 'spiked' | 'lobed' | 'capsuled' | 'flagellar' | 'veined' | 'spiral';
 export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
   { skin: 'classic', name: 'Generic', targets: 'S. aureus (free)' },
   { skin: 'lancet', name: 'Lancet pairs', targets: 'S. pneumoniae' },
@@ -28,17 +28,16 @@ export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
   { skin: 'flagellar', name: 'Flagellar', targets: 'Salmonella' },
   { skin: 'veined', name: 'Veined', targets: 'Pseudomonas' },
   { skin: 'spiral', name: 'Spiral', targets: 'H. pylori' },
-  { skin: 'halo', name: 'Haloed', targets: 'Broad IgG (any target)' },
 ];
 export const IGG_SKIN_OF: Record<BacteriumType, IggSkin> = {
   saureus: 'classic', spneumo: 'lancet', spyogenes: 'chained', listeria: 'comet', nmening: 'kidney', chlamydia: 'inclusion',
   mtb: 'spiked', ecoli: 'lobed', kpneumo: 'capsuled', salmonella: 'flagellar', paeruginosa: 'veined', hpylori: 'spiral',
 };
 
-/** The look of a placed IgG: broad wears the halo, otherwise its target's family. */
-export function iggSkin(n: { type: NodeType; targets: BacteriumType[]; broad?: boolean }): IggSkin {
+/** The look of a placed IgG: its target's family. */
+export function iggSkin(n: { type: NodeType; targets: BacteriumType[] }): IggSkin {
   if (n.type !== 'igg') return 'classic';
-  return n.broad ? 'halo' : IGG_SKIN_OF[n.targets[0]] ?? 'classic';
+  return IGG_SKIN_OF[n.targets[0]] ?? 'classic';
 }
 
 function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, notch = 7, knobs = 0, seed = 1) {
@@ -95,16 +94,6 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     const g = ctx.createRadialGradient(0, 0, Math.min(ex, ey), 0, 0, ex + 12);
     g.addColorStop(0, 'rgba(255,214,120,0.75)'); g.addColorStop(1, 'rgba(255,214,120,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, ex + 12, ey + 12, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // a broad IgG wears a crisp gold ring round it, with short rays: it hits a whole Gram group
-  if (type === 'igg' && skin === 'halo') {
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + 0.17, c = Math.cos(a), sn = Math.sin(a);
-      line([[c * (ex + 12), sn * (ey + 10)], [c * (ex + 19), sn * (ey + 15)]], INK, 3.2); line([[c * (ex + 12), sn * (ey + 10)], [c * (ex + 19), sn * (ey + 15)]], GOLD_L, 1.6);
-    }
-    ctx.beginPath(); ctx.ellipse(0, 0, ex + 9, ey + 8, 0, 0, Math.PI * 2); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke();
-    ctx.strokeStyle = GOLD_L; ctx.lineWidth = 3.6; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, ex + 9, ey + 8, 0, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
   }
   const R = seeded(type.length * 7 + (type === 'igg' ? skin.length : 0));
   for (const a of [-2.6, -0.5, 0.35, 2.75, 1.95]) {
@@ -244,8 +233,6 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
         const x = sx * (29 + dx * 0.95), y = 1 + dy;
         ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); fill(wash(x, y, 4.5, '#5a7ac8', '#14306e'), 1.1); dot(x - 1.1, y - 1.2, 1, '#ffffff', 0.6);
       }
-    } else if (skin === 'halo') {
-      for (const [x, y, r] of [[-30, -6, 3], [-24, 9, 2.4], [26, -9, 2.6], [32, 6, 3.2], [-12, -15, 2], [14, 15, 2.2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill('rgba(255,255,255,0.8)', 1); }
     } else if (skin === 'chained') {
       // streptococci grow in long chains: one arcs over the node and trails past both ends, a shorter one runs under it
       const bead = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(wash(x, y, r + 1, '#9a6ac8', '#4a1a7a'), 1.5); dot(x - r * 0.35, y - r * 0.35, r * 0.3, '#ffffff', 0.65); };
@@ -314,7 +301,7 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   ctx.textBaseline = 'alphabetic';
   // level stars along the top edge: one, two or three
   const [, ey] = extent(type, skin);
-  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ey - 7 - (type === 'igg' && skin === 'halo' ? 15 : 0), 5);
+  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ey - 7, 5);
   ctx.restore();
 }
 

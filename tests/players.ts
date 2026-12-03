@@ -1,7 +1,7 @@
 // The scripted players the balance tests use, and the small helpers that drive a game in a test.
 // The career player can't see what the next wave brings (blindBuild), like a real one; the "sensible" builder can,
 // and is kept for comparison and for the rule tests that need a known build.
-import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from '../src/config';
+import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from '../src/config';
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, type Perks, type UpgradeId } from '../src/career';
 import {
@@ -96,14 +96,14 @@ export function play(prep: (s: State) => void, dilate: (s: State) => void = sens
 }
 
 /** Every upgrade at its top level. */
-export const ALL_PERKS: Perks = { dmg: { igm: 1.45, igg: 1.45, iga: 1.45, ige: 1.45 }, targets: [...BACTERIA], broad: true, mode: 'normal', noMax: 140, extraNode: true, cheapFirst: true };
+export const ALL_PERKS: Perks = { dmg: { igm: 1.5, igg: 1.5, iga: 1.5, ige: 1.5 }, targets: ['saureus'], mode: 'normal', noMax: 140, extraNode: true, cheapFirst: true };
 
 /** The bacteria an organ's waves bring (bosses counted as their species). */
 export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((w) => w.groups.map((g) => CONFIG.pathogens[g.type].taxon?.species)).filter((x): x is BacteriumType => !!x))];
 
 /** A career played by the sensible player: organs in order, gold banked, upgrades bought before each organ by a
- *  fixed policy — first the IgG targets for that organ's bacteria, then damage for the node types it built most
- *  last time, then broad IgG, NO, the extra starting node and the cheaper first node. */
+ *  fixed policy — damage for the node types it built most last time, then NO, the extra starting node and the
+ *  cheaper first node. (IgG targets are borrowed with energy on each organ: see blindBuild.) */
 /** `mode`: the difficulty. `spend`: during each organ the career also spends energy on extras: white cells at the
  *  start (as many as allowed, before building), then NO whenever it runs low in a wave. `levels`: between waves it
  *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. */
@@ -114,12 +114,11 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
   for (let i = 0; i < LEVELS.length; i++) {
     const goldBefore = c.gold, bought: string[] = [];
     const wish: UpgradeId[] = [
-      ...organSpecies(i).filter((b) => b !== 'saureus').map((b) => `target-${b}` as UpgradeId),
-      ...(Object.entries(built) as [NodeType, number][]).sort((a, b) => b[1] - a[1]).flatMap(([t]) => [`dmg-${t}`, `dmg-${t}`, `dmg-${t}`] as UpgradeId[]),
-      'broad', 'no', 'no', 'extraNode', 'cheapFirst',
+      ...(Object.entries(built) as [NodeType, number][]).sort((a, b) => b[1] - a[1]).flatMap(([t]) => Array<UpgradeId>(9).fill(`dmg-${t}` as UpgradeId)),
+      'no', 'no', 'extraNode', 'cheapFirst',
     ];
-    // a career that levels nodes keeps about 200 gold back for it: the targets it needs, then upgrades only above that
-    for (const id of wish) { if (opts.levels && !id.startsWith('target-') && c.gold < 200 + 120) continue; if (buy(c, id).ok) bought.push(id); }
+    // a career that levels nodes keeps about 200 gold back for it: upgrades only above that
+    for (const id of wish) { if (opts.levels && c.gold < 200 + 120) continue; if (buy(c, id).ok) bought.push(id); }
     const perks = perksOf(c);
     // a spender buys white cells as the organ starts (before building), and NO whenever it is low in a wave, with energy
     const spend = (st: State) => {

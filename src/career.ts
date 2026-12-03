@@ -6,27 +6,19 @@ import type { State, RunStats } from './sim';
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
   | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige'
-  | `target-${Exclude<BacteriumType, 'saureus'>}`
-  | 'broad' | 'no' | 'extraNode' | 'cheapFirst' | 'antibiotic';
+  | 'no' | 'extraNode' | 'cheapFirst' | 'antibiotic';
 
-/** The shop: what each upgrade is called, does and costs per level. S. aureus is always unlocked. */
+/** Node damage: +5% per level, over 10 levels. Permanent, and apart from levelling a node up during an organ. */
+export const DMG_STEP = 0.05;
+const DMG_PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+
+/** The shop: what each upgrade is called, does and costs per level. IgG targets are not sold: S. aureus is always
+ *  there, and any other is borrowed for one organ with energy. */
 export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: number[] }> = {
-  'dmg-igm': { name: 'IgM damage', blurb: '+15% damage for every IgM node, per level.', prices: [80, 160, 240] },
-  'dmg-igg': { name: 'IgG damage', blurb: '+15% damage for every IgG node, per level.', prices: [80, 160, 240] },
-  'dmg-iga': { name: 'IgA damage', blurb: '+15% damage for every IgA node, per level.', prices: [80, 160, 240] },
-  'dmg-ige': { name: 'IgE damage', blurb: '+15% damage for every IgE node, per level.', prices: [80, 160, 240] },
-  'target-spneumo': { name: 'IgG target: S. pneumoniae', blurb: 'Aim IgG at pneumococci (Gram+ cocci).', prices: [120] },
-  'target-listeria': { name: 'IgG target: Listeria', blurb: 'Aim IgG at Listeria (Gram+ rods).', prices: [120] },
-  'target-nmening': { name: 'IgG target: N. meningitidis', blurb: 'Aim IgG at meningococci (Gram− cocci).', prices: [120] },
-  'target-ecoli': { name: 'IgG target: E. coli', blurb: 'Aim IgG at E. coli (Gram− rods).', prices: [120] },
-  'target-kpneumo': { name: 'IgG target: Klebsiella', blurb: 'Aim IgG at Klebsiella (Gram− rods).', prices: [120] },
-  'target-mtb': { name: 'IgG target: M. tuberculosis', blurb: 'Aim IgG at M. tuberculosis (acid-fast rods, counted with the Gram+).', prices: [120] },
-  'target-hpylori': { name: 'IgG target: H. pylori', blurb: 'Aim IgG at H. pylori (Gram− curved rods).', prices: [120] },
-  'target-salmonella': { name: 'IgG target: Salmonella', blurb: 'Aim IgG at Salmonella (Gram− rods).', prices: [120] },
-  'target-spyogenes': { name: 'IgG target: S. pyogenes', blurb: 'Aim IgG at S. pyogenes (Gram+ cocci in chains).', prices: [120] },
-  'target-paeruginosa': { name: 'IgG target: Pseudomonas', blurb: 'Aim IgG at Pseudomonas (Gram− rods).', prices: [120] },
-  'target-chlamydia': { name: 'IgG target: Chlamydia', blurb: 'Aim IgG at Chlamydia (Gram− coccoid).', prices: [120] },
-  broad: { name: 'Broad IgG', blurb: 'An IgG node can be made broad: it hits every bacterium of its target\'s Gram stain as hard as one of the same shape (×2.5). A broad node costs 60 energy.', prices: [400] },
+  'dmg-igm': { name: 'IgM damage', blurb: '+5% damage for every IgM node, per level.', prices: DMG_PRICES },
+  'dmg-igg': { name: 'IgG damage', blurb: '+5% damage for every IgG node, per level.', prices: DMG_PRICES },
+  'dmg-iga': { name: 'IgA damage', blurb: '+5% damage for every IgA node, per level.', prices: DMG_PRICES },
+  'dmg-ige': { name: 'IgE damage', blurb: '+5% damage for every IgE node, per level.', prices: DMG_PRICES },
   no: { name: 'More NO', blurb: '+20 NO capacity, per level.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
@@ -37,9 +29,8 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
 export interface Perks {
   /** Damage multiplier per node type. */
   dmg: Record<NodeType, number>;
-  /** IgG targets that can be chosen. */
+  /** IgG targets there without borrowing: S. aureus for a career (Attack mode's defender is given more). */
   targets: BacteriumType[];
-  broad: boolean;
   /** The career's difficulty mode. */
   mode: Difficulty;
   noMax: number;
@@ -48,15 +39,14 @@ export interface Perks {
   /** The local antibiotics are bought. */
   antibiotic?: boolean;
 }
-export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], broad: false, mode: 'normal', noMax: CONFIG.no.max, extraNode: false, cheapFirst: false, antibiotic: false };
+export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', noMax: CONFIG.no.max, extraNode: false, cheapFirst: false, antibiotic: false };
 
 export function perksOf(c: Career): Perks {
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
-  const dmg = (t: NodeType) => Math.round((1 + 0.15 * lvl(`dmg-${t}` as UpgradeId)) * 100) / 100;
+  const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId)) * 100) / 100;
   return {
     dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige') },
-    targets: BACTERIA.filter((b) => b === 'saureus' || lvl(`target-${b}` as UpgradeId) > 0),
-    broad: lvl('broad') > 0, mode: c.difficulty, noMax: CONFIG.no.max + 20 * lvl('no'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
+    targets: ['saureus'], mode: c.difficulty, noMax: CONFIG.no.max + 20 * lvl('no'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
     antibiotic: lvl('antibiotic') > 0,
   };
 }
@@ -71,7 +61,7 @@ export function organBacteria(level: number): BacteriumType[] {
   return out;
 }
 
-/** An organ's bacteria that this career has no IgG target for yet. */
+/** An organ's bacteria that need an IgG target borrowed (all but S. aureus, for a career). */
 export const missingTargets = (level: number, perks: Perks): BacteriumType[] => organBacteria(level).filter((b) => !perks.targets.includes(b));
 
 /** Gold for winning organ `level` (0-based) with `healthLeft`: full on the first clear, a quarter on a replay, scaled
@@ -98,7 +88,7 @@ export function buy(c: Career, id: UpgradeId): { ok: boolean; reason: string } {
 /** A build phase, enough to put the player back where they were. */
 export interface RunSave {
   level: number; wave: number; heartHp: number; energy: number; no: number;
-  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelPaid?: number; broad?: boolean; paid?: number; discounted?: boolean }[];
+  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelPaid?: number; paid?: number; discounted?: boolean }[];
   /** Lymph vessels from an older version (no longer built; ignored). */
   lymph?: [string, string][];
   /** This game's shuffle of the vessels the pathogens take (absent: as listed). */
@@ -134,6 +124,8 @@ export interface Career {
   best: number[];
   /** Upgrade levels bought. */
   bought: Partial<Record<UpgradeId, number>>;
+  /** 2: the shop of ten +5% damage levels and no IgG targets. Older careers are converted when read. */
+  shop?: 2;
   /** The game in progress, saved at the start of each build phase; null when none. */
   run: RunSave | null;
   /** The heart's guided first wave has been finished or skipped. */
@@ -159,7 +151,7 @@ export const BACKUP_KEY = 'dth-career-unreadable';
 
 export function freshCareer(): Career {
   const n = LEVELS.length;
-  return { version: 1, organs: LEVELS.map((L) => L.id), gold: 0, cleared: Array(n).fill(false), best: Array(n).fill(0), bought: {}, run: null, tutorialSeen: false, tips: [], difficulty: 'normal', endless: {} };
+  return { version: 1, organs: LEVELS.map((L) => L.id), gold: 0, cleared: Array(n).fill(false), best: Array(n).fill(0), bought: {}, shop: 2, run: null, tutorialSeen: false, tips: [], difficulty: 'normal', endless: {} };
 }
 
 const safeGet = (kv: KV, k: string) => { try { return kv.get(k); } catch { return null; } };
@@ -225,11 +217,15 @@ function parse(raw: string): Career | null {
   if (Array.isArray(o.best)) o.best.forEach((x, i) => { const j = to(i); if (j >= 0 && typeof x === 'number') c.best[j] = x; });
   const moved = from.length !== LEVELS.length || from.some((id, i) => LEVELS[i].id !== id);
   // only known upgrades, at whole-number levels, capped at the top level
-  // dual-target IgG became broad IgG: a career that bought the one has the other
-  if (o.bought && typeof o.bought === 'object' && (o.bought as Record<string, unknown>).dual) c.bought.broad = 1;
+  const oldShop = o.shop !== 2;
   if (o.bought && typeof o.bought === 'object') for (const [k, n] of Object.entries(o.bought)) {
-    if (!Object.prototype.hasOwnProperty.call(UPGRADES, k) || !Number.isInteger(n) || (n as number) < 1) continue;
-    c.bought[k as UpgradeId] = Math.min(n as number, UPGRADES[k as UpgradeId].prices.length);
+    if (!Number.isInteger(n) || (n as number) < 1) continue;
+    // the old shop: IgG targets (120 gold), broad IgG (400) and dual-target IgG (its forerunner) are no longer sold,
+    // and their gold comes back; its damage levels were +15% each, now three of +5%
+    if (oldShop && (k.startsWith('target-') || k === 'broad' || k === 'dual')) { if (k !== 'dual' || !(o.bought as Record<string, unknown>).broad) c.gold += k.startsWith('target-') ? 120 : 400; continue; }
+    if (!Object.prototype.hasOwnProperty.call(UPGRADES, k)) continue;
+    const lv = oldShop && k.startsWith('dmg-') ? (n as number) * 3 : (n as number);
+    c.bought[k as UpgradeId] = Math.min(lv, UPGRADES[k as UpgradeId].prices.length);
   }
   c.run = null;
   if (o.run && typeof o.run === 'object' && Number.isInteger((o.run as RunSave).level)) {
@@ -237,6 +233,11 @@ function parse(raw: string): Career | null {
     // an organ's game carries on at that organ (none if the organ is gone); an endless run is numbered by stage over
     // the whole round of organs, so it can't carry on across a change to them
     if (j >= 0 && !(moved && r.stage)) { r.level = j; c.run = validRun(r) ? r : null; }
+    // from the old shop: an IgG aimed at a target that was bought for good keeps it, borrowed for that organ
+    if (c.run && oldShop) {
+      const keep = new Set([...(c.run.borrowed ?? []), ...c.run.nodes.filter((n) => n.type === 'igg').flatMap((n) => n.targets).filter((b) => b !== 'saureus')]);
+      c.run = { ...c.run, borrowed: [...keep] };
+    }
   }
   // a run from the old one-organ endless (it had no stages) can't be continued in the endless of organ after organ
   if (c.run && (c.run as { endless?: unknown }).endless === true && !c.run.stage) c.run = null;
@@ -293,7 +294,7 @@ export function unlockedCount(c: Career): number {
 export function snapshot(s: State): RunSave {
   return {
     level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy, no: s.no,
-    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.broad ? { broad: true } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
+    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
     borrowed: [...s.borrowed],
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,

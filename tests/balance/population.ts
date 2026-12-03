@@ -8,7 +8,8 @@ import {
   deployAntibiotic, buyCell, buyCellCheck, outCells, levelUpNode,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
-import { guarding, organSpecies } from '../players';
+import { guarding } from '../players';
+import { borrowTargets } from '../../src/defender';
 
 /** How a simulated player plays. `u` is its skill, 0 (new) to 1 (strong); the rest follow from it, with some noise. */
 export interface Skill {
@@ -55,6 +56,7 @@ function build(s: State, k: Skill, r: () => number) {
   s.energy -= kept;
   const guards = (v: VesselId) => s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site)).length;
   const bugs = organBacteria(s.level);
+  borrowTargets(s, bugs);
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
@@ -65,7 +67,7 @@ function build(s: State, k: Skill, r: () => number) {
       const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
       let want: NodeType = guards(v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
       if (want !== 'igm' && r() < k.slips) want = 'igm';
-      if (placeNode(s, site.id, want, want === 'igg' ? [aims[0] as BacteriumType] : undefined, want === 'igg' && s.perks.broad) || placeNode(s, site.id, 'igm')) placed = true;
+      if (placeNode(s, site.id, want, want === 'igg' ? [aims[0] as BacteriumType] : undefined) || placeNode(s, site.id, 'igm')) placed = true;
     }
     if (!placed) break;
   }
@@ -116,13 +118,13 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
   return s;
 }
 
-/** Upgrades bought before an organ: its IgG targets first, then damage for the types it builds most, then the rest. */
-function shop(c: Career, level: number, keep = 0) {
+/** Upgrades bought before an organ: damage for the types it builds most, then the rest. */
+function shop(c: Career, _level: number, keep = 0) {
+  const d = (t: string, n: number) => Array<UpgradeId>(n).fill(`dmg-${t}` as UpgradeId);
   const wish: UpgradeId[] = [
-    ...organSpecies(level).filter((b) => b !== 'saureus').map((b) => `target-${b}` as UpgradeId),
-    'dmg-igm', 'dmg-igg', 'dmg-iga', 'dmg-igm', 'dmg-igg', 'broad', 'no', 'dmg-ige', 'dmg-iga', 'extraNode', 'cheapFirst', 'no', 'dmg-igm', 'dmg-igg', 'dmg-ige', 'dmg-iga', 'dmg-ige',
+    ...d('igm', 3), ...d('igg', 3), ...d('iga', 3), ...d('igm', 3), ...d('igg', 3), 'no', ...d('ige', 3), ...d('iga', 3), 'extraNode', 'cheapFirst', 'no', ...d('igm', 4), ...d('igg', 4), ...d('ige', 4), ...d('iga', 4), ...d('ige', 3),
   ];
-  for (const id of wish) { if (keep && !id.startsWith('target-') && c.gold < keep + 120) continue; buy(c, id); }
+  for (const id of wish) { if (keep && c.gold < keep + 120) continue; buy(c, id); }
 }
 
 export interface OrganRecord { level: number; attempts: number; firstTry: boolean; won: boolean; hp: number; grinds: number; goldBefore: number; lost: number[] }

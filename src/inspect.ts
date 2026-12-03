@@ -30,8 +30,8 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.contactDps) rows.push(`<p><b>Harms a white cell</b> ${Math.round(st.contactDps * mul * 10) / 10} a second on contact</p>`);
   // how hard your IgG hits it: the best match among the targets you can aim at
   if (tx) {
-    const best = selectableTargets(s).map((b) => iggMultiplier([b], q.type, s.perks.broad)).reduce((a, b) => Math.max(a, b), 0);
-    rows.push(`<p><b>IgG</b> ×${best} at best with your targets${s.perks.broad ? ' (broad)' : ''}${hasTarget(s, tx.species) ? '' : ` (×3 once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
+    const best = selectableTargets(s).map((b) => iggMultiplier([b], q.type)).reduce((a, b) => Math.max(a, b), 0);
+    rows.push(`<p><b>IgG</b> ×${best} at best with your targets${hasTarget(s, tx.species) ? '' : ` (×3 once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
   } else rows.push('<p><b>IgG</b> ×0.25: not a bacterium. IgM and IgE are best.</p>');
   const traits: string[] = [];
   // its own trick first, in a sentence

@@ -1,14 +1,13 @@
 // Sweeps one organ's starting energy and health for the lab's population: npx vite-node tests/balance/sweep.ts <organ> <energies> [hp] [gold]
 import { LEVELS } from '../../src/config';
 import { freshCareer, buy, type UpgradeId } from '../../src/career';
-import { organSpecies } from '../players';
 import { makeSkill, playOrgan } from './population';
 const [id, list, hpArg, goldArg] = process.argv.slice(2);
 const i = LEVELS.findIndex((L) => L.id === id), L = LEVELS[i] as { startEnergy: number; hp: number };
 const career = () => {
   const c = freshCareer(); c.gold = Number(goldArg ?? 90 * (i + 1) * (i + 2) / 2);
-  for (let k = 0; k <= i; k++) for (const b of organSpecies(k)) if (b !== 'saureus') buy(c, `target-${b}` as UpgradeId);
-  for (const u of ['dmg-igm', 'dmg-igg', 'dmg-iga', 'dmg-igm', 'dmg-igg', 'broad', 'no', 'dmg-ige', 'dmg-iga', 'extraNode', 'cheapFirst', 'no'] as UpgradeId[]) buy(c, u);
+  const d = (t: string) => Array<UpgradeId>(3).fill(`dmg-${t}` as UpgradeId);
+  for (const u of [...d('igm'), ...d('igg'), ...d('iga'), ...d('igm'), ...d('igg'), 'no', ...d('ige'), ...d('iga'), 'extraNode', 'cheapFirst', 'no'] as UpgradeId[]) buy(c, u);
   for (let k = 0; k < i; k++) c.cleared[k] = true;
   return c;
 };

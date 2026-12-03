@@ -888,10 +888,10 @@ describe('Defend the Heart: map labels', () => {
 
 describe('Defend the Heart: upgrades in play', () => {
   const perks = (over: Partial<Perks>): Perks => ({ ...NO_PERKS, ...over, dmg: { ...NO_PERKS.dmg, ...(over.dmg ?? {}) } });
-  function hitOnce(s: State, type: NodeType, target: PathogenType, targets?: BacteriumType[], broad = false) {
+  function hitOnce(s: State, type: NodeType, target: PathogenType, targets?: BacteriumType[]) {
     s.nodes = []; s.energy = 999;
     const site = M.SITES.find((x) => x.vessel === 'left' && x.index === 1)!;
-    expect(placeNode(s, site.id, type, targets, broad)).toBe(true);
+    expect(placeNode(s, site.id, type, targets)).toBe(true);
     go(s, 'right'); quiet(s); mk(s, 'saureus', 'upper', 0);
     const p = mk(s, target, 'left', 0);
     let sNear = 0, dmin = Infinity;
@@ -906,24 +906,18 @@ describe('Defend the Heart: upgrades in play', () => {
   it('a new game has no upgrades: S. aureus is the only IgG target', () => {
     const s = newGame(0); const site = M.SITES.find((x) => !nodeAt(s, x.id))!;
     expect(s.perks).toEqual(NO_PERKS);
-    expect(buildCheck(s, site.id, 'igg', ['ecoli']).reason).toBe('Unlock this target in the shop, or borrow it for this organ.');
+    expect(buildCheck(s, site.id, 'igg', ['ecoli']).reason).toBe('Borrow this target for this organ first.');
     expect(buildCheck(s, site.id, 'igg', ['saureus']).ok).toBe(true);
   });
-  it('a damage upgrade raises that node type\'s hits by 15% a level', () => {
+  it('a damage upgrade raises that node type\'s hits (six levels: +30%)', () => {
     expect(hitOnce(newGame(0, perks({ dmg: { igm: 1.3 } as Perks['dmg'] })), 'igm', 'ecoli')).toBeCloseTo(13);
     expect(hitOnce(newGame(0, perks({ dmg: { igm: 1.3 } as Perks['dmg'] })), 'iga', 'ecoli')).toBeCloseTo(5.25);
   });
-  it('broad IgG costs 60 and hits every bacterium of its target\'s Gram stain as one of the same shape (×2.5)', () => {
-    const s = newGame(0, perks({ broad: true, targets: ['saureus', 'ecoli'] }));
-    const site = M.SITES.find((x) => !nodeAt(s, x.id))!; s.energy = 100;
-    expect(placeNode(s, site.id, 'igg', ['ecoli'], true)).toBe(true); expect(s.energy).toBe(100 - CONFIG.broadIggCost);
-    expect(nodeAt(s, site.id)!.broad).toBe(true);
-    // E. coli is a Gram− rod: N. meningitidis (Gram− coccus) counts as the same shape, S. aureus (Gram+) does not
-    expect(iggMultiplier(['ecoli'], 'nmening', true)).toBe(2.5); expect(iggMultiplier(['ecoli'], 'nmening')).toBe(2);
-    expect(iggMultiplier(['ecoli'], 'ecoli', true)).toBe(3); expect(iggMultiplier(['ecoli'], 'saureus', true)).toBe(0.5);
-    expect(hitOnce(newGame(0, perks({ broad: true, targets: ['saureus', 'ecoli'] })), 'igg', 'nmening', ['ecoli'], true)).toBe(25);
-    const n = newGame(0); expect(buildCheck(n, site.id, 'igg', ['saureus'], true).reason).toBe('Broad IgG is an upgrade.');
+  it('an IgG node aims at one target; the shape and Gram stain still count without it', () => {
+    const n = newGame(0), site = M.SITES.find((x) => !nodeAt(n, x.id))!;
     expect(buildCheck(n, site.id, 'igg', ['saureus', 'ecoli']).reason).toBe('An IgG node aims at one target.');
+    // E. coli is a Gram− rod: N. meningitidis (Gram− coccus) shares its stain, S. aureus (Gram+ coccus) neither
+    expect(iggMultiplier(['ecoli'], 'ecoli')).toBe(3); expect(iggMultiplier(['ecoli'], 'nmening')).toBe(2); expect(iggMultiplier(['ecoli'], 'saureus')).toBe(0.5);
   });
   it('a node placed since the last wave can be cancelled for everything paid; older nodes and the free IgMs cannot', () => {
     const s = newGame(0, perks({ targets: ['saureus', 'ecoli'], cheapFirst: true })); s.energy = 300;

@@ -15,7 +15,7 @@ play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup, importBackup, type Progress } from './progress';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
-import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId } from './career';
+import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx } from './sound';
 import { playSounds } from './soundEvents';
@@ -25,7 +25,7 @@ import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { draw, vesselWidth, prepareOrgan, type View } from './draw';
 import { icon, nodeIcon } from './icons';
-import { IGG_SKIN_OF, IGG_SKINS, type IggSkin } from './nodeArt';
+import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, type Settings } from './settings';
 import { howToPlayHtml } from './howto';
@@ -49,7 +49,7 @@ const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? v;
 const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');
 
 let s: State = career.run ? resumeGame(career.run, perksOf(career)) : newGame(0, perksOf(career));
-const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, popMode: 'main', broadPick: false, coachAt: null, showPulseRadius: false, touch: matchMedia('(pointer: coarse)').matches };
+const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, popMode: 'main', coachAt: null, showPulseRadius: false, touch: matchMedia('(pointer: coarse)').matches };
 
 // ── Attack mode: the player sends the pathogens; the scripted defender holds the organ. Kept apart from the career:
 // nothing in it is saved, and it earns and spends no gold. `attack.state` is the game being watched (while `s` is it). ──
@@ -235,13 +235,13 @@ function targetButtons(act: string, disabled: (b: BacteriumType) => string): str
   const here = organBacteria(s.level), away = (b: BacteriumType) => !here.includes(b);
   const awayCls = (b: BacteriumType) => (away(b) ? ' class="away"' : '');
   const awayNote = (b: BacteriumType) => (away(b) ? 'Not in this organ · ' : '');
-  // the look the node will take on, aimed at this bacterium (haloed when it is to be broad)
-  const look = (b: BacteriumType) => { const sk = view.broadPick && s.perks.broad && act === 'aim' ? 'halo' : IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
+  // the look the node will take on, aimed at this bacterium
+  const look = (b: BacteriumType) => { const sk = IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
   // grouped by Gram stain, each group headed and each button marked, so the stain a target shares is plain
   const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Gram-positive <small>(stains purple)</small>' : 'Gram-negative <small>(stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
     const st = CONFIG.pathogens[b];
     if (!hasTarget(s, b)) {
-      // not unlocked: borrow it for this organ for some energy
+      // not yet this organ's: borrow it for this organ for some energy
       const why = borrowCheck(s, b).reason;
       return `<button data-act="borrow" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(why || `${awayNote(b)}Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${awayNote(b)}Borrow · ${fee} energy</small></span></button>`;
     }
@@ -275,19 +275,17 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
   const x = `<button class="x" data-act="close" aria-label="Close">×</button>`;
   const back = `<p><button data-act="back">Back</button></p>`;
   if (mode === 'aim') {
-    // with the Broad upgrade, the node can be made broad before its target is chosen
-    const broad = s.perks.broad ? `<p><button data-act="toggleBroad" aria-pressed="${view.broadPick}" class="${view.broadPick ? 'on' : ''}">Broad: ${view.broadPick ? 'on' : 'off'}<small>${view.broadPick ? `every bacterium of its target's Gram stain counts as the same shape (×2.5) · ${nodeCost(s, 'igg', true)} energy` : `make it broad: ${nodeCost(s, 'igg', true)} energy instead of ${nodeCost(s, 'igg')}`}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>Aim the IgG node</h3><p class="sub">${MULT_LINE}</p>${broad}
-      ${targetButtons('aim', (b) => buildCheck(s, id, 'igg', [b], view.broadPick && s.perks.broad).reason)}${back}`;
+    popover.innerHTML = `${x}<h3>Aim the IgG node</h3><p class="sub">${MULT_LINE}</p>
+      ${targetButtons('aim', (b) => buildCheck(s, id, 'igg', [b]).reason)}${back}`;
   } else if (mode === 'reaim' && node) {
-    popover.innerHTML = `${x}<h3>Re-aim the IgG node</h3><p class="sub">Now aimed at ${targetNames(node.targets)}${node.broad ? ', broadly' : ''}. Re-aiming costs ${CONFIG.iggRetarget} energy.</p>
+    popover.innerHTML = `${x}<h3>Re-aim the IgG node</h3><p class="sub">Now aimed at ${targetNames(node.targets)}. Re-aiming costs ${CONFIG.iggRetarget} energy.</p>
       ${targetButtons('reaim', (b) => node.targets.includes(b) ? 'Already aimed here.' : retargetCheck(s, id, [b]).reason)}${back}`;
   } else if (node) {
     const st = CONFIG.nodes[node.type];
     const left = igeLife(s) - node.wavesFought;
     const life = node.type === 'ige' ? `<p class="notice">Burns out after ${left} more wave${left === 1 ? '' : 's'}.</p>` : '';
     const reaim = selectableTargets(s).length > 1 ? `<button data-act="toreaim">Re-aim (${CONFIG.iggRetarget} energy)</button>` : '';
-    const aim = node.type === 'igg' ? `<p class="sub">Aimed at ${targetNames(node.targets)}${node.broad ? ', broadly: every bacterium of its Gram stain counts as the same shape' : ''}.</p>${reaim ? `<p>${reaim}</p>` : ''}` : '';
+    const aim = node.type === 'igg' ? `<p class="sub">Aimed at ${targetNames(node.targets)}.</p>${reaim ? `<p>${reaim}</p>` : ''}` : '';
     const lv = nodeLevel(node), NL = CONFIG.nodeLevels, kills = node.kills ?? 0, price = levelUpPrice(node);
     const dmg = st.damage * s.perks.dmg[node.type] * (node.type === 'iga' ? 1 : NL.damage[lv - 1]);
     const iga = node.type === 'iga', slowTo = (l: number) => Math.round((st.slow ?? 1) * NL.igaSlow[l - 1] * 100), slowFor = (l: number) => Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[l - 1] * 10) / 10;
@@ -338,7 +336,6 @@ popover.addEventListener('click', (e) => {
   if (act === 'close') closeSite();
   else if (act === 'back') openSite(id, 'main');
   else if (act === 'toreaim') openSite(id, 'reaim');
-  else if (act === 'toggleBroad') { view.broadPick = !view.broadPick; openSite(id, 'aim'); }
   else if (act === 'borrow') { if (borrow(el.dataset.target as BacteriumType)) openSite(id, view.popMode); }
   else if (act === 'levelUp') {
     const paid = levelUpNode(s, id);
@@ -352,8 +349,8 @@ popover.addEventListener('click', (e) => {
     if (type === 'igg') { openSite(id, 'aim'); return; }
     if (placeNode(s, id, type)) { toast(`${CONFIG.nodes[type].name} placed.`); closeSite(); lastSig = ''; }
   } else if (act === 'aim') {
-    const b = el.dataset.target as BacteriumType, broad = view.broadPick && s.perks.broad;
-    if (placeNode(s, id, 'igg', [b], broad)) { toast(`${broad ? 'Broad IgG' : 'IgG'} lymph node placed, aimed at ${CONFIG.pathogens[b].plural}.`); closeSite(); lastSig = ''; }
+    const b = el.dataset.target as BacteriumType;
+    if (placeNode(s, id, 'igg', [b])) { toast(`IgG lymph node placed, aimed at ${CONFIG.pathogens[b].plural}.`); closeSite(); lastSig = ''; }
   } else if (act === 'reaim') {
     const b = el.dataset.target as BacteriumType;
     if (retargetNode(s, id, [b])) { toast(`IgG re-aimed at ${CONFIG.pathogens[b].plural} (−${CONFIG.iggRetarget} energy).`); closeSite(); lastSig = ''; }
@@ -512,7 +509,7 @@ function playLevel(i: number, confirmed = false) {
   closeSite(); closeMenu(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0;
   maybeTutorial();
   const miss = missingTargets(i, s.perks);
-  toast(miss.length ? `Level ${i + 1}: the ${organTitle(i).toLowerCase()} brings ${miss.map((b) => CONFIG.pathogens[b].plural).join(' and ')}, and you have no IgG target for ${miss.length > 1 ? 'them' : 'it'} yet.` : `Level ${i + 1}: defend the ${organTitle(i).toLowerCase()}.`);
+  toast(miss.length ? `Level ${i + 1}: the ${organTitle(i).toLowerCase()} brings ${miss.map((b) => CONFIG.pathogens[b].plural).join(' and ')}, borrow IgG targets for ${miss.length > 1 ? 'them' : 'it'} from the panel.` : `Level ${i + 1}: defend the ${organTitle(i).toLowerCase()}.`);
 }
 
 // ── Saving: at the start of every build phase, and when an organ is won or lost ──
@@ -610,7 +607,7 @@ function renderMenu() {
       <div class="menuButtons"><button data-menu="importYes" class="primary danger">Replace it</button><button data-menu="backup">Keep my career</button></div>`;
   } else if (menuPage.page === 'organs') {
     h = `<h2>Organs</h2><p class="sub">Clear an organ to unlock the next. Cleared organs can be replayed.</p>
-      <div class="menuButtons">${LEVELS.map((l, i) => `<button data-menu="level" data-level="${i}" ${i < unlocked ? '' : 'disabled'}>${i + 1}. ${esc(organTitle(i))}<small>${i >= unlocked ? 'locked' : career.cleared[i] ? `cleared · best ${career.best[i]}/${l.hp}` : esc(l.tagline)}${i < unlocked && missingTargets(i, perksOf(career)).length ? `<br><b class="needs">no IgG target yet for ${missingTargets(i, perksOf(career)).map((b) => CONFIG.pathogens[b].plural).join(', ')}</b>` : ''}</small></button>`).join('')}</div>
+      <div class="menuButtons">${LEVELS.map((l, i) => `<button data-menu="level" data-level="${i}" ${i < unlocked ? '' : 'disabled'}>${i + 1}. ${esc(organTitle(i))}<small>${i >= unlocked ? 'locked' : career.cleared[i] ? `cleared · best ${career.best[i]}/${l.hp}` : esc(l.tagline)}</small></button>`).join('')}</div>
       <p><button data-menu="back">Back</button></p>`;
   } else if (menuPage.page === 'endless') {
     const E = CONFIG.endless, board = career.endless[career.difficulty] ?? [], open = endlessOpen(career);
@@ -624,14 +621,11 @@ function renderMenu() {
       const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</span>` : '';
       return `<li>${iconHtml}<span><b>${esc(u.name)}</b> ${pips}<small>${esc(u.blurb)}${extra ? ` ${esc(extra)}` : ''}</small></span><button data-menu="buy" data-up="${id}" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${have >= u.prices.length ? (u.prices.length > 1 ? 'Maxed' : 'Owned') : `${chk.price} gold`}</button></li>`;
     };
-    const where = (b: BacteriumType) => LEVELS.map((_, i) => (organBacteria(i).includes(b) ? organTitle(i) : '')).filter(Boolean).join(', ');
     const nodeImg = (n: NodeType) => `<img alt="" src="${nodeIcon(n)}" width="40" height="31">`;
-    const lookImg = (sk: IggSkin) => `<img class="look" alt="" src="${nodeIcon('igg', sk)}" width="46" height="35">`;
     h = `<h2>Shop</h2><p class="sub">You have <b>${career.gold}</b> gold. Every run earns gold for each wave it clears, won or lost; winning an organ adds a bonus (a quarter on a replay). Everything here is permanent, and the shop opens between runs.</p>
       <div class="shop">
-        <h3>Node damage</h3><ul>${(['igm', 'igg', 'iga', 'ige'] as NodeType[]).map((n) => row(`dmg-${n}` as UpgradeId, nodeImg(n))).join('')}</ul>
-        <h3>IgG targets</h3><p class="sub"><i>S. aureus</i> is always unlocked.</p><ul>${BACTERIA.filter((b) => b !== 'saureus' && (where(b) || career.bought[`target-${b}` as UpgradeId])).map((b) => row(`target-${b}` as UpgradeId, icon(b, 34) + lookImg(IGG_SKIN_OF[b]), `Comes in: ${where(b)}. An IgG aimed at it takes the ${IGG_SKINS.find((x) => x.skin === IGG_SKIN_OF[b])!.name.toLowerCase()} look.`)).join('')}</ul>
-        <h3>Special</h3><ul>${(['antibiotic', 'broad', 'no', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id, id === 'broad' ? lookImg('halo') : '')).join('')}</ul>
+        <h3>Node damage <small>permanent</small></h3><p class="sub">Every node of a kind, on every organ, for good: ${UPGRADES['dmg-igm'].prices.length} levels of +${Math.round(DMG_STEP * 100)}%. This is apart from levelling a node up during an organ, which lasts only for that organ.</p><ul>${(['igm', 'igg', 'iga', 'ige'] as NodeType[]).map((n) => row(`dmg-${n}` as UpgradeId, nodeImg(n), `Now +${Math.round(DMG_STEP * 100 * (career.bought[`dmg-${n}` as UpgradeId] ?? 0))}%.`)).join('')}</ul>
+        <h3>Special</h3><ul>${(['antibiotic', 'no', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
       </div>
       <p><button data-menu="back">Back</button></p>`;
   } else if (menuPage.page === 'confirmNew') {
@@ -1053,7 +1047,7 @@ function renderPanel() {
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${esc(def.title.replace(/^Stage \d+: /, ''))}</span></div>
       ${lodgedHtml()}
       ${bossWarningHtml()}
-      ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)}. Buy it for good in the shop after this run, or borrow it now.</p>
+      ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)} yet: borrow one for this organ.</p>
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
@@ -1327,7 +1321,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',
     body: 'Click or tap any pathogen (or press I) to see its details: its health, speed, how hard your IgG hits it, and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
-    body: `Bacteria come here that you have no IgG target for. Buy one for good in the shop after a run (120 gold), or borrow it for this organ only for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
+    body: `Bacteria come here that your IgG can't aim at yet. IgG always knows S. aureus; borrow any other target for this organ for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
   { id: 'multi', when: () => s.phase === 'combat' && (s.level > 0 || s.wave >= 2) && aliveCells(s).length >= 2 && s.open.length === 1, title: 'Open more than one vessel',
     body: 'Each click sends one white cell, so you choose where they go: click another vessel to send a spare cell there instead. Each more vessel is cheap to open and drains NO only a little faster.' },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',

@@ -68,15 +68,13 @@ export interface LymphNode {
   /** Energy paid for it in this build phase (placing and re-aiming): it can be cancelled for all of it back until the
    *  wave starts. `discounted`: it took the cheaper-first-node discount. */
   paid?: number; discounted?: boolean;
-  /** A broad IgG (career upgrade): every bacterium of its target's Gram stain counts as the same shape. */
-  broad?: boolean;
   /** Pathogens it has finished off on this organ. */
   kills?: number;
   /** Its level, bought with energy between waves (1 when absent), and the energy paid for it. */
   level?: 2 | 3;
   levelPaid?: number;
 }
-export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; broad?: boolean; power: number; level: 1 | 2 | 3; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
+export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; power: number; level: 1 | 2 | 3; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
 export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'pulse' | 'pop' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
   /** Bile: where the spray came from. */ from?: Vec }
 export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
@@ -278,13 +276,12 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   for (const n of run.nodes) {
     const site = SITES.find((x) => x.id === n.site);
     if (!site || !CONFIG.nodes[n.type] || s.nodes.some((x) => x.site === n.site)) continue;
-    // IgG: one target this career has unlocked (S. aureus if it has none); broad only with the upgrade
+    // IgG: one target this organ has (S. aureus, or one borrowed for it; S. aureus if none)
     let targets = n.type === 'igg' ? n.targets.filter((b) => hasTarget(s, b)).slice(0, 1) : [];
     if (n.type === 'igg' && !targets.length) targets = ['saureus'];
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
     if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelPaid = Math.max(0, (n.levelPaid ?? 0) | 0); }
-    if (n.type === 'igg' && n.broad && perks.broad) node.broad = true;
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
     s.nodes.push(node);
   }
@@ -436,24 +433,23 @@ export function covers(route: VesselId, p: Pathogen, stemSite = false): boolean 
 }
 
 /** IgG match: the best single match between any of the node's targets and the pathogen (never multiplied together). */
-export function iggMultiplier(targets: BacteriumType[], type: PathogenType, broad = false): number {
+export function iggMultiplier(targets: BacteriumType[], type: PathogenType): number {
   const M = CONFIG.iggMatch, tx = CONFIG.pathogens[type].taxon;
   if (!tx) return M.nonBacterium;
   let best = M.unrelated;
   for (const g of targets) {
     const gt = CONFIG.pathogens[g].taxon!;
-    // a broad IgG takes every bacterium of its target's Gram stain for the same shape
-    const m = gt.species === tx.species ? M.species : gt.shape === tx.shape || (broad && gt.gram === tx.gram) ? M.shape : gt.gram === tx.gram ? M.gram : M.unrelated;
+    const m = gt.species === tx.species ? M.species : gt.shape === tx.shape ? M.shape : gt.gram === tx.gram ? M.gram : M.unrelated;
     best = Math.max(best, m);
   }
   return best;
 }
 
 /** One antibody's damage from a node of `type` (aimed at `targets`) against a pathogen of `ptype`. */
-export function antibodyDamage(type: NodeType, targets: BacteriumType[], ptype: PathogenType, broad = false): number {
-  return CONFIG.nodes[type].damage * (type === 'igg' ? iggMultiplier(targets, ptype, broad) : 1);
+export function antibodyDamage(type: NodeType, targets: BacteriumType[], ptype: PathogenType): number {
+  return CONFIG.nodes[type].damage * (type === 'igg' ? iggMultiplier(targets, ptype) : 1);
 }
-export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype, n.broad) * s.perks.dmg[n.type]; }
+export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype) * s.perks.dmg[n.type]; }
 
 export function pathogenPos(p: Pathogen): Vec & { angle: number } {
   const q = pointAt(VESSELS[p.vessel], p.s);
@@ -468,22 +464,21 @@ export function cellPos(c: WhiteCell): Vec & { angle: number } {
 // ── Preparation ─────────────────────────────────────────────────────────────
 
 
-export function buildCheck(s: State, siteId: string, type: NodeType, targets?: BacteriumType[], broad = false): { ok: boolean; reason: string } {
+export function buildCheck(s: State, siteId: string, type: NodeType, targets?: BacteriumType[]): { ok: boolean; reason: string } {
   if (s.phase !== 'prep') return { ok: false, reason: 'Lymph nodes can only be placed between waves.' };
   if (!SITES.some((x) => x.id === siteId)) return { ok: false, reason: 'Not a site for a lymph node.' };
   if (nodeAt(s, siteId)) return { ok: false, reason: 'A lymph node is already there.' };
   if (type === 'igg') {
     const t = targetsCheck(s, targets ?? []);
     if (t) return { ok: false, reason: t };
-    if (broad && !s.perks.broad) return { ok: false, reason: 'Broad IgG is an upgrade.' };
   }
-  const cost = nodeCost(s, type, broad);
+  const cost = nodeCost(s, type);
   if (s.energy < cost) return { ok: false, reason: `Needs ${cost} energy (you have ${s.energy}).` };
   return { ok: true, reason: '' };
 }
 
 /** Why these IgG targets can't be used ('' if they can). */
-/** Can IgG be aimed at this bacterium here: unlocked for the career, or borrowed for this organ. */
+/** Can IgG be aimed at this bacterium here: S. aureus always, any other once borrowed for this organ. */
 export const hasTarget = (s: State, b: BacteriumType) => s.perks.targets.includes(b) || s.borrowed.includes(b);
 
 /** Can this target be borrowed now? */
@@ -508,26 +503,24 @@ export const aimedAt = (s: State, b: BacteriumType, except?: string) => s.nodes.
 function targetsCheck(s: State, targets: BacteriumType[], except?: string): string {
   if (!targets.length) return 'Choose what this IgG targets.';
   if (targets.length > 1) return 'An IgG node aims at one target.';
-  if (targets.some((b) => !hasTarget(s, b))) return 'Unlock this target in the shop, or borrow it for this organ.';
+  if (targets.some((b) => !hasTarget(s, b))) return 'Borrow this target for this organ first.';
   const full = targets.find((b) => aimedAt(s, b, except) >= CONFIG.iggPerTarget);
   if (full) return `Already ${CONFIG.iggPerTarget} IgG nodes aimed at ${CONFIG.pathogens[full].plural} on this organ.`;
   return '';
 }
 
-/** Energy to place a node: a broad IgG costs more, an organ may add to every node; the first node of a build phase
- *  may be half price. */
-export function nodeCost(s: State, type: NodeType, broad = false): number {
-  const base = (type === 'igg' && broad ? CONFIG.broadIggCost : CONFIG.nodes[type].cost) + (hc(s).nodeCost ?? 0);
+/** Energy to place a node: an organ may add to every node; the first node of a build phase may be half price. */
+export function nodeCost(s: State, type: NodeType): number {
+  const base = CONFIG.nodes[type].cost + (hc(s).nodeCost ?? 0);
   return s.perks.cheapFirst && !s.discountUsed ? Math.floor(base / 2) : base;
 }
 
-export function placeNode(s: State, siteId: string, type: NodeType, targets?: BacteriumType[], broad = false): boolean {
-  if (!buildCheck(s, siteId, type, targets, broad).ok) return false;
-  const site = siteById(siteId), cost = nodeCost(s, type, broad), discounted = s.perks.cheapFirst && !s.discountUsed;
+export function placeNode(s: State, siteId: string, type: NodeType, targets?: BacteriumType[]): boolean {
+  if (!buildCheck(s, siteId, type, targets).ok) return false;
+  const site = siteById(siteId), cost = nodeCost(s, type), discounted = s.perks.cheapFirst && !s.discountUsed;
   s.energy -= cost;
   s.discountUsed = true;
   const node: LymphNode = { id: s.nextId++, site: siteId, vessel: site.vessel, type, cd: 0.3, flash: 1, targets: type === 'igg' ? [...targets!] : [], wavesFought: 0, paid: cost, discounted };
-  if (type === 'igg' && broad) node.broad = true;
   s.nodes.push(node);
   s.rings.push({ x: site.x, y: site.y, r: 40, t: 0, dur: 0.5, kind: 'build' });
   return true;
@@ -555,7 +548,7 @@ export function cancelNode(s: State, siteId: string): number {
 /** How many waves an IgE node lasts on this organ. */
 export const igeLife = (s: State) => (CONFIG.nodes.ige.burnsOutAfter ?? 3) + (hc(s).igeLife ?? 0);
 
-/** The IgG targets this player can choose (Stage 3 limits them to the career's unlocks). */
+/** The IgG targets this player can choose: S. aureus and the ones borrowed for this organ. */
 export const selectableTargets = (s: State): BacteriumType[] => [...new Set([...s.perks.targets, ...s.borrowed])];
 
 /** Re-aim a placed IgG node between waves. */
@@ -1284,7 +1277,7 @@ export function step(s: State, dtRaw: number) {
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
     const tp = pathogenPos(best);
-    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, broad: n.broad, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
+    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
   for (const sh of s.shots) {
     sh.t += dt;
@@ -1294,10 +1287,10 @@ export function step(s: State, dtRaw: number) {
     // a shot that arrives while its boss is hiding in a red cell misses
     if (k >= 1 && p && !hidden(s, p)) {
       const st = CONFIG.nodes[sh.type];
-      const dmg = antibodyDamage(sh.type, sh.targets, p.type, sh.broad) * s.perks.dmg[sh.type] * sh.power;
+      const dmg = antibodyDamage(sh.type, sh.targets, p.type) * s.perks.dmg[sh.type] * sh.power;
       if (sh.type === 'igg') {
         // show how well the IgG matched: big and bright for a good match, small and grey for a poor one
-        const m = iggMultiplier(sh.targets, p.type, sh.broad), q = pathogenPos(p);
+        const m = iggMultiplier(sh.targets, p.type), q = pathogenPos(p);
         if (m >= 2.5) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}`, t: 0, color: '#1e5fa8', size: 22 });
         else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
       }
