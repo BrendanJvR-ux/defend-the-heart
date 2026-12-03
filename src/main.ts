@@ -16,7 +16,7 @@ import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
 import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
-import { unlockAudio, isMuted, setMuted, sfx } from './sound';
+import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
@@ -557,7 +557,7 @@ function renderMenu() {
         <button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
         <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
         <button data-menu="howto">How to play<small>the whole game on one page</small></button>
-        <button data-menu="settings">Settings<small>text size, motion, back up your career</small></button>
+        <button data-menu="settings">Settings<small>text size, motion, music, back up your career</small></button>
         ${gameShown ? '<button data-menu="close">Back to the game</button>' : ''}
       </div>`;
   } else if (menuPage.page === 'attack') {
@@ -1161,6 +1161,8 @@ function refresh(now: number) {
   renderCoach();
   renderOrganTag();
   if (s.phase !== 'prep' && !popover.hidden && !organCardOpen) closeSite();
+  // the music follows the game: calm between waves and in the menu, quicker in a wave, darker under a boss
+  setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   view.levelGold = s.phase === 'prep' && !inAttack() && !tut ? s.energy : 0;

@@ -1,18 +1,35 @@
 // Sound, made on the fly with the Web Audio API (no sound files): a pen scratch for building, soft plucks for
 // kills, a thud when the organ is hit, a chime when a white cell gives its life, a low horn for a boss, a heartbeat
-// that quickens as the organ weakens, and a few notes for winning and losing. Muted by default until the player
+// that quickens as the organ weakens, a few notes for winning and losing, and background music (music.ts). Silent until the player
 // has touched the page (browsers require it), and mutable with the HUD button or M.
+
+import { Music, type Mood, type MusicLevel } from './music';
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
 try { muted = localStorage.getItem('dth-sound') === 'off'; } catch { /* no storage */ }
+let music: Music | null = null, musicMood: Mood = 'off', musicLevel: MusicLevel = 'on';
 
 /** Start the audio (call from a user gesture). */
 export function unlockAudio() {
   if (ac || typeof AudioContext === 'undefined') { void ac?.resume(); return; }
   ac = new AudioContext();
   master = ac.createGain(); master.gain.value = muted ? 0 : 0.4; master.connect(ac.destination);
+  music = new Music(ac, master, musicLevel);
+  music.setMood(musicLevel === 'off' ? 'off' : musicMood);
+}
+
+/** The music's mood, as the game stands (it starts once the audio is unlocked). */
+export function setMusicMood(mood: Mood) {
+  musicMood = mood;
+  music?.setMood(musicLevel === 'off' || muted ? 'off' : mood);
+}
+/** How loud the music is (Settings). */
+export function setMusicLevel(level: MusicLevel) {
+  musicLevel = level;
+  music?.setLevel(level);
+  music?.setMood(level === 'off' || muted ? 'off' : musicMood);
 }
 
 export const isMuted = () => muted;
@@ -20,6 +37,7 @@ export function setMuted(m: boolean) {
   muted = m;
   try { localStorage.setItem('dth-sound', m ? 'off' : 'on'); } catch { /* no storage */ }
   if (master && ac) master.gain.setTargetAtTime(m ? 0 : 0.4, ac.currentTime, 0.05);
+  music?.setMood(musicLevel === 'off' || m ? 'off' : musicMood); // muted, the music stops scheduling notes too
 }
 
 function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; slide?: number; delay?: number; attack?: number } = {}) {
