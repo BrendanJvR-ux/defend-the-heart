@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { miniBlocks, miniBlockAt, ORGAN_SCALE } from '../src/minimap';
+import { miniTiles, miniRouteAt, miniLabels, TILE_W, TILE_H } from '../src/minimap';
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type LevelDef, type NodeType, type PathogenType } from '../src/config';
 import * as map from '../src/level';
 import { siteById, dist } from '../src/level';
@@ -516,18 +516,22 @@ describe('Defend the Heart: organ levels', () => {
     });
   });
 
-  it('the small map has one block per route, none overlapping, each inside the map and clear of the organ', () => {
+  it('the small map: every route has blocks of its own where it runs, and a tap on one picks that route', () => {
     LEVELS.forEach((_, i) => {
       newGame(i);
-      const bl = miniBlocks();
-      expect(bl.map((b) => b.v).sort()).toEqual([...M.VESSEL_IDS].sort());
-      bl.forEach((a, j) => {
-        expect(a.x - a.w / 2 >= 0 && a.x + a.w / 2 <= M.W && a.y - a.h / 2 >= 0 && a.y + a.h / 2 <= M.H, `${LEVELS[i].id} ${a.v} in the map`).toBe(true);
-        expect(Math.abs(a.x - M.HEART.x) >= a.w / 2 + M.LEVEL.map.rx * ORGAN_SCALE || Math.abs(a.y - M.HEART.y) >= a.h / 2 + M.LEVEL.map.ry * ORGAN_SCALE, `${LEVELS[i].id} ${a.v} clear of the organ`).toBe(true);
-        for (const b of bl.slice(j + 1)) expect(Math.abs(a.x - b.x) >= a.w || Math.abs(a.y - b.y) >= a.h, `${LEVELS[i].id} ${a.v}/${b.v} overlap`).toBe(true);
-        // a tap in a block's middle picks that block
-        expect(miniBlockAt(a)).toBe(a.v);
-      });
+      const tiles = miniTiles();
+      expect(new Set(tiles.map((t) => `${t.c},${t.r}`)).size, `${LEVELS[i].id} one block a cell`).toBe(tiles.length);
+      for (const v of M.VESSEL_IDS) {
+        const own = tiles.filter((t) => t.v === v && !t.stem);
+        expect(own.length, `${LEVELS[i].id} ${v} blocks`).toBeGreaterThanOrEqual(2);
+        for (const t of own) expect(miniRouteAt({ x: (t.c + 0.5) * TILE_W, y: (t.r + 0.5) * TILE_H }, [])).toBe(v);
+        // each block lies on its route's course
+        for (const t of own) expect(M.nearestOnVessel(M.VESSELS[v], { x: (t.c + 0.5) * TILE_W, y: (t.r + 0.5) * TILE_H }).d).toBeLessThan(Math.hypot(TILE_W, TILE_H));
+      }
+      expect(miniLabels().map((l) => l.v).sort()).toEqual([...M.VESSEL_IDS].sort());
+      // a shared stem's block acts on the open branch
+      const stem = tiles.find((t) => t.stem);
+      if (stem) { const other = M.routesOf(stem.entry)[1]; expect(miniRouteAt({ x: (stem.c + 0.5) * TILE_W, y: (stem.r + 0.5) * TILE_H }, [other])).toBe(other); }
     });
   });
 

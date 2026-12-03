@@ -2,13 +2,13 @@ import './style.css';
 import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
-import { miniBlocks, miniBlockAt, ORGAN_SCALE } from './minimap';
+import { miniTiles, miniTileOf, miniRouteAt, miniLabels, TILE_W, TILE_H, type MiniTile } from './minimap';
 import {
   type State, newGame, step, advance, nextSpeed, sendCell, spareCells, cellsOn, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck, mastCheck, sendMast, buyMast, buyMastCheck,
   cellCount, lodgeCost, stageLevel,
-  abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
+  abxAvailable, abxCheck, abxCost, deployAntibiotic, play, cellPos,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
@@ -1214,8 +1214,8 @@ function refresh(now: number) {
 
 let last = performance.now(), preparedFor = -1;
 
-// ── The small map, beside the field in the bottom-right corner: the organ in the middle and a block per vessel
-//    route, roughly where it runs; tap a block to send a white cell up that vessel ──
+// ── The small map, beside the field in the bottom-right corner: the map cut into tiles, each tile a vessel runs
+//    through a block of it, where it really runs; tap a vessel's blocks to send a white cell up it ──
 const mini = $<HTMLCanvasElement>('minimap'), mctx = mini.getContext('2d')!;
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -1229,35 +1229,37 @@ function drawMinimap() {
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, cw, ch);
   mctx.setTransform(kx, 0, 0, ky, 0, 0);
   mctx.lineCap = 'round'; mctx.lineJoin = 'round';
-  const blocks = miniBlocks(), L = levelDef(s);
-  // faint threads from each block to the organ, so the blocks read as the vessels they stand for
-  mctx.strokeStyle = 'rgba(42, 30, 24, 0.25)'; mctx.lineWidth = 14;
-  for (const b of blocks) { mctx.beginPath(); mctx.moveTo(b.x, b.y); mctx.lineTo(map.HEART.x, map.HEART.y); mctx.stroke(); }
+  const tiles = miniTiles(), L = levelDef(s), combat = s.phase === 'combat';
+  // what is on each block: pathogens (a boss counts most) and white cells out on it
+  const foes = new Map<MiniTile, { n: number; boss: boolean }>(), cells = new Map<MiniTile, number>();
+  for (const p of s.pathogens) {
+    if (p.hp <= 0 || p.s <= 0) continue;
+    const t = miniTileOf(pathogenPos(p)); if (!t) continue;
+    const f = foes.get(t) ?? { n: 0, boss: false }; f.n++; f.boss ||= !!CONFIG.pathogens[p.type].boss; foes.set(t, f);
+  }
+  for (const c of s.cells) { if (c.hp <= 0 || c.infected || c.mode === 'home') continue; const t = miniTileOf(cellPos(c)); if (t) cells.set(t, (cells.get(t) ?? 0) + 1); }
+  const hoverEntry = miniHover ? map.entryOf(miniHover) : null, targeting = !!view.target && combat;
+  const gap = 0.12, tw = TILE_W, th = TILE_H;
+  for (const t of tiles) {
+    const open = t.stem ? s.open.some((r) => map.entryOf(r) === t.entry) : s.open.includes(t.v);
+    const hot = t.stem ? hoverEntry === t.entry : miniHover === t.v;
+    const x = t.c * tw + tw * gap / 2, y = t.r * th + th * gap / 2, w = tw * (1 - gap), h = th * (1 - gap);
+    roundRect(mctx, x, y, w, h, Math.min(w, h) * 0.18);
+    mctx.fillStyle = targeting ? (hot ? (view.target === 'mast' ? '#c79ae0' : '#b6d98e') : (view.target === 'mast' ? '#e6d2f0' : '#dcebc8')) : open ? (hot ? '#a2d6ec' : '#7ec4e0') : hot ? '#f6d2c2' : '#e6c8bc';
+    mctx.fill(); mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = hot ? 7 : 4; mctx.stroke();
+    const f = foes.get(t);
+    if (f) { mctx.fillStyle = f.boss ? '#6e1a1e' : '#a8302a'; mctx.beginPath(); mctx.arc(x + w / 2, y + h / 2, Math.min(w, h) * (f.boss ? 0.42 : Math.min(0.4, 0.22 + 0.05 * f.n)), 0, Math.PI * 2); mctx.fill(); }
+    if (cells.get(t)) { mctx.fillStyle = '#fff'; mctx.strokeStyle = '#1e5a78'; mctx.lineWidth = 5; mctx.beginPath(); mctx.arc(x + w * 0.74, y + h * 0.28, Math.min(w, h) * 0.2, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
+  }
+  // the organ, its real size and place
   mctx.fillStyle = '#c8554e'; mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = 10;
-  mctx.beginPath(); mctx.ellipse(map.HEART.x, map.HEART.y, L.map.rx * ORGAN_SCALE, L.map.ry * ORGAN_SCALE, 0, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
-  const combat = s.phase === 'combat';
-  for (const b of blocks) {
-    const v = b.v, open = s.open.includes(v), hot = miniHover === v, target = !!view.target && combat;
-    const foes = s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && p.vessel === v);
-    const boss = foes.some((p) => CONFIG.pathogens[p.type].boss);
-    const cells = s.cells.filter((c) => c.hp > 0 && !c.infected && c.mode !== 'home' && c.vessel === v).length;
-    const bw = b.w, bh = b.h, x = b.x - bw / 2, y = b.y - bh / 2, u = bh / 170;
-    roundRect(mctx, x, y, bw, bh, 28 * u);
-    mctx.fillStyle = target ? (hot ? (view.target === 'mast' ? '#d9b8ec' : '#cfe6b4') : (view.target === 'mast' ? '#ecdcf4' : '#e4f0d6')) : open ? (hot ? '#a2d6ec' : '#7ec4e0') : hot ? '#f6d6c8' : '#ead0c4';
-    mctx.fill();
-    mctx.strokeStyle = boss ? '#8a1e24' : foes.length ? '#6e2622' : '#2a1e18'; mctx.lineWidth = boss ? 26 : foes.length ? 18 : 12; mctx.stroke();
-    // its key number in the corner, and how many pathogens are on it in the middle
-    mctx.fillStyle = '#2a1e18'; mctx.textAlign = 'left'; mctx.textBaseline = 'top';
-    mctx.font = `bold ${Math.round(54 * u)}px Georgia, serif`; mctx.fillText(String(map.VESSEL_IDS.indexOf(v) + 1), x + 18 * u, y + 12 * u);
-    if (foes.length) {
-      mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillStyle = boss ? '#8a1e24' : '#6e2622';
-      mctx.font = `bold ${Math.round(92 * u)}px Georgia, serif`; mctx.fillText(String(foes.length), b.x + 18 * u, b.y + 12 * u);
-    }
-    // a white dot for each white cell on it (up to three)
-    for (let i = 0; i < Math.min(3, cells); i++) {
-      mctx.fillStyle = '#fff'; mctx.strokeStyle = '#1e5a78'; mctx.lineWidth = 8;
-      mctx.beginPath(); mctx.arc(x + bw - 32 * u - i * 42 * u, y + bh - 32 * u, 17 * u, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
-    }
+  mctx.beginPath(); mctx.ellipse(map.HEART.x, map.HEART.y, L.map.rx, L.map.ry, 0, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+  // each route's key number on one of its blocks
+  mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.font = `bold ${Math.round(th * 1.25)}px Georgia, serif`;
+  for (const l of miniLabels()) {
+    const cx = (l.c + 0.5) * tw, cy = (l.r + 0.5) * th;
+    mctx.lineWidth = 12; mctx.strokeStyle = '#f4ead8'; mctx.strokeText(String(map.VESSEL_IDS.indexOf(l.v) + 1), cx, cy + 3);
+    mctx.fillStyle = '#2a1e18'; mctx.fillText(String(map.VESSEL_IDS.indexOf(l.v) + 1), cx, cy + 3);
   }
   // a zoomed map: the part on screen, outlined
   if (mapScroll.classList.contains('zoomed')) {
@@ -1268,7 +1270,7 @@ function drawMinimap() {
 }
 let miniHover: VesselId | null = null;
 const miniPoint = (e: PointerEvent) => { const r = mini.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
-const miniVessel = (p: { x: number; y: number }): VesselId | null => miniBlockAt(p);
+const miniVessel = (p: { x: number; y: number }): VesselId | null => miniRouteAt(p, s.open);
 mini.addEventListener('pointerdown', (e) => {
   e.preventDefault(); e.stopPropagation();
   if (inAttack() || menuPage) return;
