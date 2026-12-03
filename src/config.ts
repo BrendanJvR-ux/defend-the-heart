@@ -533,7 +533,7 @@ export const LEVELS: LevelDef[] = [
       { title: 'Abscess', hint: 'Klebsiella from below, with viruses by the artery and from above.',
         groups: [g('kpneumo', 'lower', 8, 4, 3), g('virus', 'artery', 17, 12, 0.3), g('virus', 'upperRight', 13, 16, 0.3)] },
       { title: 'Hepatitis', hint: 'Hijackers from the artery and above while the gut keeps up the pressure.',
-        groups: [g('kpneumo', 'portal', 20, 1, 2.2), g('hijacker', 'artery', 10, 5, 1), g('virus', 'lower', 20, 8, 0.3), g('hijacker', 'upper', 7, 14, 1), g('saureus', 'upperRight', 9, 6, 3)] },
+        groups: [g('kpneumo', 'portal', 10, 1, 2.2), g('hijacker', 'artery', 10, 5, 1), g('virus', 'lower', 20, 8, 0.3), g('hijacker', 'upper', 7, 14, 1), g('saureus', 'upperRight', 9, 6, 3)] },
       { title: 'Boss: the hepatitis giant', hint: 'It regrows as it climbs the portal vein. Stack enough damage along the vein to outpace it.',
         groups: [g('hepatitis', 'portal', 1, 2, 1), g('virus', 'artery', 16, 10, 0.3), g('virus', 'upperRight', 14, 16, 0.3)] },
     ],
