@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import {
   type State, newGame, startWave, step, toggleRoute, closeRoute, aliveCells,
-  waveSpawns, sendCell, spareCells, cellsOn, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, buyCell, hurt,
+  waveSpawns, sendCell, spareCells, cellsOn, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, hurt, buyMast,
 } from '../src/sim';
 import { NO_PERKS, freshCareer, snapshot, saveCareer, loadCareer, perksOf, type KV, type Perks } from '../src/career';
 import { SEALS, STEWARDSHIP, sealsEarned } from '../src/mastery';
@@ -130,12 +130,12 @@ describe('Organ mastery', () => {
   });
   it('the heart, won with the pulse fired in every wave and no cell bought, earns all three seals', () => {
     const s = newGame(0); s.stats.pulses = LEVELS[0].waves.length;
-    expect(SEALS.heart[1].progress!(s)).toBe(`${LEVELS[0].waves.length} of ${LEVELS[0].waves.length} waves with a pulse fired`);
+    expect(SEALS.heart[1].progress!(s)).toBe(`${LEVELS[0].waves.length} of ${LEVELS[0].waves.length} waves with phagocytosis used`);
     s.phase = 'victory';
     expect(sealsEarned(s)).toEqual(['clear', 'pulseEvery', 'lean']);
   });
-  it('buying a white cell forfeits Lean Defence; a loss earns nothing, not even the clear', () => {
-    const s = newGame(0); s.energy = 999; buyCell(s); s.phase = 'victory';
+  it('buying a mast cell forfeits Lean Defence; a loss earns nothing, not even the clear', () => {
+    const s = newGame(0); s.energy = 999; buyMast(s); s.phase = 'victory';
     expect(sealsEarned(s)).toEqual(['clear']);
     s.phase = 'defeat'; expect(sealsEarned(s)).toEqual([]);
   });
@@ -201,7 +201,7 @@ describe('The Field Guide and permanent progress', () => {
 });
 
 describe('Play-test: a mixed late-game wave', () => {
-  it('the matching drug for a bacterial lane, a second lane opened for the cells', () => {
+  it('the matching drug for a bacterial lane, then the cell moved to another lane', () => {
     const LN = idx('lymphnode'), s = newGame(LN, withAbx); s.wave = 4; s.energy = 600;
     startWave(s); s.no = 999;
     tick(s, 6);
@@ -212,8 +212,9 @@ describe('Play-test: a mixed late-game wave', () => {
     expect(deployAntibiotic(s, bact, 'standard', pos >= neg ? 'vanco' : 'genta')).toBe(true);
     const other = M.VESSEL_IDS.find((v) => M.entryOf(v) !== M.entryOf(bact) && s.pathogens.some((p) => p.vessel === v))!;
     tick(s, 1);
-    expect(toggleRoute(s, other)).toBe(true);
-    expect(s.open).toContain(other); expect(s.abx?.route).toBe(bact);
+    expect(toggleRoute(s, other)).toBe(false); // the one white cell is already out
+    toggleRoute(s, bact); expect(toggleRoute(s, other)).toBe(true);
+    expect(s.open).toEqual([other]); expect(s.abx?.route).toBe(bact); // the drug stays where it was put
     finishWave(s);
     console.log('…the wave ended:', s.phase, 'health', s.heartHp, 'kills by method', JSON.stringify(s.stats.kills));
     expect(['prep', 'victory', 'defeat']).toContain(s.phase);
@@ -332,7 +333,7 @@ describe('The gameplay rework', () => {
 describe('Mast cells', () => {
   it('cost energy during a wave, run out along the vessel, burst at the first pathogen and hurt only those close by', async () => {
     const { mastCheck, sendMast, step } = await import('../src/sim');
-    const { buyMast } = await import('../src/sim');
+
     const s = newGame(0); s.energy = 100;
     expect(mastCheck(s).ok).toBe(false); // none waiting, and between waves
     expect(buyMast(s)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.mastStock).toBe(1); // bought between waves
@@ -368,31 +369,23 @@ describe('Mast cells', () => {
 describe('White cells: one per click', () => {
   const ready = () => { const s = newGame(0); startWave(s); keepAlive(s); return s; };
   const out = (s: State, v: string) => aliveCells(s).filter((c) => c.mode === 'out' && c.vessel === v).length;
-  it('a click opens a closed vessel with one white cell; the next sends a second; with none spare, a click closes it', () => {
-    const s = ready(), [a] = M.VESSEL_IDS, n = aliveCells(s).length;
-    expect(n).toBe(2);
-    expect(sendCell(s, a).did).toBe('opened'); expect(cellsOn(s, a)).toBe(1); expect(spareCells(s)).toBe(1); expect(out(s, a)).toBe(1);
-    expect(sendCell(s, a).did).toBe('sent'); expect(cellsOn(s, a)).toBe(2); expect(spareCells(s)).toBe(0); expect(out(s, a)).toBe(2);
+  it('a click opens a closed vessel with your one white cell; with none spare, another vessel will not open; a second click closes it', () => {
+    const s = ready(), [a, b] = M.VESSEL_IDS;
+    expect(aliveCells(s).length).toBe(1);
+    expect(sendCell(s, a).did).toBe('opened'); expect(cellsOn(s, a)).toBe(1); expect(spareCells(s)).toBe(0); expect(out(s, a)).toBe(1);
+    const r = sendCell(s, b); expect(r.did).toBeNull(); expect(r.reason).toMatch(/spare/); expect(s.open).toEqual([a]);
     expect(sendCell(s, a).did).toBe('closed'); expect(s.open).toEqual([]); expect(s.sent[a]).toBeUndefined();
+    // closed, the cell is free for another vessel
+    expect(sendCell(s, b).did).toBe('opened');
   });
-  it('a spare cell can go up a second vessel; with none spare, a new vessel will not open', () => {
-    const s = ready(), [a, b, c] = M.VESSEL_IDS;
-    sendCell(s, a); expect(sendCell(s, b).did).toBe('opened');
-    expect(cellsOn(s, a)).toBe(1); expect(cellsOn(s, b)).toBe(1); expect(out(s, b)).toBe(1);
-    const r = sendCell(s, c); expect(r.did).toBeNull(); expect(r.reason).toMatch(/spare/); expect(s.open).toEqual([a, b]);
-    // closing one frees its cell to be sent elsewhere
-    expect(sendCell(s, a).did).toBe('closed'); expect(spareCells(s)).toBe(1);
-  });
-  it('the second cell costs nothing to send, but one cell drains half the NO that two do', async () => {
+  it('opening costs NO, then the cell out drains it', async () => {
     const { noDrain } = await import('../src/sim');
     const s = ready(), [a] = M.VESSEL_IDS, no = s.no;
     sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
-    const one = noDrain(s);
-    sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
-    expect(noDrain(s)).toBeCloseTo(2 * one); expect(one).toBeCloseTo(CONFIG.no.drainPerCell);
+    expect(noDrain(s)).toBeCloseTo(CONFIG.no.drainPerCell);
   });
-  it('a vessel opened by toggleRoute (the scripted players) still shares the cells left over evenly', () => {
+  it('a vessel opened by toggleRoute (the scripted players) takes the cell', () => {
     const s = ready(), [a] = M.VESSEL_IDS;
-    toggleRoute(s, a); expect(cellsOn(s, a)).toBe(2); expect(spareCells(s)).toBe(0);
+    toggleRoute(s, a); expect(cellsOn(s, a)).toBe(1); expect(spareCells(s)).toBe(0);
   });
 });

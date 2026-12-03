@@ -47,7 +47,7 @@ export interface Treatment { route: VesselId; t: number; dur: number; dps: numbe
 export interface RunStats {
   /** Vessels where any white cell met a pathogen. */
   cellHits: VesselId[];
-  cellsBought: number; noBought: number; pulses: number; infections: number; doses: number; remade: number;
+  mastsBought: number; noBought: number; pulses: number; infections: number; doses: number; remade: number;
   /** Waves with an antibiotic dose used. */
   doseWaves: number[];
   /** Organ health lost in each wave (index = wave number). */
@@ -58,7 +58,7 @@ export interface RunStats {
   /** Stewardship: doses used in the marked wave, and bacteria they defeated. */
   stewardDoses: number; stewardKills: number;
 }
-export const freshStats = (): RunStats => ({ cellHits: [], cellsBought: 0, noBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
+export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, noBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
 /** `targets`: what an IgG node is aimed at (one); empty for other types.
  *  `wavesFought`: cleared waves since it was placed (IgE burns out). */
 export interface LymphNode {
@@ -98,7 +98,6 @@ export interface State {
   endless: boolean;
   stage: number;
   /** White cells bought with gold for the rest of this organ. */
-  extraCells: number;
   /** Mast cells bought and waiting to be sent up a vessel (they last the rest of the organ). */
   mastStock: number;
   /** Pathogens lodged in the organ (M. tuberculosis; H. pylori in the stomach): each costs health at every wave's end. */
@@ -203,7 +202,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   const L = LEVELS[level];
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)), open: [], sent: {}, no: perks.noMax, noOuts: 0,
-    perks, endless: stage > 0, stage, extraCells: 0, mastStock: 0, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
+    perks, endless: stage > 0, stage, mastStock: 0, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     width: zeroWidths(), forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     pulsesLeft: 0, waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, recallTime: 0, lastPulseHits: 0, message: '',
     plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
@@ -261,7 +260,6 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   const L = LEVELS[run.level];
   s.wave = Math.max(1, Math.min(L.waves.length, Math.floor(run.wave)));
   s.mastStock = Math.max(0, Math.min(CONFIG.mastCell.max, Math.floor(run.mastStock ?? 0)));
-  s.extraCells = Math.max(0, Math.min(L.cells ? CONFIG.energyBuys.cell.max : 0, Math.floor(run.extraCells ?? 0)));
   for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType]?.lodges && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
   s.energy = Math.max(0, Math.floor(run.energy));
@@ -590,24 +588,6 @@ export function buyNo(s: State): boolean {
   s.no = Math.min(s.perks.noMax + CONFIG.energyBuys.no.amount, s.no + CONFIG.energyBuys.no.amount);
   return true;
 }
-export function buyCellCheck(s: State): { ok: boolean; reason: string } {
-  if (s.phase !== 'prep' && s.phase !== 'combat') return { ok: false, reason: 'Buy white cells during an organ.' };
-  if (!LEVELS[s.level].cells) return { ok: false, reason: `No white cells come to the ${LEVELS[s.level].organ.toLowerCase()}.` };
-  if (s.extraCells >= CONFIG.energyBuys.cell.max) return { ok: false, reason: `At most ${CONFIG.energyBuys.cell.max} extra white cells an organ.` };
-  const cost = CONFIG.energyBuys.cell.energy;
-  if (s.energy < cost) return { ok: false, reason: `Needs ${cost} energy (you have ${s.energy}).` };
-  return { ok: true, reason: '' };
-}
-/** One more white cell for the rest of this organ (gone when it ends), paid for with energy; in a wave, it joins at once. */
-export function buyCell(s: State): boolean {
-  if (!buyCellCheck(s).ok) return false;
-  s.energy -= CONFIG.energyBuys.cell.energy;
-  s.stats.cellsBought++;
-  s.extraCells++;
-  if (s.phase === 'combat') { s.cells.push(newCell(s, aliveCells(s).length)); deployHome(s); }
-  return true;
-}
-
 // ── Mast cells: bought with energy during a wave and sent up a vessel, where each bursts once ──
 
 export function buyMastCheck(s: State): { ok: boolean; reason: string } {
@@ -622,6 +602,7 @@ export function buyMast(s: State): boolean {
   if (!buyMastCheck(s).ok) return false;
   s.energy -= CONFIG.mastCell.energy;
   s.mastStock++;
+  s.stats.mastsBought++;
   return true;
 }
 /** Can a waiting mast cell be sent (up vessel v) now? */
@@ -657,7 +638,7 @@ function moveMasts(s: State, dt: number) {
 
 /** A white cell waiting at the organ. */
 function newCell(s: State, i: number): WhiteCell {
-  const v = VESSEL_IDS[0], hp = Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1));
+  const v = VESSEL_IDS[0], hp = Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1) * cellBoost(s));
   return { id: s.nextId++, vessel: v, s: VESSELS[v].length, hp, maxHp: hp, hit: 0, side: (i % 2 ? 1 : -1) * 11, targetId: null, mode: 'home', infected: false };
 }
 
@@ -855,11 +836,10 @@ export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perk
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** White cells this wave: the organ's (the marrow adds more each wave) and any bought with gold. */
-export function cellCount(s: State): number {
-  const L = LEVELS[s.level], grow = L.cellGrowth;
-  return (grow ? Math.min(grow.max, L.cells + grow.perWave * (s.wave - 1)) : L.cells) + (L.cells ? s.extraCells : 0);
-}
+/** White cells this wave: one (none on the eye), back at the start of every wave. */
+export const cellCount = (s: State): number => LEVELS[s.level].cells;
+/** The marrow's white cell grows stronger every wave cleared: its health and damage are multiplied by this. */
+export const cellBoost = (s: State): number => 1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1);
 
 export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;
@@ -890,13 +870,13 @@ export function startWave(s: State): boolean {
   return true;
 }
 
-// ── Combat: the immune pulse ────────────────────────────────────────────────
+// ── Combat: phagocytosis (the immune pulse, as the code calls it) ────────────────────────────────────────────────
 
 export function pulseCheck(s: State): { ok: boolean; reason: string } {
-  if (s.phase !== 'combat') return { ok: false, reason: 'The immune pulse is used during a wave.' };
+  if (s.phase !== 'combat') return { ok: false, reason: 'Phagocytosis is used during a wave.' };
   if (s.paused) return { ok: false, reason: 'Paused.' };
-  if (s.pulsesLeft <= 0) return { ok: false, reason: 'Immune pulse already used this wave.' };
-  if (!aliveCells(s).length) return { ok: false, reason: 'No white cells left to pulse.' };
+  if (s.pulsesLeft <= 0) return { ok: false, reason: 'Phagocytosis already used this wave.' };
+  if (!aliveCells(s).length) return { ok: false, reason: 'No white cell left for phagocytosis.' };
   if (!outCells(s).length) return { ok: false, reason: 'Open a vessel to send your white cells out first.' };
   if (!pulsePairs(s).length) return { ok: false, reason: 'None of your white cells is touching a pathogen yet.' };
   return { ok: true, reason: '' };
@@ -1368,7 +1348,7 @@ export function step(s: State, dtRaw: number) {
     if (hijacker) { infect(s, c, hijacker); continue; }
     if (near.length) {
       // a white cell fights everything it touches at once
-      for (const p of near) hurt(s, p, WC.dps * dt, false, 'cell');
+      for (const p of near) hurt(s, p, WC.dps * cellBoost(s) * dt, false, 'cell');
       const e = entryOf(c.vessel);
       if (!s.stats.cellHits.includes(e)) s.stats.cellHits.push(e);
       for (const p of near) { c.hp -= CONFIG.pathogens[p.type].contactDps * (LEVELS[s.level].damageMul?.[p.type] ?? 1) * dt; c.hit = 0.12; }

@@ -20,7 +20,7 @@ export interface Progress {
 export const PROGRESS_KEY = 'dth-progress-v1';
 /** Methods the Field Guide records (acid and other organ effects don't count). */
 export const GUIDE_METHODS: KillMethod[] = ['node', 'cell', 'pulse', 'antibiotic'];
-export const METHOD_NAMES: Record<KillMethod, string> = { node: 'lymph node attack', cell: 'white-cell contact', pulse: 'immune pulse', antibiotic: 'local antibiotic', organ: 'the organ itself' };
+export const METHOD_NAMES: Record<KillMethod, string> = { node: 'lymph node attack', cell: 'white-cell contact', pulse: 'phagocytosis', antibiotic: 'local antibiotic', organ: 'the organ itself' };
 
 export const freshProgress = (): Progress => ({ version: 1, seals: {}, seen: [], methods: {}, stewardship: false, abxProfile: 'standard' });
 

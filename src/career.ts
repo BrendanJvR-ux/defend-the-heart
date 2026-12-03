@@ -102,6 +102,7 @@ export interface RunSave {
   /** An endless run: which stage this organ is (absent: an ordinary organ). */
   stage?: number;
   /** White cells bought with gold for this organ. */
+  /** (Old saves: white cells bought for the organ; no longer sold, so ignored.) */
   extraCells?: number;
   /** Mast cells bought and not yet sent. */
   mastStock?: number;
@@ -299,7 +300,6 @@ export function snapshot(s: State): RunSave {
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,
     ...(s.stage ? { stage: s.stage } : {}),
-    ...(s.extraCells ? { extraCells: s.extraCells } : {}),
     ...(s.mastStock ? { mastStock: s.mastStock } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
     ...(s.vary ? { vary: s.vary } : {}),

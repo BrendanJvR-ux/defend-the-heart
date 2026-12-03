@@ -111,7 +111,7 @@ describe('attack mode: the AI defender', () => {
 describe('attack mode: a strong attack can win', () => {
   it('a mixed attack (a hijacker swarm to take the white cells, Salmonella up two other vessels a few seconds behind it) wins on the heart', () => {
     const v = vessels(0); // left, right, lower, upper
-    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 6, delay: 4 }, { type: 'salmonella', vessel: v[2], count: 4, delay: 4 }];
+    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 5, delay: 2 }, { type: 'salmonella', vessel: v[2], count: 4, delay: 2 }];
     expect(checkPlan(0, plan).ok).toBe(true);
     expect(simulateAttack(0, plan)!.outcome).toBe('won');
     // the same budget in small groups, too few to swarm, is held

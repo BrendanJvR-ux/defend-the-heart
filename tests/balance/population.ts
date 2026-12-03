@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from
 import * as M from '../../src/level';
 import {
   type State, newGame, startWave, step, placeNode, nodeAt, toggleRoute, dilateCheck, covers, hasTarget, aimedAt, firePulse, pulseTargets, abxAvailable, abxCheck,
-  deployAntibiotic, buyCell, buyCellCheck, outCells, levelUpNode,
+  deployAntibiotic, levelUpNode,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
@@ -98,7 +98,6 @@ function fight(s: State, k: Skill, memo: { next: number }) {
       const v = [...M.VESSEL_IDS].sort((a, b) => bact(b) - bact(a))[0];
       if (bact(v) >= 4) deployAntibiotic(s, v);
     }
-    if (outCells(s).length <= 1 && s.energy >= 200 && buyCellCheck(s).ok) buyCell(s);
   }
 }
 

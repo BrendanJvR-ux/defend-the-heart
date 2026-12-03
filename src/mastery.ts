@@ -24,10 +24,10 @@ const count = (n: number, of: number, what: string) => `${Math.min(n, of)} of ${
 export const SEALS: Record<string, Seal[]> = {
   heart: [
     clearSeal('First Defence', 'Clear all six waves of the heart.'),
-    { id: 'pulseEvery', title: 'Rapid Response', goal: 'In one run, fire the immune pulse in every wave of the heart.',
-      met: (s) => s.stats.pulses >= LEVELS[s.level].waves.length, progress: (s) => count(s.stats.pulses, LEVELS[s.level].waves.length, 'waves with a pulse fired') },
-    { id: 'lean', title: 'Lean Defence', goal: 'Clear the heart without buying an extra white cell in that run.',
-      met: (s) => s.stats.cellsBought === 0, progress: (s) => (s.stats.cellsBought ? 'A white cell was bought this run: not this time.' : 'No white cell bought so far.') },
+    { id: 'pulseEvery', title: 'Rapid Response', goal: 'In one run, use phagocytosis in every wave of the heart.',
+      met: (s) => s.stats.pulses >= LEVELS[s.level].waves.length, progress: (s) => count(s.stats.pulses, LEVELS[s.level].waves.length, 'waves with phagocytosis used') },
+    { id: 'lean', title: 'Lean Defence', goal: 'Clear the heart without buying a mast cell in that run.',
+      met: (s) => s.stats.mastsBought === 0, progress: (s) => (s.stats.mastsBought ? 'A mast cell was bought this run: not this time.' : 'No mast cell bought so far.') },
   ],
   lungs: [
     clearSeal('Clear Breathing', 'Clear all five waves of the lungs.'),
@@ -75,15 +75,15 @@ export const SEALS: Record<string, Seal[]> = {
     clearSeal('Defences Held', 'Clear all five waves of the lymph node.'),
     { id: 'fullStrength', title: 'Full Strength', goal: 'Never let a lymph node weaken below 80% (each pathogen reaching the node weakens its vessel\'s nodes by 10%).',
       met: (s) => s.stats.minPower >= 0.8 - 1e-9, progress: (s) => `Weakest node so far: ${Math.round(s.stats.minPower * 100)}%.` },
-    { id: 'pulseDiscipline', title: 'Pulse Discipline', goal: 'Clear the lymph node without using the immune pulse.',
-      met: (s) => s.stats.pulses === 0, progress: (s) => (s.stats.pulses ? 'The pulse was used this run: not this time.' : 'No pulse used so far.') },
+    { id: 'pulseDiscipline', title: 'Hands Off', goal: 'Clear the lymph node without using phagocytosis.',
+      met: (s) => s.stats.pulses === 0, progress: (s) => (s.stats.pulses ? 'Phagocytosis was used this run: not this time.' : 'No phagocytosis used so far.') },
   ],
   skin: [
     clearSeal('Wounds Closed', 'Clear all five waves of the skin.'),
-    { id: 'closeQuarters', title: 'Close Quarters', goal: 'Let white cells (by contact or the pulse) deal the final blow to 25 pathogens.',
+    { id: 'closeQuarters', title: 'Close Quarters', goal: 'Let white cells (by contact or phagocytosis) deal the final blow to 25 pathogens.',
       met: (s) => (s.stats.kills.cell ?? 0) + (s.stats.kills.pulse ?? 0) >= 25, progress: (s) => count((s.stats.kills.cell ?? 0) + (s.stats.kills.pulse ?? 0), 25, 'finished by white cells') },
-    { id: 'fieldRations', title: 'Field Rations', goal: 'Clear the skin without buying NO or white cells.',
-      met: (s) => s.stats.noBought + s.stats.cellsBought === 0, progress: (s) => (s.stats.noBought + s.stats.cellsBought ? 'Extras were bought this run: not this time.' : 'Nothing bought so far.') },
+    { id: 'fieldRations', title: 'Field Rations', goal: 'Clear the skin without buying NO or mast cells.',
+      met: (s) => s.stats.noBought + s.stats.mastsBought === 0, progress: (s) => (s.stats.noBought + s.stats.mastsBought ? 'Extras were bought this run: not this time.' : 'Nothing bought so far.') },
   ],
   eye: [
     clearSeal('Clear Sight', 'Clear all five waves of the eye.'),

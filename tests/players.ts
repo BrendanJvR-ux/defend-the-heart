@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, typ
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, type Perks, type UpgradeId } from '../src/career';
 import {
-  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyCell, buyNo,
+  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyNo,
   type State, type Pathogen,
 } from '../src/sim';
 import { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild, levelUp } from '../src/defender';
@@ -120,10 +120,9 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
     // a career that levels nodes keeps about 200 gold back for it: upgrades only above that
     for (const id of wish) { if (opts.levels && c.gold < 200 + 120) continue; if (buy(c, id).ok) bought.push(id); }
     const perks = perksOf(c);
-    // a spender buys white cells as the organ starts (before building), and NO whenever it is low in a wave, with energy
+    // a spender buys NO whenever it is low in a wave, with energy
     const spend = (st: State) => {
       if (!opts.spend) return;
-      while (st.phase === 'prep' && st.wave === 1 && buyCell(st)) bought.push('cell');
       if (st.phase === 'combat' && st.no < 25 && buyNo(st)) bought.push('NO');
     };
     const level = (st: State) => {

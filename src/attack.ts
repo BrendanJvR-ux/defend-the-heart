@@ -35,7 +35,7 @@ export const ATTACK = {
   /** What infecting white cells adds to a price (a hijacker's lead takes the defender's cells for the rest). */
   infectCost: 3,
   /** Each organ's budget, scaled to give an attack an even chance against it (tuned on simulated matches). */
-  scale: { heart: 1.05, lungs: 0.969, liver: 0.978, kidney: 1.452, spleen: 0.862, marrow: 0.979, stomach: 1.323, lymphnode: 0.903, skin: 0.845, eye: 0.912 } as Record<string, number>,
+  scale: { heart: 0.96, lungs: 0.872, liver: 0.978, kidney: 1.452, spleen: 0.862, marrow: 0.881, stomach: 1.323, lymphnode: 0.903, skin: 0.845, eye: 0.912 } as Record<string, number>,
   /** The budget: this much per point of the organ's health and per point of its defender's starting energy. */
   budget: { perHp: 8, perEnergy: 0.5 },
   /** A match is the best of three attacks on one organ. */

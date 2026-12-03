@@ -84,11 +84,11 @@ export function tutorialText(t: Tutorial, s: State): { title: string; body: stri
     case 'start': return { title: 'Start the wave', body: 'Press Start wave when you are ready. You can build more between waves.' };
     case 'open': return tutorialHolds(t, s)
       ? { title: 'Open the vessel', body: 'The bacteria are on their way in. Click the left vessel to open it: each click sends one white cell up it to fight. (Time waits for you.)' }
-      : { title: 'Watch them come', body: 'Bacteria are coming up the left vessel. When they are a third of the way in, you will open it for your white cells.' };
+      : { title: 'Watch them come', body: 'Bacteria are coming up the left vessel. When they are a third of the way in, you will open it for your white cell.' };
     case 'no': return { title: 'NO keeps it open', body: 'One white cell is on its way. Click the vessel again to send your second. Holding a vessel open uses NO (the bar in the panel); once no cell is spare, a click closes the vessel and calls its cells home, and NO refills. Later, send cells up different vessels: each open vessel drains NO.', button: 'Got it' };
     case 'pulse': return tutorialHolds(t, s)
-      ? { title: 'Fire the immune pulse', body: 'A white cell is touching a pathogen. Press Immune pulse (or Space): each white cell touching a pathogen destroys it, and dies doing it (you get it back next wave). Once per wave, so later on, save it for something tough. (Time waits for you.)' }
-      : { title: 'The immune pulse', body: 'Once per wave, each white cell can give its life to destroy the pathogen it is touching. Wait until a pathogen reaches them.' };
+      ? { title: 'Phagocytosis', body: 'Your white cell is touching a pathogen. Press Phagocytosis (or Space): it engulfs and destroys the pathogen it is touching, and dies doing it (you get it back next wave). Once per wave, so later on, save it for something tough. (Time waits for you.)' }
+      : { title: 'Phagocytosis', body: 'Once per wave, your white cell can give its life to engulf and destroy the pathogen it is touching. Wait until a pathogen reaches it.' };
     case 'done': return { title: 'You have the basics', body: 'Clear the wave. Before each of the heart\'s next waves, a short note explains what is new. The wave hint at the top names what is coming and where, so build for it. Click any pathogen to see what it is.', button: 'Close' };
     default: return null;
   }
