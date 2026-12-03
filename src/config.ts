@@ -291,6 +291,8 @@ export interface Handicap {
   /** Energy income ×. */ income?: number;
   /** White cell speed ×, and health ×. */ cellSpeed?: number; cellHp?: number;
   /** Waves added to an IgE node's life (negative: it burns out sooner). */ igeLife?: number;
+  /** Pathogens multiply the longer they live: every `every` seconds out on a vessel, one splits off a copy at `hp` of
+   *  its full health just behind it, up to `times` times (bosses and the copies themselves don't). */ multiply?: { every: number; hp: number; times: number };
 }
 
 export interface LevelDef {
@@ -542,8 +544,8 @@ export const LEVELS: LevelDef[] = [
     id: 'kidney', seed: 5, title: 'The Kidney', organ: 'Kidney', tagline: 'The filter, and the last stand.',
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
     feature: 'Filtration; tougher every wave',
-    handicap: { text: 'Poor blood supply: 10% less energy.', income: 0.9 },
-    hp: 20, startEnergy: 540, cells: 2, income: 0.4, waveHpGrowth: 0.2,
+    handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
+    hp: 20, startEnergy: 640, cells: 2, income: 0.4, waveHpGrowth: 0.2,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],

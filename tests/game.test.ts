@@ -647,10 +647,10 @@ describe('Defend the Heart: organ levels', () => {
     expect((near.s - b) / (far.s - a)).toBeCloseTo(LEVELS[3].filtration!.factor, 2);
   });
 
-  it('holding one vessel open, with the career player\'s upgrades at each organ, ends worse on average over three seeds (by half a health at least), a loss counting as 0 (not the heart, the gentle tutorial organ, nor the eye, which has no white cells to send)', { timeout: 60000 }, () => {
+  it('holding one vessel open, with the career player\'s upgrades at each organ, ends worse on average over three seeds (by half a health at least), a loss counting as 0 (not the heart, the gentle tutorial organ, nor the eye, which has no white cells to send, nor the kidney, where pathogens multiply while they live, so cells kept on one vessel to kill fast pay off)', { timeout: 60000 }, () => {
     const seeds = [undefined, 7919, 15838], end = (r: ReturnType<typeof play>) => (r.s.phase === 'defeat' ? 0 : r.s.heartHp);
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    for (const r of careerRun().filter((x) => x.level > 0 && LEVELS[x.level].cells > 0)) {
+    for (const r of careerRun().filter((x) => x.level > 0 && LEVELS[x.level].cells > 0 && !LEVELS[x.level].handicap.multiply)) {
       const good = seeds.map((sd) => end(play(blindBuild, sensibleDilate, 3, r.level, r.perks, sd)));
       const hold = seeds.map((sd) => end(play(blindBuild, holdOpen, 3, r.level, r.perks, sd)));
       console.log(LEVELS[r.level].id, 'careful', good, 'hold-open', hold);
@@ -1229,6 +1229,25 @@ describe('Defend the Heart: the kidney', () => {
       const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; // as the wave spawns it
       expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K)));
     }
+  });  it('pathogens multiply the longer they live: every 20 s one splits off a copy at half health, twice at most; not bosses or copies', () => {
+    const K = LEVELS.findIndex((l) => l.id === 'kidney');
+    // as a wave brings them: each ordinary pathogen may split twice, a boss never; other organs, never
+    const w = newGame(K); w.wave = 5; startWave(w); tick(w, 6);
+    expect(w.pathogens.filter((x) => !CONFIG.pathogens[x.type].boss).every((x) => x.breeds === 2)).toBe(true);
+    expect(w.pathogens.filter((x) => CONFIG.pathogens[x.type].boss).every((x) => x.breeds === undefined)).toBe(true);
+    const h = newGame(0); startWave(h); tick(h, 6); expect(h.pathogens.every((x) => x.breeds === undefined)).toBe(true);
+    // on its way: splits at 20 s and 40 s, the copy at half health and never splitting itself
+    const s = newGame(K); quiet(s); s.nodes = []; s.phase = 'combat';
+    const sp = CONFIG.pathogens.saureus.speed; CONFIG.pathogens.saureus.speed = 0;
+    try {
+      const p = mk(s, 'saureus', M.VESSEL_IDS[0], 100); p.hp = p.maxHp = 400; p.breedT = 20; p.breeds = 2;
+      const kin = () => s.pathogens.filter((x) => x.type === 'saureus');
+      tick(s, 19.5); expect(kin().length).toBe(1);
+      tick(s, 1); expect(kin().length).toBe(2);
+      expect(kin()[1].maxHp).toBe(200); expect(kin()[1].breeds).toBeUndefined();
+      tick(s, 20); expect(kin().length).toBe(3);
+      tick(s, 45); expect(kin().length).toBe(3);
+    } finally { CONFIG.pathogens.saureus.speed = sp; }
   });
 });
 

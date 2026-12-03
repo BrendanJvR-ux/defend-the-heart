@@ -38,6 +38,7 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);
   if ((q.sprintT ?? 0) > 0) traits.push('<b>Sprinting now.</b>');
   if (q.divideT != null) traits.push(`Divides in ${Math.ceil(q.divideT)} s.`);
+  if (q.breeds && q.breedT != null) traits.push(`Splits in ${Math.ceil(q.breedT)} s (the kidney: ${q.breeds} more time${q.breeds === 1 ? "" : "s"}).`);
   if (q.swarm) traits.push(`<b>Swarm</b>: ${Math.round((q.swarm.speed - 1) * 100)}% faster, and shrugs off ${Math.round(q.swarm.guard * 100)}% of every hit.`);
   if (q.harm && q.harm > 1) traits.push('Sent alone, it does its full harm when it arrives.');
   if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');

@@ -31,6 +31,8 @@ export interface Pathogen {
   goalSite?: string;
   /** A divider: seconds until it splits (absent once it has, and for a daughter). */
   divideT?: number;
+  /** An organ where pathogens multiply (the kidney): seconds until it next splits, and splits left. */
+  breedT?: number; breeds?: number;
   /** A sprinter: seconds of its sprint left, and whether it has sprinted. */
   sprintT?: number; sprinted?: boolean;
 }
@@ -1027,6 +1029,8 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
   const p: Pathogen = { id: s.nextId++, type, vessel, committed: at >= forkAt(vessel), s: at, hp, maxHp: hp, hit: 0, side: st.boss ? 0 : (rand(s) * 2 - 1) * 7, wob: rand(s) * 6, slow: 1, slowT: 0, shedT: st.sheds?.every, divideT: st.divides?.after };
+  const mul = hc(s).multiply;
+  if (mul && !st.boss) { p.breedT = mul.every; p.breeds = mul.times; }
   s.pathogens.push(p);
   // (a boss is announced by the boss bar beside the map)
   return p;
@@ -1192,7 +1196,7 @@ export function step(s: State, dtRaw: number) {
 
   // Pathogens drift with the blood towards the heart (IgA slows them). Bosses heal or shed as they go.
   const shed: [PathogenType, VesselId, number, boolean][] = [];
-  const divided: Pathogen[] = [];
+  const divided: Pathogen[] = [], bred: Pathogen[] = [];
   for (const p of s.pathogens) {
     p.hit = Math.max(0, p.hit - dt);
     p.wob += dt * 4;
@@ -1236,6 +1240,11 @@ export function step(s: State, dtRaw: number) {
       p.divideT -= dt;
       if (p.divideT <= 0) { delete p.divideT; divided.push(p); }
     }
+    // where pathogens multiply (the kidney), one that lives long enough splits off another, and again later
+    if (p.breeds && p.hp > 0 && p.s > 0) {
+      p.breedT = (p.breedT ?? 0) - dt;
+      if (p.breedT <= 0) { p.breeds--; p.breedT += hc(s).multiply!.every; bred.push(p); }
+    }
     if (st.sheds && p.hp > 0 && p.s > 0) {
       p.shedT = (p.shedT ?? st.sheds.every) - dt;
       if (p.shedT <= 0) { p.shedT += st.sheds.every; shed.push([st.sheds.type, p.vessel, Math.max(0, p.s - 6), p.committed]); }
@@ -1254,6 +1263,13 @@ export function step(s: State, dtRaw: number) {
     }
   }
   for (const [type, v, at, committed] of shed) { const q = newPathogen(s, type, v, at); if (committed) q.committed = true; }
+  for (const p of bred) {
+    const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
+    delete q.divideT; delete q.breedT; delete q.breeds; if (p.committed) q.committed = true; q.side = -p.side;
+    q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * hc(s).multiply!.hp));
+    const at = pathogenPos(q);
+    s.rings.push({ x: at.x, y: at.y, r: 22, t: 0, dur: 0.4, kind: 'jump' });
+  }
   for (const p of divided) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
     delete q.divideT; if (p.committed) q.committed = true; q.side = -p.side;
