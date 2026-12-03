@@ -432,7 +432,7 @@ describe('Defend the Heart: balance', () => {
       for (let i = 1; i < kept.length; i++) expect(Math.abs(kept[i] - kept[i - 1]), `${L.id}: ${kept.join(', ')}`).toBeLessThanOrEqual(L.hp / 2);
     }
   }, 120000);
-  it('spending energy on extras (white cells at the start, NO when low) instead of nodes does no better than building', async () => {
+  it('spending energy on NO when low instead of on nodes does no better than building', async () => {
     const score = (r: ReturnType<typeof careerRun>) => r.filter((x) => x.phase === 'victory').reduce((a, x) => a + 100 + x.hp[x.hp.length - 1], 0);
     const base = score(careerRun()); await breathe();
     const spender = careerRun(blindBuild, sensibleDilate, { spend: true }), spent = score(spender);

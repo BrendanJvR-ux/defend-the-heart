@@ -29,8 +29,8 @@ describe('attack mode: prices and the budget', () => {
 
   it('every organ has a budget, larger for a better-defended organ', () => {
     for (let i = 0; i < LEVELS.length; i++) expect(attackBudget(i)).toBeGreaterThan(5 * pathogenCost('saureus'));
-    const skin = LEVELS.findIndex((l) => l.id === 'skin');
-    expect(attackBudget(skin)).toBeGreaterThan(attackBudget(0)); // the skin's defence starts with far more energy
+    const stomach = LEVELS.findIndex((l) => l.id === 'stomach');
+    expect(attackBudget(stomach)).toBeGreaterThan(attackBudget(0)); // the stomach has more health, and a sterner defence
   });
 
   it('a plan within the budget is allowed; one over it is not', () => {
@@ -78,7 +78,7 @@ describe('attack mode: the AI defender', () => {
   it('builds with all its energy before the wave, without seeing the attack', () => {
     for (let i = 0; i < LEVELS.length; i++) {
       const a = launchAttack(i, [{ type: 'virus', vessel: vessels(i)[0], count: 1, delay: 0 }])!;
-      const b = launchAttack(i, [{ type: 'salmonella', vessel: vessels(i)[vessels(i).length - 1], count: 10, delay: 3 }])!;
+      const b = launchAttack(i, [{ type: 'salmonella', vessel: vessels(i)[vessels(i).length - 1], count: 8, delay: 3 }])!;
       expect(a.phase).toBe('combat');
       expect(a.nodes.length).toBeGreaterThan(vessels(i).length); // more than the free IgM each vessel gets
       expect(a.energy).toBeLessThan(Math.min(...Object.values(CONFIG.nodes).map((n) => n.cost)) + 10 + (LEVELS[i].handicap.nodeCost ?? 0));
@@ -111,7 +111,7 @@ describe('attack mode: the AI defender', () => {
 describe('attack mode: a strong attack can win', () => {
   it('a mixed attack (a hijacker swarm to take the white cells, Salmonella up two other vessels a few seconds behind it) wins on the heart', () => {
     const v = vessels(0); // left, right, lower, upper
-    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 5, delay: 2 }, { type: 'salmonella', vessel: v[2], count: 4, delay: 2 }];
+    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 8, delay: 2 }, { type: 'salmonella', vessel: v[2], count: 2, delay: 2 }];
     expect(checkPlan(0, plan).ok).toBe(true);
     expect(simulateAttack(0, plan)!.outcome).toBe('won');
     // the same budget in small groups, too few to swarm, is held
@@ -146,7 +146,7 @@ describe('attack mode: a match is the best of three', () => {
 
   it('the defender learns: after attacks up one vessel it builds more on it, with the same energy', () => {
     for (const i of [0, 3, 6]) {
-      const v = vessels(i)[0], plan: AttackGroup[] = [{ type: 'saureus', vessel: v, count: 10, delay: 0 }];
+      const v = vessels(i)[0], plan: AttackGroup[] = [{ type: 'saureus', vessel: v, count: 7, delay: 0 }];
       const m = freshMatch(i), first = launchAttack(i, plan, m)!;
       recordAttack(m, plan, 'won');
       const second = launchAttack(i, plan, m)!;
