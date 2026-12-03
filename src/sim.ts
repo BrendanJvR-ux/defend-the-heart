@@ -732,6 +732,7 @@ export const cellBoost = (s: State): number => 1 + (LEVELS[s.level].cellBoost?.p
 export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;
   s.phase = 'combat';
+  s.paused = false; // a wave always starts running
   s.waveTime = 0;
   s.neutroWave = false;
   s.spawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);

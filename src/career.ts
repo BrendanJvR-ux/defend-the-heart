@@ -334,7 +334,10 @@ export let lastPlace = 0;
 /** An organ was won or lost: record it, pay the gold earned for every wave cleared (and a bonus for a win) and end the
  *  run. Returns the gold paid. In endless, a stage won pays its waves and the run goes on (the caller starts the next
  *  stage); a stage lost pays its waves and ends the run, which goes on the leaderboard. */
+/** Gold the last failed organ cost (0 after a win, or an endless run). */
+export let lastGoldLost = 0;
 export function onOrganEnd(c: Career, s: State, date = new Date().toISOString()): number {
+  lastGoldLost = 0;
   let paid = s.goldEarned;
   c.gold += paid;
   if (s.endless) {
@@ -347,6 +350,11 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     lastPlace = recordEndless(c, s.stage - 1, Math.max(0, s.wave - 1), date);
     c.run = null;
     return paid;
+  }
+  // failing an organ costs a share of the gold held (after its waves are paid): what the next try can buy is less
+  if (s.phase === 'defeat') {
+    lastGoldLost = Math.floor(c.gold * CONFIG.defeatGoldLoss);
+    c.gold -= lastGoldLost;
   }
   if (s.phase === 'victory') {
     const bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], c.difficulty);

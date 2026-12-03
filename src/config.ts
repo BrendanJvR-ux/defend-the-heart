@@ -183,6 +183,8 @@ export const CONFIG = {
   /** Gold for clearing an organ the first time: this × the organ's number, + 4 per organ health left (a quarter on a
    *  replay), × the difficulty's gold. */
   goldPerOrgan: 88,
+  /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid. */
+  defeatGoldLoss: 0.1,
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
    *  wave: one runs out along it at `speed` and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
    *  every pathogen within `radius` on that vessel, and dies. */
@@ -645,7 +647,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: your white cell comes out stronger every wave, with 25% more health and damage for each wave cleared.',
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 150, cells: 1, income: 2,
+    hp: 24, startEnergy: 150, cells: 1, income: 2.6,
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],

@@ -322,3 +322,14 @@ describe('Backup codes', () => {
     for (const bad of ['', 'hello', 'DTH1.', 'DTH1.!!!', 'DTH1.' + btoa('{"version":99}'), 'DTH1.' + btoa('not json'), 'DTH2.' + exportCareer(freshCareer()).slice(5)]) expect(importCareer(bad)).toBeNull();
   });
 });
+
+describe('Career: failing an organ', () => {
+  it('costs a tenth of the gold held, after its cleared waves are paid; a win or an endless run costs nothing', async () => {
+    const c = freshCareer(); c.gold = 200;
+    const s = newGame(1); s.goldEarned = 20; s.phase = 'defeat';
+    expect(onOrganEnd(c, s)).toBe(20); expect(c.gold).toBe(220 - 22);
+    const career = await import('../src/career'); expect(career.lastGoldLost).toBe(22);
+    const w = freshCareer(); w.gold = 200; const v = newGame(0); v.phase = 'victory'; onOrganEnd(w, v); expect(w.gold).toBeGreaterThan(200); expect(career.lastGoldLost).toBe(0);
+    const e = freshCareer(); e.gold = 200; const x = newGame(0, NO_PERKS, undefined, 3); x.phase = 'defeat'; onOrganEnd(e, x); expect(e.gold).toBe(200); expect(career.lastGoldLost).toBe(0);
+  });
+});

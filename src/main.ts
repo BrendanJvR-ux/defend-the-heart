@@ -14,7 +14,7 @@ play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup, importBackup, type Progress } from './progress';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
-import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId } from './career';
+import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
 import { playSounds } from './soundEvents';
@@ -662,7 +662,12 @@ function renderMenu() {
 }
 /** Has the player got a game in front of them (so "Back to the game" makes sense)? */
 let gameShown = false;
-function togglePause() { if (s.phase === 'combat' || s.phase === 'prep') { s.paused = !s.paused; lastSig = ''; } }
+/** Pause or resume the wave. Between waves nothing moves, so there is nothing to pause (the button is off then). */
+function togglePause() {
+  if (s.phase !== 'combat') { s.paused = false; return; }
+  s.paused = !s.paused; lastSig = '';
+  $('btnPause').textContent = s.paused ? 'Resume' : 'Pause'; // at once, not on the next frame
+}
 
 // ── Info: everything worth reading but not needed to play, in a drawer the player opens and closes ──
 function setInfo(open: boolean) {
@@ -1134,6 +1139,8 @@ function renderHud() {
     toast(s.spent.length === 1 ? `IgE spent: the site beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their sites are free again.`);
   }
   $('btnPause').textContent = s.paused ? 'Resume' : 'Pause';
+  ($('btnPause') as HTMLButtonElement).disabled = s.phase !== 'combat';
+  $('btnPause').title = s.phase === 'combat' ? `Pause (${keyLabel(settings.keys.pause)})` : 'Nothing moves between waves: pause during a wave';
   // on a phone the words in .wide go and the note in .narrow shows, so the four buttons fit one row
   setHtml($('btnSpeed'), `<span class="wide">Speed </span>×${s.speed}`);
   setHtml($('btnSound'), `<span class="wide">Sound: </span><span class="narrow" aria-hidden="true">${isMuted() ? '🔇' : '🔊'}</span> ${isMuted() ? 'off' : 'on'}`);
@@ -1189,7 +1196,7 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat') {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button></div>`;
   } else if (s.paused) {
     overlay.hidden = false; overlay.className = 'paused';
     overlay.innerHTML = `<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> ${canRetry() ? `<button data-act="retry">Retry this wave</button> ` : ''}<button data-act="restart">Restart the organ</button> <button data-act="guide">Field Guide</button><p class="sub">Retry goes back to the start of this wave's build; restarting keeps the gold the organ has earned so far.</p></div>`;
