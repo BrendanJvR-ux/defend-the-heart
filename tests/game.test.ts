@@ -1251,3 +1251,17 @@ describe('Defend the Heart: the first waves', () => {
     expect(LEVELS.some((L) => L.waves.slice(3).some((w) => w.groups.some((g) => g.count > CONFIG.earlyGroupCap.max)))).toBe(true);
   });
 });
+
+describe('Defend the Heart: the stomach\'s picture', () => {
+  it('every vessel ends inside the stomach\'s outline, with room to spare', async () => {
+    const { stomachEdge } = await import('../src/organs');
+    const ST = LEVELS.findIndex((l) => l.id === 'stomach'); newGame(ST);
+    const { rx, ry } = LEVELS[ST].map;
+    for (const v of M.VESSEL_IDS) {
+      const e = M.pointAt(M.VESSELS[v], M.VESSELS[v].length), x = (e.x - M.HEART.x) / rx, y = (e.y - M.HEART.y) / ry;
+      const a = Math.atan2(y, x), r = Math.hypot(x, y);
+      expect(r, v).toBeLessThan(stomachEdge(a) - 0.03);
+    }
+    for (let a = -Math.PI; a < Math.PI; a += 0.05) expect(stomachEdge(a)).toBeGreaterThan(1.03);
+  });
+});
