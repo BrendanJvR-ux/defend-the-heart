@@ -647,7 +647,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: you start with 2, and every cleared wave adds one more, up to 5.',
     feature: 'A white cell more every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 180, cells: 2, income: 0.8,
+    hp: 24, startEnergy: 190, cells: 2, income: 0.8,
     cellGrowth: { perWave: 1, max: 5 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],

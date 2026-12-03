@@ -177,11 +177,6 @@ const SITE_OFFSET = 100;
 const EXTRA_FRACTIONS = [0.425, 0.575, 0.275, 0.725, 0.125, 0.875];
 let FRACTIONS: number[] = [];
 
-/** The small map covers the map's bottom-right corner (26% of its width, 16:10, see #minimap in style.css), plus a
- *  site's own size: no build site goes under it. */
-const MINIMAP_CORNER = { x: W * (1 - 0.27) - 40, y: H - W * 0.27 * 0.625 - 40 };
-const underMinimap = (p: Vec) => p.x > MINIMAP_CORNER.x && p.y > MINIMAP_CORNER.y;
-
 function makeSites(): Site[] {
   const out: Site[] = [];
   for (const v of VESSEL_IDS) {
@@ -192,8 +187,6 @@ function makeSites(): Site[] {
       // a stem site is shared by both branches: only the first branch makes it
       if (stemWanted && !first) return;
       // just past a fork the two branches' sites crowd each other: where there is no room, a little further along
-      // a site that would sit under the small map moves along its vessel, nearer the organ first
-      let hidden = false;
       const shifts = isFinite(forkAt(v)) && !stemWanted && want - forkAt(v) < 160 ? [0, 50, 100] : [0];
       for (let k = 0; k < shifts.length; k++) {
         const shift = shifts[k];
@@ -207,7 +200,6 @@ function makeSites(): Site[] {
             const off = SITE_OFFSET + extra;
             const p = { x: a.x - Math.sin(a.angle) * off * side, y: a.y + Math.cos(a.angle) * off * side };
             if (p.x < 50 || p.x > W - 50 || p.y < 50 || p.y > H - 50) continue;
-            if (underMinimap(p)) { hidden = true; continue; }
             let clear = organClearance(p) - 70;
             for (const o of VESSEL_IDS) clear = Math.min(clear, nearestOnVessel(VESSELS[o], p).d - (entryOf(o) === entryOf(v) ? 50 : 70));
             for (const s of out) clear = Math.min(clear, dist(p, s) - 64);
@@ -216,7 +208,6 @@ function makeSites(): Site[] {
           }
         }
         if (best) { out.push(best); break; }
-        if (k === shifts.length - 1 && hidden && shifts.length < 20) shifts.push(...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => shift + 60 * i), -60, -120);
       }
     });
   }

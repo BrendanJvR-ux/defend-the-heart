@@ -2,12 +2,13 @@ import './style.css';
 import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
+import { miniBlocks, miniBlockAt, ORGAN_SCALE } from './minimap';
 import {
   type State, newGame, step, advance, nextSpeed, sendCell, spareCells, cellsOn, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, buyCell, buyCellCheck, mastCheck, sendMast, buyMast, buyMastCheck,
   cellCount, lodgeCost, stageLevel,
-  abxAvailable, abxCheck, abxCost, deployAntibiotic, play, cellPos,
+  abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
@@ -1219,29 +1220,51 @@ function refresh(now: number) {
 
 let last = performance.now(), preparedFor = -1;
 
-// ── The small map in the corner: the whole organ at a glance; tap a vessel on it to open or close it ──
+// ── The small map, beside the field in the bottom-right corner: the organ in the middle and a block per vessel
+//    route, roughly where it runs; tap a block to send a white cell up that vessel ──
 const mini = $<HTMLCanvasElement>('minimap'), mctx = mini.getContext('2d')!;
+function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
 function drawMinimap() {
   const r = mini.getBoundingClientRect();
   if (!r.width) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
   if (mini.width !== cw || mini.height !== ch) { mini.width = cw; mini.height = ch; }
-  const k = cw / W;
+  const kx = cw / W, ky = ch / H;
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, cw, ch);
-  mctx.setTransform(k, 0, 0, ch / H, 0, 0);
+  mctx.setTransform(kx, 0, 0, ky, 0, 0);
   mctx.lineCap = 'round'; mctx.lineJoin = 'round';
-  for (const v of map.VESSEL_IDS) {
-    const ves = map.VESSELS[v], open = s.open.includes(v), hot = miniHover === v;
-    mctx.beginPath(); mctx.moveTo(ves.cx[0], ves.cy[0]);
-    for (let i = 4; i < ves.cx.length; i += 4) mctx.lineTo(ves.cx[i], ves.cy[i]);
-    mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = open ? 64 : 40; mctx.stroke();
-    mctx.strokeStyle = open ? '#7ec4e0' : hot ? '#f2c8b8' : '#e6c2b6'; mctx.lineWidth = open ? 48 : 26; mctx.stroke();
-  }
-  const L = levelDef(s);
+  const blocks = miniBlocks(), L = levelDef(s);
+  // faint threads from each block to the organ, so the blocks read as the vessels they stand for
+  mctx.strokeStyle = 'rgba(42, 30, 24, 0.25)'; mctx.lineWidth = 14;
+  for (const b of blocks) { mctx.beginPath(); mctx.moveTo(b.x, b.y); mctx.lineTo(map.HEART.x, map.HEART.y); mctx.stroke(); }
   mctx.fillStyle = '#c8554e'; mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = 10;
-  mctx.beginPath(); mctx.ellipse(map.HEART.x, map.HEART.y, L.map.rx * 0.8, L.map.ry * 0.8, 0, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
-  for (const p of s.pathogens) { if (p.hp <= 0 || p.s <= 0) continue; const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss; mctx.fillStyle = boss ? '#6e2622' : CONFIG.pathogens[p.type].taxon ? '#3a7a2a' : '#7a3ab0'; mctx.beginPath(); mctx.arc(q.x, q.y, boss ? 46 : 22, 0, Math.PI * 2); mctx.fill(); }
-  for (const c of s.cells) { if (c.hp <= 0 || c.infected || c.mode === 'home') continue; const q = cellPos(c); mctx.fillStyle = '#fff'; mctx.strokeStyle = '#1e5a78'; mctx.lineWidth = 8; mctx.beginPath(); mctx.arc(q.x, q.y, 24, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
+  mctx.beginPath(); mctx.ellipse(map.HEART.x, map.HEART.y, L.map.rx * ORGAN_SCALE, L.map.ry * ORGAN_SCALE, 0, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+  const combat = s.phase === 'combat';
+  for (const b of blocks) {
+    const v = b.v, open = s.open.includes(v), hot = miniHover === v, target = !!view.target && combat;
+    const foes = s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && p.vessel === v);
+    const boss = foes.some((p) => CONFIG.pathogens[p.type].boss);
+    const cells = s.cells.filter((c) => c.hp > 0 && !c.infected && c.mode !== 'home' && c.vessel === v).length;
+    const bw = b.w, bh = b.h, x = b.x - bw / 2, y = b.y - bh / 2, u = bh / 170;
+    roundRect(mctx, x, y, bw, bh, 28 * u);
+    mctx.fillStyle = target ? (hot ? (view.target === 'mast' ? '#d9b8ec' : '#cfe6b4') : (view.target === 'mast' ? '#ecdcf4' : '#e4f0d6')) : open ? (hot ? '#a2d6ec' : '#7ec4e0') : hot ? '#f6d6c8' : '#ead0c4';
+    mctx.fill();
+    mctx.strokeStyle = boss ? '#8a1e24' : foes.length ? '#6e2622' : '#2a1e18'; mctx.lineWidth = boss ? 26 : foes.length ? 18 : 12; mctx.stroke();
+    // its key number in the corner, and how many pathogens are on it in the middle
+    mctx.fillStyle = '#2a1e18'; mctx.textAlign = 'left'; mctx.textBaseline = 'top';
+    mctx.font = `bold ${Math.round(54 * u)}px Georgia, serif`; mctx.fillText(String(map.VESSEL_IDS.indexOf(v) + 1), x + 18 * u, y + 12 * u);
+    if (foes.length) {
+      mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillStyle = boss ? '#8a1e24' : '#6e2622';
+      mctx.font = `bold ${Math.round(92 * u)}px Georgia, serif`; mctx.fillText(String(foes.length), b.x + 18 * u, b.y + 12 * u);
+    }
+    // a white dot for each white cell on it (up to three)
+    for (let i = 0; i < Math.min(3, cells); i++) {
+      mctx.fillStyle = '#fff'; mctx.strokeStyle = '#1e5a78'; mctx.lineWidth = 8;
+      mctx.beginPath(); mctx.arc(x + bw - 32 * u - i * 42 * u, y + bh - 32 * u, 17 * u, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    }
+  }
   // a zoomed map: the part on screen, outlined
   if (mapScroll.classList.contains('zoomed')) {
     const fw = canvas.clientWidth, fh = canvas.clientHeight;
@@ -1251,12 +1274,7 @@ function drawMinimap() {
 }
 let miniHover: VesselId | null = null;
 const miniPoint = (e: PointerEvent) => { const r = mini.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
-/** The vessel under a point of the small map: a generous reach, as the small map's vessels are thin. */
-function miniVessel(p: { x: number; y: number }): VesselId | null {
-  let best: VesselId | null = null, bd = 110, stem = false;
-  for (const v of map.VESSEL_IDS) { const n = nearestOnVessel(map.VESSELS[v], p); if (n.d < bd) { bd = n.d; best = v; stem = n.s < map.forkAt(v); } }
-  return best && stem ? map.routeAtStem(map.entryOf(best), s.open.find((r) => map.entryOf(r) === map.entryOf(best)) ?? null) : best;
-}
+const miniVessel = (p: { x: number; y: number }): VesselId | null => miniBlockAt(p);
 mini.addEventListener('pointerdown', (e) => {
   e.preventDefault(); e.stopPropagation();
   if (inAttack() || menuPage) return;

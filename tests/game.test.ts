@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { miniBlocks, miniBlockAt, ORGAN_SCALE } from '../src/minimap';
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type LevelDef, type NodeType, type PathogenType } from '../src/config';
 import * as map from '../src/level';
 import { siteById, dist } from '../src/level';
@@ -515,10 +516,18 @@ describe('Defend the Heart: organ levels', () => {
     });
   });
 
-  it('no build site sits under the small map in the bottom-right corner (26% of the map wide, 16:10)', () => {
+  it('the small map has one block per route, none overlapping, each inside the map and clear of the organ', () => {
     LEVELS.forEach((_, i) => {
       newGame(i);
-      for (const x of M.SITES) expect(x.x > M.W * 0.74 && x.y > M.H - M.W * 0.26 * 0.625, `${LEVELS[i].id} ${x.id}`).toBe(false);
+      const bl = miniBlocks();
+      expect(bl.map((b) => b.v).sort()).toEqual([...M.VESSEL_IDS].sort());
+      bl.forEach((a, j) => {
+        expect(a.x - a.w / 2 >= 0 && a.x + a.w / 2 <= M.W && a.y - a.h / 2 >= 0 && a.y + a.h / 2 <= M.H, `${LEVELS[i].id} ${a.v} in the map`).toBe(true);
+        expect(Math.abs(a.x - M.HEART.x) >= a.w / 2 + M.LEVEL.map.rx * ORGAN_SCALE || Math.abs(a.y - M.HEART.y) >= a.h / 2 + M.LEVEL.map.ry * ORGAN_SCALE, `${LEVELS[i].id} ${a.v} clear of the organ`).toBe(true);
+        for (const b of bl.slice(j + 1)) expect(Math.abs(a.x - b.x) >= a.w || Math.abs(a.y - b.y) >= a.h, `${LEVELS[i].id} ${a.v}/${b.v} overlap`).toBe(true);
+        // a tap in a block's middle picks that block
+        expect(miniBlockAt(a)).toBe(a.v);
+      });
     });
   });
 

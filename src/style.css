@@ -185,7 +185,7 @@ details.borrow summary { font-size: 13px; }
 @media (max-width: 700px) { .popover.inspect { top: 8px !important; bottom: auto; max-height: 45vh; } }
 
 /* One-time tips: a slip at the top of the side column (never over the map), explaining a rule the first time it matters */
-/* a one-time tip: a card over the map's bottom-left corner, clear of the minimap, so it never has to scroll */
+/* a one-time tip: a card over the map's bottom-left corner, so it never has to scroll */
 #tip { position: absolute; left: 8px; bottom: 8px; z-index: 6; width: min(360px, 70%); max-height: calc(100% - 16px); overflow-y: auto; }
 @media (orientation: landscape) and (max-height: 540px) { #tip { left: 4px; bottom: 4px; width: min(330px, 70%); } }
 #tip.inPlate { position: static; width: auto; max-height: none; overflow: visible; margin: 0 0 8px; text-align: left; box-shadow: none; }
@@ -193,7 +193,7 @@ details.borrow summary { font-size: 13px; }
 #tip h3 { margin: 0 0 3px; font-size: 14px; color: var(--red-dark); font-style: italic; }
 #tip p { margin: 0 0 6px; font-size: 13px; line-height: 1.35; }
 #tip button { min-height: 32px; padding: 2px 12px; font-size: 14px; }
-#layout > #field { grid-row: 1 / span 2; }
+#layout > #field { grid-row: 1 / span 3; }
 #layout > #panel { grid-column: 2; grid-row: 2; }
 @media (max-width: 980px) { #notices { grid-column: 1; grid-row: 2; } #layout > #field { grid-row: 1; } #layout > #panel { grid-column: 1; grid-row: 3; } }
 /* five buttons in the top bar: wrap them into rows on narrow screens rather than run off the edge */
@@ -232,9 +232,10 @@ details.borrow summary { font-size: 13px; }
 }
 #btnZoom { display: none; position: absolute; right: 8px; top: 8px; z-index: 4; min-height: 36px; padding: 4px 10px; font-size: 14px; }
 #btnZoom[aria-pressed="true"] { background: var(--blue-wash, #a8d4e6); }
-/* the small map: bottom right of the field, over the big one; tap a vessel on it to open or close it */
-/* a fixed share of the map on every screen, so the corner kept free of build sites (level.ts) is the same everywhere */
-#minimap { position: absolute; right: 1%; bottom: 1.4%; z-index: 5; width: 26%; height: auto; aspect-ratio: 16 / 10; background: rgba(244, 234, 216, 0.92); border: 2px solid var(--ink); box-shadow: 2px 3px 0 rgba(35, 26, 20, 0.2); cursor: pointer; touch-action: manipulation; }
+/* the small map: outside the field, in the bottom-right corner under the controls; a block per vessel to tap */
+#minimap { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch-sm); box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.18); cursor: pointer; touch-action: manipulation; }
+#layout > #minimap { grid-column: 2; grid-row: 3; }
+@media (max-width: 980px) { #layout > #minimap { grid-column: 1; grid-row: 4; justify-self: end; width: min(360px, 100%); } }
 body.menu-open #minimap, body[data-phase="victory"] #minimap, body[data-phase="defeat"] #minimap { display: none; }
 /* the organ's card: its health and what makes it different */
 .popover.organCard { width: 280px; }
@@ -298,7 +299,7 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
 @media (orientation: landscape) and (max-height: 540px) {
   html, body { height: 100%; overflow: hidden; }
   #app { height: 100vh; height: var(--app-h, 100dvh); max-width: none; padding: max(4px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
-    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 4px 5px; }
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 4px 5px; }
   #layout { display: contents; }
   #foot { display: none; }
   /* the map: as big as the screen's height allows, leaving the column at least 180px */
@@ -323,6 +324,7 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
   #tip button { min-height: 24px; padding: 0 10px; font-size: 11px; }
   #bossBar .bar { height: 5px; }
   /* the controls: smaller still */
+  #layout > #minimap { grid-column: 2; grid-row: 4; justify-self: stretch; width: auto; height: calc(var(--app-h, 100dvh) * 0.24); aspect-ratio: auto; border-width: 1.5px; box-shadow: none; }
   #layout > #panel { grid-column: 2; grid-row: 3; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 5px; gap: 4px; align-self: stretch; }
   /* the wave's title is in the message strip and the top bar already */
   #panel > h2.waveTitle { display: none; }
@@ -531,7 +533,7 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .panelFoot .infoBtn { width: auto; }
 /* side by side (wide screens): the side column is never taller than the map; the panel scrolls inside itself if it must */
 @media (min-width: 981px) and (min-height: 541px) {
-  #layout { grid-template-rows: auto minmax(0, 1fr); }
+  #layout { grid-template-rows: auto minmax(0, 1fr) auto; }
   #layout > #panel { align-self: stretch; contain: size; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
 /* a line of text and a small button side by side (dilate: the hint and +NO; white cells: the cells and +1) */
