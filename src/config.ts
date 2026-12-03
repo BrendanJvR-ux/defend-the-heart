@@ -447,7 +447,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward, but every breath also brings 20 NO.',
     feature: 'Breathing surges; each breath brings 20 NO',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    hp: 20, startEnergy: 635, cells: 2,
+    hp: 20, startEnergy: 318, cells: 2,
     surge: { every: 6, length: 1.4, factor: 2.2, noRefill: 20 }, intoOrgan: true,
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -530,7 +530,7 @@ export const LEVELS: LevelDef[] = [
     },
     waves: [
       { title: 'From the gut', hint: 'E. coli comes up the long portal vein. Line it with nodes; IgG aimed at E. coli (or any Gram-negative rod) hits hard.',
-        groups: [g('ecoli', 'portal', 13, 1, 3), g('virus', 'upperRight', 11, 10, 0.35)] },
+        groups: [g('ecoli', 'portal', 10, 1, 3), g('virus', 'upperRight', 11, 10, 0.35)] },
       { title: 'Two supplies', hint: 'The gut keeps sending bacteria; viruses arrive by the artery and from above.',
         groups: [g('ecoli', 'portal', 13, 1, 2.6), g('virus', 'artery', 16, 6, 0.3), g('virus', 'upper', 11, 14, 0.3), g('saureus', 'upperRight', 6, 4, 3)] },
       { title: 'Abscess', hint: 'Klebsiella from below, with viruses by the artery and from above.',
