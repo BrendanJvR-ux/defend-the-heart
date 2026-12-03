@@ -6,7 +6,7 @@
 export type Mood = 'calm' | 'wave' | 'boss' | 'off';
 /** How loud the music is, as Settings chooses it. */
 export type MusicLevel = 'on' | 'quiet' | 'off';
-export const MUSIC_GAIN: Record<MusicLevel, number> = { on: 0.32, quiet: 0.13, off: 0 };
+export const MUSIC_GAIN: Record<MusicLevel, number> = { on: 1, quiet: 0.45, off: 0 };
 
 /** A note to play: its MIDI number, when (in eighths from the step's start), how long (seconds), what voice, how loud. */
 export interface Note { midi: number; at: number; dur: number; voice: 'pad' | 'bass' | 'arp' | 'bell' | 'pulse'; vol: number }
@@ -34,18 +34,18 @@ export function notesAt(mood: Mood, step: number): Note[] {
   const chord = chords[k], beat = 60 / TEMPO[mood] / 2;
   const out: Note[] = [];
   // the pad: the bar's chord, held for the whole bar
-  if (inBar === 0) for (const m of chord) out.push({ midi: m, at: 0, dur: beat * 8.4, voice: 'pad', vol: mood === 'calm' ? 0.05 : 0.04 });
+  if (inBar === 0) for (const m of chord) out.push({ midi: m, at: 0, dur: beat * 8.4, voice: 'pad', vol: mood === 'calm' ? 0.16 : 0.13 });
   // the bass: the chord's root on the first beat (and the third, in a wave)
-  if (inBar === 0 || (mood !== 'calm' && inBar === 4)) out.push({ midi: roots[k], at: 0, dur: beat * 3.5, voice: 'bass', vol: 0.11 });
+  if (inBar === 0 || (mood !== 'calm' && inBar === 4)) out.push({ midi: roots[k], at: 0, dur: beat * 3.5, voice: 'bass', vol: 0.22 });
   if (mood === 'calm') {
     // now and then a bell from the scale, on a beat
-    if (inBar % 2 === 0 && hash(step + 7) < 0.35) out.push({ midi: SCALE[Math.floor(hash(step * 3 + 1) * SCALE.length)], at: 0, dur: beat * 6, voice: 'bell', vol: 0.045 });
+    if (inBar % 2 === 0 && hash(step + 7) < 0.35) out.push({ midi: SCALE[Math.floor(hash(step * 3 + 1) * SCALE.length)], at: 0, dur: beat * 6, voice: 'bell', vol: 0.14 });
   } else {
     // a wave: the chord's notes an octave up, running in eighths
     const order = [0, 1, 2, 1, 2, 0, 2, 1];
-    out.push({ midi: chord[order[inBar]] + 12, at: 0, dur: beat * 0.9, voice: 'arp', vol: 0.035 });
+    out.push({ midi: chord[order[inBar]] + 12, at: 0, dur: beat * 0.9, voice: 'arp', vol: 0.1 });
     // a boss: a low pulse on every beat
-    if (mood === 'boss' && inBar % 2 === 0) out.push({ midi: roots[k] - 12, at: 0, dur: beat * 0.7, voice: 'pulse', vol: 0.09 });
+    if (mood === 'boss' && inBar % 2 === 0) out.push({ midi: roots[k] - 12, at: 0, dur: beat * 0.7, voice: 'pulse', vol: 0.12 });
   }
   return out;
 }
@@ -64,7 +64,7 @@ export class Music {
   constructor(private ac: AudioContext, out: AudioNode, level: MusicLevel) {
     this.bus = ac.createGain(); this.bus.gain.value = MUSIC_GAIN[level];
     // a gentle low-pass takes the edge off every voice
-    const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2400;
+    const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3200;
     this.bus.connect(soft); soft.connect(out);
   }
   setLevel(level: MusicLevel) { this.bus.gain.setTargetAtTime(MUSIC_GAIN[level], this.ac.currentTime, 0.3); }

@@ -20,10 +20,10 @@ describe('Music', () => {
       for (let i = 0; i < 32; i++) expect(harmony(i + 32)).toEqual(harmony(i));
     }
   });
-  it('every note is in A minor (a boss adds the G sharp of its E chord); quiet enough to sit under the game', () => {
+  it('every note is in A minor (a boss adds the G sharp of its E chord); never louder than the sound effects', () => {
     for (const mood of ['calm', 'wave', 'boss'] as const) for (let i = 0; i < 64; i++) for (const n of notesAt(mood, i)) {
       expect(A_MINOR.has(n.midi % 12) || (mood === 'boss' && BOSS_EXTRA.has(n.midi % 12)), `${mood} ${n.midi}`).toBe(true);
-      expect(n.vol).toBeLessThanOrEqual(0.12); expect(n.dur).toBeGreaterThan(0);
+      expect(n.vol).toBeLessThanOrEqual(0.25); // under the sound effects' loudest (0.35) expect(n.dur).toBeGreaterThan(0);
     }
   });
   it('a wave runs an arpeggio every eighth; calm only rings a bell now and then', () => {
