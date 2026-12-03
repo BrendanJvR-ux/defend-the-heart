@@ -4,7 +4,7 @@ import type { VesselId } from './config';
 import { W, H, HEART, LEVEL, VESSEL_IDS, VESSELS, ENTRY_IDS, SITES, routesOf, forkAt, entryDef, pointAt, organClearance, type Vec } from './level';
 
 /** The key that opens each route during a wave, in route order: 1 to 9, then 0, - and = (up to 12 routes). */
-export const ROUTE_KEYS = '1234567890-=';
+export const ROUTE_KEYS = 'qwertyuiop[]';
 /** The key for a route, or '' for a stem (not a route of its own) or a route past the twelfth. */
 export const routeKey = (v: VesselId): string => ROUTE_KEYS[VESSEL_IDS.indexOf(v)] ?? '';
 /** Room the key badge takes before a route's name. */

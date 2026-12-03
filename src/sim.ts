@@ -711,7 +711,7 @@ export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perk
   const wound = (gi: number) => { const w = L.wounds; if (!w) return undefined; const x = Math.sin(n * 12.9898 + gi * 78.233 + (vary % 997) * 3.17) * 43758.5453; return w.from + (w.to - w.from) * (x - Math.floor(x)); };
   def.groups.forEach((g, gi) => {
     // bosses and jumping viruses come in from the edge, not through wounds (a jumper would leap on arrival)
-    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.max(1, Math.round(g.count * dc));
+    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.min(n <= CONFIG.earlyGroupCap.waves ? CONFIG.earlyGroupCap.max : Infinity, Math.max(1, Math.round(g.count * dc)));
     for (let i = 0; i < count; i++) out.push({ type: g.type, vessel: routesOf(mix[g.vessel] ?? g.vessel)[0], at: g.start + i * g.interval, pos });
   });
   // a boss wave sends its boss up every vessel, one after another

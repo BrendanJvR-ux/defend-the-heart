@@ -745,13 +745,13 @@ function targetHtml(): string {
   if (s.phase !== 'combat' || !view.target) return '';
   if (view.target !== 'abx') {
     const u = view.target;
-    const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i]}`}</small></button>`).join('');
+    const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
     return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u]} waiting. ${esc(UNIT_BLURB[u])} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
   const info = `${cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every Gram-${D.gram === '+' ? 'positive' : 'negative'} bacterium in that vessel (${Math.round(D.other * 100)}% on the others), including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
-  const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${cost} energy${view.touch ? '' : ` · key ${ROUTE_KEYS[i]}`}</small></button>`).join('');
+  const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${cost} energy${view.touch ? '' : ` · key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
   return `<section class="card targeting"><h3>${esc(head)}</h3><p class="hint small">${esc(info)} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
 }
 /** The two antibiotics during a wave (one dose a wave, either drug); the treatment choice between waves (Stewardship). */
@@ -786,7 +786,7 @@ function cellsHtml(): string {
     const buy = buyUnitCheck(s, u), send = sendUnitCheck(s, u), price = unitPrice(s, u), on = view.target === u;
     const sendBtn = s.phase === 'combat' ? `<button data-act="send" data-u="${u}" class="buy${on ? ' on' : ''}" ${send.ok ? '' : 'disabled'} title="${esc(send.reason || `Send one up a vessel${u === 'white' ? ' (or just click the vessel)' : ''}`)}">Send<small>${s.stock[u]} waiting</small></button>` : `<span class="waiting">${s.stock[u]} waiting</span>`;
     const lv = u === 'lymphocyte' ? (() => { const chk = lymphoLevelCheck(s), top = s.lymphoLevel >= CONFIG.lymphocyteLevels.max; return `<button data-act="lymphoUp" class="buy lvUp" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'For the rest of this organ')}">${top ? `Lymphocytes at level ${s.lymphoLevel}: each kills ${s.lymphoLevel} viruses` : `Level ${s.lymphoLevel + 1}: each kills ${s.lymphoLevel + 1} viruses · ${lymphoPrice(s)} energy`}</button>`; })() : '';
-    return `<li title="${esc(UNIT_BLURB[u])}"><span class="unitIcon unit-${u}"></span><b>${esc(unitName(u))}${u === 'lymphocyte' ? ` <small class="lv">lv ${s.lymphoLevel}</small>` : ''}</b><span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span>${lv}</li>`;
+    return `<li title="${esc(UNIT_BLURB[u])}"><span class="unitIcon unit-${u}"></span><b>${view.touch ? '' : `<kbd class="unitKey" title="Key">${esc(keyLabel(settings.keys[u]))}</kbd> `}${esc(unitName(u))}${u === 'lymphocyte' ? ` <small class="lv">lv ${s.lymphoLevel}</small>` : ''}</b><span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span>${lv}</li>`;
   }).join('');
   const hint = s.phase === 'combat' ? (view.touch ? 'Tap a vessel to send a waiting white cell up it, or pick a cell here first.' : 'Click a vessel (or press its key) to send a waiting white cell up it, or pick a cell here first.')
     : unitAllowed(s, 'white') ? 'One white cell comes free every wave. Buy more, or other cells, to send up the vessels in the wave.' : 'No white cells come to the eye; mast cells still do.';
@@ -969,12 +969,12 @@ window.addEventListener('keydown', (e) => {
   if (keyWaiting) {
     e.preventDefault();
     if (k !== 'escape') {
-      if (!assignable(k)) { toast(`${keyLabel(k)} can't be assigned: the number keys, - and = are the vessels'.`); return; }
+      if (!assignable(k)) { toast(`${keyLabel(k)} can't be assigned: the letter row, Q to ], is the vessels'.`); return; }
       settings = { ...settings, keys: bindKey(settings.keys, keyWaiting, k) }; saveSettings(settings);
     }
     keyWaiting = null; renderMenu(); return;
   }
-  const keyed = e.key.length === 1 && ROUTE_KEYS.includes(e.key) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(e.key)] : undefined;
+  const keyed = k.length === 1 && ROUTE_KEYS.includes(k) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(k)] : undefined;
   if (k === K.sound) { toggleSound(); return; }
   if (menuPage) { if (e.key === 'Escape' && gameShown && menuPage.page !== 'switch') { if (menuPage.page === 'main') closeMenu(); else openMenu({ page: 'main' }); } return; }
   if (inAttack() && (keyed || k === K.start || e.key === ' ')) { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
@@ -1002,7 +1002,7 @@ window.addEventListener('keydown', (e) => {
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
 }
 
 

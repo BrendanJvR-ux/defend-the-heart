@@ -131,7 +131,7 @@ export const CONFIG = {
     speed: 141,
     attackRange: 26,
     /** Damage a second to every pathogen it touches. */
-    dps: 8.4,
+    dps: 14.7,
   },
 
   /** Cells bought with the organ's energy (up to `max` of each waiting) and sent up a vessel during a wave. The white
@@ -183,6 +183,8 @@ export const CONFIG = {
   /** Gold for clearing an organ the first time: this × the organ's number, + 4 per organ health left (a quarter on a
    *  replay), × the difficulty's gold. */
   goldPerOrgan: 88,
+  /** The first waves of an organ never bring a big swarm: in waves up to `waves`, a group has at most `max` pathogens. */
+  earlyGroupCap: { waves: 3, max: 8 },
   /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid. */
   defeatGoldLoss: 0.1,
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
@@ -376,7 +378,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    hp: 20, startEnergy: 150, cells: 1,
+    hp: 20, startEnergy: 150, cells: 1, income: 1.15,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [

@@ -941,7 +941,7 @@ describe('Defend the Heart: the new rules', () => {
   });
   it('one white cell a wave on every organ but the eye (none), back each wave; the marrow\'s grows 25% stronger a wave cleared', () => {
     for (let i = 0; i < LEVELS.length; i++) { const s = newGame(i); startWave(s); expect(s.stock.white, LEVELS[i].id).toBe(LEVELS[i].id === 'eye' ? 0 : 1); }
-    expect([CONFIG.whiteCell.speed, CONFIG.whiteCell.dps]).toEqual([141, 8.4]);
+    expect([CONFIG.whiteCell.speed, CONFIG.whiteCell.dps]).toEqual([141, 14.7]);
     const MAR = LEVELS.findIndex((l) => l.id === 'marrow');
     for (const w of [1, 3, 5]) { const s = newGame(MAR); s.wave = w; startWave(s); sendUnit(s, 'white', M.VESSEL_IDS[0]); expect(s.cells[0].maxHp).toBe(Math.round(CONFIG.whiteCell.hp * (1 + 0.25 * (w - 1)))); }
     // the free one is given again next wave, whatever became of the last
@@ -1236,5 +1236,18 @@ describe('Defend the Heart: organ images', () => {
     expect(organImageScale(0.66)).toBe(0.5); expect(organImageScale(0.8)).toBe(1); expect(organImageScale(1.3)).toBe(1.5);
     expect(organImageScale(1.32)).toBe(organImageScale(1.4)); // small resizes don't rebuild it
     expect(organImageScale(40) * 840).toBeLessThanOrEqual(4096);
+  });
+});
+
+describe('Defend the Heart: the first waves', () => {
+  it('no group in waves 1 to 3 brings more than eight pathogens, on any organ or difficulty; later waves may', () => {
+    for (let i = 0; i < LEVELS.length; i++) for (const mode of DIFFICULTIES) for (let n = 1; n <= 3; n++) {
+      newGame(i);
+      const byGroup = new Map<string, number>();
+      for (const sp of waveSpawns(n, i, 0, mode)) if (!CONFIG.pathogens[sp.type].boss) { const k = `${sp.type}|${M.entryOf(sp.vessel)}`; byGroup.set(k, (byGroup.get(k) ?? 0) + 1); }
+      // (two groups of one kind up one vessel are counted together, so allow twice the cap there)
+      for (const [k, c] of byGroup) expect(c, `${LEVELS[i].id} ${mode} wave ${n} ${k}`).toBeLessThanOrEqual(2 * CONFIG.earlyGroupCap.max);
+    }
+    expect(LEVELS.some((L) => L.waves.slice(3).some((w) => w.groups.some((g) => g.count > CONFIG.earlyGroupCap.max)))).toBe(true);
   });
 });

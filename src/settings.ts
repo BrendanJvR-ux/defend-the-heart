@@ -12,9 +12,11 @@ export const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
   { id: 'inspect', label: 'Pathogen details' }, { id: 'white', label: 'Pick a white cell to send' }, { id: 'neutrophil', label: 'Pick a neutrophil' },
   { id: 'basophil', label: 'Pick a basophil' }, { id: 'lymphocyte', label: 'Pick a lymphocyte' }, { id: 'mast', label: 'Pick a mast cell' },
 ];
-export const DEFAULT_KEYS: Record<KeyAction, string> = { start: 'enter', pause: 'p', speed: 's', sound: 'm', inspect: 'i', white: 'w', neutrophil: 'n', basophil: 'b', lymphocyte: 'l', mast: 'k' };
-/** The vessels' keys: never assignable to anything else. */
-const ROUTE_KEYS = '1234567890-=';
+export const DEFAULT_KEYS: Record<KeyAction, string> = { start: 'enter', pause: 'space', speed: 's', sound: 'm', inspect: 'z', white: '1', neutrophil: '2', basophil: '3', lymphocyte: '4', mast: '5' };
+/** Saved keys from before the cells moved to 1–5 and the vessels to Q–] are dropped for these. */
+const KEYS_VERSION = 2;
+/** The vessels' keys (the letter row, Q to ]): never assignable to anything else. */
+const ROUTE_KEYS = 'qwertyuiop[]';
 /** A key as the settings store it: a letter in lower case, or the key's name (enter, space, tab, arrowup …). */
 export function keyName(e: { key: string }): string { return e.key === ' ' ? 'space' : e.key.toLowerCase(); }
 /** A key as it is shown. */
@@ -42,7 +44,7 @@ export function loadSettings(): Settings {
     if (MOTION.includes(raw?.motion)) out.motion = raw.motion;
     if (MUSIC.includes(raw?.music)) out.music = raw.music;
     // keys: each a string that can be assigned, and no key twice (a clash keeps the defaults)
-    if (raw?.keys && typeof raw.keys === 'object') {
+    if (raw?.keys && typeof raw.keys === 'object' && raw.keysVersion === KEYS_VERSION) {
       const k = { ...DEFAULT_KEYS };
       for (const a of Object.keys(DEFAULT_KEYS) as KeyAction[]) if (typeof raw.keys[a] === 'string' && assignable(raw.keys[a])) k[a] = raw.keys[a];
       if (new Set(Object.values(k)).size === Object.values(k).length) out.keys = k;
@@ -50,7 +52,7 @@ export function loadSettings(): Settings {
   } catch { /* no storage, or unreadable: the defaults */ }
   return out;
 }
-export function saveSettings(x: Settings) { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* this visit only */ } }
+export function saveSettings(x: Settings) { try { localStorage.setItem(KEY, JSON.stringify({ ...x, keysVersion: KEYS_VERSION })); } catch { /* this visit only */ } }
 
 // (outside a browser, as in the tests, there is no system setting to follow)
 const systemReduced: Pick<MediaQueryList, 'matches' | 'addEventListener'> = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener: () => undefined };
@@ -77,7 +79,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Motion</h3><div class="choice3">${choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now')}${choice('motion', 'reduced', x.motion, 'Reduced', 'no shaking or flashing')}${choice('motion', 'full', x.motion, 'Full')}</div>
       <h3>Music</h3><div class="choice3">${choice('music', 'on', x.music, 'On')}${choice('music', 'quiet', x.music, 'Quiet')}${choice('music', 'off', x.music, 'Off')}</div>
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>
-      <h3>Keys</h3><p class="sub">Click an action, then press the key you want for it (Escape to keep the old one). The vessels keep their number keys, 1 to 9, 0, - and =.</p>
+      <h3>Keys</h3><p class="sub">Click an action, then press the key you want for it (Escape to keep the old one). The vessels keep the letter row, Q to ], in their order: picking a cell lists them with their keys.</p>
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>
       <h3>Colour</h3><p class="sub">Every lymph node carries its letter (M, G, A, E) as well as its colour, and each pathogen has its own shape, so the game can be played without telling colours apart.</p>
