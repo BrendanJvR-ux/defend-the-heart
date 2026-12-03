@@ -5,8 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { noGauge } from './labels';
-import { type State, acidOn, cellPos, mastPos, pathogenPos, pulseTargets, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, openNeed, gallbladderAt } from './sim';
+import { type State, type Unit, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -20,7 +19,6 @@ export interface View {
   selectedSite: string | null;
   /** Which page of the build popover is open. */
   popMode: 'main' | 'aim' | 'reaim';
-  showPulseRadius: boolean;
   /** The tutorial's map pointer: a pulsing ring here. */
   coachAt: Vec | null;
   /** The pathogen whose details card is open (ringed on the map). */
@@ -29,7 +27,7 @@ export interface View {
   /** Energy the player could spend on node levels right now (between waves, outside Attack mode), else 0. */
   levelGold?: number;
   /** Choosing a vessel for the local antibiotic (every vessel is highlighted), and which drug. */
-  target?: 'abx' | 'mast' | null;
+  target?: 'abx' | Unit | null;
   abxDrug?: Drug;
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
    *  vessel whose pop-up is open. */
@@ -80,7 +78,7 @@ function background(L: LevelDef = LEVEL): HTMLCanvasElement {
  *  player is choosing a vessel for the antibiotic, every vessel glows, dashed, in its colour. */
 function drawTreatment(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   if (view.target) {
-    const col = view.target === 'abx' ? 'rgba(90,150,40,0.55)' : view.target === 'mast' ? 'rgba(150,70,170,0.5)' : 'rgba(232,160,40,0.6)';
+    const col = view.target === 'abx' ? 'rgba(90,150,40,0.55)' : view.target === 'mast' ? 'rgba(150,70,170,0.5)' : view.target === 'basophil' ? 'rgba(58,42,138,0.45)' : view.target === 'neutrophil' ? 'rgba(122,74,154,0.45)' : 'rgba(30,90,120,0.45)';
     ctx.save(); ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 30; ctx.lineCap = 'round';
     for (const v of VESSEL_IDS) { ctx.strokeStyle = col; ctx.lineWidth = vesselWidth(s, v) + 26; course(ctx, VESSELS[v]); ctx.stroke(); }
     ctx.restore();
@@ -112,14 +110,14 @@ function course(ctx: CanvasRenderingContext2D, v: Vessel) {
   ctx.lineTo(ex + (HEART.x - ex) * 0.6, ey + (HEART.y - ey) * 0.6);
 }
 
-export function vesselWidth(s: State, v: VesselId) {
-  const k = s.width[v], e = k * k * (3 - 2 * k);
-  return CONFIG.vesselRestWidth + (CONFIG.vesselDilatedWidth - CONFIG.vesselRestWidth) * e;
+/** A vessel's drawn width (vessels no longer dilate: every one is at rest). */
+export function vesselWidth(_s: State, _v: VesselId) {
+  return CONFIG.vesselRestWidth;
 }
 
 // ── Ink overlays: tags, bars and beads drawn as pen on paper with faint washes, to match the map ──
 const WASH = { red: '#dc9a8e', blue: '#a8d4e6', gold: '#ecd38e', green: '#bcd6a8', violet: '#c8b4dc' };
-const INKC = '#231a14', PAPERC = '#f2e9d4', INK_RED = '#6e2622', INK_BLUE = '#1e5a78';
+const INKC = '#231a14', PAPERC = '#f2e9d4', INK_RED = '#6e2622';
 
 /** A paper slip with a firm ink rule, a fine second rule inside it and a small offset shadow. */
 function inkTag(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, wash: string | null = null, r = 6) {
@@ -173,7 +171,7 @@ function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, h
 
 /** Is a vessel drawn as it rests (so its body can come from the cached layer)? */
 const lit = (s: State, v: VesselId, view: View) => (view.hoverVessel === v && (s.phase === 'combat' || !!view.planTags)) || !!view.planTags?.some((x) => x.open && routesOf(x.vessel).includes(v));
-const atRest = (s: State, v: VesselId, view: View) => s.width[v] <= 0.001 && !lit(s, v, view);
+const atRest = (s: State, v: VesselId, view: View) => !lit(s, v, view);
 
 /** The map's background with every vessel's body at rest, drawn once per map and canvas size: redrawing the long
  *  winding vessels stroke by stroke every frame was most of a frame's cost. */
@@ -192,24 +190,10 @@ function restingMap(ctx: CanvasRenderingContext2D): HTMLCanvasElement {
 }
 
 function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: View, t: number, flowT: number) {
-  const ves = VESSELS[v], w = vesselWidth(s, v), open = s.width[v];
-  // a resting vessel's body is already on the cached layer; an open, opening or hovered one is drawn over it
+  const ves = VESSELS[v], w = vesselWidth(s, v);
+  // a resting vessel's body is already on the cached layer; a hovered one is drawn over it
   if (!atRest(s, v, view)) drawVesselBody(ctx, ves, w, lit(s, v, view));
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (open > 0.02) {
-    ctx.globalAlpha = Math.min(1, open * 1.4) * 0.85;
-    ctx.strokeStyle = 'rgba(35,26,20,0.5)'; ctx.lineWidth = 1.6;
-    const step = 46, off = (t * 70) % step;
-    for (let d = off; d < ves.length; d += step) {
-      const p = pointAt(ves, d), a = p.angle, sz = w * 0.28;
-      ctx.beginPath();
-      ctx.moveTo(p.x - Math.cos(a) * sz - Math.sin(a) * sz, p.y - Math.sin(a) * sz + Math.cos(a) * sz);
-      ctx.lineTo(p.x, p.y);
-      ctx.lineTo(p.x - Math.cos(a) * sz + Math.sin(a) * sz, p.y - Math.sin(a) * sz - Math.cos(a) * sz);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
   const acid = LEVEL.acid, acidK = acid ? acidOn(s, entryOf(v)) : 0;
   if (acid && acidK > 0.02) {
     // the acid stretch: a yellow-green wash in the lumen, with bubbles ringed in ink drifting along it, as strong as the
@@ -414,7 +398,6 @@ function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
   }
   drawLodged(ctx, s);
   drawHealthBeads(ctx, s);
-  drawNoGauge(ctx, s, t);
 }
 
 /** Infections lodged in the organ: tubercles (pale, caseous nodules) for M. tuberculosis; a small dark cancer for
@@ -450,20 +433,6 @@ function drawLodged(ctx: CanvasRenderingContext2D, s: State) {
     ctx.restore();
     inkText(ctx, 'cancer', c.x, c.y + 40 + lobes * 1.5, '#5a2846', 17);
   }
-}
-
-/** The NO gauge: a small bar under the organ, flashing when too low to open a vessel. */
-function drawNoGauge(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  if (s.phase !== 'combat') return;
-  const y = noGauge().y, w = 150;
-  const low = s.no < openNeed() && !s.open.length, k = s.no / s.perks.noMax;
-  ctx.save();
-  ctx.globalAlpha = low ? 0.55 + 0.45 * Math.abs(Math.sin(t * 5)) : 1;
-  inkTag(ctx, HEART.x - w / 2 - 44, y - 14, w + 96, 28, null, 8);
-  ctx.fillStyle = INK_BLUE; ctx.font = 'italic 700 16px Palatino, Georgia, serif'; ctx.textAlign = 'left'; ctx.fillText('NO', HEART.x - w / 2 - 34, y + 6);
-  inkBar(ctx, HEART.x - w / 2, y - 5, w, 10, k, low ? WASH.red : WASH.blue);
-  ctx.fillStyle = INKC; ctx.font = '700 16px Palatino, Georgia, serif'; ctx.fillText(String(Math.floor(s.no)), HEART.x + w / 2 + 8, y + 6);
-  ctx.restore();
 }
 
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
@@ -673,13 +642,33 @@ function drawBossWarnings(ctx: CanvasRenderingContext2D, s: State, t: number) {
     ctx.restore();
   }
 }
+/** A neutrophil: a pale cell with a nucleus of three to five purple lobes strung together. */
+export function drawNeutrophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) {
+  ctx.save();
+  ctx.fillStyle = '#f6eef2'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
+  ctx.beginPath(); for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 2, rr = r * (1 + 0.05 * Math.sin(a * 5 + t * 3)); ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7a4a9a'; ctx.strokeStyle = '#3a1a5a'; ctx.lineWidth = 1.2;
+  const lobes: [number, number][] = [[-0.45, 0.15], [-0.12, -0.3], [0.22, -0.05], [0.42, 0.3]];
+  ctx.beginPath(); lobes.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](x + a * r, y + b * r)); ctx.lineWidth = 2.4; ctx.strokeStyle = '#7a4a9a'; ctx.stroke();
+  for (const [a, b] of lobes) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, r * 0.24, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+/** A basophil: a round cell crowded with coarse dark blue-violet granules. */
+export function drawBasophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) {
+  const R = seeded(Math.round(r * 13) + 5);
+  ctx.save();
+  ctx.fillStyle = '#e6e0f2'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2a2a7a';
+  for (let i = 0; i < 12; i++) { const a = R() * Math.PI * 2 + t * 0.6, d = R() * r * 0.75; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.1 + R() * 0.08), 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
 export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
   flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1);
   ctx.drawImage(restingMap(ctx), 0, 0, W, H);
-  // the open route last, so its widened stem lies over its sibling's
-  const order = [...VESSEL_IDS].sort((a, b) => (s.open.includes(a) ? 1 : 0) - (s.open.includes(b) ? 1 : 0));
-  for (const v of order) drawVessel(ctx, s, v, view, t, flowT);
+  for (const v of VESSEL_IDS) drawVessel(ctx, s, v, view, t, flowT);
   for (const v of VESSEL_IDS) if (isFinite(forkAt(v)) && routesOf(entryOf(v))[0] === v) drawJunction(ctx, s, v);
   drawTreatment(ctx, s, view, t);
   // skin wounds: a dark cut across the vessel where this wave's pathogens come in (they move every wave)
@@ -710,7 +699,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   // (planning an attack: no sites, since the defender builds only once it launches)
   if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);
-  if (LEVEL.intoOrgan) for (const v of order) drawVesselTip(ctx, s, v);
+  if (LEVEL.intoOrgan) for (const v of VESSEL_IDS) drawVesselTip(ctx, s, v);
   drawBossWarnings(ctx, s, t);
 
   for (const sh of s.shots) drawAntibody(ctx, sh.type, sh.x, sh.y, Math.atan2(sh.y - sh.sy, sh.x - sh.sx));
@@ -738,13 +727,8 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     ctx.restore();
   }
 
-  const eligible = s.phase === 'combat' && s.pulsesLeft > 0 ? new Set(pulseTargets(s).map((p) => p.id)) : new Set<number>();
   for (const p of s.pathogens) {
     const q = pathogenPos(p);
-    if (eligible.has(p.id) && (view.touch || view.showPulseRadius)) {
-      ctx.strokeStyle = INK_BLUE; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.pathogens[p.type].boss ? 62 : CONFIG.pathogens[p.type].taxon ? 30 : 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    }
     if (view.inspectId === p.id) {
       ctx.save(); ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -t * 12;
       ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.pathogens[p.type].boss ? 70 : 34, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -808,13 +792,18 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 30, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
   }
 
+  // basophils clinging to the pathogens they marked: a small cell dark with granules, on its shoulder
+  for (const p of s.pathogens) {
+    if (!p.marked || p.hp <= 0) continue;
+    const q = pathogenPos(p), off = CONFIG.pathogens[p.type].boss ? 40 : 16;
+    drawBasophil(ctx, q.x + off, q.y - off, 10, t + p.id);
+  }
+
   for (const c of s.cells) {
-    if (c.hp <= 0 || c.infected || c.mode === 'home') continue;
+    if (c.hp <= 0 || c.infected) continue;
     const q = cellPos(c);
-    if (view.showPulseRadius && s.phase === 'combat' && s.pulsesLeft > 0) {
-      ctx.fillStyle = 'rgba(168,212,230,0.25)'; ctx.strokeStyle = INK_BLUE; ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
-      ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.whiteCell.attackRange + 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-    }
+    if (c.kind === 'neutrophil') { drawNeutrophil(ctx, q.x, q.y, 18, t + c.id); continue; }
+    if (c.kind === 'basophil') { drawBasophil(ctx, q.x, q.y, 17, t + c.id); continue; }
     drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.45);
     bar(ctx, q.x, q.y - 38, 40, c.hp / c.maxHp, WASH.blue);
   }
@@ -838,10 +827,11 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   for (const r of s.rings) {
     const k = r.t / r.dur;
     ctx.save();
-    if (r.kind === 'pulse') {
-      ctx.strokeStyle = `rgba(30,90,120,${1 - k})`; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.2 + 0.8 * k), 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = `rgba(168,212,230,${0.3 * (1 - k)})`; ctx.fill();
+    if (r.kind === 'baso') {
+      // a basophil latches on: a violet ring tightening round the pathogen
+      ctx.strokeStyle = `rgba(58,42,138,${1 - k})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (1.4 - 0.5 * k), 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(200,180,220,${0.3 * (1 - k)})`; ctx.fill();
     } else if (r.kind === 'sacrifice') {
       // the cell bursts: ink spatters outward, blots land and fade
       const R = seeded(Math.round(r.x * 7 + r.y * 13)), e = 1 - Math.pow(1 - Math.min(1, k * 1.6), 3);

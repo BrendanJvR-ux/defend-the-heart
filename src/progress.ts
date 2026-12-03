@@ -20,11 +20,11 @@ export interface Progress {
 export const PROGRESS_KEY = 'dth-progress-v1';
 /** Methods the Field Guide records (acid and other organ effects don't count). */
 export const GUIDE_METHODS: KillMethod[] = ['node', 'cell', 'pulse', 'antibiotic'];
-export const METHOD_NAMES: Record<KillMethod, string> = { node: 'lymph node attack', cell: 'white-cell contact', pulse: 'phagocytosis', antibiotic: 'local antibiotic', organ: 'the organ itself' };
+export const METHOD_NAMES: Record<KillMethod, string> = { node: 'lymph node attack', cell: 'white-cell contact', pulse: 'neutrophil (phagocytosis)', antibiotic: 'local antibiotic', organ: 'the organ itself' };
 
 export const freshProgress = (): Progress => ({ version: 1, seals: {}, seen: [], methods: {}, stewardship: false, abxProfile: 'standard' });
 
-/** The methods that can defeat a kind at all: white cells and the pulse don't reach what ignores cells; the
+/** The methods that can defeat a kind at all: white cells and neutrophils don't reach what ignores cells; the
  *  antibiotic works only on bacteria. */
 export function methodsFor(type: PathogenType): KillMethod[] {
   const st = CONFIG.pathogens[type];

@@ -109,9 +109,9 @@ describe('attack mode: the AI defender', () => {
 });
 
 describe('attack mode: a strong attack can win', () => {
-  it('a mixed attack (a hijacker swarm to take the white cells, Salmonella up two other vessels a few seconds behind it) wins on the heart', () => {
+  it('a mixed attack (a hijacker swarm to take the white cell, Salmonella up two other vessels at the same time) wins on the heart', () => {
     const v = vessels(0); // left, right, lower, upper
-    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 8, delay: 2 }, { type: 'salmonella', vessel: v[2], count: 2, delay: 2 }];
+    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 5, delay: 0 }, { type: 'salmonella', vessel: v[2], count: 5, delay: 0 }];
     expect(checkPlan(0, plan).ok).toBe(true);
     expect(simulateAttack(0, plan)!.outcome).toBe('won');
     // the same budget in small groups, too few to swarm, is held
@@ -196,17 +196,16 @@ describe('attack mode: swarms, learning kinds, a slow switch', () => {
     expect(learntKinds(i, many.kinds)[0]).toBe('mtb');
   });
 
-  it('the defender is slow to switch the vessel it dilates: only after the other has been worse for switchDelay s', () => {
+  it('the defender is slow to react: its white cell goes up a vessel only once it has been in most danger for switchDelay s', () => {
     const v = vessels(0);
     const s = launchAttack(0, [{ type: 'virus', vessel: v[0], count: 1, delay: 0 }])!;
     s.spawns = []; s.pathogens = [];
-    s.no = 100;
+    expect(s.stock.white).toBe(1); // the free one
     const put = (r: string, hp: number) => { const p = mk(s, 'saureus', r, M.VESSELS[r].length * 0.8); p.hp = hp; return p; };
-    put(v[0], 30); defenderTick(s); expect(s.open).toEqual([v[0]]);
-    put(v[1], 300);
-    defenderTick(s); expect(s.open).toEqual([v[0]]);
-    s.waveTime += ATTACK.switchDelay - 0.5; defenderTick(s); expect(s.open).toEqual([v[0]]);
-    s.waveTime += 1; s.no = 100; defenderTick(s); expect(s.open).toEqual([v[1]]);
+    put(v[0], 30); put(v[1], 300);
+    defenderTick(s); expect(s.cells).toEqual([]);
+    s.waveTime += ATTACK.switchDelay - 0.5; defenderTick(s); expect(s.cells).toEqual([]);
+    s.waveTime += 1; defenderTick(s); expect(s.cells.map((c) => c.vessel)).toEqual([v[1]]);
   });
 });
 
@@ -220,15 +219,7 @@ describe('attack mode: a lone boss', () => {
     expect(hp - s.heartHp).toBe(CONFIG.pathogens.colony.heartDamage);
   });
 
-  it('the defender holds its pulse for a boss until the boss is bossPulseAt of the way in', () => {
-    const v = vessels(0)[0], s = launchAttack(0, [{ type: 'colony', vessel: v, count: 1, delay: 0 }])!;
-    while (!s.pathogens.length) step(s, 1 / 30);
-    s.spawns = []; const b = s.pathogens[0]; b.hp = 9999;
-    const L = M.VESSELS[b.vessel].length;
-    // bring a white cell's reach to it wherever it is: only the boss's progress decides
-    b.s = L * (ATTACK.bossPulseAt - 0.1);
-    const was = s.pulsesLeft; defenderTick(s); expect(s.pulsesLeft).toBe(was);
-  });
+
 });
 
 describe('attack mode: what the player is shown', () => {

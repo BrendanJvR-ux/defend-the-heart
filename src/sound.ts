@@ -53,7 +53,7 @@ export const sfx = {
   },
   /** The organ is hit: a low thud. */
   hit() { tone(80, 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, 200, 1, 0.25); },
-  /** A white cell gives its life in the pulse: a bright chime. */
+  /** A neutrophil engulfs a bacterium: a bright chime. */
   sacrifice() { tone(880, 0.9, { vol: 0.12 }); tone(1320, 0.7, { vol: 0.07, delay: 0.03 }); tone(1760, 0.5, { vol: 0.04, delay: 0.06 }); },
   /** A white cell lost or infected: a falling note. */
   cellLost() { tone(420, 0.35, { type: 'triangle', vol: 0.12, slide: 0.5 }); },

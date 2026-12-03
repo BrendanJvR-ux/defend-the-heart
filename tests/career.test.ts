@@ -67,15 +67,15 @@ describe('Career: continuing a game', () => {
     const s = newGame(1); s.energy = 999;
     const free = M.SITES.filter((x) => !nodeAt(s, x.id));
     placeNode(s, free[0].id, 'igg', ['spneumo']); placeNode(s, free[1].id, 'ige');
-    s.wave = 3; s.heartHp = 13; s.no = 61; s.energy = 140;
+    s.wave = 3; s.heartHp = 13; s.energy = 140; s.stock.neutrophil = 2; s.stock.mast = 1;
     s.nodes.find((n) => n.type === 'ige')!.wavesFought = 2;
     return s;
   }
 
-  it('snapshot and resume round-trip a build phase: wave, health, energy, NO, nodes with targets and waves fought', () => {
+  it('snapshot and resume round-trip a build phase: wave, health, energy, cells waiting, nodes with targets and waves fought', () => {
     const s = midGame(); const run = snapshot(s);
     const r = resumeGame(run);
-    expect([r.level, r.phase, r.wave, r.heartHp, r.energy, r.no]).toEqual([1, 'prep', 3, 13, 140, 61]);
+    expect([r.level, r.phase, r.wave, r.heartHp, r.energy, r.stock]).toEqual([1, 'prep', 3, 13, 140, { white: 0, neutrophil: 2, basophil: 0, mast: 1 }]);
     const sig = (x: State) => x.nodes.map((n) => [n.site, n.type, n.targets.join(), n.wavesFought].join(':')).sort();
     expect(sig(r)).toEqual(sig(s));
     expect(startWave(r)).toBe(true); step(r, 0.1);
@@ -155,24 +155,24 @@ describe('Career: gold and the shop', () => {
 
   it('prices match the design: ten damage levels, no IgG targets or broad IgG for sale', () => {
     expect(UPGRADES['dmg-igg'].prices).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 110]);
-    expect(UPGRADES.no.prices).toEqual([100, 200]);
+    expect(UPGRADES.cells.prices).toEqual([100, 200]);
     expect([UPGRADES.extraNode.prices, UPGRADES.cheapFirst.prices]).toEqual([[150], [150]]);
     expect(Object.keys(UPGRADES).filter((k) => k.startsWith('target-') || k === 'broad')).toEqual([]);
   });
 
-  it('perks: damage +5% per level, S. aureus the only target, NO capacity, the difficulty', () => {
+  it('perks: damage +5% per level, S. aureus the only target, cheaper cells, the difficulty', () => {
     const c = freshCareer(); expect(perksOf(c)).toEqual(NO_PERKS);
-    c.bought = { 'dmg-iga': 7, no: 2, extraNode: 1, cheapFirst: 1 }; c.difficulty = 'hard';
+    c.bought = { 'dmg-iga': 7, cells: 2, extraNode: 1, cheapFirst: 1 }; c.difficulty = 'hard';
     const p = perksOf(c);
     expect(p.dmg.iga).toBeCloseTo(1.35); expect(p.dmg.igm).toBe(1);
     expect(p.targets).toEqual(['saureus']);
-    expect([p.noMax, p.extraNode, p.cheapFirst, p.mode]).toEqual([140, true, true, 'hard']);
+    expect([p.cheapCells, p.extraNode, p.cheapFirst, p.mode]).toEqual([2, true, true, 'hard']);
   });
   it('a career from the old shop: targets and broad IgG are refunded, each old damage level becomes three; read once', () => {
     const old = { version: 1, gold: 50, difficulty: 'brutal', bought: { 'dmg-igg': 2, 'dmg-igm': 3, 'target-ecoli': 1, 'target-listeria': 1, broad: 1, dual: 1, no: 1 } };
     const kv = memory({ [SAVE_KEY]: JSON.stringify(old) });
     const c = loadCareer(kv);
-    expect(c.bought).toEqual({ 'dmg-igg': 6, 'dmg-igm': 9, no: 1 });
+    expect(c.bought).toEqual({ 'dmg-igg': 6, 'dmg-igm': 9, cells: 1 }); // More NO became Cheaper cells
     expect(c.gold).toBe(50 + 120 + 120 + 400); // dual and broad were one purchase
     expect(c.difficulty).toBe('brutal'); expect(c.shop).toBe(2);
     // saved again, it is read as it is (not converted twice)

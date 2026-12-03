@@ -5,23 +5,21 @@ import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, typ
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, type Perks, type UpgradeId } from '../src/career';
 import {
-  newGame, toggleRoute, dilateCheck, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, buyNo,
+  newGame, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, aliveCells,
   type State, type Pathogen,
 } from '../src/sim';
-import { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild, levelUp } from '../src/defender';
-export { guarding, pulseAtCluster, danger, sensibleDilate, blindBuild };
+import { guarding, bossHelp, danger, sensibleSend, blindBuild, levelUp } from '../src/defender';
+export { guarding, bossHelp, danger, sensibleSend, blindBuild };
 
 export function tick(s: State, seconds: number, each?: (s: State) => void) { for (let t = 0; t < seconds; t += 1 / 30) { step(s, 1 / 30); each?.(s); } }
-export function finishWave(s: State, each?: (s: State) => void) { let n = 0; while ((s.phase === 'combat' || s.phase === 'recall') && n++ < 30 * 400) { step(s, 1 / 30); each?.(s); } }
+export function finishWave(s: State, each?: (s: State) => void) { let n = 0; while (s.phase === 'combat' && n++ < 30 * 400) { step(s, 1 / 30); each?.(s); } }
 export function mk(s: State, type: PathogenType, vessel: VesselId, at: number): Pathogen {
   const st = CONFIG.pathogens[type];
   const p: Pathogen = { id: s.nextId++, type, vessel, committed: at >= M.forkAt(vessel), s: at, hp: st.hp, maxHp: st.hp, hit: 0, side: 0, wob: 0, slow: 1, slowT: 0 };
   s.pathogens.push(p); return p;
 }
-/** Start the wave and open route v at once (home cells set out along it). */
-export function go(s: State, v: VesselId) { startWave(s); toggleRoute(s, v); }
-/** Keep NO from running dry in tests that watch a long stretch of one open route. */
-export const endlessNo = (s: State) => { s.no = 1e9; };
+/** Start the wave and send the free white cell up route v at once. */
+export function go(s: State, v: VesselId) { startWave(s); sendUnit(s, 'white', v); }
 export function finishWaveUntil(s: State, phase: State['phase']) { let n = 0; while (s.phase !== phase && n++ < 30 * 400) step(s, 1 / 30); }
 /** Leave only the given pathogens in play (no further spawns). */
 export function quiet(s: State) { s.spawns = []; s.pathogens = []; }
@@ -30,8 +28,8 @@ export function quiet(s: State) { s.spawns = []; s.pathogens = []; }
 /** (Given the game, it sees that game's waves: an endless stage's, at its difficulty.) */
 export const spawnsFor = (n: number, v: VesselId, s?: State) => waveSpawns(n, M.LEVEL_INDEX, s?.stage ?? 0, s?.perks.mode ?? 'normal').filter((x) => M.entryOf(x.vessel) === M.entryOf(v));
 export const threat = (n: number, v: VesselId, s?: State) => spawnsFor(n, v, s).reduce((a, x) => a + CONFIG.pathogens[x.type].hp, 0);
-/** A sensible player: dilate the busiest vessel; spend energy on nodes for the other threatened vessels,
- *  IgG where bacteria come, IgA where viruses swarm, IgM otherwise; pulse into clusters. */
+/** A sensible player who can see the wave: spend energy on nodes for the threatened vessels, IgG where bacteria come,
+ *  IgA where viruses swarm, IgM otherwise. */
 export function sensibleBuild(s: State) {
   const n = s.wave;
   const ranked = [...M.VESSEL_IDS].sort((a, b) => threat(n, b, s) - threat(n, a, s));
@@ -67,47 +65,38 @@ export function bestAim(s: State, n: number, v: VesselId): BacteriumType[] | nul
 }
 export const nodeOn = (s: State, v: VesselId, t: NodeType) => s.nodes.some((x) => guarding(v).some((g) => g.id === x.site) && x.type === t);
 export const noBuild = () => {};
-/** A player who opens every route with pathogens well in, as many as it has white cells, and closes each when clear. */
-export function multiDilate(s: State) {
-  if (s.phase !== 'combat') return;
-  const N = CONFIG.no;
-  for (const v of [...s.open]) if (danger(s, v) === 0) toggleRoute(s, v);
-  const want = [...M.VESSEL_IDS].filter((v) => danger(s, v) > 0 && !s.open.includes(v)).sort((a, b) => danger(s, b) - danger(s, a));
-  for (const v of want) if (s.no >= N.openCost + 2 * 2 * N.drainPerCell * (s.open.length + 1) && dilateCheck(s, v).ok) toggleRoute(s, v);
-}
 /** A clumsy new player: spends all energy on IgM, on the first free sites in list order. */
 export function clumsyBuild(s: State) {
   for (const site of M.SITES) if (!nodeAt(s, site.id) && !placeNode(s, site.id, 'igm') && s.energy < CONFIG.nodes.igm.cost) break;
 }
-/** …and opens the vessel with the most pathogens only once one is past 80% of it, closing it when that vessel is clear. */
-export function clumsyDilate(s: State) {
-  if (s.phase !== 'combat') return;
+/** …and sends its white cell up the vessel with the most pathogens only once one is past 80% of it. */
+export function clumsySend(s: State) {
+  if (s.phase !== 'combat' || !s.stock.white) return;
   const count = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p)).length;
-  if (s.open[0]) { if (!count(s.open[0])) toggleRoute(s, s.open[0]); return; }
   const late = M.VESSEL_IDS.filter((v) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && p.s > 0.8 * M.VESSELS[v].length));
   const v = late.sort((a, b) => count(b) - count(a))[0];
-  if (v && s.no >= CONFIG.no.openCost + 2 * CONFIG.no.drainPerCell) toggleRoute(s, v);
+  if (v) sendUnit(s, 'white', v);
 }
-export function play(prep: (s: State) => void, dilate: (s: State) => void = sensibleDilate, pulseMin = 3, level = 0, perks: Perks = NO_PERKS, seed?: number, each?: (s: State) => void) {
+export function play(prep: (s: State) => void, dilate: (s: State) => void = sensibleSend, pulseMin = 3, level = 0, perks: Perks = NO_PERKS, seed?: number, each?: (s: State) => void) {
   const s = newGame(level, perks, seed); const hp: number[] = [];
-  const pulse = pulseAtCluster(pulseMin);
+  const pulse = bossHelp(pulseMin);
   while (s.phase === 'prep') { prep(s); startWave(s); finishWave(s, (st) => { dilate(st); pulse(st); each?.(st); }); hp.push(s.heartHp); }
   return { s, hp };
 }
 
 /** Every upgrade at its top level. */
-export const ALL_PERKS: Perks = { dmg: { igm: 1.5, igg: 1.5, iga: 1.5, ige: 1.5 }, targets: ['saureus'], mode: 'normal', noMax: 140, extraNode: true, cheapFirst: true };
+export const ALL_PERKS: Perks = { dmg: { igm: 1.5, igg: 1.5, iga: 1.5, ige: 1.5 }, targets: ['saureus'], mode: 'normal', cheapCells: 2, extraNode: true, cheapFirst: true };
 
 /** The bacteria an organ's waves bring (bosses counted as their species). */
 export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((w) => w.groups.map((g) => CONFIG.pathogens[g.type].taxon?.species)).filter((x): x is BacteriumType => !!x))];
 
 /** A career played by the sensible player: organs in order, gold banked, upgrades bought before each organ by a
- *  fixed policy — damage for the node types it built most last time, then NO, the extra starting node and the
- *  cheaper first node. (IgG targets are borrowed with energy on each organ: see blindBuild.) */
-/** `mode`: the difficulty. `spend`: during each organ the career also spends energy on extras: white cells at the
- *  start (as many as allowed, before building), then NO whenever it runs low in a wave. `levels`: between waves it
+ *  fixed policy — damage for the node types it built most last time, then cheaper cells, the extra starting node and
+ *  the cheaper first node. (IgG targets are borrowed with energy on each organ: see blindBuild.) */
+/** `mode`: the difficulty. `spend`: during each wave the career also spends energy on white cells: one more whenever
+ *  it has none waiting and a vessel without one is in danger. `levels`: between waves it
  *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. */
-export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleDilate, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean } = {}) {
+export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleSend, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean } = {}) {
   const c = freshCareer(); const built: Record<NodeType, number> = { igm: 2, igg: 1, iga: 1, ige: 0 };
   c.difficulty = opts.mode ?? 'normal';
   const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks }[] = [];
@@ -115,15 +104,16 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
     const goldBefore = c.gold, bought: string[] = [];
     const wish: UpgradeId[] = [
       ...(Object.entries(built) as [NodeType, number][]).sort((a, b) => b[1] - a[1]).flatMap(([t]) => Array<UpgradeId>(9).fill(`dmg-${t}` as UpgradeId)),
-      'no', 'no', 'extraNode', 'cheapFirst',
+      'cells', 'cells', 'extraNode', 'cheapFirst',
     ];
     // a career that levels nodes keeps about 200 gold back for it: upgrades only above that
     for (const id of wish) { if (opts.levels && c.gold < 200 + 120) continue; if (buy(c, id).ok) bought.push(id); }
     const perks = perksOf(c);
-    // a spender buys NO whenever it is low in a wave, with energy
+    // a spender buys a white cell whenever it has none waiting and a vessel without one is in danger
     const spend = (st: State) => {
-      if (!opts.spend) return;
-      if (st.phase === 'combat' && st.no < 25 && buyNo(st)) bought.push('NO');
+      if (!opts.spend || st.phase !== 'combat' || st.stock.white) return;
+      const bare = M.VESSEL_IDS.filter((v) => danger(st, v) > 0 && !aliveCells(st).some((c) => c.kind === 'white' && c.vessel === v));
+      if (bare.length && buyUnit(st, 'white')) bought.push('cell');
     };
     const level = (st: State) => {
       if (!opts.levels || st.phase !== 'prep') return;
@@ -139,9 +129,3 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
   return out;
 }
 
-/** Holds the route with the most wave threat open: opens it as soon as it can, never closes it. */
-export function holdOpen(s: State) {
-  if (s.phase !== 'combat' || s.open.length) return;
-  const e = [...M.ENTRY_IDS].sort((a, b) => threat(s.wave, b, s) - threat(s.wave, a, s))[0];
-  if (s.no >= CONFIG.no.openCost) toggleRoute(s, M.routesOf(e)[0]);
-}

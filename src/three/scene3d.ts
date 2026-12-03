@@ -293,9 +293,9 @@ export class Board3D {
     this.clock += dt;
     const L = levelDef(s);
 
-    // vessels: width from dilation, blood flowing in, the open ones washed blue
+    // vessels: blood flowing in (a vessel with a cell of ours out on it washed blue)
     for (const [v, t] of this.tubes) {
-      const w = vesselWidth(s, v), open = s.open.includes(v);
+      const w = vesselWidth(s, v), open = s.cells.some((c) => c.vessel === v && c.hp > 0);
       t.tube.setRadius(tubeR(w));
       const want = open ? t.open : t.rest;
       if (t.mat.map !== want) { t.mat.map = want; t.mat.needsUpdate = true; }
@@ -339,7 +339,7 @@ export class Board3D {
     // white cells out on their vessels
     const out = new Set<number>();
     for (const c of s.cells) {
-      if (c.hp <= 0 || c.infected || c.mode === 'home') continue;
+      if (c.hp <= 0 || c.infected) continue;
       out.add(c.id);
       let sp = this.cells.get(c.id);
       if (!sp) { sp = cellSprite(); sp.scale.set(0.62, 0.62, 1); this.scene.add(sp); this.cells.set(c.id, sp); }

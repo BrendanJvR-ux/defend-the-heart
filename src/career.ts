@@ -1,12 +1,12 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
-import type { State, RunStats } from './sim';
+import type { State, RunStats, Unit } from './sim';
 
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
   | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige'
-  | 'no' | 'extraNode' | 'cheapFirst' | 'antibiotic';
+  | 'cells' | 'extraNode' | 'cheapFirst' | 'antibiotic';
 
 /** Node damage: +5% per level, over 10 levels. Permanent, and apart from levelling a node up during an organ. */
 export const DMG_STEP = 0.05;
@@ -19,7 +19,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   'dmg-igg': { name: 'IgG damage', blurb: '+5% damage for every IgG node, per level.', prices: DMG_PRICES },
   'dmg-iga': { name: 'IgA damage', blurb: '+5% damage for every IgA node, per level.', prices: DMG_PRICES },
   'dmg-ige': { name: 'IgE damage', blurb: '+5% damage for every IgE node, per level.', prices: DMG_PRICES },
-  no: { name: 'More NO', blurb: '+20 NO capacity, per level.', prices: [100, 200] },
+  cells: { name: 'Cheaper cells', blurb: 'White cells, neutrophils, basophils and mast cells cost 10% less energy, per level.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
   antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (strong on Gram-positive bacteria) or gentamicin (strong on Gram-negative). Pick the one that matches what is coming.', prices: [300] },
@@ -33,20 +33,21 @@ export interface Perks {
   targets: BacteriumType[];
   /** The career's difficulty mode. */
   mode: Difficulty;
-  noMax: number;
+  /** Levels of the shop's cheaper cells (10% off each). */
+  cheapCells: number;
   extraNode: boolean;
   cheapFirst: boolean;
   /** The local antibiotics are bought. */
   antibiotic?: boolean;
 }
-export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', noMax: CONFIG.no.max, extraNode: false, cheapFirst: false, antibiotic: false };
+export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
 
 export function perksOf(c: Career): Perks {
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
   const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId)) * 100) / 100;
   return {
     dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige') },
-    targets: ['saureus'], mode: c.difficulty, noMax: CONFIG.no.max + 20 * lvl('no'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
+    targets: ['saureus'], mode: c.difficulty, cheapCells: lvl('cells'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
     antibiotic: lvl('antibiotic') > 0,
   };
 }
@@ -87,7 +88,9 @@ export function buy(c: Career, id: UpgradeId): { ok: boolean; reason: string } {
 
 /** A build phase, enough to put the player back where they were. */
 export interface RunSave {
-  level: number; wave: number; heartHp: number; energy: number; no: number;
+  level: number; wave: number; heartHp: number; energy: number;
+  /** (Old saves: NO, no longer used.) */
+  no?: number;
   nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelPaid?: number; paid?: number; discounted?: boolean }[];
   /** Lymph vessels from an older version (no longer built; ignored). */
   lymph?: [string, string][];
@@ -104,7 +107,9 @@ export interface RunSave {
   /** White cells bought with gold for this organ. */
   /** (Old saves: white cells bought for the organ; no longer sold, so ignored.) */
   extraCells?: number;
-  /** Mast cells bought and not yet sent. */
+  /** Cells bought (or given) and not yet sent, by kind. */
+  stock?: Partial<Record<Unit, number>>;
+  /** (Old saves: mast cells bought and not yet sent.) */
   mastStock?: number;
   /** Infections lodged in the organ, by kind. */
   lodged?: Partial<Record<PathogenType, number>>;
@@ -224,6 +229,7 @@ function parse(raw: string): Career | null {
     // the old shop: IgG targets (120 gold), broad IgG (400) and dual-target IgG (its forerunner) are no longer sold,
     // and their gold comes back; its damage levels were +15% each, now three of +5%
     if (oldShop && (k.startsWith('target-') || k === 'broad' || k === 'dual')) { if (k !== 'dual' || !(o.bought as Record<string, unknown>).broad) c.gold += k.startsWith('target-') ? 120 : 400; continue; }
+    if (k === 'no') { c.bought.cells = Math.min(n as number, UPGRADES.cells.prices.length); continue; } // More NO became Cheaper cells
     if (!Object.prototype.hasOwnProperty.call(UPGRADES, k)) continue;
     const lv = oldShop && k.startsWith('dmg-') ? (n as number) * 3 : (n as number);
     c.bought[k as UpgradeId] = Math.min(lv, UPGRADES[k as UpgradeId].prices.length);
@@ -270,12 +276,13 @@ function validRun(r: unknown): r is RunSave {
   if (!r || typeof r !== 'object') return false;
   const x = r as RunSave;
   return Number.isInteger(x.level) && x.level >= 0 && x.level < LEVELS.length
-    && [x.wave, x.heartHp, x.energy, x.no].every((n) => typeof n === 'number' && Number.isFinite(n)) && Array.isArray(x.nodes)
+    && [x.wave, x.heartHp, x.energy].every((n) => typeof n === 'number' && Number.isFinite(n)) && Array.isArray(x.nodes)
     && x.nodes.every((n) => n && typeof n.site === 'string' && typeof n.type === 'string' && Array.isArray(n.targets)
       && n.targets.every((b) => (BACTERIA as string[]).includes(b)))
     && (x.borrowed === undefined || (Array.isArray(x.borrowed) && x.borrowed.every((b) => (BACTERIA as string[]).includes(b))))
     // the newer fields: whole, non-negative counts where present
     && [x.stage, x.extraCells, x.mastStock, x.vary, x.goldEarned].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
+    && (x.stock === undefined || (typeof x.stock === 'object' && x.stock !== null && Object.values(x.stock).every((n) => Number.isInteger(n) && (n as number) >= 0)))
     && (x.lymph === undefined || (Array.isArray(x.lymph) && x.lymph.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'))))
     && (x.lodged === undefined || (typeof x.lodged === 'object' && x.lodged !== null && Object.values(x.lodged).every((n) => Number.isInteger(n) && (n as number) >= 0)));
 }
@@ -294,13 +301,13 @@ export function unlockedCount(c: Career): number {
 
 export function snapshot(s: State): RunSave {
   return {
-    level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy, no: s.no,
+    level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy,
     nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
     borrowed: [...s.borrowed],
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,
     ...(s.stage ? { stage: s.stage } : {}),
-    ...(s.mastStock ? { mastStock: s.mastStock } : {}),
+    ...(Object.values(s.stock).some(Boolean) ? { stock: { ...s.stock } } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
@@ -331,7 +338,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     if (s.phase === 'victory') {
       // the run goes on: saved as the next stage's start, so leaving now and coming back carries on from there
       const k = s.stage + 1, next = LEVELS[(k - 1) % LEVELS.length];
-      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), no: s.perks.noMax, nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}) };
+      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}) };
       return paid;
     }
     lastPlace = recordEndless(c, s.stage - 1, Math.max(0, s.wave - 1), date);

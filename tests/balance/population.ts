@@ -4,12 +4,12 @@
 import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from '../../src/config';
 import * as M from '../../src/level';
 import {
-  type State, newGame, startWave, step, placeNode, nodeAt, toggleRoute, dilateCheck, covers, hasTarget, aimedAt, firePulse, pulseTargets, abxAvailable, abxCheck,
+  type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, sendUnit, aliveCells, abxAvailable, abxCheck,
   deployAntibiotic, levelUpNode,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
-import { borrowTargets } from '../../src/defender';
+import { borrowTargets, bossHelp } from '../../src/defender';
 
 /** How a simulated player plays. `u` is its skill, 0 (new) to 1 (strong); the rest follow from it, with some noise. */
 export interface Skill {
@@ -22,7 +22,7 @@ export interface Skill {
   watch: number;
   /** Seconds between its decisions during a wave (slower players react late). */
   react: number;
-  /** Uses the pulse (on bosses and tough pathogens about to arrive). */
+  /** Uses basophils on bosses (buying one when it can). */
   pulses: boolean;
   /** Uses the newer tools: an extra white cell when its cells are few, the antibiotic on a crowded bacterial vessel. */
   extras: boolean;
@@ -77,21 +77,15 @@ function build(s: State, k: Skill, r: () => number) {
 /** Danger on a route: summed health of pathogens past the share `watch` of the way in. */
 const danger = (s: State, v: VesselId, watch: number) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p) && p.s > watch * M.VESSELS[v].length).reduce((a, p) => a + p.hp, 0);
 
-/** During a wave, every `react` seconds: open the vessel in most danger (one at a time; a strong player two), close
- *  clear ones, pulse a boss or a tough arrival, and (with extras) use the antibiotic and an extra cell. */
+/** During a wave, every `react` seconds: send a waiting white cell up the vessel in most danger that has none of its
+ *  own out, mark a boss with a basophil, and (with extras) use the antibiotic. */
 function fight(s: State, k: Skill, memo: { next: number }) {
   if (s.phase !== 'combat' || s.waveTime < memo.next) return;
   memo.next = s.waveTime + k.react;
-  const N = CONFIG.no, most = [...M.VESSEL_IDS].sort((a, b) => danger(s, b, k.watch) - danger(s, a, k.watch));
-  for (const v of [...s.open]) if (danger(s, v, Math.min(k.watch, 0.5)) === 0) toggleRoute(s, v);
-  const best = most[0], dBest = danger(s, best, k.watch);
-  if (dBest > 0 && !s.open.includes(best)) {
-    const cur = s.open[0];
-    const room = k.u > 0.75 ? 2 : 1;
-    if (s.open.length < room && s.no >= N.openCost + 2 * N.drainPerCell * 2 && dilateCheck(s, best).ok) toggleRoute(s, best);
-    else if (cur && dBest > 2 * danger(s, cur, k.watch) && s.no >= N.openCost + 2 * N.drainPerCell * 2) { toggleRoute(s, cur); toggleRoute(s, best); }
-  }
-  if (k.pulses && s.pulsesLeft > 0 && pulseTargets(s).some((p) => CONFIG.pathogens[p.type].boss || (p.hp >= 40 && p.s > 0.85 * M.VESSELS[p.vessel].length))) firePulse(s);
+  const free = M.VESSEL_IDS.filter((v) => !aliveCells(s).some((c) => c.kind === 'white' && c.vessel === v));
+  const best = free.sort((a, b) => danger(s, b, k.watch) - danger(s, a, k.watch))[0];
+  if (best && s.stock.white && danger(s, best, k.watch) > 0) sendUnit(s, 'white', best);
+  if (k.pulses) bossHelp(1)(s);
   if (k.extras) {
     if (abxAvailable(s) && abxCheck(s).ok) {
       const bact = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && covers(v, p) && CONFIG.pathogens[p.type].taxon).length;
@@ -101,7 +95,7 @@ function fight(s: State, k: Skill, memo: { next: number }) {
   }
 }
 
-const fighting = (s: State) => s.phase === 'combat' || s.phase === 'recall';
+const fighting = (s: State) => s.phase === 'combat';
 
 /** One organ played by a player: the result and the health left. */
 export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
@@ -121,7 +115,7 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
 function shop(c: Career, _level: number, keep = 0) {
   const d = (t: string, n: number) => Array<UpgradeId>(n).fill(`dmg-${t}` as UpgradeId);
   const wish: UpgradeId[] = [
-    ...d('igm', 3), ...d('igg', 3), ...d('iga', 3), ...d('igm', 3), ...d('igg', 3), 'no', ...d('ige', 3), ...d('iga', 3), 'extraNode', 'cheapFirst', 'no', ...d('igm', 4), ...d('igg', 4), ...d('ige', 4), ...d('iga', 4), ...d('ige', 3),
+    ...d('igm', 3), ...d('igg', 3), ...d('iga', 3), ...d('igm', 3), ...d('igg', 3), 'cells', ...d('ige', 3), ...d('iga', 3), 'extraNode', 'cheapFirst', 'cells', ...d('igm', 4), ...d('igg', 4), ...d('ige', 4), ...d('iga', 4), ...d('ige', 3),
   ];
   for (const id of wish) { if (keep && c.gold < keep + 120) continue; buy(c, id); }
 }

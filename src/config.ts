@@ -52,14 +52,14 @@ export interface PathogenStats {
   infectsMany?: boolean;
   /** Hides inside a red blood cell for `for` seconds in every `every`: nothing can target or hit it then. */
   hides?: { every: number; for: number };
-  /** Walled in: takes only `factor` of any damage until antibodies (or the pulse) have struck it `hits` times. */
+  /** Walled in: takes only `factor` of any damage until antibodies have struck it `hits` times (a neutrophil breaks it at once). */
   walled?: { hits: number; factor: number };
   /** Burrows into the lining for `for` seconds in every `every`: nothing can target or hit it then, and it
    *  tunnels on at ×`speed`. */
   burrows?: { every: number; for: number; speed: number };
   /** Stomach acid does not harm it: it feeds on it, regaining that much health instead. */
   acidProof?: boolean;
-  /** White cells can't touch it (nor it them): they neither fight it nor strike it with the pulse. */
+  /** White cells can't touch it (nor it them): neither white cells, neutrophils nor basophils touch it. */
   ignoresCells?: boolean;
   /** Every lymph node guarding its route is switched off, for the rest of the wave, as it passes. */
   switchesOffNodes?: boolean;
@@ -113,8 +113,6 @@ export const CONFIG = {
   waveClearEnergy: (wave: number) => 30 + 8 * wave,
 
   vesselRestWidth: 30,
-  vesselDilatedWidth: 64,
-  dilateRate: 1.8,
 
   nodes: {
     igm: { name: 'IgM lymph node', short: 'IgM', cost: 60, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'Hits every pathogen the same.' },
@@ -125,23 +123,26 @@ export const CONFIG = {
       blurb: 'Double damage and a long reach, but it burns out after three waves.' },
   } as Record<NodeType, NodeStats>,
 
+  /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a
+   *  second to each) until it dies or walks off the map's edge. One comes free every wave (none to the eye); more are
+   *  bought with energy. */
   whiteCell: {
     hp: 90,
     speed: 141,
-    recallSpeed: 210,
     attackRange: 26,
     /** Damage a second to every pathogen it touches. */
     dps: 8.4,
-    guardAt: 0.62,
-    /** Cells never go further out than this fraction of the vessel (they fight under node cover). */
-    minReach: 0.4,
   },
 
-  /** The immune pulse: every white cell out on a vessel and touching a pathogen destroys it (a boss loses
-   *  `bossShare` of its full health instead) and dies doing it. Once per wave. */
-  immunePulse: { perWave: 1, bossShare: 1 / 4, ringSeconds: 0.45 },
-
-  /** Nitric oxide: the fuel that holds a vessel open during a wave. */
+  /** Cells bought with the organ's energy (up to `max` of each waiting) and sent up a vessel during a wave. The white
+   *  cell fights its way out; the neutrophil engulfs the first bacterium it meets (a boss loses `bossShare` of its full
+   *  health instead) and dies doing it, passing viruses by; the basophil attaches to the first pathogen it meets, which
+   *  then takes `factor` × damage from everything until it dies. */
+  cells: {
+    white: { name: 'White cell', energy: 30, max: 3 },
+    neutrophil: { name: 'Neutrophil', energy: 25, max: 3, speed: 165, trigger: 30, bossShare: 1 / 4 },
+    basophil: { name: 'Basophil', energy: 30, max: 3, speed: 150, trigger: 30, factor: 2 },
+  },
   /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
    *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,
    *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's
@@ -177,9 +178,6 @@ export const CONFIG = {
   /** Gold for clearing an organ the first time: this × the organ's number, + 4 per organ health left (a quarter on a
    *  replay), × the difficulty's gold. */
   goldPerOrgan: 88,
-  /** Bought with the organ's energy, during it: NO at once (`amount`, may go one purchase past the gauge's top), and a
-   *  white cell for the rest of the organ (at most `max`). */
-  energyBuys: { no: { energy: 50, amount: 40 } },
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
    *  wave: one runs out along it at `speed` and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
    *  every pathogen within `radius` on that vessel, and dies. */
@@ -209,10 +207,6 @@ export const CONFIG = {
   /** Energy to borrow an IgG target for the rest of one organ (gone when it ends; S. aureus needs none). */
   borrowTargetEnergy: 40,
 
-  /** NO: capacity, opening cost, drain a second for each white cell sent up an open vessel, refill a second while all
-   *  are closed. Every vessel opened beyond the first costs less to open (`extraOpenCost`). */
-  /** NO is full again at the start of every wave. */
-  no: { max: 100, openCost: 15, drainPerCell: 3.5, regenPerSec: 3, minOpenSeconds: 1, extraOpenCost: 8 },
 
   pathogens: {
     saureus: { name: 'Staphylococcus aureus', plural: 'S. aureus', short: 'Gram+ coccus, in clusters, quick', hp: 70, speed: 38, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
@@ -248,7 +242,7 @@ export const CONFIG = {
     mtb: { name: 'Mycobacterium tuberculosis', plural: 'M. tuberculosis', short: 'Acid-fast rod, slow and very tough', hp: 220, speed: 24, heartDamage: 1, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       lodges: { perWave: 1 }, ability: 'Lodges: every one that reaches the organ stays, and takes 1 health at the end of every wave after.' },
     granuloma: { name: 'Tuberculous granuloma', plural: 'Granulomas', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
-      walled: { hits: 40, factor: 0.25 }, blurb: 'M. tuberculosis walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. Phagocytosis breaks it at once.' },
+      walled: { hits: 40, factor: 0.25 }, blurb: 'M. tuberculosis walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
     hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'Gram− curved rod, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it, and in the stomach it lodges and starts a cancer.' },
     salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'Gram− rod, fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
@@ -285,7 +279,7 @@ export interface Handicap {
   text: string;
   /** Pathogen speed ×. */ speed?: number;
   /** Pathogen health ×. */ hp?: number;
-  /** NO refill ×, and NO drain ×. */ noRegen?: number; noDrain?: number;
+  /** Energy price of every cell sent (white, neutrophil, basophil, mast) ×. */ cellCost?: number;
   /** Lymph node reach ×, and time between shots ×. */ range?: number; cooldown?: number;
   /** Energy added to every node's cost. */ nodeCost?: number;
   /** Energy income ×. */ income?: number;
@@ -317,9 +311,8 @@ export interface LevelDef {
   cells: number;
   /** Nodes placed before the first wave besides the free IgM every vessel gets (none of the organs use this now). */
   startingNodes?: { vessel: VesselId; site: number; type: NodeType }[];
-  /** Lungs: every `every` seconds the blood surges for `length` seconds, pathogens move ×`factor`; each breath also
-   *  refills `noRefill` NO. */
-  surge?: { every: number; length: number; factor: number; noRefill?: number };
+  /** Lungs: every `every` seconds the blood surges for `length` seconds, pathogens move ×`factor`. */
+  surge?: { every: number; length: number; factor: number };
   /** Liver: organ health regained after every cleared wave. */
   regenPerWave?: number;
   /** Kidney: on the last `fraction` of every vessel, pathogens are filtered to ×`factor` speed. */
@@ -373,7 +366,7 @@ const g = (type: PathogenType, vessel: VesselId, count: number, start: number, i
 export const LEVELS: LevelDef[] = [
   {
     id: 'heart', title: 'The Heart', organ: 'Heart', tagline: 'Four vessels, one beating target.',
-    twist: 'The first organ: learn lymph nodes, dilating with NO during the wave, and phagocytosis.',
+    twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
     hp: 20, startEnergy: 150, cells: 1,
@@ -389,12 +382,12 @@ export const LEVELS: LevelDef[] = [
     waves: [
       {
         title: 'First infection',
-        hint: 'Staph comes up the left vessel. Step 1: click a + beside it and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click the left vessel to open it and send your white cell to meet them. Opening and holding it open costs NO. Two more come up the lower vessel later: click the left vessel to call your cell home, then send it up that one.',
+        hint: 'Staph comes up the left vessel. Step 1: click a + beside it and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click the left vessel to send your white cell up it to meet them. Two more come up the lower vessel later: buy another white cell in the panel and send it up that one.',
         groups: [{ type: 'saureus', vessel: 'left', count: 5, start: 1, interval: 3.4 }, { type: 'saureus', vessel: 'lower', count: 2, start: 14, interval: 3.4 }],
       },
       {
         title: 'Two fronts',
-        hint: 'Fast viruses on the right, staph from below. Put an IgA (it slows) by the right vessel, and open the lower vessel for your white cell when the staph gets close.',
+        hint: 'Fast viruses on the right, staph from below. Put an IgA (it slows) by the right vessel, and send your white cell up the lower vessel when the staph gets close.',
         groups: [
           { type: 'virus', vessel: 'right', count: 9, start: 4, interval: 0.35 },
           { type: 'saureus', vessel: 'lower', count: 4, start: 1, interval: 4 },
@@ -444,11 +437,11 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'lungs', title: 'The Lungs', organ: 'Lung', tagline: 'Every breath drags the infection deeper.',
-    twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward, but every breath also brings 20 NO.',
-    feature: 'Breathing surges; each breath brings 20 NO',
+    twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward.',
+    feature: 'Breathing surges',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
     hp: 20, startEnergy: 150, cells: 1, income: 1.6,
-    surge: { every: 6, length: 1.4, factor: 2.2, noRefill: 20 }, intoOrgan: true,
+    surge: { every: 6, length: 1.4, factor: 2.2 }, intoOrgan: true,
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
@@ -546,7 +539,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    hp: 20, startEnergy: 150, cells: 1, income: 2, waveHpGrowth: 0.2,
+    hp: 20, startEnergy: 150, cells: 1, income: 2.6, waveHpGrowth: 0.2,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -583,11 +576,11 @@ export const LEVELS: LevelDef[] = [
         groups: [g('ecoli', 'left', 6, 1, 3.2), g('virus', 'upper', 10, 6, 0.3), g('virus', 'topLeft', 6, 12, 0.3)] },
       { title: 'Stones and swarms', hint: 'Viruses on the right, bacteria below, hijackers behind them on the left.',
         groups: [g('virus', 'right', 10, 2, 0.3), g('ecoli', 'lower', 6, 1, 3), g('hijacker', 'left', 4, 12, 1), g('saureus', 'topLeft', 4, 4, 3)] },
-      { title: 'Infection spreads', hint: 'Hijackers on two vessels. Only dilate where you can keep your cell safe.',
+      { title: 'Infection spreads', hint: 'Hijackers on two vessels. Only send a white cell where you can keep it safe.',
         groups: [g('ecoli', 'right', 6, 1, 2.6), g('hijacker', 'upper', 7, 3, 1), g('virus', 'left', 10, 6, 0.3), g('hijacker', 'lower', 7, 10, 1), g('virus', 'topLeft', 8, 14, 0.3)] },
       { title: 'Sepsis', hint: 'The final wave: every vessel, every kind of pathogen.',
         groups: [g('ecoli', 'left', 6, 1, 3), g('saureus', 'right', 6, 2, 3), g('virus', 'upper', 10, 6, 0.3), g('hijacker', 'left', 4, 10, 1), g('hijacker', 'right', 4, 14, 1), g('virus', 'lower', 8, 18, 0.3), g('hijacker', 'upper', 4, 22, 1), g('virus', 'topLeft', 8, 8, 0.3)] },
-      { title: 'Boss: sepsis', hint: 'A giant hijacker infects every white cell it touches. Do not dilate its vessel unless your nodes can kill it first.',
+      { title: 'Boss: sepsis', hint: 'A giant hijacker infects every white cell it touches. Keep white cells off its vessel unless your nodes can kill it first; a basophil makes that easier.',
         groups: [g('sepsis', 'upper', 1, 2, 1), g('ecoli', 'left', 6, 4, 3), g('virus', 'right', 8, 12, 0.3), g('saureus', 'topLeft', 4, 8, 3)] },
     ],
   },
@@ -685,7 +678,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('mtb', 'topLeft', 5, 1, 3.2), g('mtb', 'bottomRight', 4, 4, 3.2), g('ecoli', 'topMid', 7, 6, 3), g('hijacker', 'bottomMid', 4, 9, 1), g('saureus', 'bottomLeft', 6, 3, 3), g('virus', 'topRight', 10, 14, 0.3)] },
       { title: 'Every side', hint: 'Five white cells now: spread them where the bacteria are thickest.',
         groups: [g('mtb', 'bottomLeft', 5, 1, 3.2), g('saureus', 'topRight', 9, 2, 2.6), g('ecoli', 'bottomRight', 6, 4, 3.2), g('mtb', 'topMid', 3, 6, 3.4), g('hijacker', 'topLeft', 5, 10, 1), g('virus', 'bottomMid', 12, 14, 0.3)] },
-      { title: 'Boss: the granuloma', hint: 'A tuberculous granuloma: bacteria walled in by your own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. Phagocytosis breaks it at once.',
+      { title: 'Boss: the granuloma', hint: 'A tuberculous granuloma: bacteria walled in by your own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.',
         groups: [g('granuloma', 'topLeft', 1, 2, 1), g('mtb', 'bottomRight', 6, 6, 3), g('virus', 'topRight', 10, 12, 0.3)] },
     ],
   },
@@ -694,7 +687,7 @@ export const LEVELS: LevelDef[] = [
     damageMul: { hpylori: 2 },
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
-    handicap: { text: 'Churning: NO drains 15% faster.', noDrain: 1.15 },
+    handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
     hp: 28, startEnergy: 150, cells: 1, income: 4.5,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
@@ -733,9 +726,9 @@ export const LEVELS: LevelDef[] = [
     },
     waves: [
       { title: 'Something it ate', hint: 'Salmonella: fast, in groups. The acid sloshes from vessel to vessel, pooling on the last third of whichever it lies in: it wears down everything that gets that far, so slow them before they arrive.',
-        groups: [g('salmonella', 'left', 5, 1, 1.8), g('salmonella', 'bottomLeft', 4, 5, 1.8), g('saureus', 'right', 7, 4, 3), g('virus', 'top', 9, 8, 0.35)] },
-      { title: 'Acid-proof', hint: 'H. pylori shrugs off acid and does double harm to the stomach: kill it before it arrives. An IgG aimed at H. pylori (Upgrades) hits it three times as hard.',
-        groups: [g('hpylori', 'topLeft', 2, 1, 3.2), g('hpylori', 'bottomRight', 3, 4, 3.2), g('hpylori', 'top', 2, 7, 3.2), g('salmonella', 'right', 8, 3, 1.8), g('salmonella', 'bottomLeft', 7, 8, 1.8), g('saureus', 'left', 10, 6, 3), g('virus', 'top', 15, 10, 0.3)] },
+        groups: [g('salmonella', 'left', 4, 1, 1.8), g('salmonella', 'bottomLeft', 3, 5, 1.8), g('saureus', 'right', 5, 4, 3), g('virus', 'top', 7, 8, 0.35)] },
+      { title: 'Acid-proof', hint: 'H. pylori shrugs off acid and does double harm to the stomach: kill it before it arrives. An IgG aimed at H. pylori (borrow the target) hits it three times as hard.',
+        groups: [g('hpylori', 'topLeft', 2, 1, 3.2), g('hpylori', 'bottomRight', 2, 4, 3.2), g('hpylori', 'top', 2, 7, 3.2), g('salmonella', 'right', 6, 3, 1.8), g('salmonella', 'bottomLeft', 5, 8, 1.8), g('saureus', 'left', 7, 6, 3), g('virus', 'top', 11, 10, 0.3)] },
       { title: 'Ulcer', hint: 'H. pylori from both upper sides, hijackers from above, and jumping viruses: a third of the way in, each leaps once to another vessel.',
         groups: [g('hpylori', 'topRight', 3, 1, 3), g('hpylori', 'topLeft', 3, 5, 3.2), g('hpylori', 'bottomLeft', 2, 3, 3.2), g('hpylori', 'left', 3, 8, 3.2), g('salmonella', 'left', 9, 3, 1.8), g('salmonella', 'bottomLeft', 11, 9, 1.6), g('hijacker', 'top', 10, 9, 1), g('saureus', 'right', 14, 2, 3), g('jumper', 'bottomRight', 15, 14, 0.4)] },
       { title: 'Every side', hint: 'Everything at once. The acid helps against all but H. pylori.',
@@ -749,7 +742,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    hp: 26, startEnergy: 150, cells: 1, income: 0.6,
+    hp: 26, startEnergy: 150, cells: 1, income: 2.5,
     weakens: { per: 0.1, min: 0.5 },
     map: {
       center: { x: 800, y: 500 }, rx: 190, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -798,10 +791,10 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'skin', seed: 10, title: 'The Skin', organ: 'Skin', tagline: 'The body\'s first wall, broken open.',
-    twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave, and the waves run long.',
+    twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    hp: 20, startEnergy: 150, cells: 1, income: 3, countMul: 1.25,
+    hp: 20, startEnergy: 150, cells: 1, income: 5,
     wounds: { from: 0.2, to: 0.5 },
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,
@@ -845,7 +838,7 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'eye', seed: 11, title: 'The Eye', organ: 'Eye', tagline: 'Immune-privileged: you defend it alone.',
-    twist: 'Immune privilege: no white cells come to the eye, so there is no phagocytosis. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
+    twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
     hp: 22, startEnergy: 150, cells: 0, income: 4, abxCost: 0.5,
@@ -880,7 +873,7 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'Conjunctivitis', hint: 'The eye is immune-privileged: no white cells come here, so there is no phagocytosis. Your lymph nodes are all there is.',
+      { title: 'Conjunctivitis', hint: 'The eye is immune-privileged: no white cells come here, only mast cells. Your lymph nodes are all there is.',
         groups: [g('saureus', 'left', 4, 1, 3), g('chlamydia', 'right', 4, 4, 3), g('virus', 'topRight', 5, 8, 0.35)] },
       { title: 'Trachoma', hint: 'Chlamydia, the commonest infectious cause of blindness: aim IgG at it.',
         groups: [g('chlamydia', 'left', 8, 1, 2.8), g('paeruginosa', 'bottom', 6, 3, 3), g('saureus', 'right', 6, 6, 3), g('virus', 'topLeft', 9, 10, 0.3)] },

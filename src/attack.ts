@@ -1,11 +1,11 @@
 // Attack mode: the player is the infection. Within a budget they choose which pathogens to send, up which vessels,
 // how many and when; the organ is defended by the scripted defender (it builds lymph nodes without seeing the attack,
-// then dilates and pulses as the wave comes). The attack wins if the organ's health reaches 0. Pure logic, no DOM.
+// then sends its white cell as the wave comes). The attack wins if the organ's health reaches 0. Pure logic, no DOM.
 // Nothing here reads or writes the career or its saves.
 import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
-import { routesOf, entryOf, VESSEL_IDS, VESSELS, SITES, entryLength } from './level';
-import { newGame, startWave, step, buyNo, toggleRoute, pulseTargets, firePulse, placeNode, nodeAt, type Spawn, type State } from './sim';
+import { routesOf, entryOf, VESSEL_IDS, SITES, entryLength } from './level';
+import { newGame, startWave, step, sendUnit, placeNode, nodeAt, aliveCells, type Spawn, type State } from './sim';
 import { blindBuild, buildOn, guardsOn, danger } from './defender';
 
 export interface AttackGroup {
@@ -49,12 +49,9 @@ export const ATTACK = {
   /** A big group of viruses is a swarm: from `from` in a group, each one more adds speed and a share of every hit it
    *  shrugs off, up to the caps. */
   swarm: { from: 8, speedPer: 0.02, speedMax: 0.15, guardPer: 0.02, guardMax: 0.2 },
-  /** The defender is slow to change its mind: it switches the vessel it is dilating only once another has been in
-   *  more danger for this many seconds (opening the first is immediate). */
+  /** The defender is slow to react: it sends its white cell up a vessel only once that vessel has been the one in most
+   *  danger for this many seconds. */
   switchDelay: 3,
-  /** The defender holds its pulse for a boss until the boss is this share of the way in (anything else: past 85%
-   *  with 40+ health left, as in the campaign's scripted player). */
-  bossPulseAt: 0.7,
   /** A boss sent in an attack comes alone (not one up every vessel), so it does this times a boss-wave share's harm
    *  when it arrives (1 / 0.55: the boss's full harm). */
   bossHarm: 1 / CONFIG.bossEveryVessel.hpShare,
@@ -211,33 +208,17 @@ function spendRest(s: State) {
   for (const x of free) if (!placeNode(s, x.id, 'iga')) break;
 }
 
-/** The defender's pulse: at a boss once it is `ATTACK.bossPulseAt` of the way in, or at a tough one (40+ health left)
- *  about to arrive. */
-function defenderPulse(s: State) {
-  if (s.pulsesLeft <= 0) return;
-  const near = (p: { s: number; vessel: VesselId }, at: number) => p.s > at * VESSELS[p.vessel].length;
-  if (pulseTargets(s).some((p) => (isBoss(p.type) ? near(p, ATTACK.bossPulseAt) : p.hp >= 40 && near(p, 0.85)))) firePulse(s);
-}
-/** The defender's dilation, as `sensibleDilate` but slow to change its mind: it keeps one vessel open at a time, opens
- *  the first at once, and switches only once another has been in clearly more danger for `ATTACK.switchDelay` s. */
+/** The defender's moves during the wave: its white cells (one a wave) go up the vessel in most danger, but only once
+ *  that vessel has been in most danger for `ATTACK.switchDelay` s (one without a white cell of its own out). */
 const waiting = new WeakMap<State, { v: VesselId; since: number }>();
-function slowDilate(s: State) {
-  const N = CONFIG.no, best = [...VESSEL_IDS].sort((a, b) => danger(s, b) - danger(s, a))[0], cur = s.open[0];
-  const spare = s.no >= N.openCost + 2 * 2 * N.drainPerCell;
-  if (danger(s, best) === 0) { if (cur) toggleRoute(s, cur); waiting.delete(s); return; }
-  if (!cur) { if (spare) toggleRoute(s, best); waiting.delete(s); return; }
-  if (best === cur || danger(s, best) <= 2 * danger(s, cur)) { waiting.delete(s); return; }
+export function defenderTick(s: State) {
+  if (s.phase !== 'combat' || !s.stock.white) return;
+  const free = VESSEL_IDS.filter((v) => !aliveCells(s).some((c) => c.kind === 'white' && c.vessel === v));
+  const best = free.sort((a, b) => danger(s, b) - danger(s, a))[0];
+  if (!best || danger(s, best) === 0) { waiting.delete(s); return; }
   const w = waiting.get(s);
   if (!w || w.v !== best) { waiting.set(s, { v: best, since: s.waveTime }); return; }
-  if (s.waveTime - w.since >= ATTACK.switchDelay && spare) { toggleRoute(s, cur); toggleRoute(s, best); waiting.delete(s); }
-}
-/** The defender's moves during the wave: dilate where the danger is (slow to switch), pulse at a boss or a tough one
- *  near the organ, buy NO with its energy when it runs low. */
-export function defenderTick(s: State) {
-  if (s.phase !== 'combat') return;
-  if (s.no < 25) buyNo(s);
-  slowDilate(s);
-  defenderPulse(s);
+  if (s.waveTime - w.since >= ATTACK.switchDelay) { sendUnit(s, 'white', best); waiting.delete(s); }
 }
 
 /** Where an attack stands: still going, the organ fell (the attacker wins), or the organ held. */

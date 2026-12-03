@@ -44,17 +44,17 @@ export function guideEntry(t: PathogenType): GuideEntry {
     if (st.lodges) traits.push(`Lodges in the ${st.lodges.only ?? 'organ'} if it gets through: health lost every wave after.`);
   }
   const species = tx ? CONFIG.pathogens[tx.species].plural : '';
-  const note = st.ignoresCells ? 'White cells and the pulse can\'t reach it: only lymph nodes stop it, so stack IgM and IgE far out on its vessel.'
+  const note = st.ignoresCells ? 'White cells and neutrophils can\'t reach it: only lymph nodes stop it, so stack IgM and IgE far out on its vessel.'
     : st.infects ? 'It turns white cells against you: kill it with nodes before your cells meet it, or keep the cells on another vessel.'
-    : st.walled ? 'Its wall soaks up most of every hit until enough antibodies land: many fast-firing nodes, or the pulse, break it.'
+    : st.walled ? 'Its wall soaks up most of every hit until enough antibodies land: many fast-firing nodes, or a neutrophil, break it.'
     : st.frenzy ? 'Each hit speeds it up: slow it with IgA where it enters and finish it fast with IgE.'
     : st.jumps ? 'It leaps to another vessel partway in: guard the inner sites of more than one vessel.'
     : st.dormant ? 'It comes back healed: keep enough on its vessel to finish it after it wakes.'
     : tx ? `IgG aimed at ${species} hits it three times as hard; other bacteria of its shape take two and a half times.`
     : 'Fast and fragile: IgM and IgE finish it in a hit or two, and IgA slows the group so they land.';
-  const second = st.boss ? 'Annotated: the boss comes up every vessel in its wave, each carrying a share of its health; the pulse takes a third of one, and the matching antibiotic (bacterial bosses only) works on it at reduced strength.'
+  const second = st.boss ? 'Annotated: the boss comes up every vessel in its wave, each carrying a share of its health; a neutrophil takes a quarter of one, a basophil doubles the damage it takes, and the matching antibiotic (bacterial bosses only) works on it at reduced strength.'
     : tx ? `Annotated: it is Gram-${tx?.gram === '+' ? 'positive, so vancomycin' : 'negative, so gentamicin'} is the antibiotic for it; a dose works on every ${species === '' ? 'bacterium' : species} in its vessel for its whole course, so it is best spent where a group is about to arrive.`
-    : t === 'infected' ? 'Annotated: an infected cell heads for the nearest lymph node on its vessel and knocks it out for the wave; nodes and the pulse stop it.'
-    : 'Annotated: antibiotics do nothing to it. Count on nodes, white cells and the pulse, and keep NO for the vessel it crowds.';
+    : t === 'infected' ? 'Annotated: an infected cell heads for the nearest lymph node on its vessel and knocks it out for the wave; nodes and white cells stop it.'
+    : 'Annotated: antibiotics do nothing to it. Count on nodes and white cells, and a basophil to make it easier to kill.';
   return { name: st.name, kind, looks: LOOKS[t] ?? (st.short ?? ''), traits, note, second };
 }

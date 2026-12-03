@@ -77,7 +77,6 @@ button.danger { color: var(--red-dark); }
 @keyframes nolow { from { opacity: 1; } to { opacity: 0.45; } }
 .start button { width: 100%; min-height: 50px; font-size: 18px; }
 .start .hint { text-align: center; }
-button.pulse { width: 100%; min-height: 58px; font-size: 19px; font-weight: 700; font-style: italic; background: var(--hatch), radial-gradient(circle at 30% 30%, #e4f1f7, #a8d4e6); color: var(--ink); border-width: 2px; }
 .cells { margin: 0; display: flex; gap: 6px; }
 .cells .lost { opacity: 0.25; filter: grayscale(1); }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 30, 24, 0.35); }
@@ -193,7 +192,7 @@ details.borrow summary { font-size: 13px; }
 #tip h3 { margin: 0 0 3px; font-size: 14px; color: var(--red-dark); font-style: italic; }
 #tip p { margin: 0 0 6px; font-size: 13px; line-height: 1.35; }
 #tip button { min-height: 32px; padding: 2px 12px; font-size: 14px; }
-#layout > #field { grid-row: 1 / span 3; }
+#layout > #field { grid-row: 1 / span 2; }
 #layout > #panel { grid-column: 2; grid-row: 2; }
 @media (max-width: 980px) { #notices { grid-column: 1; grid-row: 2; } #layout > #field { grid-row: 1; } #layout > #panel { grid-column: 1; grid-row: 3; } }
 /* five buttons in the top bar: wrap them into rows on narrow screens rather than run off the edge */
@@ -232,11 +231,6 @@ details.borrow summary { font-size: 13px; }
 }
 #btnZoom { display: none; position: absolute; right: 8px; top: 8px; z-index: 4; min-height: 36px; padding: 4px 10px; font-size: 14px; }
 #btnZoom[aria-pressed="true"] { background: var(--blue-wash, #a8d4e6); }
-/* the small map: outside the field, in the bottom-right corner under the controls; a block per vessel to tap */
-#minimap { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch-sm); box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.18); cursor: pointer; touch-action: manipulation; }
-#layout > #minimap { grid-column: 2; grid-row: 3; }
-@media (max-width: 980px) { #layout > #minimap { grid-column: 1; grid-row: 4; justify-self: end; width: min(360px, 100%); } }
-body.menu-open #minimap, body[data-phase="victory"] #minimap, body[data-phase="defeat"] #minimap { display: none; }
 /* the organ's card: its health and what makes it different */
 .popover.organCard { width: 280px; }
 .popover.organCard .hpRow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
@@ -299,7 +293,7 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
 @media (orientation: landscape) and (max-height: 540px) {
   html, body { height: 100%; overflow: hidden; }
   #app { height: 100vh; height: var(--app-h, 100dvh); max-width: none; padding: max(4px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
-    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 4px 5px; }
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 4px 5px; }
   #layout { display: contents; }
   #foot { display: none; }
   /* the map: as big as the screen's height allows, leaving the column at least 180px */
@@ -324,7 +318,6 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
   #tip button { min-height: 24px; padding: 0 10px; font-size: 11px; }
   #bossBar .bar { height: 5px; }
   /* the controls: smaller still */
-  #layout > #minimap { grid-column: 2; grid-row: 4; justify-self: stretch; width: auto; height: calc(var(--app-h, 100dvh) * 0.24); aspect-ratio: auto; border-width: 1.5px; box-shadow: none; }
   #layout > #panel { grid-column: 2; grid-row: 3; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 5px; gap: 4px; align-self: stretch; }
   /* the wave's title is in the message strip and the top bar already */
   #panel > h2.waveTitle { display: none; }
@@ -338,7 +331,6 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
   /* on a phone the vessels are tapped on the map itself: their buttons would only push the pulse out of sight */
   .choice { display: none; }
   .tapHint { display: block !important; }
-  button.pulse { min-height: 32px; font-size: 13px; }
   .flist { gap: 3px; margin-top: 3px; }
   .flist button { min-height: 26px; font-size: 10px; padding: 1px 4px; }
   .goldBuys button.buy small { font-size: 9px; }
@@ -533,19 +525,13 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .panelFoot .infoBtn { width: auto; }
 /* side by side (wide screens): the side column is never taller than the map; the panel scrolls inside itself if it must */
 @media (min-width: 981px) and (min-height: 541px) {
-  #layout { grid-template-rows: auto minmax(0, 1fr) auto; }
+  #layout { grid-template-rows: auto minmax(0, 1fr); }
   #layout > #panel { align-self: stretch; contain: size; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
 /* a line of text and a small button side by side (dilate: the hint and +NO; white cells: the cells and +1) */
 .hintRow { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .hintRow > p { margin: 0; flex: 1 1 auto; min-width: 0; }
 .hintRow > .flist { flex: none; margin: 0; }
-.hintRow.mastRow { justify-content: flex-end; margin-top: 6px; }
-#panel .hintRow.mastRow > .flist { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-.hintRow.mastRow > .flist button { flex: none; white-space: nowrap; }
-#panel > button.pulse { width: 100%; }
-@media (min-height: 541px) { #panel > button.pulse { min-height: 48px; } }
-#panel > button.pulse small { display: block; font-size: 11.5px; font-weight: 400; opacity: 0.8; }
 @media (max-width: 700px) { .popover.wide { width: auto; } }
 /* the wave's name is in the message strip and the top bar; on a wide screen the panel doesn't repeat it */
 @media (min-width: 981px) and (min-height: 541px) { #panel > h2.waveTitle { display: none; } }
@@ -557,7 +543,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   #panel .hint { font-size: 12px; line-height: 1.3; }
   #panel button { min-height: 34px; }
   .start button { min-height: 40px; font-size: 17px; }
-  #panel > button.pulse { min-height: 42px; font-size: 17px; }
   .panelFoot > button { min-height: 34px; }
   #layout > #notices { max-height: 18vh; }
   #toast, #waveHint, #organTag, #tip { font-size: 12.5px; }
@@ -603,7 +588,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .panelFoot { gap: 3px; }
   .panelFoot > button { min-height: 23px; font-size: 10.5px; padding: 1px 4px; white-space: nowrap; }
   .hintRow { gap: 4px; }
-  #panel > button.pulse small { font-size: 9px; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   #layout > #notices { max-height: calc(var(--app-h, 100dvh) * 0.25); }
@@ -622,7 +606,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 @media (orientation: landscape) and (max-height: 540px) {
   #panel .cells { margin: 0; line-height: 0; }
   #panel .cells img { width: 18px; height: 18px; }
-  #panel > button.pulse { min-height: 28px; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   #panel .goldBuys { flex-wrap: nowrap; gap: 3px; }
@@ -721,4 +704,26 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .howto { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
   .howto h3 { margin-top: 6px; }
   .howto section p { font-size: 12px; line-height: 1.35; }
+}
+
+/* ── Cells to send up the vessels: one row each, its picture, name, and buy / send buttons ── */
+.cellsCard .units { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cellsCard .units li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cellsCard .units li > b { flex: 1 1 auto; min-width: 0; font-size: 14px; }
+.cellsCard .unitBtns { display: flex; gap: 4px; flex: none; align-items: center; }
+.cellsCard .unitBtns button { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; min-height: 34px; padding: 2px 8px; font-size: 13px; }
+.cellsCard .unitBtns button small { font-size: 10.5px; color: var(--soft); }
+.cellsCard .unitBtns button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
+.cellsCard .waiting { font-size: 12px; color: var(--soft); min-width: 60px; text-align: right; }
+.unitIcon { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid var(--ink); background: #f2f6fa; position: relative; }
+.unitIcon.unit-white::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #9ab4d4; }
+.unitIcon.unit-neutrophil { background: #f6eef2; background-image: radial-gradient(circle at 30% 55%, #7a4a9a 0 3px, transparent 3.5px), radial-gradient(circle at 52% 38%, #7a4a9a 0 3px, transparent 3.5px), radial-gradient(circle at 72% 60%, #7a4a9a 0 3px, transparent 3.5px); }
+.unitIcon.unit-basophil { background: #e6e0f2; background-image: radial-gradient(circle at 35% 35%, #2a2a7a 0 2px, transparent 2.5px), radial-gradient(circle at 65% 45%, #2a2a7a 0 2.4px, transparent 3px), radial-gradient(circle at 45% 70%, #2a2a7a 0 2px, transparent 2.5px), radial-gradient(circle at 70% 72%, #2a2a7a 0 1.6px, transparent 2px); }
+.unitIcon.unit-mast { background: #f2dcef; background-image: radial-gradient(circle at 35% 40%, #6a2a78 0 2px, transparent 2.5px), radial-gradient(circle at 62% 35%, #6a2a78 0 2px, transparent 2.5px), radial-gradient(circle at 50% 66%, #6a2a78 0 2.4px, transparent 3px); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .cellsCard .units { gap: 2px; }
+  .cellsCard .units li > b { font-size: 10.5px; }
+  .cellsCard .unitBtns button { min-height: 24px; font-size: 10px; padding: 1px 5px; }
+  .cellsCard .unitBtns button small, .cellsCard .waiting { font-size: 8.5px; }
+  .unitIcon { width: 16px; height: 16px; }
 }

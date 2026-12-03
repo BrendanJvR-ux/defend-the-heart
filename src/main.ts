@@ -2,13 +2,12 @@ import './style.css';
 import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
-import { miniTiles, miniTileOf, miniRouteAt, miniLabels, TILE_W, TILE_H, type MiniTile } from './minimap';
 import {
-  type State, newGame, step, advance, nextSpeed, sendCell, spareCells, cellsOn, openNeed, canStartWave, startWave, firePulse, pulseCheck, pulseTargets, outCells,
+  type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
-  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, openCost, pathogenPos, cancelCheck, cancelNode, igeLife, buyNo, buyNoCheck, mastCheck, sendMast, buyMast, buyMastCheck,
-  cellCount, lodgeCost, stageLevel,
-  abxAvailable, abxCheck, abxCost, deployAntibiotic, play, cellPos,
+  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, igeLife,
+  lodgeCost, stageLevel,
+  abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
@@ -49,7 +48,7 @@ const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? v;
 const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');
 
 let s: State = career.run ? resumeGame(career.run, perksOf(career)) : newGame(0, perksOf(career));
-const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, popMode: 'main', coachAt: null, showPulseRadius: false, touch: matchMedia('(pointer: coarse)').matches };
+const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, popMode: 'main', coachAt: null, touch: matchMedia('(pointer: coarse)').matches };
 
 // ── Attack mode: the player sends the pathogens; the scripted defender holds the organ. Kept apart from the career:
 // nothing in it is saved, and it earns and spends no gold. `attack.state` is the game being watched (while `s` is it). ──
@@ -160,8 +159,8 @@ function vesselAt(p: { x: number; y: number }): VesselId | null {
     const reach = vesselWidth(s, v) / 2 + (view.touch ? Math.max(40, px(18)) : 24);
     if (n.d <= reach && n.d < bd) { bd = n.d; best = v; onStem = n.s < map.forkAt(v); }
   }
-  // the shared stem of a fork belongs to both branches: act on the open one, else the first
-  return best && onStem ? map.routeAtStem(map.entryOf(best), s.open.find((r) => map.entryOf(r) === map.entryOf(best)) ?? null) : best;
+  // the shared stem of a fork belongs to both branches: a cell sent up it takes the first
+  return best && onStem ? map.routeAtStem(map.entryOf(best), null) : best;
 }
 
 // ── Pathogen details: click one to see what it is and how it stands ──
@@ -210,20 +209,15 @@ function siteAt(p: { x: number; y: number }): string | null {
   return best;
 }
 
-/** A click on a vessel (on the map, the minimap, its button or its key): send one white cell up it, opening it if it is
- *  closed; with no cell to spare, the click closes it. */
-function choose(v: VesselId) {
-  const cost = openCost(s), was = [...s.open];
-  const r = sendCell(s, v);
-  if (!r.did) { toast(r.reason || 'Dilate during the wave.'); return; }
-  const name = vesselName(v), on = cellsOn(s, v), spare = spareCells(s);
-  const left = spare ? ` ${spare} white cell${spare === 1 ? '' : 's'} to spare: click again to send another.` : ' No white cell to spare: click it again to close it.';
-  if (r.did === 'closed') toast(`The ${name.toLowerCase()} relaxes; its white cells head home.`);
-  else if (r.did === 'sent') toast(`Another white cell up the ${name.toLowerCase()} (${on} on it).${left}`);
-  else {
-    const closed = was.find((x) => !s.open.includes(x));
-    toast(`${name} dilated (−${closed ? CONFIG.no.openCost : cost} NO)${closed ? `; the ${vesselName(closed).toLowerCase()} relaxes` : ''}: ${on === 1 ? 'one white cell' : `${on} white cells`} on its way.${left}`);
-  }
+/** A click on a vessel (on the map or its key) with no cell chosen: send a waiting white cell up it. */
+function choose(v: VesselId) { sendWith('white', v); }
+/** Send a waiting cell of this kind up vessel v. */
+function sendWith(u: Unit, v: VesselId) {
+  const chk = sendUnitCheck(s, u, v);
+  if (!chk.ok) { toast(u === 'white' && s.phase === 'combat' && !s.stock.white ? (unitAllowed(s, 'white') ? 'No white cell waiting: buy one in the panel, or pick another cell to send.' : `No white cells come to the ${levelDef(s).organ.toLowerCase()}.`) : chk.reason); return; }
+  sendUnit(s, u, v); sfx.coin();
+  const what: Record<Unit, string> = { white: 'fights its way out', neutrophil: 'engulfs the first bacterium it meets', basophil: 'clings to the first pathogen it meets', mast: 'bursts at the first pathogen it meets' };
+  toast(`${unitName(u)} up the ${vesselName(v).toLowerCase()}: it ${what[u]} (${s.stock[u]} left).`);
   lastSig = '';
 }
 
@@ -389,7 +383,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (site) { openSite(site); return; }
     closeSite();
     if (onOrgan(p)) { openOrgan(); return; }
-    if (vesselAt(p)) toast('Dilate during the wave: start it, then open a vessel with NO.');
+    if (vesselAt(p)) toast('Cells go up the vessels during a wave: start it, then click a vessel.');
   } else if (s.phase === 'combat' && view.target) {
     const v = vesselAt(p);
     if (v) commitTarget(v);
@@ -412,17 +406,9 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; });
 
-function pulse() {
-  const c = pulseCheck(s);
-  if (!c.ok) { if (c.reason) toast(c.reason); return; }
-  const hits = firePulse(s);
-  toast(`Phagocytosis: ${hits} white cell${hits === 1 ? '' : 's'} gave ${hits === 1 ? 'its life' : 'their lives'} to destroy ${hits === 1 ? 'a pathogen' : `${hits} pathogens`}.`);
-  lastSig = '';
-}
-
 function restart() { if (inAttack()) { replan(); return; } const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), perksOf(career), undefined, 1) : newGame(s.level, perksOf(career)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
 /** A run worth asking about before it is thrown away: past the first wave, or with nodes built. */
-const runInProgress = () => !inAttack() && (s.phase === 'prep' || s.phase === 'combat' || s.phase === 'recall') && (s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
+const runInProgress = () => !inAttack() && (s.phase === 'prep' || s.phase === 'combat') && (s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
 // ── The guided first wave on the heart ─────────────────────────────────────
 let tut: Tutorial | null = null;
 /** Set by the menu's Tutorial button: the next heart started runs the tutorial. */
@@ -456,7 +442,7 @@ function renderCoach() {
   coachSig = sig;
   document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
   if (!tut || !text) { coachEl.hidden = true; return; }
-  const sel = target?.panel === 'start' ? '[data-act=start]' : target?.panel === 'no' ? '.nogauge' : target?.panel === 'pulse' ? '[data-act=pulse]' : target?.panel === 'energy' ? '.nodesCard' : '';
+  const sel = target?.panel === 'start' ? '[data-act=start]' : target?.panel === 'cells' ? '.cellsCard' : target?.panel === 'energy' ? '.nodesCard' : '';
   if (sel) panel.querySelector(sel)?.classList.add('coach-hl');
   coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
   coachEl.hidden = false;
@@ -658,7 +644,7 @@ function renderMenu() {
 }
 /** Has the player got a game in front of them (so "Back to the game" makes sense)? */
 let gameShown = false;
-function togglePause() { if (s.phase === 'combat' || s.phase === 'prep' || s.phase === 'recall') { s.paused = !s.paused; lastSig = ''; } }
+function togglePause() { if (s.phase === 'combat' || s.phase === 'prep') { s.paused = !s.paused; lastSig = ''; } }
 
 // ── Info: everything worth reading but not needed to play, in a drawer the player opens and closes ──
 function setInfo(open: boolean) {
@@ -678,20 +664,17 @@ function onAct(e: MouseEvent) {
   if (a === 'attackOrgans') { replan(); openMenu({ page: 'attack' }); return; }
   if (inAttack()) return;
   if (infoEl.contains(el) && a !== 'borrow') setInfo(false);
-  if (a === 'dilate') choose(el.dataset.v as VesselId);
   if (a === 'site') openSite(el.dataset.site!);
   if (a === 'start') { if (startWave(s)) { closeSite(); lastSig = ''; } }
-  if (a === 'pulse') pulse();
   if (a === 'restart') restart();
   if (a === 'level') playLevel(Number(el.dataset.level));
   if (a === 'shop' && shopOpen()) openMenu({ page: 'shop' });
   if (a === 'mastery') openMenu({ page: 'mastery' });
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
-  if (a === 'buyNo') buyWithEnergy('no');
-  if (a === 'buyMast') buyWithEnergy('mast');
+  if (a === 'buy') buyWithEnergy(el.dataset.u as Unit);
   if (a === 'nextStage') nextStage();
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
-  if (a === 'mast') startTarget('mast');
+  if (a === 'send') startTarget(el.dataset.u as Unit);
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
   if (a === 'cancelTarget') cancelTarget();
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
@@ -704,10 +687,10 @@ panel.addEventListener('click', (e) => {
   if (m && !m.disabled) attackMenu(m.dataset.menu!, m);
 });
 
-// ── Choosing a vessel for the local antibiotic. Map taps, the panel's vessel buttons and the
+// ── Choosing a vessel for a cell or the local antibiotic. Map taps, the panel's vessel buttons and the
 // route keys pick one; Cancel or Escape leaves without spending anything. ──
-function startTarget(kind: 'abx' | 'mast') {
-  const why = (kind === 'mast' ? mastCheck(s) : abxCheck(s)).reason;
+function startTarget(kind: 'abx' | Unit) {
+  const why = (kind === 'abx' ? abxCheck(s) : sendUnitCheck(s, kind)).reason;
   if (why) { toast(why); return; }
   view.target = kind; closeInspect(); lastSig = '';
 }
@@ -715,10 +698,8 @@ function cancelTarget() { view.target = null; lastSig = ''; }
 function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
-  if (kind === 'mast') {
-    if (sendMast(s, v)) { sfx.coin(); toast(`A mast cell sets out along the ${vesselName(v).toLowerCase()}: it bursts at the first pathogen it meets (${s.mastStock} left).`); }
-    else toast(mastCheck(s, v).reason);
-  } else {
+  if (kind !== 'abx') sendWith(kind, v);
+  else {
     const chk = abxCheck(s, v);
     if (!chk.ok) { toast(chk.reason); view.target = null; lastSig = ''; return; }
     const profile = progress.stewardship ? progress.abxProfile : 'standard', drug = view.abxDrug ?? 'vanco', cost = abxCost(s);
@@ -727,13 +708,20 @@ function commitTarget(v: VesselId) {
   }
   view.target = null; lastSig = '';
 }
+/** What each cell does, in a line. */
+const UNIT_BLURB: Record<Unit, string> = {
+  white: 'Walks out from the organ, stopping to fight everything it touches, until it dies or leaves the map.',
+  neutrophil: `Engulfs the first bacterium it meets and dies doing it (a boss loses ${Math.round(CONFIG.cells.neutrophil.bossShare * 100)}% of its health). It passes viruses by.`,
+  basophil: `Clings to the first pathogen it meets: from then on everything does it ×${CONFIG.cells.basophil.factor} damage. Best on a boss.`,
+  mast: `Bursts at the first pathogen it meets: ${CONFIG.mastCell.damage} damage to every pathogen close by.`,
+};
 /** The vessel list shown while choosing a vessel, with what each would cost. */
 function targetHtml(): string {
   if (s.phase !== 'combat' || !view.target) return '';
-  if (view.target === 'mast') {
-    const M = CONFIG.mastCell;
+  if (view.target !== 'abx') {
+    const u = view.target;
     const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i]}`}</small></button>`).join('');
-    return `<section class="card targeting"><h3>Mast cell: choose a vessel</h3><p class="hint small">${s.mastStock} ready. It runs out along the vessel and bursts at the first pathogen it meets, dealing ${M.damage} damage to every pathogen close by, then dies. Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
+    return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u]} waiting. ${esc(UNIT_BLURB[u])} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
@@ -754,37 +742,30 @@ function abxHtml(): string {
 }
 infoBody.addEventListener('click', onAct);
 
-/** Spend the organ's energy during it: NO at once, or a mast cell to send up a vessel. */
-type Buy = 'no' | 'mast';
-const buyCheckOf = (w: Buy) => (w === 'no' ? buyNoCheck(s) : buyMastCheck(s));
-const priceOf = (w: Buy) => (w === 'mast' ? CONFIG.mastCell.energy : CONFIG.energyBuys[w].energy);
-function buyWithEnergy(what: Buy) {
-  const chk = buyCheckOf(what);
+/** Buy a cell with the organ's energy, to send up a vessel during a wave. */
+function buyWithEnergy(u: Unit) {
+  const chk = buyUnitCheck(s, u);
   if (!chk.ok) { toast(chk.reason); return; }
-  if (!(what === 'no' ? buyNo(s) : buyMast(s))) return;
+  const price = unitPrice(s, u);
+  if (!buyUnit(s, u)) return;
   sfx.coin();
   // between waves the save is updated; mid-wave a reload goes back to the wave's start, energy and all, so nothing is lost
   if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); }
   lastSig = '';
-  const price = priceOf(what);
-  toast(what === 'no' ? `+${CONFIG.energyBuys.no.amount} NO (−${price} energy).`
-    : `A mast cell waits at the ${levelDef(s).organ.toLowerCase()}: ${s.mastStock} ready (−${price} energy). During a wave, send it up a vessel.`);
+  toast(`${unitName(u)} waiting at the ${levelDef(s).organ.toLowerCase()}: ${s.stock[u]} ready (−${price} energy).${s.phase === 'combat' ? ' Send it up a vessel.' : ' Send it up a vessel during the wave.'}`);
 }
-/** During a wave: send a waiting mast cell up a vessel (it bursts at the first pathogen it meets). */
-const mastButton = () => {
-  const chk = mastCheck(s);
-  return `<button data-act="mast" class="buy mastBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'Send a mast cell up a vessel: it bursts at the first pathogen it meets.')}">Send mast cell<small>${s.mastStock} ready · bursts once</small></button>`;
-};
-const buyButtons = (which: Buy[]) => which.map((w) => {
-  const price = priceOf(w), chk = buyCheckOf(w), act = w === 'no' ? 'buyNo' : 'buyMast';
-  const label = w === 'no' ? `+${CONFIG.energyBuys.no.amount} NO` : '+1 mast cell';
-  const note = w === 'mast' ? `<span class="thisOrgan"> · ${s.mastStock} of ${CONFIG.mastCell.max}</span>` : '';
-  return `<button data-act="${act}" class="buy" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || (w === 'mast' ? 'A mast cell to send up a vessel during a wave: it bursts at the first pathogen it meets.' : ''))}">${label}<small>${price} energy${note}</small></button>`;
-}).join('');
-panel.addEventListener('pointerover', (e) => { if ((e.target as HTMLElement).closest('[data-act=pulse]')) view.showPulseRadius = true; const site = (e.target as HTMLElement).closest('[data-site]') as HTMLElement | null; view.hoverSite = site?.dataset.site ?? view.hoverSite; });
-panel.addEventListener('pointerout', (e) => { if ((e.target as HTMLElement).closest('[data-act=pulse]')) view.showPulseRadius = false; });
-panel.addEventListener('focusin', (e) => { view.showPulseRadius = !!(e.target as HTMLElement).closest('[data-act=pulse]'); });
-panel.addEventListener('focusout', () => { view.showPulseRadius = false; });
+/** The cells card: each kind with how many wait, a button to buy one and (in a wave) one to send one. */
+function cellsHtml(): string {
+  const units = UNITS.filter((u) => unitAllowed(s, u));
+  const rows = units.map((u) => {
+    const buy = buyUnitCheck(s, u), send = sendUnitCheck(s, u), price = unitPrice(s, u), on = view.target === u;
+    const sendBtn = s.phase === 'combat' ? `<button data-act="send" data-u="${u}" class="buy${on ? ' on' : ''}" ${send.ok ? '' : 'disabled'} title="${esc(send.reason || `Send one up a vessel${u === 'white' ? ' (or just click the vessel)' : ''}`)}">Send<small>${s.stock[u]} waiting</small></button>` : `<span class="waiting">${s.stock[u]} waiting</span>`;
+    return `<li title="${esc(UNIT_BLURB[u])}"><span class="unitIcon unit-${u}"></span><b>${esc(unitName(u))}</b><span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span></li>`;
+  }).join('');
+  const hint = s.phase === 'combat' ? (view.touch ? 'Tap a vessel to send a waiting white cell up it, or pick a cell here first.' : 'Click a vessel (or press its key) to send a waiting white cell up it, or pick a cell here first.')
+    : unitAllowed(s, 'white') ? 'One white cell comes free every wave. Buy more, or other cells, to send up the vessels in the wave.' : 'No white cells come to the eye; mast cells still do.';
+  return `<section class="card cellsCard"><h3>Cells <span class="count">${s.energy} energy</span></h3><p class="hint small">${hint}</p><ul class="units">${rows}</ul>${s.infections ? `<p class="hint small"><b>${s.infections} white cell${s.infections === 1 ? '' : 's'} infected.</b></p>` : ''}</section>`;
+}
 overlay.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
   if (a?.dataset.act === 'attackReplan') { replan(); return; }
@@ -947,7 +928,7 @@ $('btnSound').addEventListener('click', toggleSound);
 window.addEventListener('pointerdown', unlockAudio, { capture: true });
 window.addEventListener('keydown', unlockAudio, { capture: true });
 // Restart mid-way through an endless run would throw the run away: ask first, and put it on the board if it goes
-$('btnRestart').addEventListener('click', () => { const live = s.phase === 'prep' || s.phase === 'combat' || s.phase === 'recall'; if (s.endless && live && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else restart(); });
+$('btnRestart').addEventListener('click', () => { const live = s.phase === 'prep' || s.phase === 'combat'; if (s.endless && live && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else restart(); });
 window.addEventListener('keydown', (e) => {
   const tag = (e.target as HTMLElement).tagName;
   const keyed = e.key.length === 1 && ROUTE_KEYS.includes(e.key) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(e.key)] : undefined;
@@ -967,14 +948,13 @@ window.addEventListener('keydown', (e) => {
     view.inspectId = next.id; inspectSig = ''; inspectEl.hidden = false; updateInspect();
   }
   else if (e.key === 'Enter' && tag !== 'BUTTON' && s.phase === 'prep') { if (startWave(s)) { closeSite(); lastSig = ''; } }
-  else if (e.key === ' ' && tag !== 'BUTTON' && s.phase === 'combat') { e.preventDefault(); pulse(); }
   else if (e.key === 'p' || e.key === 'P') togglePause();
 });
 
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, Math.floor(s.no / 5), s.open.join()] : 0, view.target, outCells(s).length, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.mastStock, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.open.join(), s.no >= openNeed(), s.cells.map((c) => c.mode).join(), s.pulsesLeft, s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.phase === 'combat' ? pulseTargets(s).length : 0]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
 }
 
 
@@ -1052,7 +1032,7 @@ function renderPanel() {
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
         <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
-      <section class="card"><h3>Extras <span class="count">${levelDef(s).cells ? `<span class="cellsNote">${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'} · </span>` : ''}${s.energy} energy</span></h3><div class="flist goldBuys">${buyButtons(['no', 'mast'])}</div></section>
+      ${cellsHtml()}
       ${abxHtml()}
       ${lastWaveHtml()}`;
     info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
@@ -1065,35 +1045,18 @@ function renderPanel() {
         <ul class="key">${NODE_TYPES.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${CONFIG.nodes[t].short}</b> · ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('')}</ul>
         <p class="hint small">A node placed since the last wave can be cancelled, for everything paid back: click it.</p>
         <details><summary>Place by list (keyboard)</summary><div class="flist">${empties.map((x) => `<button data-act="site" data-site="${x.id}">${esc(vesselName(x.vessel))} · ${map.siteLabel(x)}</button>`).join('') || '<em>Every site has a node.</em>'}</div></details></section>
-      <section class="card"><h3>Dilation <span class="count">${Math.floor(s.no)} NO · ${cellCount(s)} white cell${cellCount(s) === 1 ? '' : 's'}</span></h3>
-        <p class="hint">During the wave, open vessels with NO, as many as you have white cells. Opening costs ${CONFIG.no.openCost}; each open vessel drains NO; all closed, it refills.</p></section>`;
+      <section class="card"><h3>Cells</h3>
+        <p class="hint">During the wave, send cells up the vessels: click a vessel to send a waiting white cell, or pick a cell in the panel first. One white cell comes free every wave; energy buys more, and neutrophils, basophils and mast cells.</p>
+        <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b> (${unitPrice(s, u)}): ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>`;
   } else if (s.phase === 'combat') {
-    const cells = aliveCells(s).length;
-    const pc = pulseCheck(s);
-    const would = pulseTargets(s).length;
-    const out = outCells(s).length, returning = aliveCells(s).some((c) => c.mode === 'returning');
-    const organ = esc(levelDef(s).organ.toLowerCase());
-    const openNames = s.open.map((v) => esc(vesselName(v).toLowerCase()));
-    const spare = spareCells(s), onEach = s.open.map((v) => `${cellsOn(s, v)} on the ${esc(vesselName(v).toLowerCase())}`).join(', ');
-    const where = s.open.length ? (out ? `${onEach}${spare ? ` · ${spare} to spare` : ''}.` : `Heading home before setting out along the ${openNames.join(' and the ')}.`) : returning ? `Returning to the ${organ}.` : `Waiting at the ${organ}: open a vessel to send them out.`;
-    const noLow = s.no < openNeed() && !s.open.length;
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
-      <section class="card"><h3>Dilate <span class="count"><span data-no>${Math.floor(s.no)}</span> / ${s.perks.noMax} NO</span></h3>
-        <p class="nogauge ${noLow ? 'low' : ''}" role="img" aria-label="NO ${Math.floor(s.no)} of ${s.perks.noMax}${noLow ? ', too low to open a vessel' : ''}"><i data-nobar style="width:${Math.min(100, (s.no / s.perks.noMax) * 100)}%"></i></p>${noLow ? '<p class="hint small needs">Too low to open: it refills while all are closed.</p>' : ''}
-        <div class="hintRow"><p class="hint small">${view.touch ? 'Tap a vessel to send your white cell up it; tap it again to close it and call the cell home.' : 'Click a vessel (or press its key) to send your white cell up it; click it again to close it and call the cell home.'}${s.open.length ? ` Open: ${s.open.map((v) => esc(vesselName(v).toLowerCase())).join(', ')}.` : ''}</p><div class="flist goldBuys">${buyButtons(['no'])}</div></div>
-        ${lungsLine()}</section>
-      <button data-act="pulse" class="pulse" ${pc.ok ? '' : 'disabled'}>${s.pulsesLeft > 0 ? `Phagocytosis${would ? ` · ${would} strike` : ''}` : 'Phagocytosis used'}<small>${s.pulsesLeft} left this wave</small></button>
-      <section class="card"><h3>White cells <span class="count">${cells} of ${cellCount(s)}</span></h3>
-        <div class="hintRow"><p class="cells">${Array.from({ length: cellCount(s) }, (_, i) => `<span class="${i < cells ? '' : 'lost'}">${icon('cell', 26)}</span>`).join('')}</p></div>
-        <div class="hintRow mastRow"><div class="flist goldBuys">${buyButtons(['mast'])}${mastButton()}</div></div>
-        <p class="hint small where">${where}${s.infections ? ` <b>${s.infections} infected.</b>` : ''}</p></section>
+      ${lungsLine()}
+      ${cellsHtml()}
       ${abxHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
-      <section class="card"><h3>Dilating</h3><p class="hint">A click on a vessel sends your white cell up it, opening it; a second click closes it and the cell heads home. Opening costs ${CONFIG.no.openCost} NO (you need ${openNeed()} to open), and the cell out drains ${CONFIG.no.drainPerCell} a second; each more vessel costs only ${CONFIG.no.extraOpenCost} to open, and while all are closed NO refills ${CONFIG.no.regenPerSec} a second. When NO runs out every vessel closes.</p></section>
-      <section class="card"><h3>White cells</h3><p class="hint">${s.infections ? `${s.infections} infected by hijacker viruses: each goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there.` : 'Keep them clear of hijacker viruses: an infected cell knocks out the first lymph node it reaches.'}</p></section>
-      <section class="card"><h3>Phagocytosis</h3><p class="hint">${s.pulsesLeft > 0 ? `Your white cell engulfs the pathogen it is touching (a boss loses a quarter of its health) and dies doing it; it returns next wave. <b>Right now ${would ? 'it would strike' : 'it is not touching a pathogen'}.</b> Space bar works too.` : 'Once per wave. It returns next wave.'}</p></section>`;
-  } else if (s.phase === 'recall') {
-    h = `<h2><small>Wave ${s.wave} cleared</small>Recalling white cells</h2><p class="hint">Survivors return to the ${esc(levelDef(s).organ.toLowerCase())}, then the vessel contracts.</p>`;
+      <section class="card"><h3>Sending cells</h3><p class="hint">Click a vessel (or press its key) to send a waiting white cell up it; to send another kind, pick it in the panel first, then the vessel. Each cell walks out from the organ along the vessel.</p>
+        <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b>: ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>
+      <section class="card"><h3>White cells</h3><p class="hint">${s.infections ? `${s.infections} infected by hijacker viruses: each goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there.` : 'Keep them clear of hijacker viruses: an infected cell knocks out the first lymph node it reaches.'}</p></section>`;
   } else {
     const L = levelDef(s), next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     if (s.endless && s.phase === 'victory') h = `<h2><small>Stage ${s.stage} cleared</small>The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe</h2><div class="start"><button data-act="nextStage" class="primary">Stage ${s.stage + 1}: ${esc(LEVELS[stageLevel(s.stage + 1)].title)}</button></div>`;
@@ -1120,19 +1083,13 @@ function renderHud() {
   $('wave').textContent = inAttack() ? '1/1' : s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`;
   $('energy').textContent = String(s.energy);
   $('gold').textContent = String(career.gold);
-  $('cells').textContent = s.phase === 'combat' || s.phase === 'recall' ? `${aliveCells(s).length}/${cellCount(s)}` : `${cellCount(s)} ready`;
-  // the NO figure and bar change every frame: update them in place rather than redrawing the panel
-  const noText = String(Math.floor(s.no));
-  for (const el of panel.querySelectorAll<HTMLElement>('[data-no]')) if (el.textContent !== noText) el.textContent = noText;
-  const bar = panel.querySelector<HTMLElement>('[data-nobar]'); if (bar) bar.style.width = `${Math.min(100, (s.no / s.perks.noMax) * 100)}%`;
+  $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
   // IgE nodes that burnt out: say so once, and close a popover left open on their site
   if (!inAttack() && s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
     spentToasted = s.wave;
     if (view.selectedSite && s.spent.some((x) => x.site === view.selectedSite)) closeSite();
     toast(s.spent.length === 1 ? `IgE spent: the site beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their sites are free again.`);
   }
-  if (s.noOuts !== lastNoOuts) { if (s.noOuts > lastNoOuts) toast('NO ran out: the vessel contracts and your white cell returns.'); lastNoOuts = s.noOuts; }
-  $('pulseStat').textContent = s.phase === 'combat' ? (s.pulsesLeft > 0 ? 'Ready' : 'Used') : s.phase === 'prep' ? 'Next wave' : '—';
   $('btnPause').textContent = s.paused ? 'Resume' : 'Pause';
   // on a phone the words in .wide go and the note in .narrow shows, so the four buttons fit one row
   setHtml($('btnSpeed'), `<span class="wide">Speed </span>×${s.speed}`);
@@ -1140,7 +1097,7 @@ function renderHud() {
   document.body.dataset.phase = s.phase;
 }
 
-let lastNoOuts = 0, spentToasted = 0;
+let spentToasted = 0;
 let overlaySig = '';
 /** The defeat screen's explanation: where the damage came from, and what would have helped. */
 function defeatAdvice(): string {
@@ -1204,7 +1161,6 @@ function refresh(now: number) {
   renderCoach();
   renderOrganTag();
   if (s.phase !== 'prep' && !popover.hidden && !organCardOpen) closeSite();
-  drawMinimap();
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   view.levelGold = s.phase === 'prep' && !inAttack() && !tut ? s.energy : 0;
@@ -1213,81 +1169,13 @@ function refresh(now: number) {
 
 let last = performance.now(), preparedFor = -1;
 
-// ── The small map, beside the field in the bottom-right corner: the map cut into tiles, each tile a vessel runs
-//    through a block of it, where it really runs; tap a vessel's blocks to send a white cell up it ──
-const mini = $<HTMLCanvasElement>('minimap'), mctx = mini.getContext('2d')!;
-function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
-}
-function drawMinimap() {
-  const r = mini.getBoundingClientRect();
-  if (!r.width) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
-  if (mini.width !== cw || mini.height !== ch) { mini.width = cw; mini.height = ch; }
-  const kx = cw / W, ky = ch / H;
-  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, cw, ch);
-  mctx.setTransform(kx, 0, 0, ky, 0, 0);
-  mctx.lineCap = 'round'; mctx.lineJoin = 'round';
-  const tiles = miniTiles(), L = levelDef(s), combat = s.phase === 'combat';
-  // what is on each block: pathogens (a boss counts most) and white cells out on it
-  const foes = new Map<MiniTile, { n: number; boss: boolean }>(), cells = new Map<MiniTile, number>();
-  for (const p of s.pathogens) {
-    if (p.hp <= 0 || p.s <= 0) continue;
-    const t = miniTileOf(pathogenPos(p)); if (!t) continue;
-    const f = foes.get(t) ?? { n: 0, boss: false }; f.n++; f.boss ||= !!CONFIG.pathogens[p.type].boss; foes.set(t, f);
-  }
-  for (const c of s.cells) { if (c.hp <= 0 || c.infected || c.mode === 'home') continue; const t = miniTileOf(cellPos(c)); if (t) cells.set(t, (cells.get(t) ?? 0) + 1); }
-  const hoverEntry = miniHover ? map.entryOf(miniHover) : null, targeting = !!view.target && combat;
-  const gap = 0.12, tw = TILE_W, th = TILE_H;
-  for (const t of tiles) {
-    const open = t.stem ? s.open.some((r) => map.entryOf(r) === t.entry) : s.open.includes(t.v);
-    const hot = t.stem ? hoverEntry === t.entry : miniHover === t.v;
-    const x = t.c * tw + tw * gap / 2, y = t.r * th + th * gap / 2, w = tw * (1 - gap), h = th * (1 - gap);
-    roundRect(mctx, x, y, w, h, Math.min(w, h) * 0.18);
-    mctx.fillStyle = targeting ? (hot ? (view.target === 'mast' ? '#c79ae0' : '#b6d98e') : (view.target === 'mast' ? '#e6d2f0' : '#dcebc8')) : open ? (hot ? '#a2d6ec' : '#7ec4e0') : hot ? '#f6d2c2' : '#e6c8bc';
-    mctx.fill(); mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = hot ? 7 : 4; mctx.stroke();
-    const f = foes.get(t);
-    if (f) { mctx.fillStyle = f.boss ? '#6e1a1e' : '#a8302a'; mctx.beginPath(); mctx.arc(x + w / 2, y + h / 2, Math.min(w, h) * (f.boss ? 0.42 : Math.min(0.4, 0.22 + 0.05 * f.n)), 0, Math.PI * 2); mctx.fill(); }
-    if (cells.get(t)) { mctx.fillStyle = '#fff'; mctx.strokeStyle = '#1e5a78'; mctx.lineWidth = 5; mctx.beginPath(); mctx.arc(x + w * 0.74, y + h * 0.28, Math.min(w, h) * 0.2, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
-  }
-  // the organ, its real size and place
-  mctx.fillStyle = '#c8554e'; mctx.strokeStyle = '#2a1e18'; mctx.lineWidth = 10;
-  mctx.beginPath(); mctx.ellipse(map.HEART.x, map.HEART.y, L.map.rx, L.map.ry, 0, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
-  // each route's key number on one of its blocks
-  mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.font = `bold ${Math.round(th * 1.25)}px Georgia, serif`;
-  for (const l of miniLabels()) {
-    const cx = (l.c + 0.5) * tw, cy = (l.r + 0.5) * th;
-    mctx.lineWidth = 12; mctx.strokeStyle = '#f4ead8'; mctx.strokeText(String(map.VESSEL_IDS.indexOf(l.v) + 1), cx, cy + 3);
-    mctx.fillStyle = '#2a1e18'; mctx.fillText(String(map.VESSEL_IDS.indexOf(l.v) + 1), cx, cy + 3);
-  }
-  // a zoomed map: the part on screen, outlined
-  if (mapScroll.classList.contains('zoomed')) {
-    const fw = canvas.clientWidth, fh = canvas.clientHeight;
-    mctx.strokeStyle = '#1e5a78'; mctx.lineWidth = 14;
-    mctx.strokeRect((mapScroll.scrollLeft / fw) * W, (mapScroll.scrollTop / fh) * H, (mapScroll.clientWidth / fw) * W, (mapScroll.clientHeight / fh) * H);
-  }
-}
-let miniHover: VesselId | null = null;
-const miniPoint = (e: PointerEvent) => { const r = mini.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
-const miniVessel = (p: { x: number; y: number }): VesselId | null => miniRouteAt(p, s.open);
-mini.addEventListener('pointerdown', (e) => {
-  e.preventDefault(); e.stopPropagation();
-  if (inAttack() || menuPage) return;
-  const v = miniVessel(miniPoint(e));
-  if (!v) return;
-  if (s.phase !== 'combat') { toast('Open vessels during a wave: start it, then tap a vessel here or on the map.'); return; }
-  if (view.target) commitTarget(v); else choose(v);
-});
-mini.addEventListener('pointermove', (e) => { miniHover = s.phase === 'combat' ? miniVessel(miniPoint(e)) : null; });
-mini.addEventListener('pointerleave', () => { miniHover = null; });
-
 // ── A text description of the map for screen readers, updated as the wave goes ──
 let mapSig = '';
 function describeMap() {
   const L = levelDef(s), on = s.pathogens.filter((p) => p.hp > 0 && p.s > 0);
   const byEntry = map.ENTRY_IDS.map((e) => [map.entryDef(e).name, on.filter((p) => map.entryOf(p.vessel) === e).length] as const).filter(([, n]) => n);
   const text = `${L.title}, wave ${s.wave} of ${L.waves.length}, ${s.phase === 'combat' ? 'under attack' : s.phase === 'prep' ? 'building' : s.phase}. ${L.organ} health ${s.heartHp} of ${L.hp}. `
-    + (s.phase === 'combat' ? `${on.length} pathogens on the map${byEntry.length ? `: ${byEntry.map(([n, k]) => `${k} on the ${n.toLowerCase()}`).join(', ')}` : ''}. ${s.open.length ? `Open: ${s.open.map((v) => vesselName(v).toLowerCase()).join(', ')}.` : 'Every vessel is resting.'}` : `${s.nodes.length} lymph nodes placed.`);
+    + (s.phase === 'combat' ? `${on.length} pathogens on the map${byEntry.length ? `: ${byEntry.map(([n, k]) => `${k} on the ${n.toLowerCase()}`).join(', ')}` : ''}. ${aliveCells(s).length ? `${aliveCells(s).length} of your cells out.` : 'None of your cells out.'}` : `${s.nodes.length} lymph nodes placed.`);
   // only when something a listener would care about changes, not every frame
   const sig = text.replace(/\d+ pathogens/, (m) => `${Math.round(parseInt(m) / 5) * 5}`);
   if (sig === mapSig) return;
@@ -1302,15 +1190,15 @@ let tipShown: string | null = null;
 const TIPS: { id: string; when: () => boolean; title: string; body: string }[] = [
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
-    body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the hint at the top says which). An IgA slows the viruses so your other nodes can hit them. Your white cell and NO are back every wave.' },
+    body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the hint at the top says which). An IgA slows the viruses so your other nodes can hit them. A free white cell waits every wave.' },
   { id: 'heart3', when: () => heartWave(3), title: 'Aim an IgG',
     body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at S. aureus: it hits staph three times as hard as an IgM, but barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
     body: 'A virus swarm on every side. Sites are few, so make nodes stronger: click one and Level up (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
   { id: 'heart5', when: () => heartWave(5), title: 'Hijackers',
-    body: 'A hijacker virus takes over any white cell it touches, and the cell goes for your nearest lymph node. Kill hijackers far out, and keep a vessel closed until its hijackers are dead.' },
+    body: 'A hijacker virus takes over any white cell it touches, and the cell goes for your nearest lymph node. Kill hijackers far out, and do not send a white cell up a vessel until its hijackers are dead.' },
   { id: 'heart6', when: () => heartWave(6), title: 'The boss',
-    body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. Phagocytosis takes only a quarter of a boss's health, so save it for the colony. It bursts into three bacteria: keep nodes further in to catch them.` },
+    body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. A basophil sent up its vessel clings to it so everything does it double damage, and a neutrophil takes a quarter of its health. It bursts into three bacteria: keep nodes further in to catch them.` },
   { id: 'antibiotics', when: () => abxAvailable(s) && s.phase === 'combat', title: 'Two antibiotics',
     body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is strong on Gram-positive bacteria, gentamicin on Gram-negative: click a pathogen to see its Gram stain, then pick the drug that matches what is coming.` },
   { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Level up your lymph nodes',
@@ -1323,8 +1211,8 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: 'Click or tap any pathogen (or press I) to see its details: its health, speed, how hard your IgG hits it, and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
     body: `Bacteria come here that your IgG can't aim at yet. IgG always knows S. aureus; borrow any other target for this organ for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
-  { id: 'multi', when: () => s.phase === 'combat' && (s.level > 0 || s.wave >= 2) && aliveCells(s).length >= 2 && s.open.length === 1, title: 'Open more than one vessel',
-    body: 'Each click sends one white cell, so you choose where they go: click another vessel to send a spare cell there instead. Each more vessel is cheap to open and drains NO only a little faster.' },
+  { id: 'boss', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss), title: 'Mark the boss',
+    body: `A basophil (${CONFIG.cells.basophil.energy} energy) sent up a boss's vessel clings to it, and from then on everything does it ${CONFIG.cells.basophil.factor} times the damage. A neutrophil takes a quarter of its health in one bite.` },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',
     body: 'If the liver falls to half health, its gallbladder bursts and bile destroys two of your lymph nodes. The green drop on the health ring marks the point.' },
   { id: 'jumper', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.type === 'jumper' && p.s > 0), title: 'Jumping viruses',

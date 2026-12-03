@@ -1,40 +1,46 @@
-// The scripted defender: how a sensible player builds lymph nodes, dilates vessels and fires the pulse. The balance
-// tests drive games with it, and in Attack mode it runs the organ the player is attacking.
+// The scripted defender: how a sensible player builds lymph nodes and sends cells up the vessels. The balance tests
+// drive games with it, and in Attack mode it runs the organ the player is attacking.
 import { CONFIG, type BacteriumType, type NodeType, type VesselId } from './config';
 import * as M from './level';
 import { organBacteria } from './career';
-import { toggleRoute, covers, pulseTargets, firePulse, placeNode, hasTarget, aimedAt, borrowTarget, nodeAt, levelUpNode, nodeLevel, type State } from './sim';
+import { covers, placeNode, hasTarget, aimedAt, borrowTarget, nodeAt, levelUpNode, nodeLevel, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, type State } from './sim';
 
 /** The sites that guard route r: its own, and its fork's shared stem sites. */
 export const guarding = (r: VesselId) => M.SITES.filter((x) => x.vessel === r || (x.stem && M.entryOf(x.vessel) === M.entryOf(r)));
 
-/** The scripted players' pulse: spend the white cells only on a boss, or on something tough (40+ health left)
- *  that is about to reach the organ. `min` 999 = never pulse. */
-export const pulseAtCluster = (min: number) => (s: State) => {
-  if (min >= 999 || s.phase !== 'combat' || s.pulsesLeft <= 0) return;
-  if (pulseTargets(s).some((p) => CONFIG.pathogens[p.type].boss || (p.hp >= 40 && p.s > 0.85 * M.VESSELS[p.vessel].length))) firePulse(s);
+/** The scripted players' help at a boss: when one is on the map, buy a basophil (if the energy is there) and send it
+ *  up the boss's vessel, once a boss; and send a waiting neutrophil at a tough bacterium (40+ health) about to reach
+ *  the organ. `min` 999 = never. */
+export const bossHelp = (min: number) => (s: State) => {
+  if (min >= 999 || s.phase !== 'combat') return;
+  const boss = s.pathogens.find((p) => p.hp > 0 && p.s > 0 && CONFIG.pathogens[p.type].boss && !p.marked);
+  if (boss && !aliveCells(s).some((c) => c.kind === 'basophil' && M.entryOf(c.vessel) === M.entryOf(boss.vessel))) {
+    if (!s.stock.basophil && buyUnitCheck(s, 'basophil').ok) buyUnit(s, 'basophil');
+    if (s.stock.basophil) sendUnit(s, 'basophil', boss.vessel);
+  }
+  if (s.stock.neutrophil) {
+    const tough = s.pathogens.find((p) => p.hp >= 40 && p.s > 0.85 * M.VESSELS[p.vessel].length && CONFIG.pathogens[p.type].taxon);
+    if (tough) sendUnit(s, 'neutrophil', tough.vessel);
+  }
 };
 
 /** Summed health of the pathogens on a route that are past 65% of the way in (where the cells meet them). */
 export const danger = (s: State, v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p) && p.s > 0.65 * M.VESSELS[v].length).reduce((a, p) => a + p.hp, 0);
-/** Is a giant hijacker (it infects every white cell it touches) on route v? The careful player keeps its cells away. */
-const hijacked = (s: State, v: VesselId) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && CONFIG.pathogens[p.type].infectsMany);
+/** Is a hijacker (it infects a white cell it touches) on route v? The careful player keeps its white cells away. */
+const hijacked = (s: State, v: VesselId) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && CONFIG.pathogens[p.type].infects);
 
-/** A sensible player's dilation, every tick of a wave: open where the danger is, close when it is clear,
- *  switch only for a much bigger threat and with NO to spare. */
-export function sensibleDilate(s: State) {
+/** A sensible player's cells, every tick of a wave: a white cell goes up the vessel in most danger (one with no white
+ *  cell of its own out on it, and no hijacker), once the danger is close: the free one, then ones it buys while it has
+ *  the energy to spare. */
+export function sensibleSend(s: State) {
   if (s.phase !== 'combat') return;
-  const best = [...M.VESSEL_IDS].filter((v) => !hijacked(s, v)).sort((a, b) => danger(s, b) - danger(s, a))[0];
-  const N = CONFIG.no;
-  const cur = s.open[0];
-  if (cur && hijacked(s, cur)) toggleRoute(s, cur); // the sepsis hijacker is coming up it: call the cells off
-  if (!best) return;
-  if (danger(s, best) === 0) { if (s.open[0]) toggleRoute(s, s.open[0]); return; }
-  if (!s.open[0]) { if (s.no >= N.openCost + 2 * 2 * N.drainPerCell) toggleRoute(s, best); return; }
-  // switch (this player keeps one vessel open at a time): close the open one, open the busier
-  if (best !== cur && danger(s, best) > 2 * danger(s, cur) && s.no >= N.openCost + 2 * 2 * N.drainPerCell) { toggleRoute(s, cur); toggleRoute(s, best); }
+  const free = M.VESSEL_IDS.filter((v) => !hijacked(s, v) && !aliveCells(s).some((c) => c.kind === 'white' && c.vessel === v));
+  const best = free.sort((a, b) => danger(s, b) - danger(s, a))[0];
+  if (!best || danger(s, best) === 0) return;
+  // none waiting: buy one with the wave's kill energy, keeping as much again back for nodes
+  if (!s.stock.white && s.energy >= 2 * unitPrice(s, 'white')) buyUnit(s, 'white');
+  if (s.stock.white) sendUnit(s, 'white', best);
 }
-
 /** A player who, like a real one, can't see what the next wave brings: builds round the vessels, least defended
  *  first, two rounds a build; IgG aimed in turn at the organ's bacteria (the panel names them), an IgA as every
  *  third node on a vessel, IgM otherwise. */

@@ -3,7 +3,7 @@
 import { CONFIG, LEVELS, BACTERIA, type PathogenType } from './config';
 import { organBacteria } from './career';
 import { ATTACK, ATTACK_TYPES, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, type AttackGroup, type AttackMatch } from './attack';
-import { aliveCells, cellCount, type State } from './sim';
+import { aliveCells, type State } from './sim';
 import { VESSELS, entryOf } from './level';
 import { esc } from './text';
 
@@ -24,7 +24,7 @@ export function maxCount(d: AttackDraft, i: number): number {
 
 export function organPickerHtml(): string {
   return `<h2>Attack mode</h2><p class="kicker">You are the infection</p>
-    <p class="sub">Choose an organ to attack: a match is the best of ${ATTACK.rounds} attacks. Its defender builds lymph nodes with all its energy, without seeing your plan, then dilates vessels with NO and fires the immune pulse as your pathogens come; it dilates one vessel at a time and is slow to switch, so arrivals up two vessels at once stretch it. After each attack it reinforces the vessels you came up and aims IgG at the bacteria you sent. Bring the organ's health to 0 to win an attack; win two to take the organ. Nothing here touches your career, its saves or its gold.</p>
+    <p class="sub">Choose an organ to attack: a match is the best of ${ATTACK.rounds} attacks. Its defender builds lymph nodes with all its energy, without seeing your plan, then sends its one white cell as your pathogens come; it is slow to decide where, so arrivals up two vessels at once stretch it. After each attack it reinforces the vessels you came up and aims IgG at the bacteria you sent. Bring the organ's health to 0 to win an attack; win two to take the organ. Nothing here touches your career, its saves or its gold.</p>
     <div class="menuButtons attackOrgans">${LEVELS.map((l, i) => `<button data-menu="attackPick" data-level="${i}">${i + 1}. ${esc(organName(i))}<small>${l.hp} health · ${l.map.vessels.length} vessels · budget ${attackBudget(i)}</small></button>`).join('')}</div>
     <p><button data-menu="back">Back</button></p>`;
 }
@@ -65,9 +65,9 @@ function timingNote(d: AttackDraft): string {
   const lead = new Map<string, number>();
   for (const g of d.groups) lead.set(g.vessel, Math.min(lead.get(g.vessel) ?? Infinity, arrivalOf(d.level, g)));
   const ts = [...lead.values()].sort((a, b) => a - b);
-  if (ts.length < 2) return `<p class="hint small">Arrival times leave out IgA and the organ's own flow. The defender dilates one vessel at a time and takes ${ATTACK.switchDelay} s to switch: groups reaching the organ together up different vessels stretch it.</p>`;
+  if (ts.length < 2) return `<p class="hint small">Arrival times leave out IgA and the organ's own flow. The defender has one white cell a wave, and takes ${ATTACK.switchDelay} s to decide where to send it: groups reaching the organ together up different vessels stretch it.</p>`;
   const close = ts.some((t, i) => i > 0 && t - ts[i - 1] <= ATTACK.switchDelay);
-  return `<p class="hint small">${close ? `<b>Timed:</b> two or more vessels' leaders arrive within ${ATTACK.switchDelay} s of each other, faster than the defender can switch.` : `Your vessels' leaders arrive more than ${ATTACK.switchDelay} s apart: the defender can switch between them. Change the delays to bring them together.`}</p>`;
+  return `<p class="hint small">${close ? `<b>Timed:</b> two or more vessels' leaders arrive within ${ATTACK.switchDelay} s of each other, faster than the defender can answer.` : `Your vessels' leaders arrive more than ${ATTACK.switchDelay} s apart: the defender has time to answer each. Change the delays to bring them together.`}</p>`;
 }
 
 /** One group's controls: pathogen, vessel, how many, when; its arrival, cost and what it is like. */
@@ -124,7 +124,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch): string {
 export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch): string {
   const L = LEVELS[s.level], waiting = s.spawns.length, live = s.pathogens.filter((p) => p.hp > 0).length;
   const sent = d.groups.reduce((a, g) => a + g.count, 0);
-  const open = s.open.map((v) => esc((VESSELS[v]?.name ?? v).toLowerCase()));
+  const out = aliveCells(s).map((c) => esc((VESSELS[c.vessel]?.name ?? c.vessel).toLowerCase()));
   const byEntry = attackVessels(s.level).map((v) => [v.name, s.pathogens.filter((p) => p.hp > 0 && entryOf(p.vessel) === v.id).length] as const).filter(([, n]) => n);
   return `<h2><small>Attack mode</small>Attacking the ${esc(organName(s.level).toLowerCase())}</h2>
     ${matchLine(m)}
@@ -132,8 +132,8 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch): strin
       <p class="hint small">${waiting ? `${waiting} still to enter · ` : ''}${live} in the vessels · ${s.killed} destroyed</p>
       ${byEntry.length ? `<p class="hint small">${byEntry.map(([n, k]) => `${esc(n)}: ${k}`).join(' · ')}</p>` : ''}</section>
     <section class="card"><h3>The defender <span class="count">${s.heartHp}/${L.hp} health</span></h3>
-      <p class="hint small">${s.nodes.length} lymph nodes · ${aliveCells(s).length} of ${cellCount(s)} white cells · ${Math.floor(s.no)} NO</p>
-      <p class="hint small">${open.length ? `Dilating the ${open.join(' and the ')}.` : 'Every vessel resting.'} Pulse ${s.pulsesLeft > 0 ? 'ready' : 'used'}.</p></section>
+      <p class="hint small">${s.nodes.length} lymph nodes · ${s.stock.white} white cell${s.stock.white === 1 ? '' : 's'} waiting</p>
+      <p class="hint small">${out.length ? `A white cell is out on the ${out.join(' and the ')}.` : 'No white cell out yet.'}</p></section>
     <div class="flist"><button data-act="attackReplan">${s.phase === 'combat' ? 'Give up this attack<small>it counts as held</small>' : 'Re-plan'}</button><button data-act="attackOrgans">Another organ</button></div>`;
 }
 
@@ -145,7 +145,7 @@ function nextTry(s: State, d: AttackDraft, m: AttackMatch): string {
   const lead = new Map<string, number>();
   for (const g of d.groups) lead.set(g.vessel, Math.min(lead.get(g.vessel) ?? Infinity, arrivalOf(d.level, g)));
   const ts = [...lead.values()].sort((a, b) => a - b);
-  if (ts.length < 2 || !ts.some((t, i) => i > 0 && t - ts[i - 1] <= ATTACK.switchDelay)) return 'send groups up two or more vessels timed to arrive together (the planner shows when): the defender is slow to switch which one it dilates.';
+  if (ts.length < 2 || !ts.some((t, i) => i > 0 && t - ts[i - 1] <= ATTACK.switchDelay)) return 'send groups up two or more vessels timed to arrive together (the planner shows when): the defender is slow to decide where its white cell goes.';
   const aimed = new Set<PathogenType>(['saureus', ...organBacteria(d.level), ...learntKinds(d.level, m.kinds)]);
   if (d.groups.some((g) => aimed.has(g.type))) return 'send bacteria it is not aiming at: an IgG aimed at a kind hits it three times as hard.';
   return 'come up the vessels it has not learnt to watch, and mass your toughest there.';

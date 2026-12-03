@@ -4,8 +4,8 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import {
-  type State, newGame, startWave, step, toggleRoute, closeRoute, aliveCells,
-  waveSpawns, sendCell, spareCells, cellsOn, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, hurt, buyMast,
+  type State, newGame, startWave, step, aliveCells, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice,
+  waveSpawns, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, hurt, buyMast,
 } from '../src/sim';
 import { NO_PERKS, freshCareer, snapshot, saveCareer, loadCareer, perksOf, type KV, type Perks } from '../src/career';
 import { SEALS, STEWARDSHIP, sealsEarned } from '../src/mastery';
@@ -18,8 +18,8 @@ const idx = (id: string) => LEVELS.findIndex((L) => L.id === id);
 const withAbx: Perks = { ...NO_PERKS, antibiotic: true };
 /** Keeps a wave going: a pathogen that barely moves, out of everyone's reach at the edge of the map. */
 function keepAlive(s: State) { const k = mk(s, 'virus', M.VESSEL_IDS[M.VESSEL_IDS.length - 1], 0); k.hp = k.maxHp = 1e9; k.slow = 1e-6; k.slowT = 1e9; }
-/** A wave in progress with nothing coming (pathogens are added by hand), no lymph nodes, NO plentiful. */
-function combat(level: number, perks = NO_PERKS): State { const s = newGame(level, perks); s.nodes = []; startWave(s); quiet(s); keepAlive(s); s.no = 999; return s; }
+/** A wave in progress with nothing coming (pathogens are added by hand), no lymph nodes. */
+function combat(level: number, perks = NO_PERKS): State { const s = newGame(level, perks); s.nodes = []; startWave(s); quiet(s); keepAlive(s); return s; }
 
 describe('The local antibiotic', () => {
   const MAR = idx('marrow'), SPL = idx('spleen');
@@ -72,12 +72,6 @@ describe('The local antibiotic', () => {
     expect(5000 - p.hp).toBeCloseTo(A.standard.dps * A.standard.duration, -1);
     expect((5000 - boss.hp) / (5000 - p.hp)).toBeCloseTo(A.bossFactor, 1);
   });
-  it('stays in its vessel when dilation changes', () => {
-    const s = combat(MAR, withAbx), [a, b] = M.VESSEL_IDS; toggleRoute(s, a);
-    const p = mk(s, 'ecoli', a, 40); p.hp = p.maxHp = 5000;
-    deployAntibiotic(s, a, 'standard', 'genta'); tick(s, 1); closeRoute(s); toggleRoute(s, b); tick(s, 2);
-    expect(s.abx?.route).toBe(a); expect(5000 - p.hp).toBeGreaterThan(CONFIG.antibiotic.standard.dps * 2.5);
-  });
   it('kills it finishes are credited to it', () => {
     const s = combat(MAR, withAbx), r = M.VESSEL_IDS[0]; const p = mk(s, 'ecoli', r, 30); p.hp = 10;
     deployAntibiotic(s, r, 'standard', 'genta'); tick(s, 1);
@@ -108,7 +102,7 @@ describe('The local antibiotic', () => {
 });
 
 describe('Kill credit', () => {
-  it('nodes, white cells, the pulse and the stomach acid are each credited with the blows they finish', () => {
+  it('nodes, white cells, neutrophils and the stomach acid are each credited with the blows they finish', () => {
     const s = combat(0); const a = mk(s, 'virus', 'left', 30); a.hp = 1; hurt(s, a, 5, true, 'node', 'igm');
     const b = mk(s, 'virus', 'left', 30); b.hp = 1; hurt(s, b, 5, false, 'cell');
     expect(s.kills).toEqual([{ type: 'virus', method: 'node' }, { type: 'virus', method: 'cell' }]);
@@ -128,9 +122,9 @@ describe('Organ mastery', () => {
       for (const x of seals) expect(x.goal.length, `${L.id} ${x.id}`).toBeGreaterThan(20);
     }
   });
-  it('the heart, won with the pulse fired in every wave and no cell bought, earns all three seals', () => {
+  it('the heart, won with a neutrophil sent in every wave and no mast cell bought, earns all three seals', () => {
     const s = newGame(0); s.stats.pulses = LEVELS[0].waves.length;
-    expect(SEALS.heart[1].progress!(s)).toBe(`${LEVELS[0].waves.length} of ${LEVELS[0].waves.length} waves with phagocytosis used`);
+    expect(SEALS.heart[1].progress!(s)).toBe(`${LEVELS[0].waves.length} of ${LEVELS[0].waves.length} waves with a neutrophil sent`);
     s.phase = 'victory';
     expect(sealsEarned(s)).toEqual(['clear', 'pulseEvery', 'lean']);
   });
@@ -201,20 +195,16 @@ describe('The Field Guide and permanent progress', () => {
 });
 
 describe('Play-test: a mixed late-game wave', () => {
-  it('the matching drug for a bacterial lane, then the cell moved to another lane', () => {
+  it('the matching drug for a bacterial lane, and the white cell sent up it', () => {
     const LN = idx('lymphnode'), s = newGame(LN, withAbx); s.wave = 4; s.energy = 600;
-    startWave(s); s.no = 999;
+    startWave(s);
     tick(s, 6);
     const lanes = new Map<string, number>(); for (const p of s.pathogens) if (CONFIG.pathogens[p.type].taxon) lanes.set(p.vessel, (lanes.get(p.vessel) ?? 0) + 1);
     const bact = [...lanes].sort((a, b) => b[1] - a[1])[0][0] as M.Vessel['id'];
-    toggleRoute(s, bact);
+    expect(sendUnit(s, 'white', bact)).toBe(true);
     const pos = s.pathogens.filter((p) => p.vessel === bact && CONFIG.pathogens[p.type].taxon?.gram === '+').length, neg = s.pathogens.filter((p) => p.vessel === bact && CONFIG.pathogens[p.type].taxon?.gram === '-').length;
     expect(deployAntibiotic(s, bact, 'standard', pos >= neg ? 'vanco' : 'genta')).toBe(true);
-    const other = M.VESSEL_IDS.find((v) => M.entryOf(v) !== M.entryOf(bact) && s.pathogens.some((p) => p.vessel === v))!;
-    tick(s, 1);
-    expect(toggleRoute(s, other)).toBe(false); // the one white cell is already out
-    toggleRoute(s, bact); expect(toggleRoute(s, other)).toBe(true);
-    expect(s.open).toEqual([other]); expect(s.abx?.route).toBe(bact); // the drug stays where it was put
+    tick(s, 1); expect(s.abx?.route).toBe(bact);
     finishWave(s);
     console.log('…the wave ended:', s.phase, 'health', s.heartHp, 'kills by method', JSON.stringify(s.stats.kills));
     expect(['prep', 'victory', 'defeat']).toContain(s.phase);
@@ -336,15 +326,15 @@ describe('Mast cells', () => {
 
     const s = newGame(0); s.energy = 100;
     expect(mastCheck(s).ok).toBe(false); // none waiting, and between waves
-    expect(buyMast(s)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.mastStock).toBe(1); // bought between waves
+    expect(buyMast(s)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.stock.mast).toBe(1); // bought between waves
     expect(mastCheck(s).ok).toBe(false); // sent only during a wave
-    expect(resumeGame(snapshot(s)).mastStock).toBe(1); // kept in the save
+    expect(resumeGame(snapshot(s)).stock.mast).toBe(1); // kept in the save
     startWave(s); quiet(s); s.nodes = []; // nothing else hurts them
     const v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
     const near = mk(s, 'saureus', v, L * 0.3), close = mk(s, 'saureus', v, L * 0.3 - 30), far = mk(s, 'saureus', v, 10);
     for (const p of [near, close, far]) { p.hp = p.maxHp = 500; }
     const hp = near.hp;
-    expect(sendMast(s, v)).toBe(true); expect(s.mastStock).toBe(0); expect(s.masts.length).toBe(1);
+    expect(sendMast(s, v)).toBe(true); expect(s.stock.mast).toBe(0); expect(s.masts.length).toBe(1);
     expect(sendMast(s, v)).toBe(false); // none left
     let t = 0; while (s.masts.length && t < 20) { step(s, 0.05); t += 0.05; }
     expect(s.masts.length).toBe(0); // it burst, and is gone
@@ -366,26 +356,52 @@ describe('Mast cells', () => {
   });
 });
 
-describe('White cells: one per click', () => {
-  const ready = () => { const s = newGame(0); startWave(s); keepAlive(s); return s; };
-  const out = (s: State, v: string) => aliveCells(s).filter((c) => c.mode === 'out' && c.vessel === v).length;
-  it('a click opens a closed vessel with your one white cell; with none spare, another vessel will not open; a second click closes it', () => {
-    const s = ready(), [a, b] = M.VESSEL_IDS;
-    expect(aliveCells(s).length).toBe(1);
-    expect(sendCell(s, a).did).toBe('opened'); expect(cellsOn(s, a)).toBe(1); expect(spareCells(s)).toBe(0); expect(out(s, a)).toBe(1);
-    const r = sendCell(s, b); expect(r.did).toBeNull(); expect(r.reason).toMatch(/spare/); expect(s.open).toEqual([a]);
-    expect(sendCell(s, a).did).toBe('closed'); expect(s.open).toEqual([]); expect(s.sent[a]).toBeUndefined();
-    // closed, the cell is free for another vessel
-    expect(sendCell(s, b).did).toBe('opened');
+describe('Cells sent up the vessels', () => {
+  const ready = (level = 0) => { const s = newGame(level); s.nodes = []; startWave(s); quiet(s); keepAlive(s); return s; };
+  it('one white cell comes free every wave (none to the eye); more are bought with energy, a few waiting at most, kept in the save', () => {
+    const s = newGame(0); expect(s.stock.white).toBe(0);
+    startWave(s); expect(s.stock.white).toBe(1);
+    const eye = newGame(idx('eye')); startWave(eye); expect(eye.stock.white).toBe(0);
+    eye.energy = 999; expect(buyUnitCheck(eye, 'white').reason).toMatch(/No white cells come to the eye/); expect(buyUnit(eye, 'mast')).toBe(true);
+    const b = newGame(0); b.energy = 1000;
+    for (let i = 0; i < CONFIG.cells.white.max; i++) expect(buyUnit(b, 'white')).toBe(true);
+    expect(b.energy).toBe(1000 - CONFIG.cells.white.max * CONFIG.cells.white.energy);
+    expect(buyUnitCheck(b, 'white').reason).toMatch(/At most/);
+    expect(sendUnitCheck(b, 'white').reason).toMatch(/during a wave/);
+    expect(resumeGame(snapshot(b)).stock.white).toBe(CONFIG.cells.white.max);
+    startWave(b); expect(b.stock.white).toBe(CONFIG.cells.white.max); // the free one doesn't go past the most that wait
   });
-  it('opening costs NO, then the cell out drains it', async () => {
-    const { noDrain } = await import('../src/sim');
-    const s = ready(), [a] = M.VESSEL_IDS, no = s.no;
-    sendCell(s, a); expect(s.no).toBe(no - CONFIG.no.openCost);
-    expect(noDrain(s)).toBeCloseTo(CONFIG.no.drainPerCell);
+  it('prices: the shop\'s cheaper cells take 10% a level; the stomach\'s churning adds 15%', () => {
+    expect(unitPrice(newGame(0, { ...NO_PERKS, cheapCells: 2 }), 'basophil')).toBe(Math.round(CONFIG.cells.basophil.energy * 0.8));
+    expect(unitPrice(newGame(idx('stomach')), 'white')).toBe(Math.round(CONFIG.cells.white.energy * 1.15));
   });
-  it('a vessel opened by toggleRoute (the scripted players) takes the cell', () => {
-    const s = ready(), [a] = M.VESSEL_IDS;
-    toggleRoute(s, a); expect(cellsOn(s, a)).toBe(1); expect(spareCells(s)).toBe(0);
+  it('a white cell walks out from the organ, stops to fight what it touches, and leaves at the map\'s edge', () => {
+    const s = ready(), v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
+    const p = mk(s, 'saureus', v, L * 0.5); p.hp = p.maxHp = 400; p.slow = 1e-6; p.slowT = 1e9;
+    expect(sendUnit(s, 'white', v)).toBe(true); expect(s.stock.white).toBe(0);
+    const c = s.cells[0]; expect(c.kind).toBe('white'); expect(c.s).toBeGreaterThan(L * 0.9);
+    tick(s, 6); expect(Math.abs(c.s - p.s)).toBeLessThanOrEqual(CONFIG.whiteCell.attackRange * M.pace(v) + 1); expect(p.hp).toBeLessThan(400);
+    const at = c.s; tick(s, 1); expect(c.s).toBeCloseTo(at, 0); // it stands its ground while it fights
+    s.pathogens = s.pathogens.filter((x) => x !== p); keepAlive(s);
+    tick(s, 20); expect(s.cells.length).toBe(0); // walked off the edge
+  });
+  it('a neutrophil passes viruses by, engulfs the first bacterium it meets and dies; a boss loses a quarter of its health', () => {
+    const s = ready(), v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
+    const virus = mk(s, 'virus', v, L * 0.7), bug = mk(s, 'saureus', v, L * 0.4);
+    for (const p of [virus, bug]) { p.hp = p.maxHp = 300; p.slow = 1e-6; p.slowT = 1e9; }
+    s.energy = 100; buyUnit(s, 'neutrophil'); expect(sendUnit(s, 'neutrophil', v)).toBe(true);
+    tick(s, 8);
+    expect(virus.hp).toBe(300); expect(s.pathogens.includes(bug)).toBe(false); expect(s.cells.length).toBe(0);
+    expect(s.kills).toContainEqual({ type: 'saureus', method: 'pulse' }); expect(s.stats.pulses).toBe(1);
+    const b = ready(), boss = mk(b, 'colony', v, L * 0.5); boss.hp = boss.maxHp = 1000; boss.slow = 1e-6; boss.slowT = 1e9;
+    b.energy = 100; buyUnit(b, 'neutrophil'); sendUnit(b, 'neutrophil', v); tick(b, 8);
+    expect(boss.hp).toBeCloseTo(1000 * (1 - CONFIG.cells.neutrophil.bossShare), 0);
+  });
+  it('a basophil clings to the first pathogen it meets, which then takes twice the damage from everything', () => {
+    const s = ready(), v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
+    const boss = mk(s, 'colony', v, L * 0.5); boss.hp = boss.maxHp = 1000; boss.slow = 1e-6; boss.slowT = 1e9;
+    s.energy = 100; buyUnit(s, 'basophil'); expect(sendUnit(s, 'basophil', v)).toBe(true);
+    tick(s, 8); expect(boss.marked).toBe(true); expect(s.cells.length).toBe(0);
+    const hp = boss.hp; hurt(s, boss, 10, true, 'node', 'igm'); expect(hp - boss.hp).toBeCloseTo(10 * CONFIG.cells.basophil.factor * (CONFIG.pathogens.colony.walled ? CONFIG.pathogens.colony.walled.factor : 1), 5);
   });
 });
