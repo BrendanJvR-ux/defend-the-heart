@@ -52,7 +52,8 @@ export function loadSettings(): Settings {
 }
 export function saveSettings(x: Settings) { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* this visit only */ } }
 
-const systemReduced = matchMedia('(prefers-reduced-motion: reduce)');
+// (outside a browser, as in the tests, there is no system setting to follow)
+const systemReduced: Pick<MediaQueryList, 'matches' | 'addEventListener'> = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener: () => undefined };
 /** Put the settings into effect: text size and reduced motion as classes on the page, and the map's motion flag. */
 export function applySettings(x: Settings) {
   const b = document.body;
