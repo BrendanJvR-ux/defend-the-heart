@@ -963,7 +963,17 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   if (LEVEL.intoOrgan) for (const v of VESSEL_IDS) drawVesselTip(ctx, s, v);
   drawBossWarnings(ctx, s, t);
 
-  for (const sh of s.shots) drawAntibody(ctx, sh.type, sh.x, sh.y, Math.atan2(sh.y - sh.sy, sh.x - sh.sx));
+  for (const sh of s.shots) {
+    const a = Math.atan2(sh.y - sh.sy, sh.x - sh.sx), back = Math.min(26, Math.hypot(sh.x - sh.sx, sh.y - sh.sy));
+    // a short tapered trail in the node's colour, so a volley reads as shots in flight
+    if (back > 4 && !motion.reduced) {
+      const g = ctx.createLinearGradient(sh.x - Math.cos(a) * back, sh.y - Math.sin(a) * back, sh.x, sh.y);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, NODE_COLORS[sh.type].base);
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(sh.x - Math.cos(a) * back, sh.y - Math.sin(a) * back); ctx.lineTo(sh.x - Math.cos(a) * 5, sh.y - Math.sin(a) * 5); ctx.stroke(); ctx.restore();
+    }
+    drawAntibody(ctx, sh.type, sh.x, sh.y, a);
+  }
 
   // planning an attack: on each vessel with pathogens planned, a badge with how many (violet for a swarm)
   for (const tag of view.planTags ?? []) {
@@ -1156,11 +1166,45 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
         ctx.strokeStyle = `rgba(200,146,42,${0.9 * (1 - q)})`; ctx.lineWidth = w;
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.7 + 0.6 * q), 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = `rgba(240,200,96,${1 - k})`;
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3, d = r.r * (0.8 + 0.7 * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.6, 0, Math.PI * 2); ctx.fill(); }
+      // small four-pointed gold stars thrown out and rising, inked
+      for (let i = 0; i < 7; i++) {
+        const a = i * (Math.PI * 2 / 7) + 0.3, d = r.r * (0.8 + 0.8 * k), sx = r.x + Math.cos(a) * d, sy = r.y + Math.sin(a) * d - (motion.reduced ? 0 : 18 * k), z = 8 * (1 - k * 0.4);
+        ctx.globalAlpha = 1 - k; ctx.beginPath();
+        for (let j = 0; j < 8; j++) { const b = (j / 8) * Math.PI * 2, rr = j % 2 ? z * 0.35 : z; j ? ctx.lineTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr) : ctx.moveTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr); }
+        ctx.closePath(); ctx.fillStyle = '#f0c860'; ctx.fill(); ctx.strokeStyle = 'rgba(90,60,20,0.9)'; ctx.lineWidth = 0.9; ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     } else if (r.kind === 'build') {
-      ctx.strokeStyle = `rgba(35,26,20,${1 - k})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + k), 0, Math.PI * 2); ctx.stroke();
+      // a new node: a circle inked on in one stroke round it, then a few drops of ink settle and fade
+      const e = Math.min(1, k * 2.2), a0 = -Math.PI / 2;
+      ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4; ctx.strokeStyle = INKC; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, a0, a0 + Math.PI * 2 * e); ctx.stroke();
+      const R = seeded(Math.round(r.x * 3 + r.y)); ctx.fillStyle = INKC;
+      for (let i = 0; i < 5; i++) { const a = R() * Math.PI * 2, d = r.r * (1.15 + R() * 0.3); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 1.2 + R() * 1.4, 0, Math.PI * 2); ctx.fill(); }
+    } else if (r.kind === 'pop') {
+      // a kill: an ink splat bursts where it was, droplets flung out trailing streaks, then it soaks away
+      const R = seeded(Math.round(r.x * 7 + r.y * 3)), big = r.r > 40, still = motion.reduced;
+      const e = still ? 1 : 1 - Math.pow(1 - Math.min(1, k * 2.4), 3), fade = 1 - k;
+      ctx.globalAlpha = fade * 0.85;
+      // the blot: an uneven star of ink with a rose wash inside
+      const n = big ? 14 : 10, base = r.r * (big ? 0.55 : 0.9);
+      // a soft-edged blob: points round it at uneven distances, joined by curves through their midpoints
+      const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, rr = base * e * (0.7 + R() * 0.5); return [r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr]; });
+      const blot = () => { ctx.beginPath(); const m = (i: number) => [(pts[i % n][0] + pts[(i + 1) % n][0]) / 2, (pts[i % n][1] + pts[(i + 1) % n][1]) / 2]; ctx.moveTo(m(0)[0], m(0)[1]); for (let i = 1; i <= n; i++) { const c = pts[i % n], q = m(i); ctx.quadraticCurveTo(c[0], c[1], q[0], q[1]); } ctx.closePath(); };
+      blot(); ctx.fillStyle = 'rgba(200,110,100,0.35)'; ctx.fill(); ctx.strokeStyle = INKC; ctx.lineWidth = big ? 2.4 : 1.6; ctx.stroke();
+      // droplets with streaks
+      ctx.lineCap = 'round'; ctx.fillStyle = INKC; ctx.strokeStyle = INKC;
+      for (let i = 0; i < (big ? 14 : 7); i++) {
+        const a = R() * Math.PI * 2, far = r.r * (big ? 1 : 1.6) * (0.7 + R() * 0.6) * e, near = far * 0.55, sz = (big ? 2.6 : 1.7) + R() * 1.5;
+        ctx.lineWidth = sz * 0.7; ctx.beginPath(); ctx.moveTo(r.x + Math.cos(a) * near, r.y + Math.sin(a) * near); ctx.lineTo(r.x + Math.cos(a) * far, r.y + Math.sin(a) * far); ctx.stroke();
+        ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * far, r.y + Math.sin(a) * far, sz, 0, Math.PI * 2); ctx.fill();
+      }
+      if (big) { ctx.globalAlpha = fade * 0.6; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    } else if (r.kind === 'nick') {
+      // an antibody strikes home: a tiny burst of ink ticks on the side it came from
+      const a = r.a ?? 0, z = r.r * (0.6 + 0.6 * k);
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (const d of [-0.7, -0.25, 0.25, 0.7]) { const b = a + Math.PI + d; ctx.beginPath(); ctx.moveTo(r.x + Math.cos(b) * z * 0.9, r.y + Math.sin(b) * z * 0.9); ctx.lineTo(r.x + Math.cos(b) * z * 1.7, r.y + Math.sin(b) * z * 1.7); ctx.stroke(); }
     } else {
       ctx.fillStyle = `rgba(35,26,20,${0.6 * (1 - k)})`;
       for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * r.r * k, r.y + Math.sin(a) * r.r * k, 2.4, 0, Math.PI * 2); ctx.fill(); }

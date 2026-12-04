@@ -119,8 +119,9 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
-  /** Bile: where the spray came from. */ from?: Vec }
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
+  /** Bile: where the spray came from. */ from?: Vec;
+  /** A hit: the direction it came from. */ a?: number }
 export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
@@ -1174,6 +1175,7 @@ export function step(s: State, dtRaw: number) {
         else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
       }
       hurt(s, p, dmg, true, 'node', sh.type);
+      if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
       if (p.hp <= 0) creditKill(s, sh.nodeId);
       // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
       if (sh.type === 'igm' && s.perks.igmSplash) {
