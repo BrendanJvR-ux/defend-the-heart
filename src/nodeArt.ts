@@ -1,7 +1,7 @@
 // The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, at one of three levels
 // (bought with gold on this organ: gold rims at level 2; gold veins and a halo at level 3, stars along the top for each
 // level), and an IgG in the look of the family of bacteria it is aimed at.
-import { inkSprite, seeded } from './ink';
+import { inkSprite, sculptSprite, seeded } from './ink';
 import type { BacteriumType, NodeType } from './config';
 
 export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
@@ -294,7 +294,8 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
 export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false) {
   if (type !== 'igg') skin = 'classic';
   ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12), k * (1 + flash * 0.12));
-  inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.55 });
+  const [rx, ry] = extent(type, skin);
+  inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => sculptSprite(c, px, (rx + ry) / 2));
   const ox = type === 'igg' && skin === 'inclusion' ? 20 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(type === 'igm' ? 'M' : type === 'igg' ? 'G' : type === 'iga' ? 'A' : 'E', ox, 3);

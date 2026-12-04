@@ -119,7 +119,7 @@ const MAX_SPRITES = 360; // a boss's 64 animation frames fit alongside everythin
 
 /** Draw `draw` (centred on the origin, `half` units each way) inked, at the current transform's origin.
  *  Without a document (tests) it draws directly. */
-export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> = {}, maxPx = 6) {
+export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> = {}, maxPx = 6, post?: (c: HTMLCanvasElement, px: number) => void) {
   if (typeof document === 'undefined') { draw(ctx); return; }
   const m = ctx.getTransform(), px = Math.min(maxPx, Math.max(1, Math.round(Math.hypot(m.a, m.b) * 2) / 2));
   const k = `${key}@${px}`;
@@ -132,9 +132,26 @@ export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: numb
     const x = c.getContext('2d', { willReadFrequently: true })!;
     x.scale(px, px); x.translate(half, half); draw(x);
     inkify(c, { px, ...o });
+    post?.(c, px);
     SPRITES.set(k, c);
   }
   ctx.drawImage(c, -half, -half, half * 2, half * 2);
+}
+
+/** Give an inked sprite body: light from the upper left over it (a glow there, deepening to the lower right, and a
+ *  sheen), then a soft shadow on the paper beneath it. `r`: the body's rough radius in sprite units. */
+export function sculptSprite(c: HTMLCanvasElement, px: number, r: number, shadow = true) {
+  const g = c.getContext('2d')!, s = c.width, m = s / 2, R = r * px;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
+  const sh = g.createRadialGradient(m - R * 0.45, m - R * 0.5, R * 0.05, m - R * 0.1, m - R * 0.1, R * 1.5);
+  sh.addColorStop(0, 'rgba(255,252,240,0.4)'); sh.addColorStop(0.4, 'rgba(255,248,236,0.06)'); sh.addColorStop(0.75, 'rgba(60,30,20,0.08)'); sh.addColorStop(1, 'rgba(40,20,14,0.3)');
+  g.fillStyle = sh; g.fillRect(0, 0, s, s);
+  g.restore();
+  if (!shadow) return;
+  const copy = document.createElement('canvas'); copy.width = copy.height = s; copy.getContext('2d')!.drawImage(c, 0, 0);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s, s);
+  g.shadowColor = 'rgba(70,45,30,0.34)'; g.shadowBlur = 5 * px; g.shadowOffsetX = 2.5 * px; g.shadowOffsetY = 3.5 * px;
+  g.drawImage(copy, 0, 0); g.restore();
 }
 
 /** A slightly wobbly ink line through points; the wobble is seeded so it never shimmers. */
