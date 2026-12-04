@@ -570,7 +570,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
   }
   // failing an organ costs a share of the gold held (after its waves are paid): what the next try can buy is less
   if (s.phase === 'defeat') {
-    lastGoldLost = Math.floor(c.gold * CONFIG.defeatGoldLoss);
+    lastGoldLost = Math.min(CONFIG.defeatGoldCap, Math.floor(c.gold * CONFIG.defeatGoldLoss));
     c.gold -= lastGoldLost;
   }
   lastExtras = [];

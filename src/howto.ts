@@ -21,7 +21,7 @@ export function howToPlayHtml(): string {
           <li><b>Wave 5:</b> hijacker viruses; keep your white cells away from them.</li>
           <li><b>Wave 6:</b> the boss; a basophil makes it far easier to kill.</li>
         </ol>
-        <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger, though failing an organ costs ${Math.round(CONFIG.defeatGoldLoss * 100)}% of the gold you hold. If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. The menu's Tutorial button replays the guided wave and the notes.</p></section>
+        <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger, though failing an organ costs ${Math.round(CONFIG.defeatGoldLoss * 100)}% of the gold you hold (${CONFIG.defeatGoldCap} at most). If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. The menu's Tutorial button replays the guided wave and the notes.</p></section>
       <section><h3>Build between waves</h3>
         <p>Tap a <b>+</b> site beside a vessel and choose a lymph node. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund.</p>
         <ul class="key">${nodes}</ul>

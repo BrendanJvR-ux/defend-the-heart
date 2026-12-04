@@ -189,8 +189,10 @@ export const CONFIG = {
   goldPerOrgan: 88,
   /** The first waves of an organ never bring a big swarm: in waves up to `waves`, a group has at most `max` pathogens. */
   earlyGroupCap: { waves: 3, max: 5 },
-  /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid. */
+  /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid, but
+   *  never more than `defeatGoldCap`, so saving up for a dear upgrade isn't punished. */
   defeatGoldLoss: 0.1,
+  defeatGoldCap: 150,
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
    *  wave: one runs out along it at `speed` and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
    *  every pathogen within `radius` on that vessel, and dies. */

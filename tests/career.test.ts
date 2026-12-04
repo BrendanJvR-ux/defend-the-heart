@@ -333,4 +333,9 @@ describe('Career: failing an organ', () => {
     const w = freshCareer(); w.gold = 200; const v = newGame(0); v.phase = 'victory'; onOrganEnd(w, v); expect(w.gold).toBeGreaterThan(200); expect(career.lastGoldLost).toBe(0);
     const e = freshCareer(); e.gold = 200; const x = newGame(0, NO_PERKS, undefined, 3); x.phase = 'defeat'; onOrganEnd(e, x); expect(e.gold).toBe(200); expect(career.lastGoldLost).toBe(0);
   });
+  it('never costs more than the cap, however much gold is held', async () => {
+    const career = await import('../src/career');
+    const c = freshCareer(); c.gold = 5000; const s = newGame(1); s.phase = 'defeat';
+    onOrganEnd(c, s); expect(career.lastGoldLost).toBe(CONFIG.defeatGoldCap); expect(c.gold).toBe(5000 - CONFIG.defeatGoldCap);
+  });
 });
