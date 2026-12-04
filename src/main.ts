@@ -544,11 +544,11 @@ applySettings(settings); watchSystemMotion(() => settings);
 let pausedBeforeMenu = false;
 function openMenu(p: MenuPage = { page: 'main' }) {
   if (!menuPage) { pausedBeforeMenu = s.paused; s.paused = true; }
-  menuPage = p; closeSite(); document.body.classList.add('menu-open'); renderMenu();
+  menuPage = p; closeSite(); document.body.classList.add('menu-open'); document.body.classList.toggle('title', !gameShown); renderMenu();
 }
 function closeMenu() {
   if (!menuPage) return;
-  menuPage = null; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
+  menuPage = null; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open', 'title'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
 }
 const careerStarted = () => career.cleared.some(Boolean) || !!career.run || career.gold > 0;
 function renderMenu() {
@@ -804,6 +804,8 @@ overlay.addEventListener('click', (e) => {
   if (a?.dataset.act === 'nextStage') nextStage();
   if (a?.dataset.act === 'endlessStart') playEndless(true);
   if (a?.dataset.act === 'atlasPage') openMenu({ page: 'atlasOrgan', level: s.level });
+  // back to the title screen: the main menu on its own, the finished game out of sight behind it
+  if (a?.dataset.act === 'mainMenu') { gameShown = false; openMenu({ page: 'main' }); }
   if (a?.dataset.act === 'guide') openMenu({ page: 'guide' });
 });
 $('btnMenu').addEventListener('click', () => (menuPage ? closeMenu() : openMenu()));
@@ -1174,7 +1176,7 @@ function renderOverlay() {
     const next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><h2>The ${esc(org)} ${plural} safe</h2><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button>` : `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button>`}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><h2>The ${esc(org)} ${plural} safe</h2><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
@@ -1183,7 +1185,7 @@ function renderOverlay() {
       <p>${lastPlace === 1 ? '<b>A new best!</b>' : lastPlace ? `<b>#${lastPlace}</b> on your ${esc(CONFIG.difficulty[career.difficulty].name.toLowerCase())} board (best: ${best} stages).` : `Not in your top ${CONFIG.endless.boardSize} (best: ${best} stages).`}</p>
       ${defeatAdvice()}
       <p class="gold">+${lastPaid} gold for the waves survived · ${career.gold} in all</p>
-      <button data-act="restart" class="primary">Again</button> <button data-act="shop">Shop</button> <button data-act="endlessBoard">Leaderboard</button></div>`;
+      <button data-act="restart" class="primary">Again</button> <button data-act="shop">Shop</button> <button data-act="endlessBoard">Leaderboard</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.phase === 'victory' && s.endless) {
     lastSig = '';
     const k = s.stage + 1, nl = stageLevel(k);
@@ -1193,7 +1195,7 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat') {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.paused) {
     overlay.hidden = false; overlay.className = 'paused';
     overlay.innerHTML = `<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> ${canRetry() ? `<button data-act="retry">Retry this wave</button> ` : ''}<button data-act="restart">Restart the organ</button> <button data-act="guide">Field Guide</button><p class="sub">Retry goes back to the start of this wave's build; restarting keeps the gold the organ has earned so far.</p></div>`;

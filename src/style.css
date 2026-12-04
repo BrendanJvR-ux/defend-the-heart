@@ -144,6 +144,10 @@ details summary { cursor: pointer; font-size: 13px; color: var(--soft); margin-t
 .menuButtons button.primary small { color: var(--red-dark); }
 body.menu-open #panel { opacity: 0.45; pointer-events: none; }
 body.menu-open #btnPause, body.menu-open #btnSpeed, body.menu-open #btnRestart { visibility: hidden; }
+/* the title screen: the main menu with no game on screen (at the start, or after Main menu on a finished organ) */
+body.title #panel, body.title #overlay, body.title #hud .stats, body.title #btnMenu, body.title #levelName, body.title #notices { visibility: hidden; }
+body.title #menu { position: fixed; inset: 0; z-index: 20; background: var(--hatch), rgba(35, 26, 20, 0.82); }
+body.title #menu .plate h2 { font-size: 30px; }
 
 .shop { text-align: left; }
 .shop h3 { margin: 12px 0 4px; font-size: 15px; color: var(--red-dark); }
