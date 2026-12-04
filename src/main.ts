@@ -547,7 +547,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'confirmNew' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' };
+type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -600,7 +600,7 @@ function renderMenu() {
       <div class="menuButtons">
         ${run ? `<button data-menu="continue" class="primary">Continue<small>${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}</small></button>` : ''}
         ${!run && lead === 'next' ? `<button data-menu="level" data-level="${next}" class="primary">Continue<small>next organ: ${esc(LEVELS[next].title)}</small></button>` : ''}
-        <button data-menu="new" ${lead === 'new' ? 'class="primary"' : ''}>New career<small>${careerStarted() ? `starts over: a difficulty is kept for a whole career` : 'choose a difficulty'}</small></button>
+        ${careerStarted() ? '' : `<button data-menu="new" ${lead === 'new' ? 'class="primary"' : ''}>Start playing<small>choose a difficulty</small></button>`}
         <button data-menu="organs">Organs<small>${unlocked} unlocked</small></button>
         <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : `complete the career first: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} organs cleared`}</small></button>
         <button data-menu="attack">Attack mode<small>play the infection: send pathogens against an organ's defence</small></button>
@@ -673,14 +673,11 @@ function renderMenu() {
         <h3>Cosmetics</h3><p class="sub">Change how the map looks. Buy one, then wear it; wear "Plain" to go back.</p><ul>${cosmeticsHtml()}</ul>
       </div>
       <p><button data-menu="back">Back</button></p>`;
-  } else if (menuPage.page === 'confirmNew') {
-    h = `<h2>Start over?</h2><p>Your cleared organs${career.gold ? ', gold' : ''} and the game in progress will be lost.</p>
-      <div class="menuButtons"><button data-menu="newYes" class="primary danger">Start a new career</button><button data-menu="back">Keep my career</button></div>`;
   } else if (menuPage.page === 'abandon') {
     h = `<h2>End this endless run?</h2><p>You are on stage ${s.stage}, the ${esc(organTitle(s.level).toLowerCase())}, with ${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared. Ending it puts it on your leaderboard and starts a new run from the heart.</p>
       <div class="menuButtons"><button data-menu="abandonYes" class="primary danger">End it and start again</button><button data-menu="close">Carry on</button></div>`;
   } else if (menuPage.page === 'difficulty') {
-    h = `<h2>Choose a difficulty</h2><p class="sub">It stays for the whole career; to change it later, start a new one. Each keeps its own endless leaderboard. This career: ${esc(CONFIG.difficulty[career.difficulty].name)}.</p>
+    h = `<h2>Choose a difficulty</h2><p class="sub">It stays for the whole career, so choose with care. Once you have cleared an organ you can replay it on a harder difficulty from the Organs page, for extra gold.</p>
       <div class="menuButtons">${DIFFICULTIES.map((d) => `<button data-menu="newMode" data-mode="${d}" ${d === 'normal' ? 'class="primary"' : ''}>${esc(CONFIG.difficulty[d].name)}<small>${esc(CONFIG.difficulty[d].blurb)}</small></button>`).join('')}<button data-menu="back">Back</button></div>`;
   } else {
     const L = levelDef(s), same = menuPage.level === s.level && !menuPage.endless && !s.endless;
@@ -854,7 +851,7 @@ overlay.addEventListener('click', (e) => {
 $('btnMenu').addEventListener('click', () => (menuPage ? closeMenu() : openMenu()));
 menuEl.addEventListener('click', (e) => {
   // a tap on the shade around the menu steps back, as Escape does (never off a question that needs an answer)
-  if (e.target === menuEl && menuPage && gameShown && !['switch', 'importConfirm', 'confirmNew', 'abandon'].includes(menuPage.page)) { if (menuPage.page === 'main') closeMenu(); else openMenu({ page: 'main' }); return; }
+  if (e.target === menuEl && menuPage && gameShown && !['switch', 'importConfirm', 'abandon'].includes(menuPage.page)) { if (menuPage.page === 'main') closeMenu(); else openMenu({ page: 'main' }); return; }
   const el = (e.target as HTMLElement).closest('[data-menu]') as HTMLButtonElement | null;
   if (!el || el.disabled) return;
   const a = el.dataset.menu;
@@ -862,8 +859,7 @@ menuEl.addEventListener('click', (e) => {
   if (a === 'continue' && career.run) {
     const sp = s.speed; s = resumeGame(career.run, myPerks(career.run.mode)); s.speed = sp; lastPhase = ''; maybeTutorial(); spentToasted = 0; gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
     toast(`Welcome back: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
-  } else if (a === 'new') { if (careerStarted()) openMenu({ page: 'confirmNew' }); else openMenu({ page: 'difficulty' }); }
-  else if (a === 'newYes') openMenu({ page: 'difficulty' });
+  } else if (a === 'new') { if (!careerStarted()) openMenu({ page: 'difficulty' }); } // (a career, once begun, is never wiped: organs are restarted instead)
   else if (a === 'newMode') startCareer(el.dataset.mode as Difficulty);
   else if (a === 'abandonYes') {
     // the run so far goes on the board, as if it had fallen here
@@ -979,8 +975,10 @@ menuEl.addEventListener('change', (e) => {
   (menuEl.querySelector(`[data-ag="${el.dataset.ag}"][data-i="${i}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
 });
 
+/** The first start: a fresh career on the chosen difficulty. Never once a career has begun (its gold, upgrades and
+ *  cleared organs are kept for good; a player restarts an organ instead). */
 function startCareer(mode: Difficulty = 'normal') {
-  // a new career starts over, but someone who has seen the tutorial needn't see it again
+  if (careerStarted()) { closeMenu(); return; }
   const seen = career.tutorialSeen; career = freshCareer(); career.tutorialSeen = seen; career.difficulty = mode; unlocked = unlockedCount(career); saveNow();
   const sp = s.speed; s = newGame(0, myPerks()); s.speed = sp; lastPhase = ''; spentToasted = 0; gameShown = true;
   closeMenu(); pausedBeforeMenu = false; s.paused = false;
