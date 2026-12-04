@@ -144,10 +144,10 @@ export const CONFIG = {
    *  then takes `factor` × damage from everything until it dies; the lymphocyte kills the viruses it meets, as many as
    *  its level, passing bacteria by (a boss virus loses `bossShare` of its health, and counts as one). */
   cells: {
-    white: { name: 'White cell', energy: 25, max: 3 },
-    neutrophil: { name: 'Neutrophil', energy: 15, max: 3, speed: 165, trigger: 30, bossShare: 1 / 4 },
-    basophil: { name: 'Basophil', energy: 20, max: 3, speed: 150, trigger: 30, factor: 2 },
-    lymphocyte: { name: 'Lymphocyte', energy: 20, max: 3, speed: 150, trigger: 30, bossShare: 1 / 4 },
+    white: { name: 'White cell', energy: 25, max: 5 },
+    neutrophil: { name: 'Neutrophil', energy: 15, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4 },
+    basophil: { name: 'Basophil', energy: 20, max: 5, speed: 150, trigger: 30, factor: 2 },
+    lymphocyte: { name: 'Lymphocyte', energy: 20, max: 5, speed: 150, trigger: 30, bossShare: 1 / 4 },
   },
   /** The lymphocyte's level for the organ (1 to 5): each one sent kills that many viruses before it dies. `energy`: the
    *  price of each step up, to level 2, 3, 4 and 5. It lasts the rest of the organ. */
@@ -194,7 +194,7 @@ export const CONFIG = {
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
    *  wave: one runs out along it at `speed` and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
    *  every pathogen within `radius` on that vessel, and dies. */
-  mastCell: { energy: 20, max: 3, speed: 170, trigger: 36, radius: 90, damage: 50 },
+  mastCell: { energy: 20, max: 5, speed: 170, trigger: 36, radius: 90, damage: 50 },
   /** Every wave of an organ is tougher than the last: pathogens have this much more health a wave after the first
    *  (on top of any growth the organ has of its own). */
   waveHpGrowth: 0.045,
