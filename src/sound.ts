@@ -75,6 +75,10 @@ export const sfx = {
   cellLost() { tone(420, 0.35, { type: 'triangle', vol: 0.12, slide: 0.5 }); },
   /** A boss arrives: a low horn. */
   boss() { tone(98, 0.9, { type: 'sawtooth', vol: 0.06, attack: 0.08 }); tone(147, 0.9, { type: 'sawtooth', vol: 0.04, attack: 0.1 }); },
+  /** The heart's two sounds, timed to its drawn beat: a low 'lub' as it contracts, a shorter, higher 'dub' as the
+   *  valves shut. Quiet. */
+  lub(vol: number) { tone(58, 0.13, { vol: 0.16 * vol, slide: 0.72 }); },
+  dub(vol: number) { tone(74, 0.09, { vol: 0.11 * vol, slide: 0.75 }); },
   /** One heartbeat: lub-dub. */
   beat(vol: number) { tone(60, 0.14, { vol: 0.22 * vol, slide: 0.7 }); tone(52, 0.12, { vol: 0.16 * vol, slide: 0.7, delay: 0.16 }); },
   /** The organ won. */

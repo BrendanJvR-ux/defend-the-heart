@@ -9,6 +9,8 @@ export interface Pathogen {
   /** `vessel` is the route it travels. On a forked vessel it is the first branch until it reaches the fork
    *  (`committed` false); there it picks a branch for good. */
   id: number; type: PathogenType; vessel: VesselId; committed: boolean; s: number; hp: number; maxHp: number; hit: number; side: number; wob: number;
+  /** Seconds left of the pulse on a basophil's mark, after a hit it made stronger. */
+  markPulse?: number;
   /** IgA: speed multiplier and how long it lasts. */
   slow: number; slowT: number;
   /** A walled boss: antibody strikes its wall has taken. */
@@ -88,7 +90,36 @@ export interface LymphNode {
   levelPaid?: number;
 }
 export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; power: number; level: 1 | 2 | 3; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
+/** An IgA hit that slowed a pathogen: an elastic ink line from the node to it, stretching as it moves, then fading. */
+export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
+/** A neutrophil wrapping round what it engulfs: the target as it was (a bacterium vanishes at once; the drawing keeps
+ *  its ghost inside the closing outline), or a boss that shrugs it off and moves on (followed by `pid`). */
+export interface Engulf { pid: number; type: PathogenType; x: number; y: number; angle: number; boss: boolean; t: number; dur: number }
+/** A leak into the organ along a route: a red ripple down its last stretch, then a trace that fades slowly. Leaks on
+ *  the same route while it shows are combined: the ripple runs again and `n` counts them. */
+export interface Breach { vessel: VesselId; t: number; dur: number; ripple: number; n: number }
+export interface Fx {
+  tethers: Tether[]; engulfs: Engulf[]; breaches: Breach[];
+  /** The organ's recoil from the last leak: away from where it came in (unit vector), and how long ago. */
+  recoil: { dx: number; dy: number; t: number } | null;
+  /** The heart's beat: the phase of the current beat (0 to 1) and beats so far (for the lub-dub). */
+  beat: number; beats: number;
+}
+export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], recoil: null, beat: 0, beats: 0 });
+/** How long the feedback lasts, in game seconds. */
+export const FX = { tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30 };
+/** The beat's shape, over one beat (phase 0 to 1): a quick contraction (systole, the 'lub' as it starts), a slower
+ *  relaxation (the 'dub' as the valves shut, at DUB_AT), then rest until the next. 0 relaxed, 1 fully contracted. */
+export const DUB_AT = 0.3;
+export function beatShape(phase: number): number {
+  if (phase < 0.12) { const u = phase / 0.12; return 1 - (1 - u) * (1 - u); }       // fast in
+  if (phase < 0.5) { const u = (phase - 0.12) / 0.38; return 1 - u * u * (3 - 2 * u); } // slow out
+  return 0;
+}
+/** Beats a minute: resting, and racing as the organ weakens. */
+export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
+
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
   /** Bile: where the spray came from. */ from?: Vec }
 export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
@@ -165,6 +196,8 @@ export interface State {
   waveTime: number;
   time: number;
   heartKick: number;
+  /** Combat feedback, in game time (so it pauses and speeds up with the game); a new game starts with none. */
+  fx: Fx;
   nextId: number;
   leaked: number;
   killed: number;
@@ -204,7 +237,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)),
     perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: 1, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
-    waveTime: 0, time: 0, heartKick: 0, nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
+    waveTime: 0, time: 0, heartKick: 0, fx: freshFx(), nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
     plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
   };
   for (const n of L.startingNodes ?? []) {
@@ -788,7 +821,7 @@ function wallBroken(s: State, p: Pathogen) {
 export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: KillMethod = 'organ', nodeType?: NodeType) {
   if (p.hp <= 0) return;
   // a basophil clinging to it: everything hurts it more
-  if (p.marked) dmg *= CONFIG.cells.basophil.factor;
+  if (p.marked) { dmg *= CONFIG.cells.basophil.factor; if (dmg > 0) p.markPulse = FX.markPulse; }
   // some shrug off part of what one kind of attacker does
   const res = CONFIG.pathogens[p.type].resists;
   if (res) dmg *= (by === 'node' && nodeType ? res[nodeType] : by === 'cell' ? res.cell : by === 'antibiotic' ? res.abx : undefined) ?? 1;
@@ -973,6 +1006,21 @@ export function leakSummary(s: State): LeakSummary | null {
 export const SPEEDS = [1, 1.5, 2, 3];
 export const nextSpeed = (sp: number) => SPEEDS[(SPEEDS.indexOf(sp) + 1) % SPEEDS.length] ?? 1;
 
+/** The feedback's clocks: tethers, engulfing, breaches, the recoil, marks' pulses, and the heart's beat. */
+function stepFx(s: State, dt: number) {
+  const F = s.fx;
+  for (const x of F.tethers) x.t += dt;
+  F.tethers = F.tethers.filter((x) => x.t < x.dur);
+  for (const x of F.engulfs) x.t += dt;
+  F.engulfs = F.engulfs.filter((x) => x.t < x.dur);
+  for (const x of F.breaches) { x.t += dt; x.ripple += dt; }
+  F.breaches = F.breaches.filter((x) => x.t < x.dur);
+  if (F.recoil) { F.recoil.t += dt; if (F.recoil.t >= FX.recoil) F.recoil = null; }
+  for (const p of s.pathogens) if (p.markPulse) p.markPulse = Math.max(0, p.markPulse - dt);
+  F.beat += (dt * heartRate(s)) / 60;
+  if (F.beat >= 1) { F.beats += Math.floor(F.beat); F.beat %= 1; }
+}
+
 /** Move the game on by one frame of real time at the game's speed, in equal sub-steps no longer than a real frame. */
 export function advance(s: State, dt: number) {
   const n = Math.max(1, Math.ceil(s.speed));
@@ -988,6 +1036,7 @@ export function step(s: State, dtRaw: number) {
   s.floaters = s.floaters.filter((f) => f.t < (f.life ?? 1.4));
   for (const n of s.nodes) n.flash = Math.max(0, n.flash - dt * 2);
   s.heartKick = Math.max(0, s.heartKick - dt * 2.5);
+  stepFx(s, dt);
   if (s.phase !== 'combat') return;
 
   s.waveTime += dt;
@@ -1135,7 +1184,13 @@ export function step(s: State, dtRaw: number) {
         }
       }
       // IgA slows what it hits; its levels slow harder and for longer
-      if (st.slow && !CONFIG.pathogens[p.type].slowImmune) { const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1]); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1] * (s.perks.slowTime ?? 1); }
+      if (st.slow && !CONFIG.pathogens[p.type].slowImmune && p.hp > 0) { // (one the hit killed needs no slowing)
+        const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1]); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1] * (s.perks.slowTime ?? 1);
+        // the slowing tether: one per node and pathogen (a fresh hit renews it), and never too many at once
+        const q = pathogenPos(p), T = s.fx.tethers, old = T.find((x) => x.nodeId === sh.nodeId && x.pid === p.id);
+        if (old) { old.t = 0; old.tx = q.x; old.ty = q.y; }
+        else { T.push({ nodeId: sh.nodeId, pid: p.id, x: sh.sx, y: sh.sy, tx: q.x, ty: q.y, t: 0, dur: FX.tether }); if (T.length > FX.maxTethers) T.shift(); }
+      }
     }
   }
   s.shots = s.shots.filter((sh) => sh.t < sh.dur);
@@ -1185,6 +1240,7 @@ export function step(s: State, dtRaw: number) {
       if (wk) for (const n of s.nodes) if (covers(n.vessel, p, siteById(n.site).stem)) { n.power = Math.max(wk.min, (n.power ?? 1) - wk.per); s.stats.minPower = Math.min(s.stats.minPower, n.power); }
       s.leaked++;
       s.heartKick = 1;
+      breach(s, p.vessel);
       s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 30, t: 0, dur: 0.6, kind: 'heart' });
       s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8202a' });
     }
@@ -1198,6 +1254,17 @@ export function step(s: State, dtRaw: number) {
 
 /** How near (px) another pathogen must be to take an IgM hit's splash. */
 export const SPLASH_RADIUS = 45;
+
+/** A pathogen got through along route v: a ripple down its last stretch and a fading trace there (several on the
+ *  same route combine into one, its ripple running again), and the organ recoils away from where it came in. */
+function breach(s: State, v: VesselId) {
+  const F = s.fx, have = F.breaches.find((b) => b.vessel === v);
+  if (have) { have.t = 0; have.ripple = 0; have.n++; }
+  else F.breaches.push({ vessel: v, t: 0, dur: FX.breachTrace, ripple: 0, n: 1 });
+  const pts = VESSELS[v].pts, end = pts[pts.length - 1], before = pts[Math.max(0, pts.length - 2)];
+  const dx = end.x - before.x, dy = end.y - before.y, k = Math.hypot(dx, dy) || 1;
+  F.recoil = { dx: dx / k, dy: dy / k, t: 0 };
+}
 
 /** Cells sent up vessels walk out from the organ. A white cell stops to fight everything it touches (a hijacker
  *  gets inside it); a neutrophil engulfs the first bacterium it meets, and a basophil clings to the first pathogen it
@@ -1242,8 +1309,10 @@ function moveCells(s: State, dt: number) {
  *  breaks), and the neutrophil dies doing it. */
 function engulf(s: State, c: WhiteCell, p: Pathogen) {
   const q = cellPos(c), tq = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss;
-  s.rings.push({ x: q.x, y: q.y, r: 40, t: 0, dur: 0.8, kind: 'sacrifice' });
-  s.rings.push({ x: tq.x, y: tq.y, r: boss ? 46 : 24, t: 0, dur: 0.9, kind: 'struck' });
+  // the neutrophil's outline wraps round its target (the drawing shows it); its chime still sounds
+  s.fx.engulfs.push({ pid: p.id, type: p.type, x: tq.x, y: tq.y, angle: tq.angle, boss, t: 0, dur: boss ? FX.engulfBoss : FX.engulf });
+  s.rings.push({ x: q.x, y: q.y, r: 0, t: 0, dur: 0.5, kind: 'engulf' }); // (heard, not drawn: the wrap is the picture)
+  if (boss) s.rings.push({ x: tq.x, y: tq.y, r: 46, t: 0, dur: 0.9, kind: 'struck' });
   const wall = CONFIG.pathogens[p.type].walled;
   if (wall && (p.wallHits ?? 0) < wall.hits) { p.wallHits = wall.hits; wallBroken(s, p); }
   hurt(s, p, boss ? p.maxHp * CONFIG.cells.neutrophil.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1), false, 'pulse');
@@ -1251,7 +1320,7 @@ function engulf(s: State, c: WhiteCell, p: Pathogen) {
   // (the shop's hungry neutrophils engulf more than one before they die)
   c.left = (c.left ?? s.perks.neutroEats ?? 1) - 1;
   if (c.left <= 0) c.hp = 0;
-  s.floaters.push({ x: q.x, y: q.y - 30, text: 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
+  s.floaters.push({ x: q.x, y: q.y - 30, text: boss ? 'Gripped: it pulls free' : 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
 }
 
 /** A lymphocyte kills a virus (a boss virus loses a share of its full health): one of its kills, and when it has none

@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt } from './sim';
+import { type State, type Unit, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -421,17 +421,142 @@ export function prepareOrgan(index: number) {
   idle(() => { background(L); idle(() => organImages(lastPx, L)); });
 }
 
-/** Draw the organ from its image, scaled by its beat or breath, with the hit flash over it. */
-function drawOrganImage(ctx: CanvasRenderingContext2D, scale: number, kick: number) {
+/** Draw the organ from its image, scaled by its breath, with the hit flash over it. `beat` (0 to 1, the heart's
+ *  contraction): drawn row by row so the base, where the great vessels join, stays put while the lower part draws up
+ *  and narrows, most at the apex. */
+function drawOrganImage(ctx: CanvasRenderingContext2D, scale: number, kick: number, beat = 0) {
   // the image is made at the on-screen scale (rounded to a half, so resizing only rebuilds it at each step),
   // and never more than 4096 pixels across
   const m = ctx.getTransform(), px = organImageScale(Math.hypot(m.a, m.b));
   lastPx = px;
   const { img, red } = organImages(px), c = LEVEL.map.center;
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(scale, scale);
-  ctx.drawImage(img, -ORGAN_HALF, -ORGAN_HALF, ORGAN_HALF * 2, ORGAN_HALF * 2);
-  if (kick > 0) { ctx.globalAlpha = kick * 0.42; ctx.drawImage(red, -ORGAN_HALF, -ORGAN_HALF, ORGAN_HALF * 2, ORGAN_HALF * 2); }
+  const put = (im: HTMLCanvasElement) => (beat > 0.002 ? beatRows(ctx, im, beat) : ctx.drawImage(im, -ORGAN_HALF, -ORGAN_HALF, ORGAN_HALF * 2, ORGAN_HALF * 2));
+  put(img);
+  if (kick > 0) { ctx.globalAlpha = kick * 0.42; put(red); }
   ctx.restore();
+}
+/** Where the heart's base is (organ units from its centre; above it nothing moves), how far it is to the apex, and
+ *  how much the apex draws up and the lower heart narrows at full contraction. */
+const HEART_BEAT = { base: -84, span: 200, lift: 11, narrow: 0.05, rows: 40 };
+function beatRows(ctx: CanvasRenderingContext2D, im: HTMLCanvasElement, c: number) {
+  const B = HEART_BEAT, S = im.width, k = S / (ORGAN_HALF * 2);
+  const u = (y: number) => Math.min(1.25, Math.max(0, (y - B.base) / B.span));
+  const Y = (y: number) => y - c * B.lift * Math.pow(u(y), 1.2);
+  // above the base, all at once
+  const top = B.base + ORGAN_HALF;
+  ctx.drawImage(im, 0, 0, S, top * k, -ORGAN_HALF, -ORGAN_HALF, ORGAN_HALF * 2, top);
+  const step = (ORGAN_HALF - B.base) / B.rows;
+  for (let i = 0; i < B.rows; i++) {
+    const y0 = B.base + i * step, y1 = y0 + step, sx = 1 - c * B.narrow * u((y0 + y1) / 2), w = ORGAN_HALF * 2 * sx;
+    const d0 = Y(y0), d1 = Y(y1);
+    ctx.drawImage(im, 0, (y0 + ORGAN_HALF) * k, S, step * k, -w / 2, d0, w, d1 - d0 + 0.6);
+  }
+}
+/** With reduced motion, a hit shows as the organ's outline flushing red for a moment (nothing moves). */
+function organOutline(ctx: CanvasRenderingContext2D, kick: number) {
+  const m = ctx.getTransform(), { red } = organImages(organImageScale(Math.hypot(m.a, m.b))), c = LEVEL.map.center, h = ORGAN_HALF * 1.045;
+  ctx.save(); ctx.globalAlpha = Math.min(1, kick * 1.2); ctx.drawImage(red, c.x - h, c.y - h, h * 2, h * 2); ctx.restore();
+}
+
+// ── Combat feedback (see sim's Fx): drawn from game-time effects, so they pause and speed up with the game ──
+/** Under the pathogens: leak traces and ripples on the vessels they came up, IgA tethers, and the slowed mark. */
+function drawFxUnder(ctx: CanvasRenderingContext2D, s: State) {
+  const still = motion.reduced;
+  for (const b of s.fx.breaches) {
+    const v = VESSELS[b.vessel];
+    if (!v) continue;
+    const from = Math.max(0, v.length - Math.min(280, v.length * 0.32)), fade = 1 - b.t / b.dur;
+    const along = (a: number, z: number) => { ctx.beginPath(); let first = true; for (let d = a; d <= z + 0.1; d += 8) { const q = pointAt(v, Math.min(d, v.length)); if (first) { ctx.moveTo(q.x, q.y); first = false; } else ctx.lineTo(q.x, q.y); } };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // the trace: red ink along the last stretch, fading slowly, with a row of small blots so it reads without colour
+    along(from, v.length); ctx.strokeStyle = `rgba(176,30,36,${0.55 * Math.pow(fade, 0.6)})`; ctx.lineWidth = 6; ctx.setLineDash([16, 7]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(110,20,25,${0.7 * Math.pow(fade, 0.6)})`;
+    for (let d = from + 20; d < v.length - 10; d += 46) { const q = pointAt(v, d); ctx.beginPath(); ctx.arc(q.x, q.y, 3.4, 0, Math.PI * 2); ctx.fill(); }
+    // the ripple: a band of red ink running down the stretch into the organ (still: the whole stretch lit at once)
+    if (b.ripple < FX.breachRipple) {
+      const k = b.ripple / FX.breachRipple, w = vesselWidth(s, b.vessel) + 10;
+      if (still) { along(from, v.length); ctx.strokeStyle = `rgba(200,32,42,${0.55 * (1 - k)})`; ctx.lineWidth = w; ctx.stroke(); }
+      else {
+        const head = from + (v.length - from) * (1 - Math.pow(1 - k, 2)), tail = Math.max(from, head - 80);
+        along(tail, head); ctx.strokeStyle = `rgba(200,32,42,${0.75 * (1 - k * 0.6)})`; ctx.lineWidth = w; ctx.stroke();
+        along(tail, head); ctx.strokeStyle = `rgba(110,20,25,${0.8 * (1 - k * 0.6)})`; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+    }
+    // several leaks combined on this route: how many, at the stretch's outer end
+    if (b.n > 1) { const q = pointAt(v, from); inkText(ctx, `×${b.n}`, q.x, q.y - 22, INK_RED, 18); }
+    ctx.restore();
+  }
+  for (const x of s.fx.tethers) {
+    const p = s.pathogens.find((q) => q.id === x.pid && q.hp > 0);
+    if (p) { const q = pathogenPos(p); x.tx = q.x; x.ty = q.y; }
+    const k = x.t / x.dur, dx = x.tx - x.x, dy = x.ty - x.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    // an elastic ink line, coiled like a spring: it twangs as it stretches after the pathogen (the coils pull out
+    // flatter as it goes), then fades; with reduced motion it just fades where it is
+    const twang = still ? 0 : Math.sin(x.t * 26) * Math.exp(-x.t * 6) * Math.min(24, len * 0.12);
+    const coils = Math.max(4, Math.round(len / 16)), amp = (still ? 3.5 : 4.5 * (1 - k * 0.7));
+    ctx.save(); ctx.globalAlpha = Math.pow(1 - k, 1.2); ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= coils * 8; i++) {
+      const u = i / (coils * 8), bow = Math.sin(Math.PI * u) * twang, w = Math.sin(u * coils * Math.PI * 2) * amp * Math.sin(Math.PI * u);
+      const px = x.x + dx * u + nx * (bow + w), py = x.y + dy * u + ny * (bow + w);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke();
+    ctx.fillStyle = INKC; ctx.beginPath(); ctx.arc(x.tx, x.ty, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+/** A slowed pathogen's mark, for as long as the slow lasts: a little coiled spring of ink beneath it. */
+function slowMark(ctx: CanvasRenderingContext2D, x: number, y: number, boss: boolean) {
+  const z = boss ? 1.7 : 1.25, w = 30 * z, top = y + (boss ? 54 : 26), loops = 4;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const coil = () => { ctx.beginPath(); for (let i = 0; i <= 56; i++) { const u = i / 56, a = u * loops * Math.PI * 2; const px = x - w / 2 + u * w + Math.sin(a) * 4 * z, py = top - Math.cos(a) * 4.5 * z; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } };
+  coil(); ctx.strokeStyle = 'rgba(242,233,212,0.9)'; ctx.lineWidth = 5; ctx.stroke(); // a paper halo, so it reads on the vessel
+  coil(); ctx.strokeStyle = '#1e4a2e'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.restore();
+}
+/** A basophil's mark: a broken ring of brush strokes round the pathogen (it turns slowly), swelling for a moment each
+ *  time a hit is made stronger by it. */
+function markRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, id: number, pulse: number, t: number) {
+  const R = seeded(id * 31 + 7), n = 7, rot = motion.reduced ? 0 : t * 0.6, k = pulse / FX.markPulse;
+  ctx.save(); ctx.strokeStyle = '#3a2a8a'; ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a0 = rot + (i / n) * Math.PI * 2 + R() * 0.2, a1 = a0 + (Math.PI * 2 / n) * (0.5 + R() * 0.15);
+    ctx.lineWidth = (2.2 + R() * 2.2) * (1 + k * 0.9); ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.arc(x, y, r + (motion.reduced ? 2 : 6) * k + (R() - 0.5) * 2, a0, a1); ctx.stroke();
+  }
+  if (k > 0) { ctx.globalAlpha = 0.5 * k; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(x, y, r + 12, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+/** Over the pathogens: neutrophils wrapping round what they engulf. A bacterium's ghost is held inside the closing
+ *  outline as it shrinks away; a boss is gripped, then the outline slips off, torn, and it moves on. */
+function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  for (const e of s.fx.engulfs) {
+    const k = e.t / e.dur, live = e.boss ? s.pathogens.find((q) => q.id === e.pid && q.hp > 0) : undefined;
+    const q = live ? pathogenPos(live) : { x: e.x, y: e.y, angle: e.angle };
+    const r0 = e.boss ? 66 : 24;
+    ctx.save();
+    if (!e.boss) {
+      // the bacterium, held and shrinking inside the wrap
+      ctx.globalAlpha = Math.max(0, 1 - k * 1.1);
+      drawPathogen(ctx, e.type, q.x, q.y, q.angle, 0, 1.4 * (1 - 0.45 * k), t);
+      ctx.globalAlpha = 1;
+    }
+    const close = Math.min(1, k * (e.boss ? 1.4 : 1.9)), arm = Math.PI * close * (e.boss ? 0.78 : 1);
+    const slip = e.boss ? Math.max(0, (k - 0.55) / 0.45) : 0;
+    const rr = e.boss ? r0 + slip * 18 : r0 * (1.25 - 0.55 * Math.max(0, (k - 0.5) / 0.5));
+    const from = q.angle + Math.PI; // round from behind it
+    ctx.globalAlpha = e.boss ? 1 - slip : Math.min(1, (1 - k) * 2.2);
+    if (close >= 1 && !e.boss) { ctx.fillStyle = 'rgba(168,212,230,0.4)'; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = '#1e4a68'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    if (slip > 0) ctx.setLineDash([10 * (1 - slip) + 2, 8 + 14 * slip]); // the grip tears as the boss pulls free
+    ctx.beginPath(); ctx.arc(q.x, q.y, rr, from - arm, from + arm); ctx.stroke(); ctx.setLineDash([]);
+    // the reaching ends of the cell's two arms
+    ctx.fillStyle = '#1e4a68';
+    if (close < 1 || e.boss) for (const a of [from - arm, from + arm]) { ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr, 3.4, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
 }
 
 /** Organ health as a ring of beads around the organ. */
@@ -459,23 +584,28 @@ function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
 }
 
 function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  const m = LEVEL.map, kick = motion.reduced ? 0 : s.heartKick, still = motion.reduced;
+  const m = LEVEL.map, still = motion.reduced;
   drawAura(ctx, t);
+  // a leak's recoil: the organ jolts once along the way the pathogen came in, and settles (with reduced motion it stays
+  // put and its outline flushes red instead)
+  const rc = s.fx.recoil, rk = rc ? rc.t / FX.recoil : 1, push = rc && !still ? 9 * Math.sin(Math.PI * rk) * (1 - rk * 0.5) : 0;
+  ctx.save(); if (push && rc) ctx.translate(rc.dx * push, rc.dy * push);
+  if (still && s.heartKick > 0) organOutline(ctx, s.heartKick);
   if (LEVEL.id === 'heart') {
-    const beat = still ? 0 : Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 1.15)), 8) * 0.035;
-    drawOrganImage(ctx, 1 + beat + kick * 0.08, s.heartKick); // the red flash on a hit stays (it is not motion)
+    drawOrganImage(ctx, 1, s.heartKick, still ? 0 : beatShape(s.fx.beat)); // the red flash on a hit stays (it is not motion)
   } else if (LEVEL.id === 'lungs') {
     const breath = still ? 1 : surging(s) ? 1.05 : 1 + 0.012 * Math.sin(t * 1.6);
-    drawOrganImage(ctx, breath + kick * 0.03, s.heartKick); // the red flash on a hit stays (it is not motion)
+    drawOrganImage(ctx, breath, s.heartKick); // the red flash on a hit stays (it is not motion)
     if (surging(s)) {
       ctx.save(); ctx.font = '900 30px Palatino, Georgia, serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(244,234,216,0.92)'; ctx.fillRect(m.center.x - 90, m.center.y - 395, 180, 44);
       ctx.fillStyle = '#1e6a8a'; ctx.fillText('INHALE', m.center.x, m.center.y - 362); ctx.restore();
     }
   } else {
-    const swell = still ? 1 : 1 + Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 0.5)), 6) * 0.012 + kick * 0.04;
+    const swell = still ? 1 : 1 + Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 0.5)), 6) * 0.012;
     drawOrganImage(ctx, swell, s.heartKick); // the red flash on a hit stays (it is not motion)
   }
+  ctx.restore();
   drawLodged(ctx, s);
   drawHealthBeads(ctx, s);
 }
@@ -816,13 +946,14 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     ctx.restore();
   }
 
+  drawFxUnder(ctx, s);
   for (const p of s.pathogens) {
     const q = pathogenPos(p);
     if (view.inspectId === p.id) {
       ctx.save(); ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -t * 12;
       ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.pathogens[p.type].boss ? 70 : 34, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    if (p.slowT > 0) { ctx.fillStyle = 'rgba(160,200,140,0.35)'; ctx.beginPath(); ctx.arc(q.x, q.y, 22, 0, Math.PI * 2); ctx.fill(); }
+    if (p.slowT > 0) { ctx.fillStyle = 'rgba(160,200,140,0.22)'; ctx.beginPath(); ctx.arc(q.x, q.y, 22, 0, Math.PI * 2); ctx.fill(); slowMark(ctx, q.x, q.y, !!CONFIG.pathogens[p.type].boss); }
     // Attack mode's virus swarm: speed streaks behind it, a halo that breathes (stronger the tougher the swarm), and a
     // violet shield that flashes as it shrugs off part of a hit
     if (p.swarm) {
@@ -886,14 +1017,13 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   for (const p of s.pathogens) {
     if (!p.marked || p.hp <= 0) continue;
     const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 62 : 26, off = boss ? 44 : 18;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(58,42,138,0.9)'; ctx.lineWidth = boss ? 4 : 3; ctx.setLineDash([7, 5]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 20;
-    ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(200,180,230,0.18)'; ctx.fill();
-    ctx.restore();
+    ctx.save(); ctx.fillStyle = 'rgba(200,180,230,0.16)'; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    markRing(ctx, q.x, q.y, r, p.id, p.markPulse ?? 0, t);
     drawBasophil(ctx, q.x + off, q.y - off, boss ? 13 : 10, t + p.id);
     inkText(ctx, `×${CONFIG.cells.basophil.factor}`, q.x - off - (boss ? 6 : 2), q.y - off + 2, '#3a2a8a', boss ? 20 : 15);
   }
+
+  drawFxOver(ctx, s, t);
 
   for (const c of s.cells) {
     if (c.hp <= 0 || c.infected) continue;

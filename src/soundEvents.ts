@@ -1,18 +1,18 @@
 // Which sounds to play for what happened in the game since the last frame (the sounds themselves are in sound.ts).
 import { CONFIG } from './config';
-import { type State, levelDef } from './sim';
+import { type State, levelDef, DUB_AT } from './sim';
 import { sfx } from './sound';
 
 // ── Sound: played for what happened since the last frame ──
 const heardRings = new WeakSet<object>(), heardBosses = new Set<number>();
-let heardPhase = '', beatT = 0;
+let heardPhase = '', beatT = 0, heardBeat: { s: State; beats: number; phase: number } | null = null;
 export function playSounds(s: State, dt: number) {
   for (const r of s.rings) {
     if (heardRings.has(r)) continue;
     heardRings.add(r);
     if (r.kind === 'pop') sfx.pop();
     else if (r.kind === 'heart') sfx.hit();
-    else if (r.kind === 'sacrifice') sfx.sacrifice();
+    else if (r.kind === 'sacrifice' || r.kind === 'engulf') sfx.sacrifice();
     else if (r.kind === 'cellDown' || r.kind === 'infect') sfx.cellLost();
     else if (r.kind === 'jump') sfx.jump();
     else if (r.kind === 'knock') sfx.knock();
@@ -28,7 +28,17 @@ export function playSounds(s: State, dt: number) {
     else if (s.phase === 'defeat') sfx.lose();
     heardPhase = s.phase;
   }
-  // a heartbeat under the wave once the organ has lost a fifth of its health, faster and louder as it weakens
+  // the heart's own lub-dub, in time with its drawn beat (which keeps game time, so pause and speed carry through)
+  if (levelDef(s).id === 'heart' && (s.phase === 'prep' || s.phase === 'combat')) {
+    const F = s.fx, k = 1 - s.heartHp / levelDef(s).hp, vol = 0.6 + 0.8 * k;
+    if (heardBeat && heardBeat.s === s) {
+      if (F.beats > heardBeat.beats) sfx.lub(vol);
+      if ((F.beats > heardBeat.beats && F.beat >= DUB_AT) || (F.beats === heardBeat.beats && heardBeat.phase < DUB_AT && F.beat >= DUB_AT)) sfx.dub(vol);
+    }
+    heardBeat = { s, beats: F.beats, phase: F.beat };
+    return;
+  }
+  // elsewhere, a heartbeat under the wave once the organ has lost a fifth of its health, faster and louder as it weakens
   if (s.phase === 'combat' && !s.paused && s.heartHp < levelDef(s).hp * 0.8) {
     const k = 1 - s.heartHp / levelDef(s).hp;
     beatT -= dt;
