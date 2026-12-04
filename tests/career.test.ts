@@ -284,7 +284,7 @@ describe('Career: endless leaderboard', () => {
     const c = loadCareer(memory({ [SAVE_KEY]: JSON.stringify({ version: 1, run: { level: 2, wave: 9, heartHp: 10, energy: 50, no: 80, nodes: [], endless: true } }) }));
     expect(c.run).toBeNull();
   });
-  it('endless opens once the eye is cleared', () => {
+  it('endless opens once the career is complete, every organ cleared', () => {
     const c = freshCareer(); expect(endlessOpen(c)).toBe(false);
     c.cleared = c.cleared.map(() => true); c.cleared[9] = false; expect(endlessOpen(c)).toBe(false);
     c.cleared[9] = true; expect(endlessOpen(c)).toBe(true);
