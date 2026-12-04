@@ -149,13 +149,13 @@ describe('Career: gold and the shop', () => {
     const c = freshCareer(); c.gold = 20;
     expect(buy(c, 'dmg-igm')).toEqual({ ok: true, reason: '' }); expect(c.gold).toBe(0); expect(c.bought['dmg-igm']).toBe(1);
     expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Not enough gold.' }); expect(c.bought['dmg-igm']).toBe(1);
-    c.gold = 1000; for (let i = 0; i < 9; i++) expect(buy(c, 'dmg-igm').ok).toBe(true);
-    expect([c.bought['dmg-igm'], c.gold]).toEqual([10, 1000 - (30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110)]);
-    expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top level.' }); expect(c.gold).toBe(370);
+    c.gold = 12130; for (let i = 0; i < 14; i++) expect(buy(c, 'dmg-igm').ok).toBe(true);
+    expect([c.bought['dmg-igm'], c.gold]).toEqual([15, 12130 - (30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110 + 1000 + 1500 + 2000 + 3000 + 4000)]);
+    expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top level.' }); expect(c.gold).toBe(0);
   });
 
-  it('prices match the design: ten damage levels, no IgG targets or broad IgG for sale', () => {
-    expect(UPGRADES['dmg-igg'].prices).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 110]);
+  it('prices match the design: fifteen damage levels (the last five dear), no IgG targets or broad IgG for sale', () => {
+    expect(UPGRADES['dmg-igg'].prices).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 1000, 1500, 2000, 3000, 4000]);
     expect(UPGRADES.cells.prices).toEqual([100, 200]);
     expect([UPGRADES.extraNode.prices, UPGRADES.cheapFirst.prices]).toEqual([[150], [150]]);
     expect(Object.keys(UPGRADES).filter((k) => k.startsWith('target-') || k === 'broad')).toEqual([]);
@@ -201,7 +201,7 @@ describe('Career: hostile saves', () => {
   it('upgrade levels in a save must be whole numbers within range, for known upgrades only', () => {
     const kv = memory({ [SAVE_KEY]: JSON.stringify({ version: 1, shop: 2, gold: 500, bought: { 'dmg-igm': -1, 'dmg-iga': 1.5, 'dmg-igg': 99, broad: 1, nonsense: 2 } }) });
     const c = loadCareer(kv);
-    expect(c.bought).toEqual({ 'dmg-igg': 10 }); expect(c.gold).toBe(500);
+    expect(c.bought).toEqual({ 'dmg-igg': 15 }); expect(c.gold).toBe(500);
     expect(buy(c, 'dmg-igm').ok).toBe(true); expect(Number.isFinite(c.gold)).toBe(true);
   });
 });

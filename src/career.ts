@@ -11,9 +11,9 @@ export type UpgradeId =
   | 'neutroEats' | 'mastBurst' | 'abxDoses' | 'broadSpectrum'
   | 'igmSplash' | 'igeLong';
 
-/** Node damage: +5% per level, over 10 levels. Permanent, and apart from levelling a node up during an organ. */
+/** Node damage: +5% per level, over 15 levels (the last five a long-term goal). Permanent, and apart from levelling a node up during an organ. */
 export const DMG_STEP = 0.05;
-const DMG_PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+const DMG_PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 1000, 1500, 2000, 3000, 4000];
 
 /** The shop: what each upgrade is called, does and costs per level. IgG targets are not sold: S. aureus is always
  *  there, and any other is borrowed for one organ with energy. */
@@ -26,16 +26,16 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
   antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (strong on Gram-positive bacteria) or gentamicin (strong on Gram-negative). Pick the one that matches what is coming.', prices: [300] },
-  startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [60, 90, 120, 150, 180] },
-  headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [120, 200] },
-  lymphoMemory: { name: 'Lymphocyte memory', blurb: 'Lymphocytes start every organ one level higher, per level.', prices: [100, 200] },
-  veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts at level 2.', prices: [250] },
-  neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [220] },
-  mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per level.', prices: [100, 180] },
-  abxDoses: { name: 'Second dose', blurb: 'The antibiotics can be used twice a wave. Needs the local antibiotics.', prices: [250] },
-  broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other Gram stain. Needs the local antibiotics.', prices: [250] },
-  igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [280] },
-  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last one more wave before they burn out, per level.', prices: [120, 220] },
+  startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [100, 300, 800, 1600, 3000] },
+  headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [400, 2000] },
+  lymphoMemory: { name: 'Lymphocyte memory', blurb: 'Lymphocytes start every organ one level higher, per level.', prices: [300, 1500] },
+  veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts at level 2.', prices: [4000] },
+  neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [1800] },
+  mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per level.', prices: [400, 1600] },
+  abxDoses: { name: 'Second dose', blurb: 'The antibiotics can be used twice a wave. Needs the local antibiotics.', prices: [2500] },
+  broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other Gram stain. Needs the local antibiotics.', prices: [1500] },
+  igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [4500] },
+  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last one more wave before they burn out, per level.', prices: [500, 2000] },
 };
 /** Upgrades that need another bought first. */
 export const NEEDS: Partial<Record<UpgradeId, UpgradeId>> = { abxDoses: 'antibiotic', broadSpectrum: 'antibiotic' };
@@ -219,11 +219,11 @@ export const flawlessGold = (level: number) => 25 + 5 * level;
 // ── Cosmetics: bought with gold, chosen in the shop ──
 export type Cosmetic = 'vesselCrimson' | 'vesselBlue' | 'vesselInk' | 'auraGold' | 'auraBlue' | 'auraGreen';
 export const COSMETICS: Record<Cosmetic, { name: string; slot: 'vessel' | 'aura'; price: number; stars?: number }> = {
-  vesselCrimson: { name: 'Crimson vessels', slot: 'vessel', price: 120 },
-  vesselBlue: { name: 'Venous blue vessels', slot: 'vessel', price: 120 },
-  vesselInk: { name: 'Ink-wash vessels', slot: 'vessel', price: 160 },
-  auraBlue: { name: 'Blue aura', slot: 'aura', price: 150 },
-  auraGreen: { name: 'Green aura', slot: 'aura', price: 150 },
+  vesselCrimson: { name: 'Crimson vessels', slot: 'vessel', price: 1500 },
+  vesselBlue: { name: 'Venous blue vessels', slot: 'vessel', price: 1500 },
+  vesselInk: { name: 'Ink-wash vessels', slot: 'vessel', price: 2000 },
+  auraBlue: { name: 'Blue aura', slot: 'aura', price: 2500 },
+  auraGreen: { name: 'Green aura', slot: 'aura', price: 2500 },
   auraGold: { name: 'Golden heart aura', slot: 'aura', price: 0, stars: 30 },
 };
 export const COSMETIC_IDS = Object.keys(COSMETICS) as Cosmetic[];
@@ -434,7 +434,8 @@ function parse(raw: string): Career | null {
     if (oldShop && (k.startsWith('target-') || k === 'broad' || k === 'dual')) { if (k !== 'dual' || !(o.bought as Record<string, unknown>).broad) c.gold += k.startsWith('target-') ? 120 : 400; continue; }
     if (k === 'no') { c.bought.cells = Math.min(n as number, UPGRADES.cells.prices.length); continue; } // More NO became Cheaper cells
     if (!Object.prototype.hasOwnProperty.call(UPGRADES, k)) continue;
-    const lv = oldShop && k.startsWith('dmg-') ? (n as number) * 3 : (n as number);
+    // (the old shop's damage converts into the first ten levels; the five dearer ones came later)
+    const lv = oldShop && k.startsWith('dmg-') ? Math.min(10, (n as number) * 3) : (n as number);
     c.bought[k as UpgradeId] = Math.min(lv, UPGRADES[k as UpgradeId].prices.length);
   }
   c.run = null;

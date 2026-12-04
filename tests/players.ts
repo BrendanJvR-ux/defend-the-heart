@@ -102,7 +102,9 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
   const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks }[] = [];
   for (let i = 0; i < LEVELS.length; i++) {
     const goldBefore = c.gold, bought: string[] = [];
+    // the cheap first levels of the newer shop first, then damage for what it builds most, then the rest
     const wish: UpgradeId[] = [
+      'startEnergy', 'cheapFirst', 'startEnergy',
       ...(Object.entries(built) as [NodeType, number][]).sort((a, b) => b[1] - a[1]).flatMap(([t]) => Array<UpgradeId>(9).fill(`dmg-${t}` as UpgradeId)),
       'cells', 'cells', 'extraNode', 'cheapFirst',
     ];
