@@ -63,8 +63,26 @@ function background(L: LevelDef = LEVEL): HTMLCanvasElement {
   const g = ctx.createRadialGradient(O.x, O.y, 60, O.x, O.y, 420 + Math.max(L.map.rx, L.map.ry));
   g.addColorStop(0, 'rgba(230,170,150,0.18)'); g.addColorStop(1, 'rgba(230,170,150,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // aged parchment: the edges darkened and browned, a few foxing spots
+  const edge = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.hypot(W, H) * 0.56);
+  edge.addColorStop(0, 'rgba(120,80,40,0)'); edge.addColorStop(1, 'rgba(120,80,40,0.2)');
+  ctx.fillStyle = edge; ctx.fillRect(0, 0, W, H);
+  const F = seeded(L.id.length * 97 + 3);
+  for (let i = 0; i < 22; i++) {
+    const x = F() * W, y = F() * H, r = 3 + F() * 10, fx = ctx.createRadialGradient(x, y, 0, x, y, r);
+    fx.addColorStop(0, `rgba(150,100,50,${0.08 + F() * 0.1})`); fx.addColorStop(1, 'rgba(150,100,50,0)');
+    ctx.fillStyle = fx; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // the plate's frame: a heavy rule, a fine one inside it, and a small ornament at each corner
   ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(10, 10, W - 20, H - 20);
   ctx.lineWidth = 0.8; ctx.strokeRect(15, 15, W - 30, H - 30);
+  for (const [cx, cy, sx, sy] of [[15, 15, 1, 1], [W - 15, 15, -1, 1], [15, H - 15, 1, -1], [W - 15, H - 15, -1, -1]] as const) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(sx, sy); ctx.lineWidth = 1.1; ctx.strokeStyle = C.ink;
+    ctx.beginPath(); ctx.moveTo(0, 26); ctx.quadraticCurveTo(4, 4, 26, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, 30); ctx.quadraticCurveTo(10, 10, 30, 6); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(9, 9, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   if (L.id === 'liver') {
     // the gut, inked on its own image so the paper behind stays as it is
     const gut = document.createElement('canvas'); gut.width = 640; gut.height = 240;
@@ -169,18 +187,61 @@ const VESSEL_LOOKS: Record<string, [string, string, string]> = {
 const AURAS: Record<string, string> = { auraGold: '232,180,60', auraBlue: '80,150,220', auraGreen: '90,180,110' };
 export function setLook(l: Look) { look = { ...l }; restLayer = null; }
 
-function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, hover: boolean) {
+/** A line along the vessel, `off` units to one side of its centre (positive: to its left as it runs in). */
+function alongside(ctx: CanvasRenderingContext2D, ves: Vessel, off: number, from = 0, to = ves.length) {
+  ctx.beginPath();
+  for (let d = from, first = true; d <= to + 0.1; d += 7) {
+    const q = pointAt(ves, Math.min(d, to)), x = q.x - Math.sin(q.angle) * off, y = q.y + Math.cos(q.angle) * off;
+    if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+  }
+}
+/** Shade within the lumen: a stroke nudged towards (dx, dy), only as far as stays inside the vessel. */
+function nudged(ctx: CanvasRenderingContext2D, ves: Vessel, dx: number, dy: number, col: string, width: number) {
+  ctx.save(); ctx.translate(dx, dy); ctx.strokeStyle = col; ctx.lineWidth = width; course(ctx, ves); ctx.stroke(); ctx.restore();
+}
+function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, hover: boolean, rest = false) {
   const [wash, lumen, centre] = VESSEL_LOOKS[look.vessel ?? 'plain'] ?? VESSEL_LOOKS.plain;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (hover) { ctx.strokeStyle = 'rgba(74,184,216,0.35)'; ctx.lineWidth = w + 34; course(ctx, ves); ctx.stroke(); }
+  // (at rest, drawn once onto the map: a soft shadow on the paper beneath it, cast down and to the right)
+  if (rest) { ctx.save(); ctx.translate(5, 7); ctx.globalAlpha = 0.16; ctx.strokeStyle = '#5a3a28'; ctx.lineWidth = w + 18; course(ctx, ves); ctx.stroke(); ctx.globalAlpha = 0.1; ctx.lineWidth = w + 30; course(ctx, ves); ctx.stroke(); ctx.restore(); }
   // pen-and-ink: a firm outline, a pale rose wash, the walls hatched, a paler lumen down the middle
   ctx.strokeStyle = C.ink; ctx.lineWidth = w + 14; course(ctx, ves); ctx.stroke();
   ctx.strokeStyle = wash; ctx.lineWidth = w + 9.5; course(ctx, ves); ctx.stroke();
   const hp = hatchPattern(ctx);
   if (hp) { ctx.globalAlpha = 0.6; ctx.strokeStyle = hp; ctx.lineWidth = w + 9.5; course(ctx, ves); ctx.stroke(); ctx.globalAlpha = 1; }
+  // the wall's fibres: fine broken lines running along it on both sides
+  ctx.save(); ctx.setLineDash([9, 6]); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(70,30,26,0.4)';
+  for (const side of [-1, 1]) { alongside(ctx, ves, side * (w / 2 + 3.6)); ctx.stroke(); }
+  ctx.restore();
   ctx.strokeStyle = 'rgba(35,26,20,0.55)'; ctx.lineWidth = w + 1.2; course(ctx, ves); ctx.stroke();
   ctx.strokeStyle = lumen; ctx.lineWidth = w; course(ctx, ves); ctx.stroke();
-  ctx.strokeStyle = centre; ctx.lineWidth = w * 0.55; course(ctx, ves); ctx.stroke();
+  // the lumen made round: a deeper tone towards the lower right, the paler core up and left, and a thin wet shine
+  const k = w * 0.07;
+  nudged(ctx, ves, k, k, 'rgba(150,70,64,0.16)', w * 0.8);
+  nudged(ctx, ves, -k * 0.6, -k * 0.6, centre, w * 0.55);
+  nudged(ctx, ves, -w * 0.14, -w * 0.14, 'rgba(255,255,255,0.45)', Math.max(1.5, w * 0.1));
+  // the inner lining (endothelium), a fine ink line just inside each wall
+  ctx.strokeStyle = 'rgba(35,26,20,0.28)'; ctx.lineWidth = 0.6;
+  for (const side of [-1, 1]) { alongside(ctx, ves, side * (w / 2 - 1.6)); ctx.stroke(); }
+  ctx.restore();
+}
+/** Little vessels that feed the wall (vasa vasorum): fine red twigs off the vessel into the paper, drawn once. */
+function vesselTwigs(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, seed: number) {
+  const R = seeded(seed);
+  ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(140,40,40,0.5)';
+  for (let d = 120 + R() * 80; d < ves.length - 140; d += 150 + R() * 140) {
+    const q = pointAt(ves, d), side = R() < 0.5 ? -1 : 1, a0 = q.angle + side * (Math.PI / 2) + (R() - 0.5) * 0.8;
+    const x = q.x + Math.cos(a0) * (w / 2 + 7), y = q.y + Math.sin(a0) * (w / 2 + 7); // from just outside the wall
+    const twig = (x: number, y: number, a: number, len: number, lw: number, depth: number) => {
+      ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, y);
+      let px = x, py = y;
+      for (let i = 0; i < 4; i++) { a += (R() - 0.5) * 0.5; px += Math.cos(a) * len / 4; py += Math.sin(a) * len / 4; ctx.lineTo(px, py); }
+      ctx.stroke();
+      if (depth > 0) { twig(px, py, a - 0.5, len * 0.6, lw * 0.65, depth - 1); twig(px, py, a + 0.45, len * 0.55, lw * 0.65, depth - 1); }
+    };
+    twig(x, y, a0, 26 + R() * 18, 1.3, 2);
+  }
   ctx.restore();
 }
 
@@ -209,7 +270,8 @@ function restingMap(ctx: CanvasRenderingContext2D): HTMLCanvasElement {
   const x = c.getContext('2d')!;
   x.setTransform(w / W, 0, 0, h / H, 0, 0);
   x.drawImage(background(), 0, 0, W, H);
-  for (const v of VESSEL_IDS) drawVesselBody(x, VESSELS[v], CONFIG.vesselRestWidth, false);
+  VESSEL_IDS.forEach((v, i) => vesselTwigs(x, VESSELS[v], CONFIG.vesselRestWidth, 17 + i * 31));
+  for (const v of VESSEL_IDS) drawVesselBody(x, VESSELS[v], CONFIG.vesselRestWidth, false, true);
   restLayer = { key: VESSELS, w, h, canvas: c };
   return c;
 }
