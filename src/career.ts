@@ -6,7 +6,10 @@ import type { State, RunStats, Unit } from './sim';
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
   | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige'
-  | 'cells' | 'extraNode' | 'cheapFirst' | 'antibiotic';
+  | 'cells' | 'extraNode' | 'cheapFirst' | 'antibiotic'
+  | 'startEnergy' | 'headStart' | 'lymphoMemory' | 'veteran'
+  | 'neutroEats' | 'mastBurst' | 'abxDoses' | 'broadSpectrum'
+  | 'igmSplash' | 'igeLong';
 
 /** Node damage: +5% per level, over 10 levels. Permanent, and apart from levelling a node up during an organ. */
 export const DMG_STEP = 0.05;
@@ -23,7 +26,19 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
   antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (strong on Gram-positive bacteria) or gentamicin (strong on Gram-negative). Pick the one that matches what is coming.', prices: [300] },
+  startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [60, 90, 120, 150, 180] },
+  headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [120, 200] },
+  lymphoMemory: { name: 'Lymphocyte memory', blurb: 'Lymphocytes start every organ one level higher, per level.', prices: [100, 200] },
+  veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts at level 2.', prices: [250] },
+  neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [220] },
+  mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per level.', prices: [100, 180] },
+  abxDoses: { name: 'Second dose', blurb: 'The antibiotics can be used twice a wave. Needs the local antibiotics.', prices: [250] },
+  broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other Gram stain. Needs the local antibiotics.', prices: [250] },
+  igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [280] },
+  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last one more wave before they burn out, per level.', prices: [120, 220] },
 };
+/** Upgrades that need another bought first. */
+export const NEEDS: Partial<Record<UpgradeId, UpgradeId>> = { abxDoses: 'antibiotic', broadSpectrum: 'antibiotic' };
 
 /** What the career's upgrades do in play. */
 export interface Perks {
@@ -39,17 +54,194 @@ export interface Perks {
   cheapFirst: boolean;
   /** The local antibiotics are bought. */
   antibiotic?: boolean;
+  // ── from the newer shop, organ mastery and stars (absent: none) ──
+  /** Energy added at the start of every organ. */
+  startEnergy?: number;
+  /** Cells waiting at the start of every organ. */
+  startStock?: Partial<Record<Unit, number>>;
+  /** The lymphocytes' starting level. */
+  lymphoStart?: number;
+  /** The free IgM nodes start at level 2. */
+  veteran?: boolean;
+  /** Bacteria a neutrophil engulfs before it dies. */
+  neutroEats?: number;
+  /** Mast cell burst: radius and damage ×. */
+  mastBurst?: number;
+  /** Extra antibiotic doses a wave. */
+  abxExtra?: number;
+  /** A drug's work on the other Gram stain ×. */
+  abxOther?: number;
+  /** Share of an IgM hit that splashes onto pathogens near its target. */
+  igmSplash?: number;
+  /** Waves added to an IgE node's life. */
+  igeLife?: number;
+  /** Energy from kills and cleared waves ×. */
+  income?: number;
+  /** IgA slows last ×. */
+  slowTime?: number;
+  /** Energy off every basophil. */
+  basoOff?: number;
+  /** Node level-ups cost ×. */
+  levelCost?: number;
+  /** Cells sent up vessels walk ×. */
+  cellSpeed?: number;
 }
 export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
 
-export function perksOf(c: Career): Perks {
+/** What the career's upgrades do, with the organ mastery perks (from `seals`, the seals earned per organ) and the
+ *  star rewards. */
+export function perksOf(c: Career, seals: Record<string, string[]> = {}): Perks {
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
-  const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId)) * 100) / 100;
-  return {
+  const mastered = (id: string) => masteredOrgan(seals, id), stars = starsOf(c), star = (n: number) => stars >= n;
+  const allDmg = star(STAR_REWARDS[2].stars) ? 0.03 : 0;
+  const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId) + allDmg + (t === 'igg' && mastered('stomach') ? 0.05 : 0)) * 100) / 100;
+  const stock: Partial<Record<Unit, number>> = {};
+  if (lvl('headStart') >= 1) stock.mast = 1;
+  if (lvl('headStart') >= 2) stock.neutrophil = 1;
+  if (mastered('kidney')) stock.white = 1;
+  const p: Perks = {
     dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige') },
     targets: ['saureus'], mode: c.difficulty, cheapCells: lvl('cells'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
     antibiotic: lvl('antibiotic') > 0,
   };
+  const energy = 10 * lvl('startEnergy') + (mastered('heart') ? 10 : 0) + (star(STAR_REWARDS[1].stars) ? 10 : 0);
+  if (energy) p.startEnergy = energy;
+  if (Object.keys(stock).length) p.startStock = stock;
+  if (lvl('lymphoMemory')) p.lymphoStart = 1 + lvl('lymphoMemory');
+  if (lvl('veteran')) p.veteran = true;
+  if (lvl('neutroEats')) p.neutroEats = 2;
+  const burst = 1 + 0.2 * lvl('mastBurst') + (mastered('marrow') ? 0.2 : 0);
+  if (burst > 1) p.mastBurst = Math.round(burst * 100) / 100;
+  if (p.antibiotic && lvl('abxDoses')) p.abxExtra = 1;
+  if (p.antibiotic && lvl('broadSpectrum')) p.abxOther = 2;
+  if (lvl('igmSplash')) p.igmSplash = 0.3;
+  const ige = lvl('igeLong') + (mastered('eye') ? 1 : 0);
+  if (ige) p.igeLife = ige;
+  const income = 1 + (mastered('liver') ? 0.05 : 0) + (star(STAR_REWARDS[3].stars) ? 0.05 : 0);
+  if (income > 1) p.income = Math.round(income * 100) / 100;
+  if (mastered('lungs')) p.slowTime = 1.25;
+  if (mastered('spleen')) p.basoOff = 5;
+  if (mastered('lymphnode')) p.levelCost = 0.9;
+  if (mastered('skin')) p.cellSpeed = 1.15;
+  return p;
+}
+
+// ── Organ mastery perks: earning all of an organ's seals gives a small lasting bonus on every organ ──
+/** The seals an organ has (its three; the stewardship seal is apart). */
+const SEALS_PER_ORGAN = 3;
+export const masteredOrgan = (seals: Record<string, string[]>, id: string) => (seals[id] ?? []).filter((x) => x !== 'stewardship').length >= SEALS_PER_ORGAN;
+export const MASTERY_PERKS: Record<string, string> = {
+  heart: '+10 starting energy on every organ.',
+  lungs: 'IgA slows last 25% longer.',
+  liver: '+5% energy from kills and cleared waves.',
+  kidney: 'A white cell waiting at the start of every organ, on top of the wave\'s free one.',
+  spleen: 'Basophils cost 5 less energy.',
+  marrow: 'Mast cells burst 20% wider and harder.',
+  stomach: '+5% IgG damage.',
+  lymphnode: 'Node level-ups cost 10% less energy.',
+  skin: 'Cells you send walk 15% faster.',
+  eye: 'IgE nodes last one more wave.',
+};
+
+// ── Stars: up to three per organ, from its best result; totals unlock rewards ──
+/** Stars for an organ: 1 for clearing it, 2 with at least 60% of its health left, 3 at full health. */
+export function organStars(c: Career, i: number): number {
+  if (!c.cleared[i]) return 0;
+  const hp = LEVELS[i].hp, best = c.best[i] ?? 0;
+  return best >= hp ? 3 : best >= Math.ceil(hp * 0.6) ? 2 : 1;
+}
+export const starsOf = (c: Career) => LEVELS.reduce((a, _, i) => a + organStars(c, i), 0);
+/** Rewards that unlock (free, for good) as the star total grows. */
+export const STAR_REWARDS = [
+  { stars: 5, text: '+5% gold from every organ.' },
+  { stars: 10, text: '+10 starting energy on every organ.' },
+  { stars: 15, text: '+3% damage for every node.' },
+  { stars: 20, text: '+5% energy from kills and cleared waves.' },
+  { stars: 25, text: 'Another +10% gold from every organ.' },
+  { stars: 30, text: 'The golden heart: a gold aura for every organ (a cosmetic).' },
+];
+/** Gold ×, from the star rewards. */
+export const starGold = (c: Career) => 1 + (starsOf(c) >= STAR_REWARDS[0].stars ? 0.05 : 0) + (starsOf(c) >= STAR_REWARDS[4].stars ? 0.1 : 0);
+
+// ── Contracts: three at a time, each a cleared organ to replay a certain way, for gold ──
+export type ContractKind = 'health' | 'noMast' | 'fewCells' | 'hard';
+export interface Contract { organ: number; kind: ContractKind; n: number; gold: number }
+export function contractText(k: Contract): string {
+  const org = LEVELS[k.organ]?.organ.toLowerCase() ?? 'organ';
+  switch (k.kind) {
+    case 'health': return `Win the ${org} with at least ${k.n} health left.`;
+    case 'noMast': return `Win the ${org} without buying a mast cell.`;
+    case 'fewCells': return `Win the ${org} buying at most ${k.n} cells.`;
+    case 'hard': return `Win the ${org} on Hard or Brutal (a challenge replay).`;
+  }
+}
+/** Was a contract met by this won game? */
+export function contractMet(k: Contract, s: State): boolean {
+  if (s.phase !== 'victory' || s.endless || s.level !== k.organ) return false;
+  switch (k.kind) {
+    case 'health': return s.heartHp >= k.n;
+    case 'noMast': return s.stats.mastsBought === 0;
+    case 'fewCells': return s.stats.unitsBought <= k.n;
+    case 'hard': return s.perks.mode === 'hard' || s.perks.mode === 'brutal';
+  }
+}
+/** A new contract, chosen by `seed` among the cleared organs (null with none cleared). */
+export function makeContract(c: Career, seed: number, avoid: Contract[] = []): Contract | null {
+  const organs = LEVELS.map((_, i) => i).filter((i) => c.cleared[i]);
+  if (!organs.length) return null;
+  const kinds: ContractKind[] = ['health', 'noMast', 'fewCells', 'hard'];
+  for (let k = 0; k < 40; k++) {
+    const h = Math.abs(Math.sin((seed + k * 7.31) * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin((seed + k * 3.17) * 78.233) * 12345.678) % 1;
+    const organ = organs[Math.floor(h * organs.length)], kind = kinds[Math.floor(h2 * kinds.length)];
+    if (avoid.some((a) => a.organ === organ && a.kind === kind)) continue;
+    const hp = LEVELS[organ].hp;
+    const n = kind === 'health' ? Math.ceil(hp * 0.8) : kind === 'fewCells' ? 2 : 0;
+    return { organ, kind, n, gold: (kind === 'hard' ? 90 : 60) + (kind === 'hard' ? 20 : 15) * organ };
+  }
+  return null;
+}
+/** Keep three contracts on offer (as organs are cleared, more can be offered). */
+export function refreshContracts(c: Career) {
+  const k = (c.contracts ??= { next: 1, list: [] });
+  k.list = k.list.filter((x) => x.organ < LEVELS.length && c.cleared[x.organ]);
+  while (k.list.length < 3) { const n = makeContract(c, k.next++, k.list); if (!n) break; k.list.push(n); }
+}
+
+// ── Challenge replays: a cleared organ played again on a harder difficulty than the career's ──
+const RANK: Record<Difficulty, number> = { easy: 0, normal: 1, hard: 2, brutal: 3 };
+/** The harder difficulties a cleared organ can be replayed at. */
+export const challengeModes = (c: Career): Difficulty[] => DIFFICULTIES.filter((d) => RANK[d] > RANK[c.difficulty] && RANK[d] >= RANK.hard);
+/** Gold for a first win at a challenge difficulty: the organ's full first-clear gold (at Normal's rate) × this. */
+export const CHALLENGE_GOLD: Partial<Record<Difficulty, number>> = { hard: 1.25, brutal: 1.5 };
+/** Gold for winning at full health, every time (× the difficulty's gold). */
+export const flawlessGold = (level: number) => 25 + 5 * level;
+
+// ── Cosmetics: bought with gold, chosen in the shop ──
+export type Cosmetic = 'vesselCrimson' | 'vesselBlue' | 'vesselInk' | 'auraGold' | 'auraBlue' | 'auraGreen';
+export const COSMETICS: Record<Cosmetic, { name: string; slot: 'vessel' | 'aura'; price: number; stars?: number }> = {
+  vesselCrimson: { name: 'Crimson vessels', slot: 'vessel', price: 120 },
+  vesselBlue: { name: 'Venous blue vessels', slot: 'vessel', price: 120 },
+  vesselInk: { name: 'Ink-wash vessels', slot: 'vessel', price: 160 },
+  auraBlue: { name: 'Blue aura', slot: 'aura', price: 150 },
+  auraGreen: { name: 'Green aura', slot: 'aura', price: 150 },
+  auraGold: { name: 'Golden heart aura', slot: 'aura', price: 0, stars: 30 },
+};
+export const COSMETIC_IDS = Object.keys(COSMETICS) as Cosmetic[];
+export const ownsCosmetic = (c: Career, id: Cosmetic) => COSMETICS[id].stars ? starsOf(c) >= COSMETICS[id].stars! : !!c.cosmetics?.owned.includes(id);
+export function buyCosmetic(c: Career, id: Cosmetic): { ok: boolean; reason: string } {
+  const k = COSMETICS[id];
+  if (ownsCosmetic(c, id)) return { ok: false, reason: 'Already yours.' };
+  if (k.stars) return { ok: false, reason: `Unlocks at ${k.stars} stars.` };
+  if (c.gold < k.price) return { ok: false, reason: 'Not enough gold.' };
+  c.gold -= k.price;
+  (c.cosmetics ??= { owned: [] }).owned.push(id);
+  return { ok: true, reason: '' };
+}
+/** Wear a cosmetic (or take its slot off, with null). */
+export function wearCosmetic(c: Career, slot: 'vessel' | 'aura', id: Cosmetic | null) {
+  const k = (c.cosmetics ??= { owned: [] });
+  if (id && (!ownsCosmetic(c, id) || COSMETICS[id].slot !== slot)) return;
+  k[slot] = id ?? undefined;
 }
 
 /** The bacteria an organ's waves bring (bosses counted as their species), in order of first appearance. */
@@ -73,8 +265,9 @@ export function goldFor(level: number, healthLeft: number, firstClear: boolean, 
 }
 
 export function buyCheck(c: Career, id: UpgradeId): { ok: boolean; reason: string; price: number } {
-  const prices = UPGRADES[id].prices, have = c.bought[id] ?? 0;
+  const prices = UPGRADES[id].prices, have = c.bought[id] ?? 0, need = NEEDS[id];
   if (have >= prices.length) return { ok: false, reason: 'Already at the top level.', price: 0 };
+  if (need && !c.bought[need]) return { ok: false, reason: `Needs ${UPGRADES[need].name} first.`, price: prices[have] };
   if (c.gold < prices[have]) return { ok: false, reason: 'Not enough gold.', price: prices[have] };
   return { ok: true, reason: '', price: prices[have] };
 }
@@ -119,6 +312,8 @@ export interface RunSave {
   freeNodes?: boolean;
   /** What happened in this organ so far, for its mastery seals. */
   stats?: RunStats;
+  /** A challenge replay's difficulty (absent: the career's). */
+  mode?: Difficulty;
 }
 
 export interface Career {
@@ -144,6 +339,12 @@ export interface Career {
   difficulty: Difficulty;
   /** Endless: your best runs at each difficulty, furthest first. */
   endless: Partial<Record<Difficulty, EndlessRun[]>>;
+  /** Per challenge difficulty: the organs won at it (their full gold is paid once). */
+  challenge?: Partial<Record<Difficulty, boolean[]>>;
+  /** The contracts on offer, and the seed for the next. */
+  contracts?: { next: number; list: Contract[] };
+  /** Cosmetics bought, and the ones worn. */
+  cosmetics?: { owned: Cosmetic[]; vessel?: Cosmetic; aura?: Cosmetic };
 }
 
 /** One endless run on the leaderboard: stages (organs) cleared, waves into the stage it fell on, and the date, so a
@@ -252,6 +453,19 @@ function parse(raw: string): Career | null {
   if (c.run && (c.run as { endless?: unknown }).endless === true && !c.run.stage) c.run = null;
   // older saves had no flag: a player who has cleared an organ has no need of the tutorial
   c.tutorialSeen = typeof o.tutorialSeen === 'boolean' ? o.tutorialSeen : c.cleared.some(Boolean);
+  if (o.challenge && typeof o.challenge === 'object') for (const d of DIFFICULTIES) {
+    const a = (o.challenge as Record<string, unknown>)[d];
+    if (Array.isArray(a)) (c.challenge ??= {})[d] = LEVELS.map((_, i) => a[i] === true);
+  }
+  if (o.contracts && typeof o.contracts === 'object' && Number.isInteger(o.contracts.next) && Array.isArray(o.contracts.list)) {
+    const kinds = ['health', 'noMast', 'fewCells', 'hard'];
+    c.contracts = { next: o.contracts.next, list: o.contracts.list.filter((k) => k && Number.isInteger(k.organ) && k.organ >= 0 && k.organ < LEVELS.length && kinds.includes(k.kind) && Number.isFinite(k.n) && Number.isFinite(k.gold)).slice(0, 3) };
+  }
+  if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
+    const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
+    c.cosmetics = { owned };
+    for (const slot of ['vessel', 'aura'] as const) { const w = o.cosmetics[slot]; if (w && (COSMETIC_IDS as string[]).includes(w) && COSMETICS[w].slot === slot) c.cosmetics[slot] = w; }
+  }
   c.tips = Array.isArray(o.tips) ? o.tips.filter((x): x is string => typeof x === 'string').slice(0, 50) : [];
   c.difficulty = DIFFICULTIES.includes(o.difficulty as Difficulty) ? o.difficulty as Difficulty : 'normal';
   // endless boards, one per difficulty: whole non-negative counts and a date (boards from the old one-organ endless,
@@ -283,6 +497,7 @@ function validRun(r: unknown): r is RunSave {
       && n.targets.every((b) => (BACTERIA as string[]).includes(b)))
     && (x.borrowed === undefined || (Array.isArray(x.borrowed) && x.borrowed.every((b) => (BACTERIA as string[]).includes(b))))
     // the newer fields: whole, non-negative counts where present
+    && (x.mode === undefined || DIFFICULTIES.includes(x.mode))
     && [x.stage, x.extraCells, x.mastStock, x.vary, x.goldEarned, x.lymphoLevel].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
     && (x.stock === undefined || (typeof x.stock === 'object' && x.stock !== null && Object.values(x.stock).every((n) => Number.isInteger(n) && (n as number) >= 0)))
     && (x.lymph === undefined || (Array.isArray(x.lymph) && x.lymph.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'))))
@@ -314,6 +529,7 @@ export function snapshot(s: State): RunSave {
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
+    ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }
@@ -356,12 +572,30 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     lastGoldLost = Math.floor(c.gold * CONFIG.defeatGoldLoss);
     c.gold -= lastGoldLost;
   }
+  lastExtras = [];
   if (s.phase === 'victory') {
-    const bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], c.difficulty);
+    const mode = s.perks.mode ?? c.difficulty, chall = mode !== c.difficulty && !!CHALLENGE_GOLD[mode];
+    const won = chall ? ((c.challenge ??= {})[mode] ??= LEVELS.map(() => false)) : null;
+    let bonus: number;
+    if (won && !won[s.level]) { bonus = Math.round(goldFor(s.level, s.heartHp, true, 'normal') * CHALLENGE_GOLD[mode]!); won[s.level] = true; lastExtras.push(`${CONFIG.difficulty[mode].name} first win: +${bonus}`); }
+    else bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], mode);
+    if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold); bonus += f; lastExtras.push(`flawless: +${f}`); }
+    const starsBefore = starsOf(c);
+    for (const k of [...(c.contracts?.list ?? [])]) if (contractMet(k, s)) {
+      bonus += k.gold; lastExtras.push(`contract: +${k.gold}`);
+      c.contracts!.list = c.contracts!.list.filter((x) => x !== k);
+    }
+    const sg = starGold(c);
+    if (sg > 1) bonus = Math.round(bonus * sg);
     c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;
     c.best[s.level] = Math.max(c.best[s.level] ?? 0, s.heartHp);
+    lastStarsGained = starsOf(c) - starsBefore;
+    refreshContracts(c);
   }
   c.run = null;
   return paid;
 }
+/** What the last win paid beyond its organ's gold (challenge, flawless, contracts), and the stars it added. */
+export let lastExtras: string[] = [];
+export let lastStarsGained = 0;

@@ -212,6 +212,11 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
     if (site) s.nodes.push({ id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets: n.type === 'igg' ? ['saureus'] : [], wavesFought: 0 });
   }
   giveFreeNodes(s);
+  // the shop's veteran nodes: every free IgM starts at level 2 (nothing paid for it, so nothing back on a cancel)
+  if (perks.veteran) for (const n of s.nodes) if (n.type === 'igm' && !n.level) { n.level = 2; n.levelPaid = 0; }
+  if (perks.startEnergy) s.energy += perks.startEnergy;
+  for (const [u, k] of Object.entries(perks.startStock ?? {}) as [Unit, number][]) if (unitAllowed(s, u)) s.stock[u] = Math.min(unitConf(u).max, k);
+  if (perks.lymphoStart) s.lymphoLevel = Math.min(CONFIG.lymphocyteLevels.max, perks.lymphoStart);
   if (perks.extraNode) {
     // one more IgM, on the first free site guarding the vessel bringing the most into wave 1
     const hp = new Map<VesselId, number>();
@@ -350,7 +355,7 @@ const bossWave = (level: number, n: number) => n === LEVELS[level].waves.length;
  *  first wave to the boss instead of piling up (even at the pivot wave). */
 export const incomeRamp = (wave: number) => { const R = CONFIG.incomeRamp; return (1 + R.taper * R.pivot) / (1 + R.taper * (wave - 1)); };
 /** Energy income multiplier: the organ's, its handicap's and the difficulty's, × the wave's share (incomeRamp). */
-export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * incomeRamp(s.wave);
+export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * (s.perks.income ?? 1) * incomeRamp(s.wave);
 /** Lungs: true while the lungs are inhaling and the blood surges. */
 export function surging(s: State): boolean {
   const sg = LEVELS[s.level].surge;
@@ -401,21 +406,21 @@ export const nodeAt = (s: State, site: string) => s.nodes.find((n) => n.site ===
 /** A node's level (1 to 3), bought with energy on this organ. */
 export const nodeLevel = (n: { level?: 2 | 3 }): 1 | 2 | 3 => n.level ?? 1;
 /** The energy for the node's next level, or 0 at the top. */
-export const levelUpPrice = (n: { level?: 2 | 3 }) => (nodeLevel(n) < 3 ? CONFIG.nodeLevels.energy[nodeLevel(n)] : 0);
+export const levelUpPrice = (n: { level?: 2 | 3 }, s?: State) => (nodeLevel(n) < 3 ? Math.round(CONFIG.nodeLevels.energy[nodeLevel(n)] * (s?.perks.levelCost ?? 1)) : 0);
 /** Can this node be levelled up with the organ's energy? Between waves, up to level 3. */
 export function levelUpCheck(s: State, siteId: string): { ok: boolean; reason: string } {
   const n = nodeAt(s, siteId);
   if (!n) return { ok: false, reason: 'No lymph node here.' };
   if (s.phase !== 'prep') return { ok: false, reason: 'Nodes can only be levelled up between waves.' };
   if (nodeLevel(n) >= 3) return { ok: false, reason: 'Already at its top level.' };
-  const price = levelUpPrice(n);
+  const price = levelUpPrice(n, s);
   if (s.energy < price) return { ok: false, reason: `Needs ${price} energy (you have ${s.energy}).` };
   return { ok: true, reason: '' };
 }
 /** Raise the node a level, paying the organ's energy; returns the energy paid (0 if it can't). */
 export function levelUpNode(s: State, siteId: string): number {
   if (!levelUpCheck(s, siteId).ok) return 0;
-  const n = nodeAt(s, siteId)!, price = levelUpPrice(n), site = siteById(siteId);
+  const n = nodeAt(s, siteId)!, price = levelUpPrice(n, s), site = siteById(siteId);
   s.energy -= price;
   if (n.paid != null) n.paid += price; // a node placed this build phase can still be cancelled, levels and all
   n.level = (nodeLevel(n) + 1) as 2 | 3; n.levelPaid = (n.levelPaid ?? 0) + price; n.flash = 1;
@@ -547,7 +552,7 @@ export function cancelNode(s: State, siteId: string): number {
 }
 
 /** How many waves an IgE node lasts on this organ. */
-export const igeLife = (s: State) => (CONFIG.nodes.ige.burnsOutAfter ?? 3) + (hc(s).igeLife ?? 0);
+export const igeLife = (s: State) => (CONFIG.nodes.ige.burnsOutAfter ?? 3) + (hc(s).igeLife ?? 0) + (s.perks.igeLife ?? 0);
 
 /** The IgG targets this player can choose: S. aureus and the ones borrowed for this organ. */
 export const selectableTargets = (s: State): BacteriumType[] => [...new Set([...s.perks.targets, ...s.borrowed])];
@@ -578,7 +583,7 @@ export function retargetNode(s: State, siteId: string, targets: BacteriumType[])
 export const unitConf = (u: Unit) => (u === 'mast' ? CONFIG.mastCell : CONFIG.cells[u]);
 export const unitName = (u: Unit) => (u === 'mast' ? 'Mast cell' : CONFIG.cells[u].name);
 /** Energy to buy one: the organ's handicap and the shop's cheaper cells change it. */
-export const unitPrice = (s: State, u: Unit) => Math.round(unitConf(u).energy * (hc(s).cellCost ?? 1) * (1 - 0.1 * (s.perks.cheapCells ?? 0)));
+export const unitPrice = (s: State, u: Unit) => Math.max(1, Math.round(unitConf(u).energy * (hc(s).cellCost ?? 1) * (1 - 0.1 * (s.perks.cheapCells ?? 0))) - (u === 'basophil' ? s.perks.basoOff ?? 0 : 0));
 /** No white cells, neutrophils or basophils come to the eye (immune privilege); mast cells live in the tissue. */
 export const unitAllowed = (s: State, u: Unit) => u === 'mast' || LEVELS[s.level].cells > 0;
 
@@ -651,8 +656,9 @@ function moveMasts(s: State, dt: number) {
     const q = mastPos(m), e = entryOf(m.vessel);
     const near = (r: number) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && entryOf(p.vessel) === e && !hidden(s, p) && dist(pathogenPos(p), q) <= r);
     if (m.s > 0 && !near(M.trigger).length) continue;
-    for (const p of near(M.radius)) hurt(s, p, M.damage, false, 'cell');
-    s.rings.push({ x: q.x, y: q.y, r: M.radius, t: 0, dur: 0.7, kind: 'mast' });
+    const k = s.perks.mastBurst ?? 1;
+    for (const p of near(M.radius * k)) hurt(s, p, M.damage * k, false, 'cell');
+    s.rings.push({ x: q.x, y: q.y, r: M.radius * k, t: 0, dur: 0.7, kind: 'mast' });
     m.s = -1;
   }
   s.masts = s.masts.filter((m) => m.s >= 0);
@@ -675,10 +681,10 @@ export const isBacterium = (t: PathogenType) => !!CONFIG.pathogens[t].taxon;
 export const abxCost = (s: State) => Math.round(CONFIG.antibiotic.cost * (LEVELS[s.level].abxCost ?? 1));
 /** How well a drug works on a pathogen: fully on its own Gram stain, weakly on the other; nothing on a virus; less on a
  *  bacterial boss. (A biofilm's resistance is taken off as the damage lands.) */
-export function drugFactor(drug: Drug, type: PathogenType): number {
+export function drugFactor(drug: Drug, type: PathogenType, otherBoost = 1): number {
   const st = CONFIG.pathogens[type], D = CONFIG.antibiotic.drugs[drug];
   if (!st.taxon) return 0;
-  return (st.taxon.gram === D.gram ? 1 : D.other) * (st.boss ? CONFIG.antibiotic.bossFactor : 1);
+  return (st.taxon.gram === D.gram ? 1 : Math.min(1, D.other * otherBoost)) * (st.boss ? CONFIG.antibiotic.bossFactor : 1);
 }
 /** The Stewardship wave: the marked wave of the organ that sets the challenge. */
 export const stewardWave = (s: State) => !s.endless && LEVELS[s.level].id === CONFIG.antibiotic.stewardship.organ && s.wave === CONFIG.antibiotic.stewardship.wave;
@@ -687,7 +693,8 @@ export function abxCheck(s: State, r?: VesselId): { ok: boolean; reason: string 
   if (!s.perks.antibiotic) return { ok: false, reason: 'Buy the antibiotics in the shop (in the menu).' };
   if (s.phase !== 'combat') return { ok: false, reason: 'An antibiotic is used during a wave.' };
   if (s.paused) return { ok: false, reason: 'Paused.' };
-  if (s.abxUsed >= A.perWave) return { ok: false, reason: 'One dose a wave: it is used.' };
+  const doses = A.perWave + (s.perks.abxExtra ?? 0);
+  if (s.abxUsed >= doses) return { ok: false, reason: doses > 1 ? `${doses} doses a wave: they are used.` : 'One dose a wave: it is used.' };
   if (s.energy < cost) return { ok: false, reason: `Needs ${cost} energy (you have ${s.energy}).` };
   if (r && !VESSELS[r]) return { ok: false, reason: 'Not a vessel of this organ.' };
   return { ok: true, reason: '' };
@@ -703,7 +710,7 @@ export function deployAntibiotic(s: State, r: VesselId, profile: 'standard' | 'b
   s.stats.doses++;
   if (!s.stats.doseWaves.includes(s.wave)) s.stats.doseWaves.push(s.wave);
   if (stewardWave(s)) s.stats.stewardDoses++;
-  if (P.now) for (const p of treated(s, r)) hurt(s, p, P.now * drugFactor(drug, p.type), false, 'antibiotic');
+  if (P.now) for (const p of treated(s, r)) hurt(s, p, P.now * drugFactor(drug, p.type, s.perks.abxOther), false, 'antibiotic');
   return true;
 }
 
@@ -1119,8 +1126,16 @@ export function step(s: State, dtRaw: number) {
       }
       hurt(s, p, dmg, true, 'node', sh.type);
       if (p.hp <= 0) creditKill(s, sh.nodeId);
+      // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
+      if (sh.type === 'igm' && s.perks.igmSplash) {
+        const q = pathogenPos(p), e = entryOf(p.vessel);
+        for (const o of s.pathogens) if (o !== p && o.hp > 0 && o.s > 0 && entryOf(o.vessel) === e && !hidden(s, o) && dist(pathogenPos(o), q) <= SPLASH_RADIUS) {
+          hurt(s, o, dmg * s.perks.igmSplash, true, 'node', sh.type);
+          if (o.hp <= 0) creditKill(s, sh.nodeId);
+        }
+      }
       // IgA slows what it hits; its levels slow harder and for longer
-      if (st.slow && !CONFIG.pathogens[p.type].slowImmune) { const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1]); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1]; }
+      if (st.slow && !CONFIG.pathogens[p.type].slowImmune) { const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1]); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1] * (s.perks.slowTime ?? 1); }
     }
   }
   s.shots = s.shots.filter((sh) => sh.t < sh.dur);
@@ -1140,7 +1155,7 @@ export function step(s: State, dtRaw: number) {
   }
   // the local antibiotic: every bacterium in the treated vessel, including any that enter it while it lasts
   if (s.abx) {
-    for (const p of treated(s, s.abx.route)) hurt(s, p, s.abx.dps * dt * drugFactor(s.abx.drug, p.type), false, 'antibiotic');
+    for (const p of treated(s, s.abx.route)) hurt(s, p, s.abx.dps * dt * drugFactor(s.abx.drug, p.type, s.perks.abxOther), false, 'antibiotic');
     s.abx.t -= dt;
     if (s.abx.t <= 0) s.abx = null;
   }
@@ -1181,11 +1196,14 @@ export function step(s: State, dtRaw: number) {
   if (!s.spawns.length && !s.pathogens.length) { s.shots = []; endWave(s); }
 }
 
+/** How near (px) another pathogen must be to take an IgM hit's splash. */
+export const SPLASH_RADIUS = 45;
+
 /** Cells sent up vessels walk out from the organ. A white cell stops to fight everything it touches (a hijacker
  *  gets inside it); a neutrophil engulfs the first bacterium it meets, and a basophil clings to the first pathogen it
  *  meets, each used up doing it. One that walks off the map's edge is gone. */
 function moveCells(s: State, dt: number) {
-  const WC = CONFIG.whiteCell, C = CONFIG.cells, slow = hc(s).cellSpeed ?? 1;
+  const WC = CONFIG.whiteCell, C = CONFIG.cells, slow = (hc(s).cellSpeed ?? 1) * (s.perks.cellSpeed ?? 1);
   for (const c of aliveCells(s)) {
     c.hit = Math.max(0, c.hit - dt);
     const k = pace(c.vessel);
@@ -1230,7 +1248,9 @@ function engulf(s: State, c: WhiteCell, p: Pathogen) {
   if (wall && (p.wallHits ?? 0) < wall.hits) { p.wallHits = wall.hits; wallBroken(s, p); }
   hurt(s, p, boss ? p.maxHp * CONFIG.cells.neutrophil.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1), false, 'pulse');
   if (p.hp > 0 && !boss) p.hp = 0; // (whatever shrugs off part of a hit is still engulfed whole)
-  c.hp = 0;
+  // (the shop's hungry neutrophils engulf more than one before they die)
+  c.left = (c.left ?? s.perks.neutroEats ?? 1) - 1;
+  if (c.left <= 0) c.hp = 0;
   s.floaters.push({ x: q.x, y: q.y - 30, text: 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
 }
 

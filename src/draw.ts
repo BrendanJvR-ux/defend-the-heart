@@ -155,18 +155,42 @@ function inkText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 }
 
 /** A vessel's body: its outline, wash, hatched walls and lumen, at width w (and the hover glow, if hovered). */
+/** The shop's cosmetics, as worn: a vessel colouring and a glow round the organ. */
+export interface Look { vessel?: string; aura?: string }
+let look: Look = {};
+/** The vessel colourings: wall wash, lumen, lumen centre. */
+const VESSEL_LOOKS: Record<string, [string, string, string]> = {
+  plain: ['#e6c2b6', '#efd2c6', '#f2ddd2'],
+  vesselCrimson: ['#c8665a', '#e09a8c', '#eebcb0'],
+  vesselBlue: ['#9fb4cf', '#c6d4e6', '#dae4f0'],
+  vesselInk: ['#b9b0a4', '#d9d2c6', '#e8e2d8'],
+};
+const AURAS: Record<string, string> = { auraGold: '232,180,60', auraBlue: '80,150,220', auraGreen: '90,180,110' };
+export function setLook(l: Look) { look = { ...l }; restLayer = null; }
+
 function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, hover: boolean) {
+  const [wash, lumen, centre] = VESSEL_LOOKS[look.vessel ?? 'plain'] ?? VESSEL_LOOKS.plain;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (hover) { ctx.strokeStyle = 'rgba(74,184,216,0.35)'; ctx.lineWidth = w + 34; course(ctx, ves); ctx.stroke(); }
   // pen-and-ink: a firm outline, a pale rose wash, the walls hatched, a paler lumen down the middle
   ctx.strokeStyle = C.ink; ctx.lineWidth = w + 14; course(ctx, ves); ctx.stroke();
-  ctx.strokeStyle = '#e6c2b6'; ctx.lineWidth = w + 9.5; course(ctx, ves); ctx.stroke();
+  ctx.strokeStyle = wash; ctx.lineWidth = w + 9.5; course(ctx, ves); ctx.stroke();
   const hp = hatchPattern(ctx);
   if (hp) { ctx.globalAlpha = 0.6; ctx.strokeStyle = hp; ctx.lineWidth = w + 9.5; course(ctx, ves); ctx.stroke(); ctx.globalAlpha = 1; }
   ctx.strokeStyle = 'rgba(35,26,20,0.55)'; ctx.lineWidth = w + 1.2; course(ctx, ves); ctx.stroke();
-  ctx.strokeStyle = '#efd2c6'; ctx.lineWidth = w; course(ctx, ves); ctx.stroke();
-  ctx.strokeStyle = '#f2ddd2'; ctx.lineWidth = w * 0.55; course(ctx, ves); ctx.stroke();
+  ctx.strokeStyle = lumen; ctx.lineWidth = w; course(ctx, ves); ctx.stroke();
+  ctx.strokeStyle = centre; ctx.lineWidth = w * 0.55; course(ctx, ves); ctx.stroke();
   ctx.restore();
+}
+
+/** The worn aura: a soft glow behind the organ, pulsing gently. */
+function drawAura(ctx: CanvasRenderingContext2D, t: number) {
+  const rgb = look.aura ? AURAS[look.aura] : undefined;
+  if (!rgb) return;
+  const c = LEVEL.map.center, r = 230 * (1 + (motion.reduced ? 0 : 0.04 * Math.sin(t * 2)));
+  const g = ctx.createRadialGradient(c.x, c.y, r * 0.3, c.x, c.y, r);
+  g.addColorStop(0, `rgba(${rgb},0.45)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
 
 /** Is a vessel drawn as it rests (so its body can come from the cached layer)? */
@@ -381,6 +405,7 @@ function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
 
 function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
   const m = LEVEL.map, kick = motion.reduced ? 0 : s.heartKick, still = motion.reduced;
+  drawAura(ctx, t);
   if (LEVEL.id === 'heart') {
     const beat = still ? 0 : Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 1.15)), 8) * 0.035;
     drawOrganImage(ctx, 1 + beat + kick * 0.08, s.heartKick); // the red flash on a hit stays (it is not motion)
@@ -451,7 +476,7 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       drawNodeIcon(ctx, node.type, site.x, site.y, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
       ctx.globalAlpha = 1;
       // between waves, a gold arrow on each node the player has the gold to level up
-      if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node)) levelArrow(ctx, site.x + 40, site.y - 26, t);
+      if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
       // a node that can still be cancelled wears a small dashed ring
       if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (node.off) {

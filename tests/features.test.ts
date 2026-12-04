@@ -290,12 +290,12 @@ describe('The gameplay rework', () => {
     expect(s.warnings.length).toBeGreaterThan(0); expect(s.notices.some((n) => /Boss incoming/.test(n))).toBe(true);
   });
   it('every wave cleared pays gold, won or lost; a win adds its bonus', async () => {
-    const { onOrganEnd, goldFor } = await import('../src/career');
+    const { onOrganEnd, goldFor, flawlessGold } = await import('../src/career');
     const { waveGold } = await import('../src/sim');
     const s = newGame(1); startWave(s); quiet(s); finishWave(s); expect(s.goldEarned).toBe(waveGold(s));
     s.phase = 'defeat'; const c = freshCareer(); expect(onOrganEnd(c, s)).toBe(waveGold(s));
     const w = newGame(1); w.goldEarned = 50; w.phase = 'victory'; const d = freshCareer();
-    expect(onOrganEnd(d, w)).toBe(50 + goldFor(1, w.heartHp, true));
+    expect(onOrganEnd(d, w)).toBe(50 + goldFor(1, w.heartHp, true) + flawlessGold(1)); // (won at full health)
   });
   it('the staph colony moves twice as fast as it did; M. tuberculosis takes 1 a wave once lodged', () => {
     expect(CONFIG.pathogens.colony.speed).toBe(30); expect(CONFIG.pathogens.mtb.lodges!.perWave).toBe(1);
