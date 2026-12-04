@@ -496,9 +496,9 @@ function closeEndlessRun() {
   career.run = null; saveNow();
 }
 
-/** Endless (once the eye is cleared): a run through organ after organ, from the heart, each stage bigger. */
+/** Endless (once the career is complete, every organ cleared): a run through organ after organ, from the heart, each stage bigger. */
 function playEndless(confirmed = false) {
-  if (!endlessOpen(career)) { toast('Clear the eye, the last organ, to open endless.'); return; }
+  if (!endlessOpen(career)) { toast('Complete the career, every organ cleared, to open endless.'); return; }
   if (!confirmed && (runInProgress() || (s.endless && s.stage > 1 && s.phase !== 'defeat'))) { openMenu({ page: 'switch', level: 0, endless: true }); return; }
   closeEndlessRun();
   const sp = s.speed; s = newGame(stageLevel(1), myPerks(), undefined, 1); s.speed = sp;
@@ -602,7 +602,7 @@ function renderMenu() {
         ${!run && lead === 'next' ? `<button data-menu="level" data-level="${next}" class="primary">Continue<small>next organ: ${esc(LEVELS[next].title)}</small></button>` : ''}
         <button data-menu="new" ${lead === 'new' ? 'class="primary"' : ''}>New career<small>${careerStarted() ? `starts over: a difficulty is kept for a whole career` : 'choose a difficulty'}</small></button>
         <button data-menu="organs">Organs<small>${unlocked} unlocked</small></button>
-        <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : 'clear the eye, the last organ, first'}</small></button>
+        <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : `complete the career first: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} organs cleared`}</small></button>
         <button data-menu="attack">Attack mode<small>play the infection: send pathogens against an organ's defence</small></button>
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
         <button data-menu="shop">Shop<small>${career.gold} gold · permanent upgrades</small></button>
@@ -653,7 +653,7 @@ function renderMenu() {
     h = `<h2>Endless</h2><p class="sub">Organ after organ, from the heart and round again, each one a stage. Every stage cleared, the vessels wind longer, every ${E.sitesEvery} stages each vessel gets another build site, pathogens come tougher and more of them, and bosses turn up at random, more as you go. Each organ starts at full health. ${Math.round(E.goldPerWave * CONFIG.difficulty[career.difficulty].gold)} gold for every wave survived.</p>
       <section class="card"><h3>Your best · ${esc(CONFIG.difficulty[career.difficulty].name)} <span class="count">${board.length ? `${board[0].stages} stage${board[0].stages === 1 ? '' : 's'}` : 'no runs yet'}</span></h3>
         ${board.length ? `<ol class="board">${board.map((r, k) => `<li><b>${r.stages}</b> stage${r.stages === 1 ? '' : 's'}${r.waves ? `, ${r.waves} wave${r.waves === 1 ? '' : 's'} into the next` : ''} <small>${esc(r.date)}</small>${k === 0 ? ' <span class="bossTag">BEST</span>' : ''}</li>`).join('')}</ol>` : ''}</section>
-      <div class="menuButtons"><button data-menu="playEndless" class="primary" ${open ? '' : 'disabled'}>${open ? 'Start an endless run' : 'Clear the eye first'}</button><button data-menu="back">Back</button></div>`;
+      <div class="menuButtons"><button data-menu="playEndless" class="primary" ${open ? '' : 'disabled'}>${open ? 'Start an endless run' : 'Complete the career first'}</button><button data-menu="back">Back</button></div>`;
   } else if (menuPage.page === 'shop') {
     const row = (id: UpgradeId, iconHtml = '', extra = '') => {
       const u = UPGRADES[id], have = career.bought[id] ?? 0, chk = buyCheck(career, id);
@@ -1230,7 +1230,7 @@ function renderOverlay() {
     const next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><h2>The ${esc(org)} ${plural} safe</h2><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><h2>The ${esc(org)} ${plural} safe</h2><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;

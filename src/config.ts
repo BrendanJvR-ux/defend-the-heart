@@ -161,7 +161,7 @@ export const CONFIG = {
   iggMatch: { species: 3, shape: 2.5, gram: 2, unrelated: 0.5, nonBacterium: 0.25 },
   /** Energy to re-aim a placed IgG node between waves. */
   iggRetarget: 20,
-  /** Endless (once the eye is cleared): organ after organ, from the heart round again, each a stage. Every stage
+  /** Endless (once the career is complete, every organ cleared): organ after organ, from the heart round again, each a stage. Every stage
    *  cleared, the vessels wind `windGrowth` longer (up to `maxWind` times their corner points), every `sitesEvery`
    *  stages each vessel gets another build site, pathogens have `hpGrowth` more health and come `countGrowth` more
    *  in every group, and bosses turn up at random: `bosses` of them in the first stage, one more every `bossEvery`.

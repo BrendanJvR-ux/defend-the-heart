@@ -508,8 +508,8 @@ function validRun(r: unknown): r is RunSave {
 /** Furthest first: more stages, then more waves into the next. */
 const byDistance = (a: EndlessRun, b: EndlessRun) => b.stages - a.stages || b.waves - a.waves;
 
-/** Endless opens once the last organ, the eye, has been cleared. */
-export const endlessOpen = (c: Career) => !!c.cleared[LEVELS.length - 1];
+/** Endless opens once the career is complete: every organ cleared. */
+export const endlessOpen = (c: Career) => LEVELS.every((_, i) => !!c.cleared[i]);
 
 /** How many organs can be played: every cleared one, and the next. */
 export function unlockedCount(c: Career): number {

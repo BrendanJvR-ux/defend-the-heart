@@ -288,6 +288,7 @@ describe('Career: endless leaderboard', () => {
     const c = freshCareer(); expect(endlessOpen(c)).toBe(false);
     c.cleared = c.cleared.map(() => true); c.cleared[9] = false; expect(endlessOpen(c)).toBe(false);
     c.cleared[9] = true; expect(endlessOpen(c)).toBe(true);
+    c.cleared[4] = false; expect(endlessOpen(c)).toBe(false); // the eye alone isn't enough: every organ, the whole career
   });
   it('a saved board is read back, junk and old one-organ boards dropped', () => {
     const kv = memory({ [SAVE_KEY]: JSON.stringify({ version: 1, endless: { normal: [{ stages: 4, waves: 1, date: '2026-11-01' }, { stages: -2, waves: 0, date: 'x' }, { stages: 1.5, waves: 0, date: 'y' }, 'junk'], lungs: [{ waves: 3, date: 'z' }] } }) });
