@@ -302,7 +302,7 @@ describe('The gameplay rework', () => {
   });
   it('every organ is tougher than the one before', () => {
     // the first pathogen of each organ's first wave, against what it would have on the heart
-    const share = (level: number) => { const s = newGame(level); startWave(s); tick(s, 4); const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; return p.maxHp / (CONFIG.pathogens[p.type].hp * (LEVELS[level].handicap.hp ?? 1)); };
+    const share = (level: number) => { const s = newGame(level); startWave(s); tick(s, 4); const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; return p.maxHp / (CONFIG.pathogens[p.type].hp * (LEVELS[level].handicap.hp ?? 1) * CONFIG.difficulty.normal.hp); };
     expect(share(0)).toBeCloseTo(1, 1);
     const eye = LEVELS.length - 1; expect(share(eye)).toBeCloseTo(1 + CONFIG.levelHpGrowth * eye, 1);
   });

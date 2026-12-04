@@ -322,23 +322,35 @@ export function drawMarrow(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry
  *  bulges up on the left, the greater curvature sags below, and the lesser curvature dips in on the upper right. */
 export function stomachEdge(a: number): number {
   const near = (c: number, w: number) => { let d = Math.abs(a - c) % (Math.PI * 2); if (d > Math.PI) d = Math.PI * 2 - d; return Math.exp(-(d * d) / w); };
-  return 1.14 + 0.17 * near(-2.35, 0.4) + 0.09 * near(2.05, 0.6) - 0.06 * near(-0.83, 0.12);
+  // the fundus bulging up on the left, the greater curvature sagging round the bottom left, the antrum swelling
+  // towards the pylorus, and the lesser curvature drawn in at the upper right (never inside the organ's oval)
+  return 1.14 + 0.2 * near(-2.35, 0.4) + 0.12 * near(2.35, 0.5) + 0.08 * near(0.95, 0.25) - 0.07 * near(-0.7, 0.18);
 }
 
-/** The stomach: a rounded bag of muscle from the oesophagus (above) to the pylorus and duodenum (below), its lining
- *  thrown into folds (rugae), a pool of acid in its lower curve, the gastric arteries along both curvatures. Drawn
- *  round the organ's oval (`stomachEdge`), so all its vessels end inside it. */
+/** The stomach: a J-shaped bag of muscle from the oesophagus (above) to the pylorus and duodenum (below). Its outline is
+ *  drawn round the organ's oval (`stomachEdge`), so all its vessels end inside it; the J is in its shading and its
+ *  folds (rugae), which sweep from the cardia down the body and round to the pylorus. A pool of acid lies in the
+ *  greater curve, the gastric arteries reach in along both curvatures, and the greater omentum's fat hangs below. */
 export function drawStomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, swell: number, kick: number) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell * rx / 200, swell * ry / 150);
   const R = seeded(91);
   const at = (a: number, k = 1) => [Math.cos(a) * 200 * stomachEdge(a) * k, Math.sin(a) * 150 * stomachEdge(a) * k] as const;
-  // the oesophagus coming in from above, the duodenum leaving below, each a short stub in a gap between vessels
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const [ox, oy] = at(-1.76, 0.92), [dx, dy] = at(1.48, 0.92);
+  // the greater omentum: an apron of fat lobules hanging from the greater curvature, behind the stomach
+  for (let i = 0; i < 26; i++) {
+    const a = 1.75 + (i / 25) * 1.35, [x, y] = at(a, 1.02), lr = 10 + R() * 8;
+    const fg = ctx.createRadialGradient(x - lr * 0.3, y - lr * 0.3, 1, x, y, lr);
+    fg.addColorStop(0, '#fff2c4'); fg.addColorStop(1, '#e2bd6a');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * 8, y + Math.sin(a) * 10, lr, lr * 0.85, a, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,110,50,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  // the oesophagus coming in from above, the duodenum leaving below, each a short stub in a gap between vessels
   for (const [pts, w] of [[[[ox, oy], [ox - 8, oy - 50], [ox - 22, oy - 95]], 34], [[[dx, dy], [dx + 8, dy + 45], [dx + 34, dy + 85]], 30]] as [number[][], number][]) {
     const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); };
     path(); ctx.strokeStyle = INK; ctx.lineWidth = w + 5; ctx.stroke();
     path(); ctx.strokeStyle = '#e0a090'; ctx.lineWidth = w; ctx.stroke();
+    path(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = w * 0.25; ctx.save(); ctx.translate(-w * 0.2, 0); ctx.stroke(); ctx.restore();
     path(); ctx.strokeStyle = 'rgba(150,60,50,0.4)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
   }
   // the outline, a smooth closed curve through the edge
@@ -350,36 +362,62 @@ export function drawStomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, r
     for (let i = 1; i <= N; i++) { const m = mid(i); ctx.quadraticCurveTo(pts[i % N][0], pts[i % N][1], m[0], m[1]); }
     ctx.closePath();
   };
-  const g = ctx.createRadialGradient(-70, -60, 10, 0, 10, 250);
-  g.addColorStop(0, '#f2bea6'); g.addColorStop(0.55, '#dc907c'); g.addColorStop(1, '#a8584a');
-  shape(); ctx.fillStyle = g; ctx.fill();
-  if (kick > 0) { shape(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
+  // within the outline: the thin lesser omentum (pale, fatty, see-through) fills the hollow of the J ...
+  const og = ctx.createRadialGradient(80, -20, 10, 60, 0, 220);
+  og.addColorStop(0, '#fbf0d6'); og.addColorStop(1, '#eed7a8');
+  shape(); ctx.fillStyle = og; ctx.fill();
   ctx.save(); shape(); ctx.clip();
-  // the muscle coat: a darker band just inside the outline
-  ctx.strokeStyle = 'rgba(140,60,50,0.35)'; ctx.lineWidth = 22; shape(); ctx.stroke();
-  // a pool of acid in the lower curve, with bubbles
-  ctx.fillStyle = 'rgba(200,210,90,0.42)';
-  ctx.beginPath(); ctx.moveTo(-260, 70); ctx.bezierCurveTo(-120, 52, 80, 92, 260, 60); ctx.lineTo(260, 240); ctx.lineTo(-260, 240); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,130,40,0.6)'; ctx.lineWidth = 1.4;
-  for (let i = 0; i < 22; i++) { ctx.beginPath(); ctx.arc(-170 + R() * 340, 95 + R() * 70, 2 + R() * 4, 0, Math.PI * 2); ctx.stroke(); }
-  // rugae: the lining's long folds, sweeping from the fundus round to the pylorus
-  ctx.strokeStyle = 'rgba(110,40,40,0.5)'; ctx.lineWidth = 2.4;
-  for (let k = 0; k < 8; k++) {
-    const off = -90 + k * 24;
-    ctx.beginPath();
-    for (let u = 0; u <= 1.0001; u += 0.04) {
-      const x = -190 + u * 380, y = off + Math.sin(u * Math.PI) * 34 * (k < 4 ? -1 : 1) * 0.6 + Math.sin(u * 20 + k * 1.7) * 6;
-      u === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
+  // its fat in soft lobules, with fine fibres between them
+  for (let i = 0; i < 34; i++) {
+    const x = 20 + R() * 230, y = -150 + R() * 300, lr = 7 + R() * 10, fg = ctx.createRadialGradient(x - lr * 0.3, y - lr * 0.3, 1, x, y, lr);
+    fg.addColorStop(0, 'rgba(255,246,206,0.95)'); fg.addColorStop(1, 'rgba(226,186,106,0.9)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(x, y, lr, lr * 0.8, R() * 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,120,60,0.45)'; ctx.lineWidth = 1; ctx.stroke();
   }
-  // gastric arteries reaching in from both curvatures
+  ctx.strokeStyle = 'rgba(200,160,80,0.35)'; ctx.lineWidth = 1.1;
+  for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(-20 + R() * 40, -170 + i * 40); ctx.bezierCurveTo(60, -150 + i * 40, 140, -140 + i * 42, 260, -120 + i * 38); ctx.stroke(); }
+  // ... and the stomach itself fills the rest: everything to the left of the lesser curvature, a smooth curve from the
+  // cardia bowing out to the right and back to the pylorus, so the stomach wraps round it in a J
+  const lesser = (shift: number, sy = 1) => { ctx.moveTo(ox - shift * 0.45, oy + 4); ctx.bezierCurveTo(95 - shift, -60 * sy, 105 - shift, 115 * sy, dx - shift * 0.45, dy - 4); };
+  const body = () => { ctx.beginPath(); lesser(0); ctx.lineTo(-420, 420); ctx.lineTo(-420, -420); ctx.closePath(); };
+  const g = ctx.createRadialGradient(-150, -80, 10, -100, 30, 280);
+  g.addColorStop(0, '#f6c8b0'); g.addColorStop(0.5, '#e0947e'); g.addColorStop(1, '#a4524a');
+  body(); ctx.fillStyle = g; ctx.fill();
+  if (kick > 0) { shape(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
+  ctx.save(); body(); ctx.clip();
+  // a pool of acid in the low point of the greater curve, with bubbles
+  ctx.fillStyle = 'rgba(200,210,90,0.42)'; ctx.beginPath(); ctx.ellipse(-120, 165, 175, 72, 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,130,40,0.6)'; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 22; i++) { ctx.beginPath(); ctx.arc(-250 + R() * 250, 130 + R() * 70, 2 + R() * 4, 0, Math.PI * 2); ctx.stroke(); }
+  // rugae: the lining's long folds, following the lesser curvature round the J, each with a pale crest
+  // (sampled along a shifted copy of the lesser curvature, wavering, and broken into uneven lengths)
+  const foldAt = (sh: number, u: number, k: number) => {
+    const x0 = ox - sh * 0.45, x1 = 95 - sh, x2 = 105 - sh, x3 = dx - sh * 0.45;
+    const x = (1 - u) ** 3 * x0 + 3 * (1 - u) ** 2 * u * x1 + 3 * (1 - u) * u * u * x2 + u ** 3 * x3;
+    const y = (1 - u) ** 3 * (oy + 4) + 3 * (1 - u) ** 2 * u * -60 + 3 * (1 - u) * u * u * 115 + u ** 3 * (dy - 4);
+    return [x + Math.sin(u * 19 + k * 2.3) * 7 + Math.sin(u * 47 + k) * 2.5, y];
+  };
+  for (let k = 1; k <= 8; k++) {
+    const sh = k * 38 + (R() - 0.5) * 14;
+    for (let seg = 0; seg < 3; seg++) {
+      const a0 = seg / 3 + R() * 0.06, a1 = (seg + 1) / 3 - R() * 0.09;
+      const path = (d: number) => { ctx.beginPath(); for (let i = 0; i <= 20; i++) { const [x, y] = foldAt(sh, a0 + (a1 - a0) * (i / 20), k); i ? ctx.lineTo(x + d, y + d) : ctx.moveTo(x + d, y + d); } };
+      path(0); ctx.strokeStyle = 'rgba(110,40,40,0.5)'; ctx.lineWidth = 2 + R() * 1.6; ctx.stroke();
+      path(-1.6); ctx.strokeStyle = 'rgba(255,230,220,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+  }
+  // the muscle coat along the greater curvature, and a wet sheen on the fundus
+  ctx.strokeStyle = 'rgba(140,60,50,0.3)'; ctx.lineWidth = 22; shape(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.26)'; ctx.beginPath(); ctx.ellipse(-165, -110, 46, 17, -0.7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // the lesser curvature in ink, the gastric arterial arcade running just beside it in the omentum, its branches
+  // reaching into the stomach wall
+  ctx.beginPath(); lesser(0); ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.save(); ctx.translate(14, 0); ctx.beginPath(); lesser(0); ctx.strokeStyle = '#9a2a2a'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.restore();
   ctx.globalAlpha = 0.6;
-  for (let i = 0; i < 7; i++) { const a = 0.55 + i * 0.32, [x, y] = at(a, 0.95); vesselTree(ctx, x, y, a + Math.PI + (R() - 0.5) * 0.3, 34, 2.6, 2, '#9a2a2a', R); }
-  for (let i = 0; i < 5; i++) { const a = -0.5 - i * 0.3, [x, y] = at(a, 0.95); vesselTree(ctx, x, y, a + Math.PI + (R() - 0.5) * 0.3, 28, 2.3, 2, '#9a2a2a', R); }
+  for (let i = 1; i < 8; i++) { const u = i / 8, x = (1 - u) ** 3 * ox + 3 * (1 - u) ** 2 * u * 95 + 3 * (1 - u) * u * u * 105 + u ** 3 * dx + 14, y = (1 - u) ** 3 * oy + 3 * (1 - u) ** 2 * u * -60 + 3 * (1 - u) * u * u * 115 + u ** 3 * dy; vesselTree(ctx, x, y, Math.PI + (R() - 0.5) * 0.6, 32, 2.2, 2, '#9a2a2a', R); }
+  for (let i = 0; i < 6; i++) { const a = 1.9 + i * 0.32, [x, y] = at(a, 0.95); vesselTree(ctx, x, y, a + Math.PI + (R() - 0.5) * 0.3, 30, 2.4, 2, '#9a2a2a', R); }
   ctx.globalAlpha = 1;
-  // a soft highlight on the fundus
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(-120, -95, 42, 18, -0.6, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   // the pyloric sphincter, a ring of muscle where the duodenum leaves, and the cardia where the oesophagus joins
   ctx.strokeStyle = INK; ctx.lineWidth = 2.5;

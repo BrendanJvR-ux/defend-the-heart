@@ -262,8 +262,8 @@ describe('Defend the Heart: balance', () => {
     expect(lungs.phase).toBe('victory');
   });
 
-  it('a clumsy player (IgM only, first free sites, opens late, never pulses) wins the heart without upgrades', () => {
-    const { s, hp } = play(clumsyBuild, clumsySend, 999, 0);
+  it('a clumsy player (IgM only, first free sites, opens late, never pulses) wins the heart on Easy without upgrades', () => {
+    const { s, hp } = play(clumsyBuild, clumsySend, 999, 0, { ...NO_PERKS, mode: 'easy' });
     console.log('heart clumsy', hp, s.phase);
     expect(s.phase).toBe('victory');
   });
@@ -279,8 +279,8 @@ describe('Defend the Heart: balance', () => {
     expect(s.heartHp).toBeLessThan(LEVELS[0].hp);
   });
 
-  it('a scripted career wins every organ on its first attempt', () => {
-    const run = careerRun();
+  it('on Easy, a scripted career wins every organ on its first attempt (Normal is harder: see the difficulty tests)', () => {
+    const run = careerRun(blindBuild, sensibleSend, { mode: 'easy' });
     for (const r of run) console.log('career', LEVELS[r.level].id, r.hp, r.phase, 'gold before', r.goldBefore, 'bought', r.bought.join(','));
     expect(run.map((r) => r.phase)).toEqual(LEVELS.map(() => 'victory'));
   }, 60000);
@@ -300,17 +300,21 @@ describe('Defend the Heart: balance', () => {
 
   // these play whole careers: they yield between them, so the test worker is never blocked for long
   const breathe = () => new Promise((r) => setTimeout(r, 0));
+  it('Normal is 15% tougher than the game as first tuned; Hard and Brutal stay above it, Easy below', () => {
+    const D = CONFIG.difficulty;
+    expect(D.normal.hp).toBeCloseTo(1.15); expect(D.hard.hp).toBeGreaterThan(D.normal.hp); expect(D.brutal.hp).toBeGreaterThan(D.hard.hp); expect(D.easy.hp).toBeLessThan(1);
+  });
   it('the difficulties are in order: Easy wins every organ, and each harder one clears no more organs and keeps no more health', async () => {
     const runs: ReturnType<typeof careerRun>[] = [];
     for (const mode of DIFFICULTIES) { runs.push(careerRun(blindBuild, sensibleSend, { mode })); await breathe(); }
     const cleared = runs.map((r) => r.filter((x) => x.phase === 'victory').length), kept = runs.map((r) => r.filter((x) => x.phase === 'victory').reduce((a, x) => a + x.hp[x.hp.length - 1], 0));
     console.log('difficulty careers:', DIFFICULTIES.map((d, i) => `${d} ${cleared[i]} organs, ${kept[i]} health`).join('; '));
-    expect(cleared[0]).toBe(LEVELS.length); expect(cleared[1]).toBe(LEVELS.length);
+    expect(cleared[0]).toBe(LEVELS.length); expect(cleared[1]).toBeGreaterThanOrEqual(5); // Normal: a real challenge, but well into the career at the first try
     for (let i = 1; i < runs.length; i++) { expect(cleared[i]).toBeLessThanOrEqual(cleared[i - 1]); if (cleared[i] === cleared[i - 1]) expect(kept[i]).toBeLessThanOrEqual(kept[i - 1]); }
     expect(cleared[2]).toBeGreaterThanOrEqual(1); // Hard's first organ is won at the first try
   }, 120000);
-  it('no organ is on a cliff: with the career\'s upgrades, each is won from 10% less to 10% more starting energy, and a 5% step never costs more than half its health', async () => {
-    const career = careerRun(); await breathe();
+  it('no organ is on a cliff: with the career\'s upgrades (on Easy), each is won from 10% less to 10% more starting energy, and a 5% step never costs more than half its health', async () => {
+    const career = careerRun(blindBuild, sensibleSend, { mode: 'easy' }); await breathe();
     for (const r of career) {
       const L = LEVELS[r.level], keep = L.startEnergy, kept: number[] = [];
       for (const k of [0.9, 0.95, 1, 1.05, 1.1]) {
@@ -323,8 +327,8 @@ describe('Defend the Heart: balance', () => {
   }, 120000);
   it('spending energy on NO when low instead of on nodes does no better than building', async () => {
     const score = (r: ReturnType<typeof careerRun>) => r.filter((x) => x.phase === 'victory').reduce((a, x) => a + 100 + x.hp[x.hp.length - 1], 0);
-    const base = score(careerRun()); await breathe();
-    const spender = careerRun(blindBuild, sensibleSend, { spend: true }), spent = score(spender);
+    const base = score(careerRun(blindBuild, sensibleSend, { mode: 'easy' })); await breathe();
+    const spender = careerRun(blindBuild, sensibleSend, { spend: true, mode: 'easy' }), spent = score(spender);
     console.log('energy spent on extras:', base, 'building only;', spent, 'buying extras', `(${spender.map((x) => `${LEVELS[x.level].id} ${x.bought.filter((b) => b === 'cell' || b === 'NO').length}`).join(', ')})`);
     expect(spent).toBeLessThanOrEqual(base);
   }, 120000);
@@ -887,7 +891,7 @@ describe('Defend the Heart: endless mode', () => {
     for (let w = 1; w <= LEVELS[0].waves.length; w++) { startWave(s); quiet(s); finishWave(s); }
     expect(s.phase).toBe('victory');
     const t = newGame(0, NO_PERKS, undefined, 3); startWave(t); tick(t, 4);
-    const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2)));
+    const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp));
   });
   it('with the career\'s upgrades, endless runs on three seeds clear at least eight stages (the middle one), and end', { timeout: 120000 }, () => {
     const perks = careerRun().at(-1)!.perks, cleared: number[] = [];
@@ -1014,7 +1018,7 @@ describe('Defend the Heart: the kidney', () => {
     for (const w of [1, 3, 5]) {
       const s = newGame(K); s.wave = w; startWave(s); tick(s, 4);
       const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; // as the wave spawns it
-      expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K)));
+      expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K) * CONFIG.difficulty.normal.hp));
     }
   });  it('pathogens multiply the longer they live: every 20 s one splits off a copy at half health, twice at most; not bosses or copies', () => {
     const K = LEVELS.findIndex((l) => l.id === 'kidney');

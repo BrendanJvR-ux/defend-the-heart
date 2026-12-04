@@ -180,9 +180,9 @@ export const CONFIG = {
    *  as tuned. */
   difficulty: {
     easy: { name: 'Easy', blurb: 'Weaker pathogens, fewer of them, more energy.', hp: 0.8, count: 0.85, energy: 1.15, gold: 1.15 },
-    normal: { name: 'Normal', blurb: 'The game as designed.', hp: 1, count: 1, energy: 1, gold: 1 },
-    hard: { name: 'Hard', blurb: 'Tougher pathogens, more of them, less gold.', hp: 1.07, count: 1.05, energy: 1, gold: 0.85 },
-    brutal: { name: 'Brutal', blurb: 'Much tougher, many more, and little to spare.', hp: 1.12, count: 1.1, energy: 0.95, gold: 0.7 },
+    normal: { name: 'Normal', blurb: 'The game as designed.', hp: 1.15, count: 1, energy: 1, gold: 1 },
+    hard: { name: 'Hard', blurb: 'Tougher pathogens, more of them, less gold.', hp: 1.23, count: 1.05, energy: 1, gold: 0.85 },
+    brutal: { name: 'Brutal', blurb: 'Much tougher, many more, and little to spare.', hp: 1.29, count: 1.1, energy: 0.95, gold: 0.7 },
   } as Record<Difficulty, { name: string; blurb: string; hp: number; count: number; energy: number; gold: number }>,
   /** Gold for clearing an organ the first time: this × the organ's number, + 4 per organ health left (a quarter on a
    *  replay), × the difficulty's gold. */

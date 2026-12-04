@@ -784,3 +784,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .card h3 { position: relative; font-style: italic; color: var(--red-dark); border-bottom: 3px double rgba(35, 26, 20, 0.5); padding-bottom: 4px; margin-bottom: 9px; }
 .card h3::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 7px; height: 7px; margin-left: -4px; transform: rotate(45deg); background: var(--paper); border: 1.2px solid rgba(35, 26, 20, 0.6); }
 .card h3 .count { font-style: normal; }
+/* where the bar is tight (mid widths, long organ names), the figures go without their icons rather than push the
+   buttons off the edge */
+@media (min-width: 700px) and (max-width: 1180px) { .stat dd::before, #title::before { display: none; } }
