@@ -684,7 +684,7 @@ export function drugFactor(drug: Drug, type: PathogenType): number {
 export const stewardWave = (s: State) => !s.endless && LEVELS[s.level].id === CONFIG.antibiotic.stewardship.organ && s.wave === CONFIG.antibiotic.stewardship.wave;
 export function abxCheck(s: State, r?: VesselId): { ok: boolean; reason: string } {
   const A = CONFIG.antibiotic, cost = abxCost(s);
-  if (!s.perks.antibiotic) return { ok: false, reason: 'Buy the antibiotics in the shop, after a run.' };
+  if (!s.perks.antibiotic) return { ok: false, reason: 'Buy the antibiotics in the shop (in the menu).' };
   if (s.phase !== 'combat') return { ok: false, reason: 'An antibiotic is used during a wave.' };
   if (s.paused) return { ok: false, reason: 'Paused.' };
   if (s.abxUsed >= A.perWave) return { ok: false, reason: 'One dose a wave: it is used.' };
@@ -949,7 +949,7 @@ export function leakSummary(s: State): LeakSummary | null {
   let advice: string;
   if (type === 'sepsis') advice = 'The sepsis hijacker infects every white cell it touches: keep your cells off its vessel and let IgM and IgE nodes kill it.';
   else if (st.taxon) advice = `An IgG aimed at ${name} hits it three times as hard${st.boss ? '' : ', and other bacteria of the same shape two and a half times'}.`
-    + (hasTarget(s, st.taxon.species) ? '' : ` Unlock the ${name} target in the shop after this run, or borrow it for this organ with energy: you don't have it yet.`);
+    + (hasTarget(s, st.taxon.species) ? '' : ` Borrow the ${name} target for this organ with energy: you don't have it yet.`);
   else if (type === 'necrotizer') advice = 'The flesh-eating strep speeds up with every hit: slow it with IgA where it enters, and finish it with IgE before it gets going.';
   else if (type === 'herpes') advice = 'Herpes goes dormant twice and comes back healed: keep enough IgM and IgE on its vessel to finish it after it wakes.';
   else if (type === 'hiv') advice = 'HIV switches off every lymph node it passes and white cells can\'t touch it: stack IgM and IgE far out on its vessel, so it dies before it gets far.';

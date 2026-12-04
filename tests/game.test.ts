@@ -814,9 +814,9 @@ describe('Defend the Heart: what leaked', () => {
     mk(s, 'ecoli', r, M.VESSELS[r].length - 0.2); step(s, 1 / 30);
     expect(Object.keys(s.leaks.byVessel)).toEqual([e]);
   });
-  it('the defeat tip says when its IgG target still has to be bought', () => {
+  it('the defeat tip says when its IgG target still has to be borrowed', () => {
     const s = newGame(3); s.leaks = { byVessel: { lower: 12 }, byType: { ecoli: 12 } };
-    expect(leakSummary(s)!.advice).toMatch(/Unlock .*E\. coli.* in the shop/);
+    expect(leakSummary(s)!.advice).toMatch(/Borrow the E\. coli target for this organ/);
     const t = newGame(3, { ...NO_PERKS, targets: ['saureus', 'ecoli'] }); t.leaks = s.leaks;
     expect(leakSummary(t)!.advice).not.toMatch(/Unlock/);
   });

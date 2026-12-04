@@ -551,8 +551,6 @@ function closeMenu() {
   menuPage = null; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
 }
 const careerStarted = () => career.cleared.some(Boolean) || !!career.run || career.gold > 0;
-/** The shop is open between runs: with no game in progress, or once the one on screen is won or lost. */
-const shopOpen = () => !inAttack() && (!career.run || (gameShown && (s.phase === 'victory' || s.phase === 'defeat')));
 function renderMenu() {
   if (!menuPage) return;
   const run = career.run, cleared = career.cleared.filter(Boolean).length;
@@ -571,7 +569,7 @@ function renderMenu() {
         <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : 'clear the eye, the last organ, first'}</small></button>
         <button data-menu="attack">Attack mode<small>play the infection: send pathogens against an organ's defence</small></button>
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
-        <button data-menu="shop" ${shopOpen() ? '' : 'disabled'}>Shop<small>${career.gold} gold · ${shopOpen() ? 'permanent upgrades' : 'opens after this run'}</small></button>
+        <button data-menu="shop">Shop<small>${career.gold} gold · permanent upgrades</small></button>
         <button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
         <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
         <button data-menu="howto">How to play<small>the whole game on one page</small></button>
@@ -626,10 +624,10 @@ function renderMenu() {
       return `<li>${iconHtml}<span><b>${esc(u.name)}</b> ${pips}<small>${esc(u.blurb)}${extra ? ` ${esc(extra)}` : ''}</small></span><button data-menu="buy" data-up="${id}" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${have >= u.prices.length ? (u.prices.length > 1 ? 'Maxed' : 'Owned') : `${chk.price} gold`}</button></li>`;
     };
     const nodeImg = (n: NodeType) => `<img alt="" src="${nodeIcon(n)}" width="40" height="31">`;
-    h = `<h2>Shop</h2><p class="sub">You have <b>${career.gold}</b> gold. Every run earns gold for each wave it clears, won or lost; winning an organ adds a bonus (a quarter on a replay). Everything here is permanent, and the shop opens between runs.</p>
+    h = `<h2>Shop</h2><p class="sub">You have <b>${career.gold}</b> gold. Every run earns gold for each wave it clears, won or lost; winning an organ adds a bonus (a quarter on a replay). Everything here is permanent and works at once, in the organ you are playing too (an extra starting node from the next organ you start).</p>
       <div class="shop">
         <h3>Node damage <small>permanent</small></h3><p class="sub">Every node of a kind, on every organ, for good: ${UPGRADES['dmg-igm'].prices.length} levels of +${Math.round(DMG_STEP * 100)}%. This is apart from levelling a node up during an organ, which lasts only for that organ.</p><ul>${(['igm', 'igg', 'iga', 'ige'] as NodeType[]).map((n) => row(`dmg-${n}` as UpgradeId, nodeImg(n), `Now +${Math.round(DMG_STEP * 100 * (career.bought[`dmg-${n}` as UpgradeId] ?? 0))}%.`)).join('')}</ul>
-        <h3>Special</h3><ul>${(['antibiotic', 'no', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
+        <h3>Special</h3><ul>${(['antibiotic', 'cells', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
       </div>
       <p><button data-menu="back">Back</button></p>`;
   } else if (menuPage.page === 'confirmNew') {
@@ -691,7 +689,7 @@ function onAct(e: MouseEvent) {
   if (a === 'start') { if (startWave(s)) { closeSite(); lastSig = ''; } }
   if (a === 'restart') restart();
   if (a === 'level') playLevel(Number(el.dataset.level));
-  if (a === 'shop' && shopOpen()) openMenu({ page: 'shop' });
+  if (a === 'shop') openMenu({ page: 'shop' });
   if (a === 'mastery') openMenu({ page: 'mastery' });
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
   if (a === 'buy') buyWithEnergy(el.dataset.u as Unit);
@@ -801,7 +799,7 @@ overlay.addEventListener('click', (e) => {
   if (a?.dataset.act === 'retry') retryWave();
   if (a?.dataset.act === 'level') playLevel(Number(a.dataset.level));
   if (a?.dataset.act === 'resume') { s.paused = false; lastSig = ''; }
-  if (a?.dataset.act === 'shop' && shopOpen()) openMenu({ page: 'shop' });
+  if (a?.dataset.act === 'shop') openMenu({ page: 'shop' });
   if (a?.dataset.act === 'endlessBoard') openMenu({ page: 'endless' });
   if (a?.dataset.act === 'nextStage') nextStage();
   if (a?.dataset.act === 'endlessStart') playEndless(true);
@@ -831,11 +829,10 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'endless') openMenu({ page: 'endless' });
   else if (a === 'playEndless') playEndless();
   else if (a === 'switchEndless') playEndless(true);
-  else if (a === 'shop') { if (shopOpen()) openMenu({ page: 'shop' }); else toast('The shop opens after this run.'); }
+  else if (a === 'shop') openMenu({ page: 'shop' });
   else if (a === 'buy') {
-    if (!shopOpen()) { toast('The shop opens after this run.'); return; }
     const id = el.dataset.up as UpgradeId, r = buy(career, id);
-    if (r.ok) { saveNow(); sfx.coin(); s.perks = perksOf(career); toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
+    if (r.ok) { saveNow(); sfx.coin(); if (!inAttack()) s.perks = { ...perksOf(career), targets: s.perks.targets }; toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
     const y = menuEl.scrollTop; renderMenu(); menuEl.scrollTop = y;
   }
   else if (a === 'back') openMenu({ page: 'main' });
@@ -1257,7 +1254,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Level up your lymph nodes',
     body: `Energy can make a node stronger for the rest of this organ. Between waves, click a node and Level up: level 2 for ${CONFIG.nodeLevels.energy[1]} energy, level 3 for ${CONFIG.nodeLevels.energy[2]} more. IgM, IgG and IgE hit harder; IgA slows harder and for longer. A gold arrow marks the nodes you can afford to level. With fewer sites to build on, levels are how a defence grows.` },
   { id: 'shop', when: () => s.phase === 'victory' || s.phase === 'defeat', title: 'The shop',
-    body: 'Every run pays gold for each wave it clears, won or lost, and a win adds a bonus. Spend it in the shop, between runs, on upgrades that last.' },
+    body: 'Every run pays gold for each wave it clears, won or lost, and a win adds a bonus. Spend it in the shop, from the menu at any time, on upgrades that last.' },
   { id: 'hidden', when: () => s.phase === 'prep' && s.level > 0, title: 'You won\'t see what is coming',
     body: 'A wave\'s pathogens, and the vessels they take, show only once it starts. After each wave, the side panel lists what came up each vessel and what it cost: build for the next from that.' },
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',
