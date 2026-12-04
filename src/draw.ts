@@ -9,6 +9,7 @@ import { type State, type Unit, acidOn, cellPos, mastPos, pathogenPos, nodeAt, n
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
+import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
 
 /** Reduced motion (a setting, or the system's): no shaking, throbbing, flashing or breathing of the organ. */
 export const motion = { reduced: false };
@@ -773,18 +774,19 @@ export function drawWhiteCell(ctx: CanvasRenderingContext2D, x: number, y: numbe
   const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, 30);
   halo.addColorStop(0, 'rgba(190,225,245,0.55)'); halo.addColorStop(1, 'rgba(160,210,240,0)');
   ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill();
-  const step = Math.PI / 24, tq = Math.round((((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) / step) % 12;
-  inkSprite(ctx, `cell${hit > 0 ? 'hit' : ''}:${tq}`, 19, (c) => cellBody(c, hit, tq * step), { gap: 1.8, lw: 0.3, wash: 0.6, tone: -0.1 });
+  const tq = cellFrame(t);
+  inkSprite(ctx, `cell${hit > 0 ? 'hit' : ''}:${tq}`, 22, (c) => whiteCellArt(c, hit, tq * CELL_STEP), CELL_INK);
   ctx.restore();
 }
-
-function cellBody(ctx: CanvasRenderingContext2D, hit: number, t: number) {
-  ctx.beginPath();
-  for (let i = 0; i <= 18; i++) { const a = (i / 18) * Math.PI * 2; const r = 15 + Math.sin(a * 3 + t * 4) * 1.2; i ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-  ctx.closePath();
-  ctx.fillStyle = hit > 0 ? '#ffc8c8' : '#c4dcee'; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.4; ctx.stroke();
-  ctx.fillStyle = C.nucleus;
-  for (const [dx, dy] of [[-5, -3], [1, 4], [6, -3]]) { ctx.beginPath(); ctx.arc(dx, dy, 4.4, 0, Math.PI * 2); ctx.fill(); }
+/** The immune cells' membranes move through 12 drawn frames (each inked once and kept). */
+const CELL_STEP = Math.PI / 24, CELL_INK = { gap: 1.8, lw: 0.3, wash: 0.66, tone: -0.12 };
+const cellFrame = (t: number) => (motion.reduced ? 0 : Math.round((((t % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) / CELL_STEP) % 12);
+/** An immune cell from its inked frames, centred at (x, y), `r` across its body (its art is 20 units across). */
+function inkedCell(ctx: CanvasRenderingContext2D, key: string, art: (c: CanvasRenderingContext2D, t: number) => void, x: number, y: number, r: number, t: number, spin = 0) {
+  const f = cellFrame(t);
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 17, r / 17); if (spin) ctx.rotate(spin);
+  inkSprite(ctx, `${key}:${f}`, 26, (c) => art(c, f * CELL_STEP), CELL_INK);
+  ctx.restore();
 }
 
 /** An immunoglobulin in flight: IgM a five-armed pentamer, IgG a single Y, IgA a paired dimer. */
@@ -852,36 +854,14 @@ function drawBossWarnings(ctx: CanvasRenderingContext2D, s: State, t: number) {
     ctx.restore();
   }
 }
-/** A neutrophil: a pale cell with a nucleus of three to five purple lobes strung together. */
-export function drawNeutrophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) {
-  ctx.save();
-  ctx.fillStyle = '#f6eef2'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
-  ctx.beginPath(); for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 2, rr = r * (1 + 0.05 * Math.sin(a * 5 + t * 3)); ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#7a4a9a'; ctx.strokeStyle = '#3a1a5a'; ctx.lineWidth = 1.2;
-  const lobes: [number, number][] = [[-0.45, 0.15], [-0.12, -0.3], [0.22, -0.05], [0.42, 0.3]];
-  ctx.beginPath(); lobes.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](x + a * r, y + b * r)); ctx.lineWidth = 2.4; ctx.strokeStyle = '#7a4a9a'; ctx.stroke();
-  for (const [a, b] of lobes) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, r * 0.24, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-/** A lymphocyte: a small round cell almost filled by its dark, dense nucleus, a thin rim of pale blue around it. */
-export function drawLymphocyte(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.save();
-  ctx.fillStyle = '#cfe2f2'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#2a3a7a'; ctx.beginPath(); ctx.arc(x - r * 0.08, y + r * 0.04, r * 0.74, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.28, r * 0.18, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-/** A basophil: a round cell crowded with coarse dark blue-violet granules. */
-export function drawBasophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) {
-  const R = seeded(Math.round(r * 13) + 5);
-  ctx.save();
-  ctx.fillStyle = '#e6e0f2'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#2a2a7a';
-  for (let i = 0; i < 12; i++) { const a = R() * Math.PI * 2 + t * 0.6, d = R() * r * 0.75; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.1 + R() * 0.08), 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
+/** A neutrophil: pale and finely granular, its nucleus in four lobes on threads. */
+export function drawNeutrophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'neut', neutrophilArt, x, y, r, t); }
+/** A lymphocyte: a dense round nucleus in a thin sky-blue rim, with short microvilli. */
+export function drawLymphocyte(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t = 0) { inkedCell(ctx, 'lymph', lymphocyteArt, x, y, r, t); }
+/** A basophil: its nucleus hidden under coarse blue-black granules. */
+export function drawBasophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'baso', basophilArt, x, y, r, t); }
+/** A mast cell: oval, packed with purple granules; it turns a little as it races along. */
+export function drawMastCell(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'mast', mastCellArt, x, y, r, t, motion.reduced ? 0 : Math.sin(t * 3) * 0.25); }
 
 export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
@@ -1030,20 +1010,13 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     const q = cellPos(c);
     if (c.kind === 'neutrophil') { drawNeutrophil(ctx, q.x, q.y, 18, t + c.id); continue; }
     if (c.kind === 'basophil') { drawBasophil(ctx, q.x, q.y, 17, t + c.id); continue; }
-    if (c.kind === 'lymphocyte') { drawLymphocyte(ctx, q.x, q.y, 15); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 17, q.y - 15, '#1e3a6e', 14); continue; }
+    if (c.kind === 'lymphocyte') { drawLymphocyte(ctx, q.x, q.y, 16, t + c.id); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 17, q.y - 15, '#1e3a6e', 14); continue; }
     drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.45);
     bar(ctx, q.x, q.y - 38, 40, c.hp / c.maxHp, WASH.blue);
   }
 
   // mast cells: a round cell packed with dark purple granules, racing out along their vessels
-  for (const m of s.masts) {
-    const q = mastPos(m), R = seeded(m.id * 7 + 3);
-    ctx.save(); ctx.fillStyle = '#f2dcef'; ctx.strokeStyle = INKC; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(q.x, q.y, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#6a2a78';
-    for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, d = R() * 16; ctx.beginPath(); ctx.arc(q.x + Math.cos(a + t * 2) * d, q.y + Math.sin(a + t * 2) * d, 2 + R() * 1.8, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
+  for (const m of s.masts) { const q = mastPos(m); drawMastCell(ctx, q.x, q.y, 21, t + m.id); }
 
   if (view.coachAt) {
     // the tutorial points here

@@ -760,3 +760,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .menuButtons .challenge { display: flex; gap: 6px; margin: -4px 0 4px 18px; }
 .menuButtons .challenge button { flex: 1; min-height: 40px; font-size: 13px; }
 .plate .extras { font-size: 14px; color: var(--soft); margin-top: -4px; }
+/* the Cells panel's pictures: each cell as drawn on the map */
+.unitArt { flex: none; width: 26px; height: 26px; }
+@media (max-width: 720px) { .unitArt { width: 20px; height: 20px; } }
