@@ -346,8 +346,11 @@ export function endlessWave(level: number, n: number, stage: number): WaveDef {
 }
 /** Does wave n of this organ send its boss up every vessel? (Its last wave.) */
 const bossWave = (level: number, n: number) => n === LEVELS[level].waves.length;
-/** Energy income multiplier: the organ's, its handicap's and the difficulty's. */
-export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy;
+/** How much of the organ's income a wave pays: more than its share early, less late, so energy grows gently from the
+ *  first wave to the boss instead of piling up (even at the pivot wave). */
+export const incomeRamp = (wave: number) => { const R = CONFIG.incomeRamp; return (1 + R.taper * R.pivot) / (1 + R.taper * (wave - 1)); };
+/** Energy income multiplier: the organ's, its handicap's and the difficulty's, × the wave's share (incomeRamp). */
+export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * incomeRamp(s.wave);
 /** Lungs: true while the lungs are inhaling and the blood surges. */
 export function surging(s: State): boolean {
   const sg = LEVELS[s.level].surge;

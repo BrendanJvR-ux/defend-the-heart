@@ -110,17 +110,21 @@ export interface WaveDef { title: string; hint: string; groups: WaveGroup[] }
 
 export const CONFIG = {
   /** Energy for a cleared wave (energy pays for lymph nodes). */
-  waveClearEnergy: (wave: number) => 30 + 8 * wave,
+  waveClearEnergy: (wave: number) => 40 + 4 * wave,
+  /** Energy income ramps gently through an organ: kills and the wave-clear bonus in wave `w` pay
+   *  (1 + `taper` × `pivot`) / (1 + `taper` × (w − 1)) of the organ's income: more early, less late, even at wave
+   *  `pivot` + 1. Later waves bring more pathogens with bigger bounties, so without it energy piled up towards the boss. */
+  incomeRamp: { taper: 0.2, pivot: 2 },
 
   vesselRestWidth: 30,
 
   nodes: {
-    igm: { name: 'IgM lymph node', short: 'IgM', cost: 60, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'Hits every pathogen the same.' },
+    igm: { name: 'IgM lymph node', short: 'IgM', cost: 60, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
     igg: { name: 'IgG lymph node', short: 'IgG', cost: 50, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
-      blurb: 'Aimed at one bacterium: ×3 on it, ×2.5 on the same shape, ×2 on the same Gram stain, ×0.5 on other bacteria, ×0.25 on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'Softer hits, but slows what it hits.' },
+      blurb: 'Cheap and aimed at one bacterium you pick: ×3 on it, ×2–2.5 on its look-alikes, but weak on other bacteria and almost useless on viruses.' },
+    iga: { name: 'IgA lymph node', short: 'IgA', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 3,
-      blurb: 'Double damage and a long reach, but it burns out after three waves.' },
+      blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after three waves.' },
   } as Record<NodeType, NodeStats>,
 
   /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a
@@ -378,7 +382,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    hp: 20, startEnergy: 150, cells: 1, income: 1.15,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.15,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
@@ -449,7 +453,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward.',
     feature: 'Breathing surges',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    hp: 20, startEnergy: 150, cells: 1, income: 1.45,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.45,
     surge: { every: 6, length: 1.4, factor: 2.2 }, intoOrgan: true,
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -499,7 +503,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The portal vein brings a long column of gut bacteria, but the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
-    hp: 24, startEnergy: 150, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
+    hp: 24, startEnergy: 180, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
     map: {
       center: { x: 900, y: 360 }, rx: 300, ry: 150, siteFractions: [0.18, 0.36, 0.54, 0.72, 0.88],
       vessels: [
@@ -548,7 +552,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    hp: 20, startEnergy: 150, cells: 1, income: 1.8, waveHpGrowth: 0.2,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.8, waveHpGrowth: 0.2,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -598,7 +602,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It remakes white cells: a lost white cell returns 8 seconds later, but each one costs the spleen 1 health.',
     feature: 'Remakes lost white cells',
     handicap: { text: 'Enlarged: white cells move 15% slower.', cellSpeed: 0.85 },
-    hp: 22, startEnergy: 150, cells: 1, income: 1.1,
+    hp: 22, startEnergy: 180, cells: 1, income: 1.1,
     respawn: { after: 8, cost: 1 },
     map: {
       center: { x: 800, y: 480 }, rx: 150, ry: 210, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -649,7 +653,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: your white cell comes out stronger every wave, with 25% more health and damage for each wave cleared.',
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    hp: 24, startEnergy: 150, cells: 1, income: 1.4,
+    hp: 24, startEnergy: 180, cells: 1, income: 1.4,
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -697,7 +701,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    hp: 28, startEnergy: 150, cells: 1, income: 2.2,
+    hp: 28, startEnergy: 180, cells: 1, income: 2.2,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
       // seven vessels and a boss that tunnels between them: the stomach keeps five sites a vessel
@@ -751,7 +755,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    hp: 26, startEnergy: 150, cells: 1, income: 1.4,
+    hp: 26, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
       center: { x: 800, y: 500 }, rx: 190, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -803,7 +807,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    hp: 20, startEnergy: 150, cells: 1, income: 1.6,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     wounds: { from: 0.2, to: 0.5 },
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,
@@ -850,7 +854,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    hp: 22, startEnergy: 150, cells: 0, income: 1.5, abxCost: 0.5,
+    hp: 22, startEnergy: 180, cells: 0, income: 1.5, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
       vessels: [
