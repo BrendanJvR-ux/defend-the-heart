@@ -763,3 +763,24 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 /* the Cells panel's pictures: each cell as drawn on the map */
 .unitArt { flex: none; width: 26px; height: 26px; }
 @media (max-width: 720px) { .unitArt { width: 20px; height: 20px; } }
+
+/* ── The HUD and the panel, finished like the map: parchment shading, small inked icons, ruled card heads ── */
+#hud, #panel { background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #e9dcc0); }
+#title::before { content: ''; display: inline-block; width: 17px; height: 15px; margin-right: 5px; vertical-align: -2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M10 17C3 11 1 8 1 5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 12z' fill='%23c8554e' stroke='%23231a14' stroke-width='1.4'/%3E%3Cpath d='M5 4.5c1-1.2 2.4-1 3 0' fill='none' stroke='%23fff' stroke-opacity='.6' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat center / contain; }
+.stat dd::before { content: ''; flex: none; width: 15px; height: 15px; margin-right: -3px; background: no-repeat center / contain; }
+#hud .stats { gap: 4px 12px; }
+.stat-hp dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M10 17C3 11 1 8 1 5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 12z' fill='%23dc9a8e' stroke='%23231a14' stroke-width='1.4'/%3E%3C/svg%3E"); }
+.stat-wave dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 7q4-4 8 0t8 0M2 13q4-4 8 0t8 0' fill='none' stroke='%23231a14' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.stat-energy dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 1L4 11h5l-1 8 7-10h-5z' fill='%23a8d4e6' stroke='%23231a14' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.stat-gold dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='%23ecd38e' stroke='%23231a14' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='5' fill='none' stroke='%238a5a12' stroke-width='1'/%3E%3Cpath d='M7 7q1.5-1.5 3 0' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.2'/%3E%3C/svg%3E"); }
+.stat-cells dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 2c4 0 8 3 8 7.5S15 18 10 18 2 14 2 9.5 5.5 2 10 2z' fill='%23cfe3f1' stroke='%23231a14' stroke-width='1.4'/%3E%3Cpath d='M12.5 7a3.5 3.5 0 1 0 .3 5.8 2 2 0 0 1-.3-5.8z' fill='%236a4a98'/%3E%3C/svg%3E"); }
+/* a fuller health bar: hatched rose, turning deep red when the organ is low */
+.stat-hp .bar { width: 78px; height: 12px; background: #f6efe0; box-shadow: inset 0 1px 2px rgba(35, 26, 20, 0.25); }
+.stat-hp .bar i { background: var(--hatch), linear-gradient(#e8a89a, #c8554e); }
+.stat-hp .bar.low i { background: var(--hatch-x), linear-gradient(#d0605a, #8a1e24); }
+/* cards: a faint wash, and a heading ruled with a double line and a small centred diamond */
+.card { background: linear-gradient(rgba(255, 252, 244, 0.55), rgba(255, 252, 244, 0.15)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.card h3 { position: relative; font-style: italic; color: var(--red-dark); border-bottom: 3px double rgba(35, 26, 20, 0.5); padding-bottom: 4px; margin-bottom: 9px; }
+.card h3::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 7px; height: 7px; margin-left: -4px; transform: rotate(45deg); background: var(--paper); border: 1.2px solid rgba(35, 26, 20, 0.6); }
+.card h3 .count { font-style: normal; }

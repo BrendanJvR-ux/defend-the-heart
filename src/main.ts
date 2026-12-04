@@ -1179,6 +1179,7 @@ function renderHud() {
   if (inAttack()) { $('title').textContent = `Attack the ${organTitle(s.level)}`; $('levelName').textContent = 'Attack mode · the defender\'s figures'; document.title = `Attack the ${organTitle(s.level)}`; }
   $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
+  $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
   $('wave').textContent = inAttack() ? '1/1' : s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`;
   $('energy').textContent = String(s.energy);
   $('gold').textContent = String(career.gold);
