@@ -208,10 +208,10 @@ export function drawSpleen(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry
     // the flatter visceral face, with the hilum
     ctx.bezierCurveTo(-rx * 0.62, ry * 0.88, -rx * 0.72, ry * 0.5, -rx * 0.5, ry * 0.22);
     ctx.lineTo(-rx * 0.62, ry * 0.12); ctx.lineTo(-rx * 0.48, -ry * 0.02); // the hilum
-    // the upper border, cut by three deep notches
-    ctx.lineTo(-rx * 0.66, -ry * 0.16); ctx.lineTo(-rx * 0.5, -ry * 0.26);
-    ctx.lineTo(-rx * 0.74, -ry * 0.42); ctx.lineTo(-rx * 0.55, -ry * 0.52);
-    ctx.lineTo(-rx * 0.76, -ry * 0.68); ctx.lineTo(-rx * 0.55, -ry * 0.76);
+    // the upper border, scalloped by three notches (rounded lobes between them, as on the real organ)
+    ctx.quadraticCurveTo(-rx * 0.7, -ry * 0.08, -rx * 0.62, -ry * 0.2); ctx.quadraticCurveTo(-rx * 0.56, -ry * 0.26, -rx * 0.54, -ry * 0.27);
+    ctx.quadraticCurveTo(-rx * 0.78, -ry * 0.34, -rx * 0.68, -ry * 0.48); ctx.quadraticCurveTo(-rx * 0.62, -ry * 0.53, -rx * 0.58, -ry * 0.54);
+    ctx.quadraticCurveTo(-rx * 0.8, -ry * 0.6, -rx * 0.7, -ry * 0.72); ctx.quadraticCurveTo(-rx * 0.62, -ry * 0.77, -rx * 0.55, -ry * 0.76);
     ctx.bezierCurveTo(-rx * 0.55, -ry * 0.92, -rx * 0.4, -ry * 1.0, -rx * 0.15, -ry);
     ctx.closePath();
   };
@@ -224,12 +224,13 @@ export function drawSpleen(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry
   // red pulp: a dark, fine speckle all over
   ctx.fillStyle = 'rgba(70,10,30,0.4)';
   for (let i = 0; i < 260; i++) { ctx.beginPath(); ctx.arc((T() - 0.5) * rx * 2.2, (T() - 0.5) * ry * 2.1, 1 + T() * 1.6, 0, Math.PI * 2); ctx.fill(); }
-  // white pulp: many pale nodules, each round a small central artery (the spleen's tell-tale speckle)
-  for (let i = 0; i < 46; i++) {
-    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 46), x = Math.cos(a) * r * rx * 0.8 + rx * 0.08, y = Math.sin(a) * r * ry * 0.85;
-    const rr = 5 + T() * 5;
-    ctx.fillStyle = 'rgba(250,236,226,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.8, a, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(150,30,50,0.9)'; ctx.beginPath(); ctx.arc(x + rr * 0.2, y, 1.4, 0, Math.PI * 2); ctx.fill();
+  // white pulp: small pale nodules, soft-edged, each round a tiny central artery (the spleen's fine speckle)
+  for (let i = 0; i < 40; i++) {
+    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 40), x = Math.cos(a) * r * rx * 0.8 + rx * 0.08, y = Math.sin(a) * r * ry * 0.85;
+    const rr = 3 + T() * 3, wg = ctx.createRadialGradient(x, y, 0, x, y, rr * 1.4);
+    wg.addColorStop(0, 'rgba(246,214,214,0.75)'); wg.addColorStop(0.6, 'rgba(236,190,200,0.45)'); wg.addColorStop(1, 'rgba(236,190,200,0)');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(x, y, rr * 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(140,24,44,0.8)'; ctx.beginPath(); ctx.arc(x + rr * 0.2, y, 1.1, 0, Math.PI * 2); ctx.fill();
   }
   // trabeculae: fibrous strands running in from the capsule
   ctx.strokeStyle = 'rgba(250,220,220,0.45)'; ctx.lineWidth = 1.6;
@@ -242,8 +243,9 @@ export function drawSpleen(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry
   for (const a of [-0.7, -0.2, 0.3, 0.75]) vesselTree(ctx, -rx * 0.45, ry * 0.08, a, rx * 0.32, 4, 3, '#5e0e22', T);
   ctx.globalAlpha = 1;
   ctx.restore();
-  // a thin pale capsule just inside the outline
-  ctx.save(); shape(); ctx.clip(); shape(); ctx.strokeStyle = 'rgba(250,225,225,0.7)'; ctx.lineWidth = 7; ctx.stroke(); ctx.restore();
+  // a thin pale capsule just inside the outline, and its glossy sheen where the light falls
+  ctx.save(); shape(); ctx.clip(); shape(); ctx.strokeStyle = 'rgba(250,225,225,0.55)'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,240,245,0.28)'; ctx.beginPath(); ctx.ellipse(rx * 0.25, -ry * 0.55, rx * 0.3, ry * 0.12, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   // splenic artery and vein at the hilum, and the short gastric vessels
   ctx.lineCap = 'round';
   for (const [col, dy] of [['#b8433a', -12], ['#4a6aa8', 14]] as const) {
@@ -451,74 +453,155 @@ export function drawSkin(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: 
   const R = seeded(71), w = rx * 1.9, h = ry * 1.75, x0 = -w / 2, y0 = -h / 2;
   const block = () => { ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 18); };
   block(); ctx.fillStyle = '#f0d8c4'; ctx.fill();
-  if (kick > 0) { block(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
   ctx.save(); block(); ctx.clip();
-  // fat (hypodermis): pale lobules at the bottom
-  ctx.fillStyle = '#f6e8b8'; ctx.fillRect(x0, y0 + h * 0.66, w, h * 0.34);
-  ctx.strokeStyle = 'rgba(150,120,60,0.55)'; ctx.lineWidth = 1.5;
-  for (let i = 0; i < 26; i++) { const x = x0 + 14 + (i % 13) * (w / 13), y = y0 + h * 0.74 + Math.floor(i / 13) * h * 0.13; ctx.beginPath(); ctx.ellipse(x + (R() - 0.5) * 8, y, w / 28, h * 0.06, 0, 0, Math.PI * 2); ctx.stroke(); }
-  // dermis: pinker, with collagen fibres
-  ctx.fillStyle = '#e8b4a4'; ctx.fillRect(x0, y0 + h * 0.2, w, h * 0.46);
-  ctx.strokeStyle = 'rgba(150,70,60,0.35)'; ctx.lineWidth = 1.2;
-  for (let i = 0; i < 30; i++) { const x = x0 + R() * w, y = y0 + h * 0.25 + R() * h * 0.38; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 12, y - 5, x + 24, y + 5, x + 36, y); ctx.stroke(); }
-  // the epidermis: a wavy band of cell layers, with the dead scaly layer on top
-  const wave = (yy: number, amp: number) => { ctx.beginPath(); ctx.moveTo(x0, yy); for (let x = x0; x <= x0 + w; x += 8) ctx.lineTo(x, yy + Math.sin(x * 0.08) * amp); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0, y0); ctx.closePath(); };
-  wave(y0 + h * 0.22, 6); ctx.fillStyle = '#d89a8a'; ctx.fill();
-  wave(y0 + h * 0.08, 2); ctx.fillStyle = '#f2e4cc'; ctx.fill();
-  ctx.strokeStyle = 'rgba(120,70,60,0.5)'; ctx.lineWidth = 1;
-  for (let k = 0; k < 4; k++) { ctx.beginPath(); for (let x = x0; x <= x0 + w; x += 8) { const yy = y0 + h * (0.04 + k * 0.016) + Math.sin(x * 0.05 + k) * 1.2; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); }
-  // a hair follicle with its hair, and a sebaceous gland beside it
-  const hx = x0 + w * 0.3;
-  ctx.fillStyle = '#c87a6a'; ctx.beginPath(); ctx.ellipse(hx, y0 + h * 0.45, 9, h * 0.25, 0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx + 4, y0 + h * 0.66); ctx.quadraticCurveTo(hx, y0 + h * 0.2, hx + 30, y0 - 20); ctx.stroke();
-  ctx.fillStyle = '#f0e0a0'; ctx.beginPath(); ctx.ellipse(hx + 18, y0 + h * 0.36, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
-  // a coiled sweat gland and its duct
-  const sx = x0 + w * 0.68;
-  ctx.strokeStyle = '#8a5a7a'; ctx.lineWidth = 3;
-  ctx.beginPath(); for (let k = 0; k < 30; k++) { const a = k * 0.7; ctx.lineTo(sx + Math.cos(a) * (8 + k * 0.2), y0 + h * 0.6 + Math.sin(a) * 6); } ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(sx, y0 + h * 0.55); ctx.bezierCurveTo(sx - 6, y0 + h * 0.35, sx + 6, y0 + h * 0.2, sx, y0 + h * 0.04); ctx.stroke();
-  // capillary loops reaching up into the dermal papillae
-  ctx.globalAlpha = 0.6;
-  for (let i = 0; i < 9; i++) vesselTree(ctx, x0 + 30 + i * (w - 60) / 8, y0 + h * 0.62, -Math.PI / 2 + (R() - 0.5) * 0.4, h * 0.2, 2.2, 1, '#9a2a2a', R);
+  // fat (hypodermis): plump yellow lobules, each shaded, between pink septa
+  const fy = y0 + h * 0.66;
+  ctx.fillStyle = '#e9c98a'; ctx.fillRect(x0, fy, w, h - (fy - y0));
+  for (let row = 0; row < 3; row++) for (let i = -1; i < 15; i++) {
+    const lx = x0 + i * (w / 13) + (row % 2) * (w / 26) + (R() - 0.5) * 6, ly = fy + h * 0.06 + row * h * 0.11, lr = w / 30 + R() * 3;
+    const g = ctx.createRadialGradient(lx - lr * 0.4, ly - lr * 0.4, 1, lx, ly, lr * 1.2);
+    g.addColorStop(0, '#fff6d0'); g.addColorStop(0.7, '#f4dc98'); g.addColorStop(1, '#d8b070');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(lx, ly, lr * 1.15, lr * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(170,110,80,0.6)'; ctx.lineWidth = 1.3; ctx.stroke();
+  }
+  // dermis: deeper pink, darker below, with wavy collagen bundles
+  const dy = y0 + h * 0.2, dg = ctx.createLinearGradient(0, dy, 0, fy);
+  dg.addColorStop(0, '#f0bcae'); dg.addColorStop(1, '#d99a8c');
+  ctx.fillStyle = dg; ctx.fillRect(x0, dy, w, fy - dy + 2);
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 46; i++) { const x = x0 + R() * w, y = dy + h * 0.08 + R() * h * 0.34; ctx.strokeStyle = `rgba(160,80,70,${0.18 + R() * 0.2})`; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 10, y - 4, x + 20, y + 4, x + 32, y - 1); ctx.stroke(); }
+  // the deep plexus: an arteriole (red) and a venule (blue) running along the dermis' base
+  for (const [col, off] of [['#b02a2a', -5], ['#4a64a8', 5]] as const) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.beginPath(); for (let x = x0; x <= x0 + w; x += 6) { const yy = fy - h * 0.05 + off + Math.sin(x * 0.03 + off) * 4; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke();
+  }
+  // capillary loops rising from the plexus into the dermal papillae
+  ctx.globalAlpha = 0.65;
+  for (let i = 0; i < 10; i++) vesselTree(ctx, x0 + 24 + i * (w - 48) / 9, fy - h * 0.06, -Math.PI / 2 + (R() - 0.5) * 0.4, h * 0.22, 2, 1, i % 2 ? '#9a2a2a' : '#5a5aa0', R);
   ctx.globalAlpha = 1;
+  // a Pacinian corpuscle (pressure sense): an onion of rings, deep in the dermis
+  const px = x0 + w * 0.86, py = fy - h * 0.12;
+  for (let k = 5; k >= 1; k--) { ctx.fillStyle = k % 2 ? '#f6e2d6' : '#e8c8bc'; ctx.beginPath(); ctx.ellipse(px, py, 5 + k * 3.2, 4 + k * 2.2, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(120,70,70,0.45)'; ctx.lineWidth = 0.9; ctx.stroke(); }
+  ctx.strokeStyle = '#e8d070'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(px + 12, py + 8); ctx.quadraticCurveTo(px + 30, py + 30, px + 20, fy + 20); ctx.stroke(); // its nerve
+  // the epidermis: a band of living cells over undulating papillae, its basal row darker, the dead scaly layer on top
+  const edge = (x: number) => y0 + h * 0.2 + Math.sin(x * 0.075) * 7 + Math.sin(x * 0.19) * 2;
+  ctx.beginPath(); ctx.moveTo(x0, y0); for (let x = x0; x <= x0 + w; x += 4) ctx.lineTo(x, edge(x)); ctx.lineTo(x0 + w, y0); ctx.closePath();
+  const eg = ctx.createLinearGradient(0, y0, 0, y0 + h * 0.22); eg.addColorStop(0, '#f0d0bc'); eg.addColorStop(1, '#d69684');
+  ctx.fillStyle = eg; ctx.fill();
+  ctx.strokeStyle = 'rgba(110,50,40,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = x0; x <= x0 + w; x += 4) x === x0 ? ctx.moveTo(x, edge(x)) : ctx.lineTo(x, edge(x)); ctx.stroke();
+  // basal cells and a few melanocytes along the edge, cells flattening towards the surface
+  for (let x = x0 + 3; x < x0 + w; x += 6) { ctx.fillStyle = R() < 0.1 ? '#6a4030' : 'rgba(140,70,60,0.45)'; ctx.beginPath(); ctx.arc(x, edge(x) - 3, 1.8, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = 'rgba(150,90,80,0.35)';
+  for (let i = 0; i < 90; i++) { const x = x0 + R() * w, t = R(), y = y0 + h * 0.07 + t * (edge(x) - y0 - h * 0.1); ctx.beginPath(); ctx.ellipse(x, y, 2.6 + (1 - t) * 1.8, 1.4 + t * 1, 0, 0, Math.PI * 2); ctx.fill(); }
+  // the stratum corneum: flat, flaking keratin sheets
+  ctx.fillStyle = '#f4e8d2'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0); for (let x = x0 + w; x >= x0; x -= 6) ctx.lineTo(x, y0 + h * 0.065 + Math.sin(x * 0.05) * 1.5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,110,80,0.6)'; ctx.lineWidth = 0.9;
+  for (let k = 0; k < 5; k++) { ctx.beginPath(); for (let x = x0; x <= x0 + w; x += 10) { const yy = y0 + h * (0.014 + k * 0.012) + Math.sin(x * 0.06 + k * 2) * 1; ctx.moveTo(x, yy); ctx.lineTo(x + 7, yy + (R() - 0.5)); } ctx.stroke(); }
+  // a hair: its bulb deep in the dermis, the follicle, the shaft out through the surface; its sebaceous gland and the
+  // little arrector pili muscle that raises it
+  const hx = x0 + w * 0.28, by = fy - h * 0.02;
+  ctx.fillStyle = '#c47c6a'; ctx.beginPath(); ctx.moveTo(hx - 9, by); ctx.bezierCurveTo(hx - 16, by - 20, hx - 6, y0 + h * 0.3, hx - 5, y0 + h * 0.18); ctx.lineTo(hx + 7, y0 + h * 0.18); ctx.bezierCurveTo(hx + 8, y0 + h * 0.3, hx + 18, by - 20, hx + 9, by); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,40,30,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#8a4a3a'; ctx.beginPath(); ctx.ellipse(hx, by - 3, 10, 8, 0, 0, Math.PI * 2); ctx.fill(); // the bulb
+  ctx.fillStyle = '#f0e0a0'; for (const [ox, oy] of [[14, 0.36], [20, 0.4], [13, 0.42]] as const) { ctx.beginPath(); ctx.arc(hx + ox, y0 + h * oy, 6, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(150,120,60,0.7)'; ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.strokeStyle = '#b05a5a'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(hx + 6, y0 + h * 0.5); ctx.lineTo(hx + 34, y0 + h * 0.24); ctx.stroke();
   ctx.restore();
-  // a cut: a dark wedge through the epidermis into the dermis
-  ctx.fillStyle = 'rgba(110,20,25,0.85)';
-  ctx.beginPath(); ctx.moveTo(x0 + w * 0.47, y0 - 2); ctx.lineTo(x0 + w * 0.53, y0 - 2); ctx.lineTo(x0 + w * 0.505, y0 + h * 0.4); ctx.closePath(); ctx.fill();
+  // the hair shaft rises past the surface (drawn outside the clip)
+  ctx.strokeStyle = '#2e2018'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx, by - 4); ctx.quadraticCurveTo(hx - 3, y0 + h * 0.15, hx + 34, y0 - 26); ctx.stroke();
+  ctx.save(); block(); ctx.clip();
+  // a coiled sweat gland deep down, its duct corkscrewing up to a pore
+  const sx = x0 + w * 0.66, sy = fy + h * 0.02;
+  ctx.strokeStyle = '#7a4a7a'; ctx.lineWidth = 3;
+  ctx.beginPath(); for (let k = 0; k < 34; k++) { const a = k * 0.75; ctx.lineTo(sx + Math.cos(a) * (6 + k * 0.28), sy + Math.sin(a) * 6); } ctx.stroke();
+  ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(sx, sy - 6);
+  for (let y = sy - 6; y > y0 + 2; y -= 3) ctx.lineTo(sx + Math.sin(y * (y < edge(sx) ? 0.5 : 0.12)) * (y < edge(sx) ? 3 : 4), y);
+  ctx.stroke();
+  ctx.fillStyle = '#7a4a7a'; ctx.beginPath(); ctx.ellipse(sx, y0 + 1, 3.5, 2, 0, 0, Math.PI * 2); ctx.fill();
+  if (kick > 0) { ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fillRect(x0, y0, w, h); }
+  ctx.restore();
+  // a cut: a dark wedge through the epidermis into the dermis, a bead of blood at its lips
+  ctx.fillStyle = 'rgba(110,20,25,0.88)';
+  ctx.beginPath(); ctx.moveTo(x0 + w * 0.465, y0 - 2); ctx.lineTo(x0 + w * 0.535, y0 - 2); ctx.lineTo(x0 + w * 0.505, y0 + h * 0.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#b01e24'; ctx.beginPath(); ctx.ellipse(x0 + w * 0.5, y0 - 3, 11, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(x0 + w * 0.49, y0 - 5, 3, 1.4, 0, 0, Math.PI * 2); ctx.fill();
   block(); ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.stroke();
   ctx.restore();
 }
 
 // ── Eye ─────────────────────────────────────────────────────────────────────
-/** The eye cut in half from front to back: the bulging cornea, the iris and lens, the clear vitreous, the retina
- *  lining the back with its vessels fanning from the optic disc, and the optic nerve leaving behind. */
+/** The eye cut in half from front to back: the glassy cornea over a clear chamber, the coloured iris and the lens
+ *  behind the pupil hung from the ciliary body; the vitreous; the wall's three coats (the white sclera, the dark
+ *  choroid, the orange-pink retina) with the retina's vessels fanning from the optic disc and the fovea's dimple; the
+ *  muscles that turn it, and the optic nerve leaving behind in its sheath. */
 export function drawEye(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, swell: number, kick: number) {
   // turned over: the cornea faces down the map and the optic nerve leaves upward, between the upper vessels
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell, swell); ctx.rotate(Math.PI);
   const R = seeded(83), r = Math.min(rx, ry) * 1.05;
-  // the optic nerve, behind
-  ctx.strokeStyle = INK; ctx.lineWidth = 34; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, r * 0.8); ctx.quadraticCurveTo(10, r * 1.2, 0, r * 1.5); ctx.stroke();
-  ctx.strokeStyle = '#f0e0b0'; ctx.lineWidth = 28; ctx.stroke();
+  // the optic nerve, behind: its sheath, the nerve, and the central artery and vein along it
+  ctx.lineCap = 'round';
+  const nerve = () => { ctx.beginPath(); ctx.moveTo(0, r * 0.8); ctx.quadraticCurveTo(10, r * 1.2, 0, r * 1.5); };
+  nerve(); ctx.strokeStyle = INK; ctx.lineWidth = 38; ctx.stroke();
+  nerve(); ctx.strokeStyle = '#efe2c8'; ctx.lineWidth = 33; ctx.stroke();
+  nerve(); ctx.strokeStyle = '#f6eab0'; ctx.lineWidth = 22; ctx.stroke();
+  ctx.save(); ctx.translate(-3, 0); nerve(); ctx.strokeStyle = '#b02a2a'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.translate(3, 0); nerve(); ctx.strokeStyle = '#4a64a8'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.restore();
+  // the muscles that turn the eye: a rectus above and below, cut short
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = '#b8574e'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx * r * 0.62, r * 0.66); ctx.quadraticCurveTo(sx * r * 0.7, r * 1.05, sx * r * 0.42, r * 1.32);
+    ctx.lineTo(sx * r * 0.28, r * 1.22); ctx.quadraticCurveTo(sx * r * 0.48, r * 0.98, sx * r * 0.4, r * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(80,20,20,0.35)'; ctx.lineWidth = 1;
+    for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(sx * r * (0.4 + k * 0.05), r * 0.75); ctx.quadraticCurveTo(sx * r * (0.5 + k * 0.04), r * 1.0, sx * r * (0.32 + k * 0.03), r * 1.26); ctx.stroke(); }
+  }
   const ball = () => { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); };
-  // the sclera: the white of the eye
-  ball(); ctx.fillStyle = '#f6efe2'; ctx.fill();
-  if (kick > 0) { ball(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
+  // the sclera: the tough white coat, faintly shaded
+  const sg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.2, 0, 0, r);
+  sg.addColorStop(0, '#fbf6ec'); sg.addColorStop(1, '#e6dccb');
+  ball(); ctx.fillStyle = sg; ctx.fill();
   ctx.save(); ball(); ctx.clip();
-  // the retina and choroid lining the back, with vessels fanning from the optic disc
-  ctx.fillStyle = '#e09a7a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.93, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#f2e8d8'; ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.fill(); // the vitreous
-  ctx.globalAlpha = 0.6;
-  for (const a of [-2.2, -1.6, -1.0, -0.4]) vesselTree(ctx, 0, r * 0.88, a, r * 0.45, 2.6, 3, '#9a2a2a', R);
+  // the choroid (dark, rich in blood) and the retina inside it, round the back and sides
+  const back = (rad: number) => { ctx.beginPath(); ctx.arc(0, 0, rad, -0.12 * Math.PI, 1.12 * Math.PI); ctx.lineTo(0, -r * 0.2); ctx.closePath(); };
+  back(r * 0.93); ctx.fillStyle = '#6a2a24'; ctx.fill();
+  back(r * 0.88); ctx.fillStyle = '#e88a64'; ctx.fill();
+  // the vitreous: clear jelly, a cool tint deepening towards the back
+  const vg = ctx.createRadialGradient(0, -r * 0.3, r * 0.1, 0, 0, r * 0.84);
+  vg.addColorStop(0, 'rgba(236,244,246,1)'); vg.addColorStop(1, 'rgba(206,224,230,1)');
+  ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2); ctx.fill();
+  // the retina's vessels fanning from the optic disc, and the fovea's dimple
+  ctx.globalAlpha = 0.75;
+  for (const a of [-2.35, -1.95, -1.6, -1.2, -0.8]) vesselTree(ctx, 0, r * 0.84, a, r * 0.42, 2.4, 3, '#a02424', R);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#f8f0c8'; ctx.beginPath(); ctx.ellipse(0, r * 0.86, 10, 6, 0, 0, Math.PI * 2); ctx.fill(); // the optic disc
+  ctx.fillStyle = '#fbf2c4'; ctx.beginPath(); ctx.ellipse(0, r * 0.84, 11, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(160,110,60,0.7)'; ctx.lineWidth = 1; ctx.stroke(); // the optic disc
+  ctx.fillStyle = '#8a3a2a'; ctx.beginPath(); ctx.ellipse(-r * 0.3, r * 0.79, 6, 3, 0.35, 0, Math.PI * 2); ctx.fill(); // the fovea
+  // the anterior chamber, clear, between cornea and iris
+  ctx.fillStyle = 'rgba(190,220,236,0.9)'; ctx.beginPath(); ctx.ellipse(0, -r * 0.86, r * 0.46, r * 0.12, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  // the cornea bulging at the front (top), the iris, and the lens behind the pupil
-  ctx.fillStyle = 'rgba(200,225,240,0.6)'; ctx.beginPath(); ctx.ellipse(0, -r * 0.92, r * 0.5, r * 0.22, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = '#5a7a9a'; ctx.lineWidth = 9; ctx.lineCap = 'butt';
-  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * r * 0.55, -r * 0.78); ctx.lineTo(sx * r * 0.16, -r * 0.78); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(240,230,200,0.85)'; ctx.beginPath(); ctx.ellipse(0, -r * 0.62, r * 0.32, r * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+  // the cornea bulging at the front, glassy, with a sharp highlight
+  const cg = ctx.createLinearGradient(0, -r * 1.16, 0, -r * 0.86);
+  cg.addColorStop(0, 'rgba(170,210,235,0.85)'); cg.addColorStop(1, 'rgba(210,232,244,0.6)');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(0, -r * 0.9, r * 0.5, r * 0.24, 0, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(-r * 0.22, -r * 1.05, r * 0.08, r * 0.025, -0.3, 0, Math.PI * 2); ctx.fill();
+  // the ciliary body holding the lens, and the iris: coloured, its fibres radiating, the pupil a gap between
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = '#7a3a30'; ctx.beginPath(); ctx.ellipse(sx * r * 0.6, -r * 0.7, r * 0.1, r * 0.06, sx * 0.6, 0, Math.PI * 2); ctx.fill();
+    const ig = ctx.createLinearGradient(sx * r * 0.58, 0, sx * r * 0.16, 0);
+    ig.addColorStop(0, '#2e5a6a'); ig.addColorStop(0.6, '#4f8a8a'); ig.addColorStop(1, '#8a6a3a');
+    ctx.fillStyle = ig; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(sx * r * 0.58, -r * 0.8); ctx.lineTo(sx * r * 0.16, -r * 0.79); ctx.lineTo(sx * r * 0.16, -r * 0.75); ctx.lineTo(sx * r * 0.58, -r * 0.73); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,40,40,0.5)'; ctx.lineWidth = 0.8;
+    for (let k = 1; k < 7; k++) { const x = sx * r * (0.18 + k * 0.055); ctx.beginPath(); ctx.moveTo(x, -r * 0.795); ctx.lineTo(x + sx * 2, -r * 0.735); ctx.stroke(); }
+    // zonule fibres from the ciliary body to the lens
+    ctx.strokeStyle = 'rgba(120,90,70,0.5)'; ctx.lineWidth = 0.8;
+    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(sx * r * 0.55, -r * (0.68 - k * 0.012)); ctx.lineTo(sx * r * 0.3, -r * (0.66 - k * 0.025)); ctx.stroke(); }
+  }
+  // the lens: a clear biconvex disc, amber at its core
+  const lg = ctx.createRadialGradient(-r * 0.06, -r * 0.65, 2, 0, -r * 0.62, r * 0.32);
+  lg.addColorStop(0, 'rgba(255,248,220,0.98)'); lg.addColorStop(0.7, 'rgba(246,226,170,0.95)'); lg.addColorStop(1, 'rgba(226,196,130,0.95)');
+  ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(0, -r * 0.62, r * 0.3, r * 0.15, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(-r * 0.1, -r * 0.67, r * 0.07, r * 0.025, -0.2, 0, Math.PI * 2); ctx.fill();
+  if (kick > 0) { ball(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
   ball(); ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.stroke();
   ctx.restore();
 }

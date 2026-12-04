@@ -273,52 +273,105 @@ function drawJunction(ctx: CanvasRenderingContext2D, s: State, v: VesselId) {
  *  fat along the grooves. Drawn once into the organ image; the beat scales it. */
 function drawHeartBody(ctx: CanvasRenderingContext2D) {
   ctx.save(); ctx.scale(1.15, 1.15);
-  const heart = () => { ctx.beginPath(); ctx.moveTo(0, 105); ctx.bezierCurveTo(-95, 30, -100, -70, -42, -92); ctx.bezierCurveTo(-14, -104, 0, -80, 4, -66); ctx.bezierCurveTo(22, -104, 92, -96, 92, -30); ctx.bezierCurveTo(92, 34, 30, 80, 0, 105); ctx.closePath(); };
-  // the great vessels: aorta and pulmonary arteries (red), superior vena cava (blue), with their walls
-  for (const [vx, vw, col] of [[-26, 24, '#b8433a'], [4, 20, '#4a6aa8'], [30, 18, '#b8433a']] as const) {
-    ctx.fillStyle = col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(vx - vw / 2, -150, vw, 70, 9); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(vx - vw / 2 + 3, -146, 4, 60);
-    ctx.fillStyle = 'rgba(30,10,10,0.55)'; ctx.beginPath(); ctx.ellipse(vx, -148, vw / 2 - 3, 4, 0, 0, Math.PI * 2); ctx.fill(); // the open lumen
-  }
-  // the auricles: small ear-like flaps of the atria
-  for (const [ax, ay, sx] of [[-60, -78, -1], [64, -74, 1]] as const) {
-    ctx.fillStyle = '#b8504a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.bezierCurveTo(ax + sx * 22, ay - 18, ax + sx * 30, ay + 4, ax + sx * 14, ay + 14); ctx.bezierCurveTo(ax + sx * 6, ay + 10, ax, ay + 6, ax, ay); ctx.fill(); ctx.stroke();
-  }
-  const g = ctx.createRadialGradient(-30, -40, 10, 0, 0, 120);
-  g.addColorStop(0, '#e08a7e'); g.addColorStop(0.6, C.heart); g.addColorStop(1, C.heartDark);
+  const ink = (w = 2.2) => { ctx.strokeStyle = C.ink; ctx.lineWidth = w; ctx.stroke(); };
+  // seen from the front: the right atrium bulging on the viewer's left, the apex down to the viewer's right
+  const heart = () => {
+    ctx.beginPath(); ctx.moveTo(-58, -66);
+    ctx.bezierCurveTo(-92, -58, -100, -8, -84, 28);       // the right atrium's border
+    ctx.bezierCurveTo(-66, 70, -12, 92, 46, 100);          // the lower (diaphragmatic) border, to the apex
+    ctx.bezierCurveTo(66, 102, 74, 92, 76, 76);             // the apex
+    ctx.bezierCurveTo(92, 34, 90, -22, 66, -56);            // the left ventricle's border
+    ctx.bezierCurveTo(44, -80, 6, -78, -20, -72);           // the top, under the great vessels
+    ctx.bezierCurveTo(-34, -70, -46, -70, -58, -66); ctx.closePath();
+  };
+  const tube = (pts: [number, number][], w: number, fill: string, shine = 0.3) => {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i], [nx, ny] = pts[i + 1]; ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2); } const l = pts[pts.length - 1]; ctx.lineTo(l[0], l[1]); };
+    path(); ctx.strokeStyle = C.ink; ctx.lineWidth = w + 4; ctx.stroke();
+    path(); ctx.strokeStyle = fill; ctx.lineWidth = w; ctx.stroke();
+    ctx.save(); ctx.translate(-w * 0.18, -w * 0.12); path(); ctx.strokeStyle = `rgba(255,255,255,${shine})`; ctx.lineWidth = w * 0.22; ctx.stroke(); ctx.restore();
+  };
+  const lumen = (x: number, y: number, rw: number, a = 0) => { ctx.fillStyle = 'rgba(40,12,12,0.6)'; ctx.beginPath(); ctx.ellipse(x, y, rw, rw * 0.38, a, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke(); };
+  // behind the heart: the superior vena cava (blue) up the viewer's left, the descending aorta behind
+  tube([[-54, -60], [-56, -110], [-54, -150]], 20, '#4f6fae'); lumen(-54, -150, 9);
+  // the aortic arch: up from the middle, over to the viewer's right and down behind, with its three branches
+  tube([[30, -60], [36, -100], [54, -112]], 13, '#a83a34', 0.2); // (the left pulmonary artery's partner, behind)
+  for (const [x, top] of [[-28, -160], [-8, -166], [12, -160]] as const) { tube([[x, -126], [x - 2, top]], 9, '#b8433a'); lumen(x - 2, top, 4.5); }
+  // the pulmonary arteries (deoxygenated blood, blue) pass under the arch, so they go in first
+  tube([[20, -96], [-4, -102], [-30, -98]], 12, '#5a78b4'); tube([[22, -98], [52, -96], [70, -88]], 12, '#5a78b4');
+  tube([[-22, -64], [-26, -112], [-6, -136], [26, -132], [44, -106], [48, -70]], 24, '#b8433a');
+  // the pulmonary trunk out of the right ventricle, in front
+  tube([[8, -50], [16, -86], [22, -100]], 21, '#5a78b4');
+  // the auricles: ear-like flaps of the atria, the right one against the aorta, the left beside the pulmonary trunk
+  ctx.fillStyle = '#c0574e';
+  ctx.beginPath(); ctx.moveTo(-50, -66); ctx.bezierCurveTo(-46, -92, -20, -94, -16, -76); ctx.bezierCurveTo(-24, -70, -36, -64, -50, -66); ctx.fill(); ink(2);
+  ctx.beginPath(); ctx.moveTo(40, -70); ctx.bezierCurveTo(56, -86, 78, -78, 74, -58); ctx.bezierCurveTo(62, -60, 50, -62, 40, -70); ctx.fill(); ink(2);
+  // the body, lit from the upper left
+  const g = ctx.createRadialGradient(-38, -36, 8, 4, 10, 125);
+  g.addColorStop(0, '#e89a8c'); g.addColorStop(0.55, C.heart); g.addColorStop(1, C.heartDark);
   heart(); ctx.fillStyle = g; ctx.fill();
   ctx.save(); heart(); ctx.clip();
-  // the right ventricle a shade lighter than the thick left one
-  ctx.fillStyle = 'rgba(255,200,190,0.12)'; ctx.beginPath(); ctx.ellipse(-40, 10, 50, 80, 0.2, 0, Math.PI * 2); ctx.fill();
-  // fat along the coronary and interventricular grooves
-  ctx.strokeStyle = 'rgba(250,220,140,0.75)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(4, -64); ctx.bezierCurveTo(-18, -14, -20, 40, -2, 100); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-88, -36); ctx.quadraticCurveTo(0, -58, 90, -40); ctx.stroke();
-  // coronary arteries (red) in the grooves, branching over the ventricles; cardiac veins (blue) beside them
+  // the right atrium, a shade darker and duskier, then the right ventricle across the front
+  ctx.fillStyle = 'rgba(110,40,60,0.16)'; ctx.beginPath(); ctx.ellipse(-72, -12, 34, 60, 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,210,200,0.13)'; ctx.beginPath(); ctx.ellipse(-14, 18, 54, 62, -0.3, 0, Math.PI * 2); ctx.fill();
+  // the left ventricle, thicker, a deeper red towards the apex
+  ctx.fillStyle = 'rgba(120,20,20,0.16)'; ctx.beginPath(); ctx.ellipse(58, 30, 30, 62, -0.25, 0, Math.PI * 2); ctx.fill();
+  // fat in the grooves: the coronary sulcus across the top, the anterior interventricular groove down to the apex
+  ctx.lineCap = 'round';
+  const sulcus = () => { ctx.beginPath(); ctx.moveTo(-60, -44); ctx.bezierCurveTo(-30, -60, 20, -62, 70, -46); };
+  const groove = () => { ctx.beginPath(); ctx.moveTo(26, -60); ctx.bezierCurveTo(24, -10, 40, 50, 66, 94); };
+  ctx.strokeStyle = 'rgba(248,222,150,0.8)'; ctx.lineWidth = 11; sulcus(); ctx.stroke(); groove(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,245,210,0.55)'; ctx.lineWidth = 4; sulcus(); ctx.stroke(); groove(); ctx.stroke();
+  // the coronary arteries in the grooves, branching over the ventricles; cardiac veins (blue) beside them
   const branch = (x: number, y: number, a: number, len: number, w: number, d: number, col: string) => {
     const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
     ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a + 0.35) * len * 0.5, y + Math.sin(a + 0.35) * len * 0.5, x2, y2); ctx.stroke();
     if (d > 0) { branch(x2, y2, a - 0.55, len * 0.66, w * 0.7, d - 1, col); branch(x2, y2, a + 0.45, len * 0.62, w * 0.7, d - 1, col); }
   };
-  ctx.strokeStyle = '#a8202a'; ctx.lineWidth = 3.4;
-  ctx.beginPath(); ctx.moveTo(4, -64); ctx.bezierCurveTo(-18, -14, -20, 40, -2, 100); ctx.stroke(); // left anterior descending
-  ctx.beginPath(); ctx.moveTo(-6, -58); ctx.quadraticCurveTo(-60, -52, -90, -30); ctx.stroke(); // right coronary
-  ctx.beginPath(); ctx.moveTo(8, -60); ctx.quadraticCurveTo(50, -54, 90, -34); ctx.stroke(); // circumflex
-  for (const [x, y, a] of [[-8, -30, 2.3], [-12, 10, 2.5], [-10, 50, 2.4], [-6, -20, 0.6], [-10, 20, 0.7], [-6, 60, 0.6], [50, -50, 1.5], [-55, -48, 1.7]] as const) branch(x, y, a, 24, 2.2, 2, '#a8202a');
-  ctx.globalAlpha = 0.85;
-  ctx.strokeStyle = '#3a5a9a'; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.moveTo(14, -62); ctx.bezierCurveTo(-8, -14, -10, 40, 8, 98); ctx.stroke(); // great cardiac vein
-  for (const [x, y, a] of [[4, -20, 0.5], [0, 30, 0.6]] as const) branch(x, y, a, 22, 1.8, 1, '#3a5a9a');
+  ctx.strokeStyle = '#a01c26'; ctx.lineWidth = 3.4; groove(); ctx.stroke(); // the left anterior descending
+  ctx.beginPath(); ctx.moveTo(-14, -56); ctx.bezierCurveTo(-46, -50, -74, -30, -80, 4); ctx.stroke(); // the right coronary
+  for (const [x, y, a] of [[24, -30, 2.4], [28, 10, 2.5], [38, 46, 2.6], [26, -16, 0.5], [32, 24, 0.6], [46, 60, 0.5], [-56, -38, 1.8], [-74, -12, 1.4]] as const) branch(x, y, a, 24, 2.2, 2, '#a01c26');
+  ctx.globalAlpha = 0.85; ctx.strokeStyle = '#3a5a9a'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(34, -58); ctx.bezierCurveTo(32, -8, 48, 50, 74, 90); ctx.stroke(); // the great cardiac vein
+  for (const [x, y, a] of [[34, -20, 0.5], [40, 30, 0.6], [-40, 20, 1.2]] as const) branch(x, y, a, 22, 1.8, 1, '#3a5a9a');
   ctx.globalAlpha = 1;
+  // muscle: faint curved fibres sweeping towards the apex
+  ctx.strokeStyle = 'rgba(90,20,20,0.12)'; ctx.lineWidth = 1.2;
+  for (let k = -5; k <= 5; k++) { ctx.beginPath(); ctx.moveTo(-70 + k * 14, -40); ctx.bezierCurveTo(-40 + k * 12, 10, 10 + k * 8, 60, 70, 96); ctx.stroke(); }
   ctx.restore();
-  heart(); ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-50, -50, 14, 24, -0.5, 0, Math.PI * 2); ctx.fill();
+  heart(); ink(3);
+  // a wet sheen on the upper left
+  ctx.fillStyle = 'rgba(255,255,255,0.38)'; ctx.beginPath(); ctx.ellipse(-54, -30, 10, 22, -0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(12, 2, 6, 14, -0.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
 // ── Organ images: each organ's still drawing is made once and reused every frame ──
+/** How much of an organ's own colour shows through its ink (the paper's engravings are paler). */
+const ORGAN_WASH = 0.62;
+/** Give the inked organ body: light falling from the upper left (a soft glow there, a deepening towards the lower
+ *  right), and a sheen near its top-left edge, over the organ only. */
+function sculpt(img: HTMLCanvasElement, px: number, rx: number, ry: number) {
+  const g = img.getContext('2d')!, s = img.width, c = s / 2, R = Math.max(rx, ry) * px * 1.15;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
+  const shade = g.createRadialGradient(c - R * 0.45, c - R * 0.5, R * 0.05, c - R * 0.1, c - R * 0.1, R * 1.55);
+  shade.addColorStop(0, 'rgba(255,250,240,0.34)'); shade.addColorStop(0.35, 'rgba(255,244,232,0.08)');
+  shade.addColorStop(0.7, 'rgba(90,30,30,0.10)'); shade.addColorStop(1, 'rgba(60,18,22,0.34)');
+  g.fillStyle = shade; g.fillRect(0, 0, s, s);
+  // warmth deepens the colour a little where the wash is thin
+  g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.07; g.fillStyle = 'rgb(200,70,60)'; g.fillRect(0, 0, s, s);
+  g.restore();
+}
+/** A soft shadow under the organ, cast down and to the right onto the paper. */
+function castShadow(img: HTMLCanvasElement, px: number) {
+  const s = img.width, copy = document.createElement('canvas'); copy.width = copy.height = s;
+  copy.getContext('2d')!.drawImage(img, 0, 0);
+  const g = img.getContext('2d')!;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s, s);
+  g.shadowColor = 'rgba(70,45,30,0.32)'; g.shadowBlur = 16 * px; g.shadowOffsetX = 7 * px; g.shadowOffsetY = 10 * px;
+  g.drawImage(copy, 0, 0);
+  g.restore();
+}
 const ORGAN_HALF = ORGAN_SPAN / 2; // map units around the organ's centre that the image covers
 // organ images made so far (the current organ, and one made ahead of time)
 const ORGANS = new Map<string, { img: HTMLCanvasElement; red: HTMLCanvasElement }>();
@@ -342,10 +395,12 @@ function organImages(px: number, L: LevelDef = LEVEL) {
   else if (L.id === 'eye') drawEye(x, c, m.rx, m.ry, 1, 0);
   else drawKidney(x, c, m.rx, m.ry, 1, 0);
   // darker organs are lifted to a common lightness, so none is solid cross-hatching
-  inkify(img, { px, form: 44, level: 0.3 });
+  inkify(img, { px, form: 44, level: 0.3, wash: ORGAN_WASH });
+  sculpt(img, px, L.map.rx, L.map.ry);
   // a red copy of the same shape, laid over it when the organ is hit
   const red = document.createElement('canvas'); red.width = red.height = size;
   const r = red.getContext('2d')!; r.drawImage(img, 0, 0); r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgb(255,60,50)'; r.fillRect(0, 0, size, size);
+  castShadow(img, px);
   const made = { img, red };
   ORGANS.set(key, made);
   return made;
