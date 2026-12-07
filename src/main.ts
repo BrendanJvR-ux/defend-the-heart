@@ -23,7 +23,7 @@ import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
-import { draw, vesselWidth, prepareOrgan, setLook, type View } from './draw';
+import { draw, vesselWidth, prepareOrgan, setLook, motion, type View } from './draw';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
@@ -148,6 +148,16 @@ const menuEl = $('menu');
 const noticesEl = $('notices');
 const notices = createNotices(noticesEl, toastEl, $('bossBar'));
 const toast = notices.toast;
+// a disabled button says why when it is tapped or clicked (its title holds the reason): a disabled button gets no click
+// of its own, so this looks under the pointer for one
+let lastWhy = '', lastWhyAt = 0;
+document.addEventListener('pointerup', (e) => {
+  const b = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof HTMLButtonElement) as HTMLButtonElement | undefined;
+  if (!b || !b.disabled || !b.title) return;
+  const now = performance.now();
+  if (b.title === lastWhy && now - lastWhyAt < 1500) return;
+  lastWhy = b.title; lastWhyAt = now; toast(b.title);
+});
 
 // ── Canvas sizing and input ─────────────────────────────────────────────────
 function resize() {
@@ -215,7 +225,7 @@ function openOrgan() {
 let organCardOpen = false;
 
 function siteAt(p: { x: number; y: number }): string | null {
-  let best: string | null = null, bd = view.touch ? Math.max(52, px(24)) : 40;
+  let best: string | null = null, bd = view.touch ? Math.max(64, px(30)) : 40; // (a finger needs a bigger target)
   for (const site of map.SITES) { const d = dist(p, site); if (d < bd) { bd = d; best = site.id; } }
   return best;
 }
@@ -303,6 +313,8 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>` : '';
     popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
+    // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
+    if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined).ok); if (first) view.ghost = { site: id, type: first }; }
     popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
       <div class="types">${NODE_TYPES.map((t) => {
         const st = CONFIG.nodes[t];
@@ -323,8 +335,24 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
 }
 function closeSite() {
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.popMode = 'main'; planVessel = null; organCardOpen = false; popover.classList.remove('planPop', 'wide', 'organCard');
+  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; planVessel = null; organCardOpen = false; popover.classList.remove('planPop', 'wide', 'organCard');
 }
+// pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
+let preloadedLast = -1;
+menuEl.addEventListener('pointerover', (e) => {
+  const b = (e.target as HTMLElement).closest('[data-level]') as HTMLElement | null, i = Number(b?.dataset.level);
+  if (b && Number.isInteger(i) && i !== preloadedLast && i !== s.level) { preloadedLast = i; prepareOrgan(i); } // (made once, kept while it is one of the last two)
+});
+// pointing at a node type in the build list previews it on its site, reach and all
+popover.addEventListener('pointerover', (e) => {
+  const b = (e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null;
+  if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) view.ghost = { site: view.selectedSite, type: b.dataset.type as NodeType };
+});
+popover.addEventListener('focusin', (e) => {
+  const b = (e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null;
+  if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) view.ghost = { site: view.selectedSite, type: b.dataset.type as NodeType };
+});
+popover.addEventListener('pointerleave', () => { view.ghost = null; });
 popover.addEventListener('click', (e) => {
   if (planVessel) {
     const m = (e.target as HTMLElement).closest('[data-menu],[data-act]') as HTMLButtonElement | null;
@@ -531,12 +559,23 @@ function playLevel(i: number, confirmed = false) {
 let lastPhase = '';
 /** Gold paid for the organ just won (shown on the victory screen). */
 let lastPaid = 0, lastFirstClear = false, lastSeals: string[] = [];
+/** A wave begins: its number and name slide across the map in an ink banner, and go. */
+function waveBanner() {
+  const L = levelDef(s), w = L.waves[(s.wave - 1) % L.waves.length], el = $('waveBanner');
+  el.innerHTML = `<small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(w?.title ?? '')}`;
+  el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { el.hidden = true; }, 2300);
+}
+let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bosses already greeted with a lean of the view, and the lean under way. */
+const bossesSeen = new Set<number>();
+let nudge: { dx: number; dy: number; at: number } | null = null;
 function autosave() {
   const key = `${s.level}:${s.wave}:${s.phase}`;
   if (!gameShown || key === lastPhase || inAttack()) return;
   lastPhase = key;
   if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); }
-  else if (s.phase === 'combat') retryRun = career.run; // the build phase just left: where Retry this wave goes back to
+  else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); } // the build phase just left: where Retry this wave goes back to
   else if (s.phase === 'victory' || s.phase === 'defeat') {
     lastFirstClear = s.phase === 'victory' && !s.endless && !career.cleared[s.level]; lastPaid = onOrganEnd(career, s); unlocked = unlockedCount(career); saveNow(); lastSig = '';
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
@@ -557,12 +596,15 @@ let pausedBeforeMenu = false;
 function openMenu(p: MenuPage = { page: 'main' }) {
   if (!menuPage) { pausedBeforeMenu = s.paused; s.paused = true; }
   menuPage = p; closeSite(); document.body.classList.add('menu-open'); document.body.classList.toggle('title', !gameShown); renderMenu();
+  menuEl.querySelector('.plate')?.classList.add('enter'); // (only a page being opened comes in softly, not each redraw)
 }
 function closeMenu() {
   if (!menuPage) return;
   menuPage = null; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open', 'title'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
 }
 const careerStarted = () => career.cleared.some(Boolean) || !!career.run || career.gold > 0;
+/** Is there an upgrade the career can afford now? (A dot on the Menu and Shop buttons says so.) */
+const canBuy = () => (Object.keys(UPGRADES) as UpgradeId[]).some((id) => buyCheck(career, id).ok);
 /** The shop's rewards: stars and what they unlock, contracts on offer, and the organ mastery perks. */
 function rewardsHtml(): string {
   const stars = starsOf(career), k = career.contracts?.list ?? [];
@@ -605,7 +647,7 @@ function renderMenu() {
         <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : `complete the career first: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} organs cleared`}</small></button>
         <button data-menu="attack">Attack mode<small>play the infection: send pathogens against an organ's defence</small></button>
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
-        <button data-menu="shop">Shop<small>${career.gold} gold · permanent upgrades</small></button>
+        <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Shop<small>${career.gold} gold · ${canBuy() ? 'something to buy' : 'permanent upgrades'}</small></button>
         <button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
         <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
         <button data-menu="howto">How to play<small>the whole game on one page</small></button>
@@ -658,7 +700,7 @@ function renderMenu() {
     const row = (id: UpgradeId, iconHtml = '', extra = '') => {
       const u = UPGRADES[id], have = career.bought[id] ?? 0, chk = buyCheck(career, id);
       const pips = u.prices.length > 1 ? `<span class="pips">${u.prices.map((_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</span>` : '';
-      return `<li>${iconHtml}<span><b>${esc(u.name)}</b> ${pips}<small>${esc(u.blurb)}${extra ? ` ${esc(extra)}` : ''}</small></span><button data-menu="buy" data-up="${id}" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${have >= u.prices.length ? (u.prices.length > 1 ? 'Maxed' : 'Owned') : `${chk.price} gold`}</button></li>`;
+      return `<li class="${chk.ok ? 'afford' : ''}">${iconHtml}<span><b>${esc(u.name)}</b> ${pips}<small>${esc(u.blurb)}${extra ? ` ${esc(extra)}` : ''}</small></span><button data-menu="buy" data-up="${id}" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">${have >= u.prices.length ? (u.prices.length > 1 ? 'Maxed' : 'Owned') : `${chk.price} gold`}</button></li>`;
     };
     const nodeImg = (n: NodeType) => `<img alt="" src="${nodeIcon(n)}" width="40" height="31">`;
     refreshContracts(career);
@@ -1180,6 +1222,7 @@ function renderHud() {
   $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
+  $('btnMenu').classList.toggle('badge', !inAttack() && canBuy());
   $('wave').textContent = inAttack() ? '1/1' : s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`;
   $('energy').textContent = String(s.energy);
   $('gold').textContent = String(career.gold);
@@ -1229,7 +1272,8 @@ function renderOverlay() {
     const next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><h2>The ${esc(org)} ${plural} safe</h2><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
+    const st = organStars(career, s.level);
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
@@ -1248,7 +1292,7 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat') {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.paused) {
     overlay.hidden = false; overlay.className = 'paused';
     overlay.innerHTML = `<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> ${canRetry() ? `<button data-act="retry">Retry this wave</button> ` : ''}<button data-act="restart">Restart the organ</button> <button data-act="guide">Field Guide</button><p class="sub">Retry goes back to the start of this wave's build; restarting keeps the gold the organ has earned so far.</p></div>`;
@@ -1269,7 +1313,16 @@ function refresh(now: number) {
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   view.levelGold = s.phase === 'prep' && !inAttack() && !tut ? s.energy : 0;
+  // a boss coming onto the map: the view leans briefly towards it and settles back (not with reduced motion)
+  for (const p of s.pathogens) if (CONFIG.pathogens[p.type].boss && !bossesSeen.has(p.id)) {
+    bossesSeen.add(p.id);
+    const q = pathogenPos(p), c = levelDef(s).map.center, d = Math.hypot(q.x - c.x, q.y - c.y) || 1;
+    if (!motion.reduced && s.phase === 'combat') nudge = { dx: (q.x - c.x) / d, dy: (q.y - c.y) / d, at: now };
+  }
+  const nk = nudge ? (now - nudge.at) / 1200 : 1;
+  if (nudge && nk < 1) { const k = Math.sin(Math.PI * nk) * 16; ctx.save(); ctx.translate(-nudge.dx * k, -nudge.dy * k); } // (map units: the canvas is already scaled to the map)
   draw(ctx, s, view, now / 1000);
+  if (nudge && nk < 1) ctx.restore(); else nudge = null;
 }
 
 let last = performance.now(), preparedFor = -1;

@@ -551,10 +551,10 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'kidney', seed: 5, title: 'The Kidney', organ: 'Kidney', tagline: 'The filter, and the last stand.',
-    twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 20% tougher.',
+    twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 14% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    hp: 20, startEnergy: 180, cells: 1, income: 1.8, waveHpGrowth: 0.2,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.8, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],

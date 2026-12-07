@@ -1,6 +1,7 @@
 // The menu's "How to play" page: the whole game on one page, with the pictures from the map.
 import { ATTACK } from './attack';
 import { CONFIG, NODE_TYPES } from './config';
+import { STAR_REWARDS, CHALLENGE_GOLD } from './career';
 import { icon, nodeIcon } from './icons';
 import { esc } from './text';
 
@@ -23,7 +24,7 @@ export function howToPlayHtml(): string {
         </ol>
         <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger, though failing an organ costs ${Math.round(CONFIG.defeatGoldLoss * 100)}% of the gold you hold (${CONFIG.defeatGoldCap} at most). If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. The menu's Tutorial button replays the guided wave and the notes.</p></section>
       <section><h3>Build between waves</h3>
-        <p>Tap a <b>+</b> site beside a vessel and choose a lymph node. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund.</p>
+        <p>Between waves, a small tag on each vessel's mouth shows what the next wave sends up it, and how many. Tap a <b>+</b> site beside a vessel and choose a lymph node; pointing at one in the list shows its reach on the map first. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund.</p>
         <ul class="key">${nodes}</ul>
         <p class="sub">There are only a few sites on each vessel, so choose them well and grow your best nodes. An IgG aimed at the right bacterium hits it three times as hard. IgG can always aim at <i>S. aureus</i>; any other target is borrowed for one organ with ${CONFIG.borrowTargetEnergy} energy (targets are never kept for good); an IgG takes on the look of the bacteria it is aimed at.</p>
         <p class="sub">Nodes <b>level up with energy</b>: between waves, open a node and level it up, to level 2 for ${CONFIG.nodeLevels.energy[1]} energy and then level 3 for ${CONFIG.nodeLevels.energy[2]} more. IgM, IgG and IgE hit harder (+${Math.round((CONFIG.nodeLevels.damage[1] - 1) * 100)}%, then +${Math.round((CONFIG.nodeLevels.damage[2] - 1) * 100)}%); IgA slows harder and for longer instead. Level 3 also reaches ${Math.round((CONFIG.nodeLevels.range[2] - 1) * 100)}% further. A level lasts for the rest of the organ; stars show it.</p></section>
@@ -36,10 +37,13 @@ export function howToPlayHtml(): string {
           <li><b>Lymphocyte</b> (${C.lymphocyte.energy}): kills the viruses it meets, as many as its level, then dies; it passes bacteria by. Level it up with energy, to ${CONFIG.lymphocyteLevels.max}, for the rest of the organ.</li>
           <li><b>Mast cell</b> (${CONFIG.mastCell.energy}): bursts at the first pathogen it meets: ${CONFIG.mastCell.damage} damage to every pathogen close by.</li>
         </ul>
-        <p class="sub">Keep white cells away from hijacker viruses: an infected cell turns on your nodes.</p></section>
+        <p class="sub">Keep white cells away from hijacker viruses: an infected cell turns on your nodes.</p>
+        <p class="sub"><b>Reading the fight:</b> a coiled ink line from an IgA to a pathogen means it was slowed (a little ink spring stays under it while it is); a neutrophil's outline wraps round what it eats; a basophil's mark is a broken ring that swells each time it makes a hit stronger; a red ripple down a vessel and a fading red trace mean something got through there. Bosses show their damage as small numbers.</p></section>
       <section><h3>Organs, gold and the shop</h3>
         <p>Every organ has its own twist (the lungs breathe, the liver regrows, the stomach has acid) and a slight disadvantage: tap the organ to see them. Each organ is tougher than the last, and every pathogen has a trick of its own: tap one to see it. The vessels the pathogens take change every game.</p>
-        <p class="sub">Every run pays <b>gold</b> for each wave it clears, won or lost, and a win adds a bonus. Between runs, spend it in the <b>shop</b> on upgrades that last: damage, cheaper cells, an extra starting node, and the antibiotics. During an organ, its <b>energy</b> buys nodes, levels, IgG targets for the organ and cells.</p></section>
+        <p class="sub">Every run pays <b>gold</b> for each wave it clears, won or lost, and a win adds a bonus (a quarter of it on a replay), plus a flawless bonus for winning at full health. Spend it in the <b>shop</b>, open from the menu at any time, on upgrades that last: node damage, a stronger start, better cells, node variants, antibiotics and cosmetics. A gold dot on the Menu button means you can afford something. Buying everything takes many careers. During an organ, its <b>energy</b> buys nodes, levels, IgG targets for the organ and cells.</p>
+        <p class="sub"><b>Stars and replays:</b> each organ earns up to three stars (cleared; ${'60%'} of its health left; full health), and stars add up to rewards (${STAR_REWARDS.map((r) => r.stars).join(', ')} stars). Earning all three of an organ's seals in the Anatomy Atlas gives a lasting perk. The shop offers three <b>contracts</b>: replay a cleared organ a certain way for extra gold. A cleared organ can also be replayed on <b>Hard</b> or <b>Brutal</b> from the Organs page; the first win at each pays the organ's full gold ×${CHALLENGE_GOLD.hard} or ×${CHALLENGE_GOLD.brutal}.</p>
+        <p class="sub"><b>Your career is kept for good:</b> there is no starting over. To try an organ again, Restart it or Retry a wave; the difficulty you chose stays for the whole career.</p></section>
       <section><h3>Antibiotics</h3>
         <p class="sub">Bought once in the shop. Once a wave, treat one vessel: <b>${CONFIG.antibiotic.drugs.vanco.name}</b> for Gram-positive bacteria, <b>${CONFIG.antibiotic.drugs.genta.name}</b> for Gram-negative. The wrong one barely works.</p></section>
       <section><h3>Endless</h3>

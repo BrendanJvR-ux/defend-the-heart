@@ -79,6 +79,18 @@ export const sfx = {
    *  valves shut. Quiet. */
   lub(vol: number) { tone(58, 0.13, { vol: 0.16 * vol, slide: 0.72 }); },
   dub(vol: number) { tone(74, 0.09, { vol: 0.11 * vol, slide: 0.75 }); },
+  /** A cell bought: a small bright coin-like tick. */
+  buy() { tone(980, 0.07, { type: 'triangle', vol: 0.07 }); tone(1310, 0.09, { type: 'triangle', vol: 0.05, delay: 0.05 }); },
+  /** A node or the lymphocytes levelled up: a rising three-note chime. */
+  levelUp() { tone(660, 0.16, { vol: 0.08 }); tone(880, 0.16, { vol: 0.08, delay: 0.08 }); tone(1175, 0.3, { vol: 0.07, delay: 0.16 }); },
+  /** A cell sent up a vessel: each kind its own short sound, so you hear what went. */
+  send(kind: string) {
+    if (kind === 'white') tone(330, 0.18, { type: 'triangle', vol: 0.09, slide: 1.4 });
+    else if (kind === 'neutrophil') tone(520, 0.12, { type: 'triangle', vol: 0.08, slide: 1.6 });
+    else if (kind === 'basophil') { tone(440, 0.1, { vol: 0.07 }); tone(392, 0.12, { vol: 0.06, delay: 0.06 }); }
+    else if (kind === 'lymphocyte') tone(740, 0.14, { type: 'sine', vol: 0.07, slide: 1.25 });
+    else noise(0.12, 900, 2, 0.12); // a mast cell: a soft whoosh
+  },
   /** One heartbeat: lub-dub. */
   beat(vol: number) { tone(60, 0.14, { vol: 0.22 * vol, slide: 0.7 }); tone(52, 0.12, { vol: 0.16 * vol, slide: 0.7, delay: 0.16 }); },
   /** The organ won. */

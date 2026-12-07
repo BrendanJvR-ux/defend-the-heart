@@ -5,6 +5,7 @@ import { sfx } from './sound';
 
 // ── Sound: played for what happened since the last frame ──
 const heardRings = new WeakSet<object>(), heardBosses = new Set<number>();
+const heardUnits: { s: State | null; bought: number; lympho: number } = { s: null, bought: 0, lympho: 1 };
 let heardPhase = '', beatT = 0, heardBeat: { s: State; beats: number; phase: number } | null = null;
 export function playSounds(s: State, dt: number) {
   for (const r of s.rings) {
@@ -19,7 +20,16 @@ export function playSounds(s: State, dt: number) {
     else if (r.kind === 'lodge') sfx.lodge();
     else if (r.kind === 'cancel') sfx.cancel();
     else if (r.kind === 'burst') sfx.burst();
+    else if (r.kind === 'levelUp') sfx.levelUp();
   }
+  // cells sent up vessels (each kind its own sound) and cells bought; a lymphocyte level is a level up too
+  for (const c of s.cells) if (!heardRings.has(c)) { heardRings.add(c); sfx.send(c.kind); }
+  for (const m of s.masts) if (!heardRings.has(m)) { heardRings.add(m); sfx.send('mast'); }
+  if (heardUnits.s === s) {
+    if (s.stats.unitsBought > heardUnits.bought) sfx.buy();
+    if (s.lymphoLevel > heardUnits.lympho) sfx.levelUp();
+  }
+  heardUnits.s = s; heardUnits.bought = s.stats.unitsBought; heardUnits.lympho = s.lymphoLevel;
   // one horn for a boss wave, not one for every vessel's boss
   for (const p of s.pathogens) if (CONFIG.pathogens[p.type].boss && !heardBosses.has(p.id)) { if (!s.pathogens.some((q) => q !== p && heardBosses.has(q.id) && q.hp > 0)) sfx.boss(); heardBosses.add(p.id); }
   if (s.phase !== heardPhase) {

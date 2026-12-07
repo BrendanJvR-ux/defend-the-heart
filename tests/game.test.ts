@@ -1013,7 +1013,7 @@ describe('Defend the Heart: the new rules', () => {
 });
 
 describe('Defend the Heart: the kidney', () => {
-  it('pathogens come tougher each wave: health ×(1 + 0.2 × waves before), on top of every organ\'s growth', () => {
+  it('pathogens come tougher each wave: health ×(1 + 0.14 × waves before), on top of every organ\'s growth', () => {
     const K = LEVELS.findIndex((l) => l.id === 'kidney');
     for (const w of [1, 3, 5]) {
       const s = newGame(K); s.wave = w; startWave(s); tick(s, 4);

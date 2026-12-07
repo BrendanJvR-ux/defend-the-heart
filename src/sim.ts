@@ -11,6 +11,8 @@ export interface Pathogen {
   id: number; type: PathogenType; vessel: VesselId; committed: boolean; s: number; hp: number; maxHp: number; hit: number; side: number; wob: number;
   /** Seconds left of the pulse on a basophil's mark, after a hit it made stronger. */
   markPulse?: number;
+  /** A boss's damage taken since its last number was shown, and the time since. */
+  dmgAcc?: number; dmgT?: number;
   /** IgA: speed multiplier and how long it lasts. */
   slow: number; slowT: number;
   /** A walled boss: antibody strikes its wall has taken. */
@@ -107,7 +109,7 @@ export interface Fx {
 }
 export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], recoil: null, beat: 0, beats: 0 });
 /** How long the feedback lasts, in game seconds. */
-export const FX = { tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30 };
+export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30 };
 /** The beat's shape, over one beat (phase 0 to 1): a quick contraction (systole, the 'lub' as it starts), a slower
  *  relaxation (the 'dub' as the valves shut, at DUB_AT), then rest until the next. 0 relaxed, 1 fully contracted. */
 export const DUB_AT = 0.3;
@@ -838,6 +840,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
   p.hp -= dmg;
   p.hit = 0.15;
+  if (CONFIG.pathogens[p.type].boss) p.dmgAcc = (p.dmgAcc ?? 0) + Math.max(0, dmg);
   const fz = CONFIG.pathogens[p.type].frenzy;
   if (fz && struck) p.frenzy = Math.min(fz.max, (p.frenzy ?? 1) + fz.per);
   const sp = CONFIG.pathogens[p.type].sprint;
@@ -1018,6 +1021,14 @@ function stepFx(s: State, dt: number) {
   F.breaches = F.breaches.filter((x) => x.t < x.dur);
   if (F.recoil) { F.recoil.t += dt; if (F.recoil.t >= FX.recoil) F.recoil = null; }
   for (const p of s.pathogens) if (p.markPulse) p.markPulse = Math.max(0, p.markPulse - dt);
+  // a boss's damage, shown as a small number every so often (not every hit, so a busy fight stays readable)
+  for (const p of s.pathogens) {
+    if (!p.dmgAcc) continue;
+    p.dmgT = (p.dmgT ?? 0) + dt;
+    if (p.dmgT < FX.bossNumbers) continue;
+    if (p.dmgAcc >= 1 && p.hp > 0) { const q = pathogenPos(p); s.floaters.push({ x: q.x + 48, y: q.y - 40, text: `−${Math.round(p.dmgAcc)}`, t: 0, color: '#6e2622', size: 17, life: 0.9 }); }
+    p.dmgAcc = 0; p.dmgT = 0;
+  }
   F.beat += (dt * heartRate(s)) / 60;
   if (F.beat >= 1) { F.beats += Math.floor(F.beat); F.beat %= 1; }
 }

@@ -727,7 +727,7 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 @media (orientation: landscape) and (max-height: 540px) {
   .cellsCard .units { gap: 2px; }
   .cellsCard .units li > b { font-size: 10.5px; }
-  .cellsCard .unitBtns button { min-height: 24px; font-size: 10px; padding: 1px 5px; }
+  .cellsCard .unitBtns button { min-height: 30px; min-width: 40px; font-size: 10.5px; padding: 1px 6px; } /* (big enough for a finger) */
   .cellsCard .unitBtns button small, .cellsCard .waiting { font-size: 8.5px; }
   .unitIcon { width: 16px; height: 16px; }
 }
@@ -787,3 +787,31 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 /* where the bar is tight (mid widths, long organ names), the figures go without their icons rather than push the
    buttons off the edge */
 @media (min-width: 700px) and (max-width: 1180px) { .stat dd::before, #title::before { display: none; } }
+/* something in the shop can be bought: a small gold dot on the Menu and Shop buttons, and the row marked */
+button.badge { position: relative; }
+button.badge::after { content: ''; position: absolute; top: -4px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: #e8b640; border: 1.5px solid var(--ink); }
+.shop li.afford { background: linear-gradient(90deg, rgba(236, 211, 142, 0.35), rgba(236, 211, 142, 0.08)); border-color: rgba(138, 90, 18, 0.7); }
+
+/* a wave begins: an ink banner slides across the map and away */
+#waveBanner { position: absolute; left: 50%; top: 22%; z-index: 4; pointer-events: none; transform: translateX(-50%); min-width: 260px; text-align: center;
+  font-style: italic; font-weight: 700; font-size: 26px; color: var(--red-dark); padding: 8px 34px 10px; background: var(--hatch), var(--paper);
+  border: 2px solid var(--ink); border-radius: var(--sketch); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 3.8px rgba(35, 26, 20, 0.55), 3px 4px 0 rgba(35, 26, 20, 0.18); }
+#waveBanner small { display: block; font-size: 12px; font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); font-weight: 400; }
+#waveBanner.go { animation: bannerIn 2.2s ease both; }
+@keyframes bannerIn { 0% { opacity: 0; transform: translateX(-80%); } 14% { opacity: 1; transform: translateX(-50%); } 80% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-20%); } }
+body.reduce-motion #waveBanner.go { animation: bannerFade 2.2s ease both; }
+@keyframes bannerFade { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* the end of an organ: an ink flourish under the heading, and the stars won filling in one by one */
+.plate .flourish { height: 14px; margin: 2px auto 4px; width: 180px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 14'%3E%3Cpath d='M4 7h62M114 7h62' stroke='%23231a14' stroke-width='1.2'/%3E%3Cpath d='M66 7q12-9 24 0t24 0' fill='none' stroke='%23231a14' stroke-width='1.4'/%3E%3Ccircle cx='90' cy='7' r='2.6' fill='%236e2622'/%3E%3C/svg%3E"); }
+.plate .flourish.lost { opacity: 0.7; filter: sepia(1) hue-rotate(-30deg) saturate(2); }
+.plate .starRow { margin: 2px 0 6px; font-size: 30px; letter-spacing: 6px; line-height: 1; }
+.plate .starRow span { color: rgba(35, 26, 20, 0.18); -webkit-text-stroke: 1px rgba(35, 26, 20, 0.5); display: inline-block; }
+.plate .starRow span.on { color: #e8b640; -webkit-text-stroke: 1px #6a4410; animation: starIn 0.45s cubic-bezier(.3, 1.6, .6, 1) both; }
+@keyframes starIn { 0% { transform: scale(0.2) rotate(-40deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+body.reduce-motion .plate .starRow span.on { animation: bannerFade 0.01s both; }
+
+/* menus and result plates come in softly rather than popping */
+#menu .plate.enter, #overlay .plate { animation: plateIn 0.22s ease-out both; }
+@keyframes plateIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+body.reduce-motion #menu .plate, body.reduce-motion #overlay .plate { animation: none; }

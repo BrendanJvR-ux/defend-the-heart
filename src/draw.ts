@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -33,6 +33,8 @@ export interface View {
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
    *  vessel whose pop-up is open. */
   planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
+  /** Choosing a node for an empty site: the one pointed at in the build list, shown faintly there with its reach. */
+  ghost?: { site: string; type: NodeType } | null;
 }
 
 export { NODE_COLORS, drawNodeIcon };
@@ -592,6 +594,38 @@ function markRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   if (k > 0) { ctx.globalAlpha = 0.5 * k; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(x, y, r + 12, 0, Math.PI * 2); ctx.stroke(); }
   ctx.restore();
 }
+/** Between waves: where the next wave comes in, a small inked tag on each vessel's mouth with the kinds it brings and
+ *  how many (what the wave hint says in words, shown where it will happen). */
+let previewKey = '', previewSpawns: Spawn[] = [];
+function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  if (s.phase !== 'prep' || s.plan || s.wave > totalWaves(s)) return;
+  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}`;
+  if (key !== previewKey) { previewKey = key; previewSpawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+  const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
+  for (const sp of previewSpawns) {
+    if (!VESSELS[sp.vessel]) continue;
+    const at = Math.round((sp.pos ?? 0) / 60), k = `${entryOf(sp.vessel)}:${at}`;
+    const g = groups.get(k) ?? { vessel: sp.vessel, pos: sp.pos ?? 0, kinds: new Map() };
+    g.kinds.set(sp.type, (g.kinds.get(sp.type) ?? 0) + 1); groups.set(k, g);
+  }
+  const bob = motion.reduced ? 0 : Math.sin(t * 2) * 2;
+  for (const g of groups.values()) {
+    const ves = VESSELS[g.vessel], q = pointAt(ves, Math.min(ves.length - 40, Math.max(70, g.pos + 70)));
+    const kinds = [...g.kinds].slice(0, 3), w = 18 + kinds.length * 46, x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
+    ctx.save(); ctx.globalAlpha = 0.92;
+    inkTag(ctx, x - w / 2, y - 20, w, 40, 'rgba(242,233,212,0.95)', 7);
+    kinds.forEach(([type, n], i) => {
+      const cx = x - w / 2 + 25 + i * 46, boss = !!CONFIG.pathogens[type].boss;
+      drawPathogen(ctx, type, cx - 6, y, 0, 0, boss ? 0.32 : 0.75, t);
+      inkText(ctx, boss ? '!' : `×${n}`, cx + 15, y + 6, boss ? INK_RED : INKC, 13);
+    });
+    // a small inked pointer down to the vessel's mouth
+    ctx.strokeStyle = 'rgba(35,26,20,0.6)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(q.x, y + 20); ctx.lineTo(q.x, q.y - 8); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+
 /** Over the pathogens: neutrophils wrapping round what they engulf. A bacterium's ghost is held inside the closing
  *  outline as it shrinks away; a boss is gripped, then the outline slips off, torn, and it moves on. */
 function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
@@ -733,6 +767,12 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
         inkText(ctx, 'off', site.x, site.y + 42, '#5a2878', 15);
       } else if ((node.power ?? 1) < 1) inkText(ctx, `${Math.round((node.power ?? 1) * 100)}%`, site.x, site.y + 42, INK_RED, 15);
+    } else if (s.phase === 'prep' && view.ghost?.site === site.id) {
+      // a preview of the node about to be placed: its reach, dashed, and the node itself, faint
+      const g = view.ghost, reach = CONFIG.nodes[g.type].range;
+      ctx.fillStyle = 'rgba(74,184,216,0.08)'; ctx.strokeStyle = 'rgba(30,106,138,0.7)'; ctx.lineWidth = 2.2; ctx.setLineDash([8, 7]);
+      ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.55; drawNodeIcon(ctx, g.type, site.x, site.y, 1.05, 0, 1, 'classic', false); ctx.globalAlpha = 1;
     } else if (s.phase === 'prep') {
       const k = 0.5 + 0.5 * Math.sin(t * 3 + site.index);
       ctx.fillStyle = hot ? 'rgba(74,184,216,0.25)' : 'rgba(255,255,255,0.55)';
@@ -1076,6 +1116,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   }
 
   drawFxOver(ctx, s, t);
+  drawWavePreview(ctx, s, t);
 
   for (const c of s.cells) {
     if (c.hp <= 0 || c.infected) continue;
