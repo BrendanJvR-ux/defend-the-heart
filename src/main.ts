@@ -707,8 +707,8 @@ function renderMenu() {
     h = `<h2>Shop</h2><p class="sub">You have <b>${career.gold}</b> gold · <b>${starsOf(career)}</b> ★ of ${LEVELS.length * 3}. Every run earns gold for each wave it clears, won or lost; winning an organ adds a bonus (a quarter on a replay). Everything here is permanent and works at once, in the organ you are playing too (an extra starting node from the next organ you start).</p>
       <div class="shop">
         <h3>Node damage <small>permanent</small></h3><p class="sub">Every node of a kind, on every organ, for good: ${UPGRADES['dmg-igm'].prices.length} levels of +${Math.round(DMG_STEP * 100)}%. This is apart from levelling a node up during an organ, which lasts only for that organ.</p><ul>${(['igm', 'igg', 'iga', 'ige'] as NodeType[]).map((n) => row(`dmg-${n}` as UpgradeId, nodeImg(n), `Now +${Math.round(DMG_STEP * 100 * (career.bought[`dmg-${n}` as UpgradeId] ?? 0))}%.`)).join('')}</ul>
-        <h3>A stronger start</h3><ul>${(['startEnergy', 'headStart', 'lymphoMemory', 'veteran', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
-        <h3>Cells</h3><ul>${(['cells', 'neutroEats', 'mastBurst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
+        <h3>A stronger start</h3><ul>${(['startEnergy', 'headStart', 'veteran', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
+        <h3>Cells</h3><ul>${(['whiteLevel', 'lymphoMemory', 'cells', 'neutroEats', 'mastBurst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
         <h3>Node variants</h3><ul>${row('igmSplash', nodeImg('igm'))}${row('igeLong', nodeImg('ige'))}</ul>
         <h3>Antibiotics</h3><ul>${(['antibiotic', 'abxDoses', 'broadSpectrum'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
         ${rewardsHtml()}

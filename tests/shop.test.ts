@@ -23,6 +23,16 @@ describe('Shop: a stronger start', () => {
   it('lymphocyte memory: lymphocytes start a level higher, per level', () => {
     expect(newGame(0, perksOf(bought({ lymphoMemory: 2 }))).lymphoLevel).toBe(3);
   });
+  it('lymphocyte training goes to level 5 at most; white cell training makes every white cell 10% stronger and tougher per level', () => {
+    expect(newGame(0, perksOf(bought({ lymphoMemory: 4 }))).lymphoLevel).toBe(CONFIG.lymphocyteLevels.max);
+    const plain = newGame(0), trained = newGame(0, perksOf(bought({ whiteLevel: 3 })));
+    startWave(plain); startWave(trained);
+    const v = M.VESSEL_IDS[0]; sendUnit(plain, 'white', v); sendUnit(trained, 'white', v);
+    expect(trained.cells[0].maxHp).toBe(Math.round(plain.cells[0].maxHp * 1.3));
+    // and it hits harder: the same colony, the same second of contact
+    const hit = (s: State) => { quiet(s); s.nodes = []; const c = s.cells[0], p = mk(s, 'colony', v, c.s - 4); p.slow = 0; p.slowT = 99; const h = p.hp; for (let k = 0; k < 30; k++) step(s, 1 / 30); return h - p.hp; };
+    expect(hit(trained)).toBeCloseTo(hit(plain) * 1.3, 0);
+  });
   it('veteran nodes: the free IgM on every vessel starts at level 2, with nothing paid', () => {
     const s = newGame(0, perksOf(bought({ veteran: 1 })));
     expect(s.nodes.length).toBe(M.ENTRY_IDS.length);

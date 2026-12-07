@@ -773,7 +773,8 @@ export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perk
 /** Free white cells given at the start of every wave: one (none on the eye). */
 export const cellCount = (s: State): number => LEVELS[s.level].cells;
 /** The marrow's white cell grows stronger every wave cleared: its health and damage are multiplied by this. */
-export const cellBoost = (s: State): number => 1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1);
+/** White cells' strength (damage and health) ×: the organ's own boost each wave, and the shop's training. */
+export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1)) * (s.perks.whiteBoost ?? 1);
 
 export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;

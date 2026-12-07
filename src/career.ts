@@ -7,7 +7,7 @@ import type { State, RunStats, Unit } from './sim';
 export type UpgradeId =
   | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige'
   | 'cells' | 'extraNode' | 'cheapFirst' | 'antibiotic'
-  | 'startEnergy' | 'headStart' | 'lymphoMemory' | 'veteran'
+  | 'startEnergy' | 'headStart' | 'lymphoMemory' | 'veteran' | 'whiteLevel'
   | 'neutroEats' | 'mastBurst' | 'abxDoses' | 'broadSpectrum'
   | 'igmSplash' | 'igeLong';
 
@@ -28,7 +28,8 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (strong on Gram-positive bacteria) or gentamicin (strong on Gram-negative). Pick the one that matches what is coming.', prices: [300] },
   startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [100, 300, 800, 1600, 3000] },
   headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [400, 2000] },
-  lymphoMemory: { name: 'Lymphocyte memory', blurb: 'Lymphocytes start every organ one level higher, per level.', prices: [300, 1500] },
+  lymphoMemory: { name: 'Lymphocyte training', blurb: 'Lymphocytes start every organ a level higher, per level, so each kills one more virus (up to level 5).', prices: [300, 1500, 3000, 5000] },
+  whiteLevel: { name: 'White cell training', blurb: 'Every white cell fights 10% harder and lasts 10% longer, per level.', prices: [150, 450, 1000, 2000, 3500] },
   veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts at level 2.', prices: [4000] },
   neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [1800] },
   mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per level.', prices: [400, 1600] },
@@ -85,6 +86,8 @@ export interface Perks {
   levelCost?: number;
   /** Cells sent up vessels walk ×. */
   cellSpeed?: number;
+  /** White cells' damage and health ×. */
+  whiteBoost?: number;
 }
 export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
 
@@ -109,6 +112,7 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}): Perks 
   if (Object.keys(stock).length) p.startStock = stock;
   if (lvl('lymphoMemory')) p.lymphoStart = 1 + lvl('lymphoMemory');
   if (lvl('veteran')) p.veteran = true;
+  if (lvl('whiteLevel')) p.whiteBoost = Math.round((1 + 0.1 * lvl('whiteLevel')) * 100) / 100;
   if (lvl('neutroEats')) p.neutroEats = 2;
   const burst = 1 + 0.2 * lvl('mastBurst') + (mastered('marrow') ? 0.2 : 0);
   if (burst > 1) p.mastBurst = Math.round(burst * 100) / 100;
