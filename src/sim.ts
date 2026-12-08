@@ -72,6 +72,13 @@ export interface RunStats {
   kills: Partial<Record<KillMethod, number>>; iggKills: number;
   /** Stewardship: doses used in the marked wave, and bacteria they defeated. */
   stewardDoses: number; stewardKills: number;
+  // ── for the organ's summary and the career's totals (absent in older saves: none) ──
+  /** Pathogens finished off by each kind of node. */
+  nodeKills?: Partial<Record<NodeType, number>>;
+  /** Cells sent up vessels, by kind. */
+  sent?: Partial<Record<Unit, number>>;
+  /** Pathogens that got through to the organ, and the health they cost by the vessel they came up. */
+  leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
 }
 export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, unitsBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
 /** `targets`: what an IgG node is aimed at (one); empty for other types.
@@ -87,6 +94,8 @@ export interface LymphNode {
   paid?: number; discounted?: boolean;
   /** Pathogens it has finished off on this organ. */
   kills?: number;
+  /** Energy paid to place it (absent for a free node): half of this and its levels comes back if it is sold. */
+  cost?: number;
   /** Its level, bought with energy between waves (1 when absent), and the energy paid for it. */
   level?: 2 | 3;
   levelPaid?: number;
@@ -106,8 +115,10 @@ export interface Fx {
   recoil: { dx: number; dy: number; t: number } | null;
   /** The heart's beat: the phase of the current beat (0 to 1) and beats so far (for the lub-dub). */
   beat: number; beats: number;
+  /** Bosses destroyed in this game (the page slows time for a moment on each). */
+  bossKills: number;
 }
-export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], recoil: null, beat: 0, beats: 0 });
+export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], recoil: null, beat: 0, beats: 0, bossKills: 0 });
 /** How long the feedback lasts, in game seconds. */
 export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30 };
 /** The beat's shape, over one beat (phase 0 to 1): a quick contraction (systole, the 'lub' as it starts), a slower
@@ -313,7 +324,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
-  if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
+  if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
   if (!run.nodes.length && s.wave === 1) return s;
   s.nodes = [];
@@ -327,6 +338,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
     if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelPaid = Math.max(0, (n.levelPaid ?? 0) | 0); }
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
+    if (Number.isInteger(n.cost) && n.cost! > 0) node.cost = n.cost;
     s.nodes.push(node);
   }
   // a save from before every vessel started with a free IgM gets the ones it is missing
@@ -562,7 +574,7 @@ export function placeNode(s: State, siteId: string, type: NodeType, targets?: Ba
   const site = siteById(siteId), cost = nodeCost(s, type), discounted = s.perks.cheapFirst && !s.discountUsed;
   s.energy -= cost;
   s.discountUsed = true;
-  const node: LymphNode = { id: s.nextId++, site: siteId, vessel: site.vessel, type, cd: 0.3, flash: 1, targets: type === 'igg' ? [...targets!] : [], wavesFought: 0, paid: cost, discounted };
+  const node: LymphNode = { id: s.nextId++, site: siteId, vessel: site.vessel, type, cd: 0.3, flash: 1, targets: type === 'igg' ? [...targets!] : [], wavesFought: 0, paid: cost, discounted, cost };
   s.nodes.push(node);
   s.rings.push({ x: site.x, y: site.y, r: 40, t: 0, dur: 0.5, kind: 'build' });
   return true;
@@ -582,6 +594,27 @@ export function cancelNode(s: State, siteId: string): number {
   const n = nodeAt(s, siteId)!, back = n.paid!, site = siteById(siteId);
   s.energy += back;
   if (n.discounted) s.discountUsed = false;
+  s.nodes = s.nodes.filter((x) => x !== n);
+  s.rings.push({ x: site.x, y: site.y, r: 34, t: 0, dur: 0.4, kind: 'cancel' });
+  return back;
+}
+
+/** Energy back for selling a node placed before this build phase: half of what was paid to place it and level it. */
+export const sellValue = (n: LymphNode) => Math.floor(((n.cost ?? 0) + (n.levelPaid ?? 0)) / 2);
+/** Can the node on this site be sold? Between waves, one placed before this build phase (a newer one is cancelled,
+ *  for all of it back). */
+export function sellCheck(s: State, siteId: string): { ok: boolean; reason: string } {
+  const n = nodeAt(s, siteId);
+  if (s.phase !== 'prep') return { ok: false, reason: 'Nodes can only be sold between waves.' };
+  if (!n) return { ok: false, reason: 'No lymph node here.' };
+  if (n.paid != null) return { ok: false, reason: 'A node placed since the last wave is cancelled instead, for all of it back.' };
+  return { ok: true, reason: '' };
+}
+/** Sell a node: it goes, and half of what it cost comes back. Returns the energy back (−1 if it can't be sold). */
+export function sellNode(s: State, siteId: string): number {
+  if (!sellCheck(s, siteId).ok) return -1;
+  const n = nodeAt(s, siteId)!, back = sellValue(n), site = siteById(siteId);
+  s.energy += back;
   s.nodes = s.nodes.filter((x) => x !== n);
   s.rings.push({ x: site.x, y: site.y, r: 34, t: 0, dur: 0.4, kind: 'cancel' });
   return back;
@@ -653,10 +686,11 @@ export function sendUnitCheck(s: State, u: Unit, v?: VesselId): { ok: boolean; r
 export function sendUnit(s: State, u: Unit, v: VesselId): boolean {
   if (!sendUnitCheck(s, u, v).ok) return false;
   s.stock[u]--;
-  if (u === 'mast') { s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 }); return true; }
+  if (u === 'mast') { s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 }); const m = (s.stats.sent ??= {}); m.mast = (m.mast ?? 0) + 1; return true; }
   const hp = u === 'white' ? Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1) * cellBoost(s)) : 1;
   const out = s.cells.filter((c) => c.vessel === v).length;
   s.cells.push({ id: s.nextId++, kind: u, vessel: v, s: VESSELS[v].length - 8, hp, maxHp: hp, hit: 0, side: (out % 2 ? 1 : -1) * 9, infected: false, ...(u === 'lymphocyte' ? { left: s.lymphoLevel } : {}) });
+  const sent = (s.stats.sent ??= {}); sent[u] = (sent[u] ?? 0) + 1;
   if (u === 'neutrophil' && !s.neutroWave) { s.neutroWave = true; s.stats.pulses++; }
   s.stats.maxOut = Math.max(s.stats.maxOut, aliveCells(s).length);
   return true;
@@ -862,7 +896,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     s.energy += Math.round(st.bounty * income(s));
     const q = pathogenPos(p);
     s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.35, kind: 'pop' });
-    if (st.boss) s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' });
+    if (st.boss) { s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' }); s.fx.bossKills++; }
     if (st.splitInto) {
       // the colony bursts: its bacteria spill out around where it died
       for (let i = 0; i < st.splitInto.count; i++) {
@@ -878,7 +912,9 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
 /** A node finished a pathogen off: count it. */
 function creditKill(s: State, nodeId: number) {
   const n = s.nodes.find((x) => x.id === nodeId);
-  if (n) n.kills = (n.kills ?? 0) + 1;
+  if (!n) return;
+  n.kills = (n.kills ?? 0) + 1;
+  const k = (s.stats.nodeKills ??= {}); k[n.type] = (k[n.type] ?? 0) + 1;
 }
 
 function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pathogen {
@@ -1249,6 +1285,8 @@ export function step(s: State, dtRaw: number) {
       const entry = entryOf(p.vessel);
       s.leaks.byVessel[entry] = (s.leaks.byVessel[entry] ?? 0) + dmg;
       s.leaks.byType[p.type] = (s.leaks.byType[p.type] ?? 0) + dmg;
+      s.stats.leaks = (s.stats.leaks ?? 0) + 1;
+      const lb = (s.stats.leakBy ??= {}); lb[entry] = (lb[entry] ?? 0) + dmg;
       if (s.waveLog) s.waveLog.cost[entry] = (s.waveLog.cost[entry] ?? 0) + dmg;
       const wk = LEVELS[s.level].weakens;
       if (wk) for (const n of s.nodes) if (covers(n.vessel, p, siteById(n.site).stem)) { n.power = Math.max(wk.min, (n.power ?? 1) - wk.per); s.stats.minPower = Math.min(s.stats.minPower, n.power); }

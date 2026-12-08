@@ -5,7 +5,7 @@ import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
-  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, igeLife,
+  hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
   lodgeCost, stageLevel,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
@@ -14,7 +14,7 @@ play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup, importBackup, type Progress } from './progress';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
-import { loadCareer, saveCareer, snapshot, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
+import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
   starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, type Cosmetic } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
@@ -29,6 +29,7 @@ import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
+import { organSummaryHtml, careerStatsHtml } from './summary';
 import { createNotices } from './notices';
 import { launchAttack, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, ATTACK_TYPES, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, type AttackDraft } from './attackUi';
@@ -231,15 +232,31 @@ function siteAt(p: { x: number; y: number }): string | null {
 }
 
 /** A click on a vessel (on the map or its key) with no cell chosen: send a waiting white cell up it. */
-function choose(v: VesselId) { sendWith('white', v); }
+function choose(v: VesselId) { if (sendWith('white', v)) startHold('white', v); }
 /** Send a waiting cell of this kind up vessel v. */
-function sendWith(u: Unit, v: VesselId) {
+function sendWith(u: Unit, v: VesselId): boolean {
   const chk = sendUnitCheck(s, u, v);
-  if (!chk.ok) { toast(u === 'white' && s.phase === 'combat' && !s.stock.white ? (unitAllowed(s, 'white') ? 'No white cell waiting: buy one in the panel, or pick another cell to send.' : `No white cells come to the ${levelDef(s).organ.toLowerCase()}.`) : chk.reason); return; }
+  if (!chk.ok) { toast(u === 'white' && s.phase === 'combat' && !s.stock.white ? (unitAllowed(s, 'white') ? 'No white cell waiting: buy one in the panel, or pick another cell to send.' : `No white cells come to the ${levelDef(s).organ.toLowerCase()}.`) : chk.reason); return false; }
   sendUnit(s, u, v); sfx.coin();
   const what: Record<Unit, string> = { white: 'fights its way out', neutrophil: 'engulfs the first bacterium it meets', basophil: 'clings to the first pathogen it meets', lymphocyte: `kills the viruses it meets, ${s.lymphoLevel} at most`, mast: 'bursts at the first pathogen it meets' };
   toast(`${unitName(u)} up the ${vesselName(v).toLowerCase()}: it ${what[u]} (${s.stock[u]} left).`);
   lastSig = '';
+  return true;
+}
+
+// ── Hold to repeat: holding a vessel (on the map, or its key) keeps sending that cell up it while any are waiting ──
+const HOLD = { first: 0.45, every: 0.3 };
+let hold: { u: Unit; v: VesselId; next: number } | null = null;
+/** After a send by a press on vessel v: holding on keeps sending the same kind. */
+function startHold(u: Unit, v: VesselId) { hold = { u, v, next: performance.now() / 1000 + HOLD.first }; }
+const endHold = () => { hold = null; };
+/** Each frame: send again if the hold has lasted long enough (it ends when none are left, or the wave ends). */
+function holdTick(now: number) {
+  if (!hold) return;
+  if (s.phase !== 'combat' || menuPage || s.paused) { hold = null; return; }
+  if (now / 1000 < hold.next) return;
+  if (!sendWith(hold.u, hold.v)) { hold = null; return; }
+  hold.next = now / 1000 + HOLD.every;
 }
 
 // ── Build popover ───────────────────────────────────────────────────────────
@@ -310,7 +327,8 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const levelBtn = lv < 3 && !inAttack() ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
     const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${kills} kill${kills === 1 ? '' : 's'} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
-    const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>` : '';
+    const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
+      : !inAttack() && sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
     popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
@@ -373,6 +391,10 @@ popover.addEventListener('click', (e) => {
   else if (act === 'levelUp') {
     const paid = levelUpNode(s, id);
     if (paid) { sfx.coin(); career.run = snapshot(s); saveNow(); toast(`Lymph node raised to level ${nodeLevel(nodeAt(s, id)!)} (−${paid} energy).`); lastSig = ''; openSite(id, 'main'); }
+  }
+  else if (act === 'sell') {
+    const type = nodeAt(s, id)?.type, back = sellNode(s, id);
+    if (back >= 0) { toast(`${CONFIG.nodes[type!].short} node sold: +${back} energy back.`); closeSite(); lastSig = ''; }
   }
   else if (act === 'cancel') {
     const type = nodeAt(s, id)?.type, back = cancelNode(s, id);
@@ -443,7 +465,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (inAttack()) view.hoverSite = null;
   canvas.style.cursor = (s.phase === 'prep' && view.hoverSite) || view.hoverVessel ? 'pointer' : 'default';
 });
-canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; });
+canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; endHold(); });
+for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, endHold);
+window.addEventListener('keyup', endHold);
+window.addEventListener('blur', endHold);
 
 /** The build phase before the wave being fought (or just lost): Retry this wave goes back there. */
 let retryRun: ReturnType<typeof snapshot> | null = null;
@@ -586,7 +611,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' };
+type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' } | { page: 'stats' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -650,6 +675,7 @@ function renderMenu() {
         <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Shop<small>${career.gold} gold · ${canBuy() ? 'something to buy' : 'permanent upgrades'}</small></button>
         <button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
         <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
+        <button data-menu="stats">Stats<small>your career's totals and each organ's best</small></button>
         <button data-menu="howto">How to play<small>the whole game on one page</small></button>
         <button data-menu="settings">Settings<small>text size, motion, music, back up your career</small></button>
         ${gameShown ? '<button data-menu="close">Back to the game</button>' : ''}
@@ -670,16 +696,19 @@ function renderMenu() {
     h = atlasOrganHtml(progress, career, menuPage.level, unlocked);
   } else if (menuPage.page === 'howto') {
     h = howToPlayHtml();
+  } else if (menuPage.page === 'stats') {
+    h = careerStatsHtml(career);
   } else if (menuPage.page === 'settings') {
     h = settingsHtml(settings, keyWaiting);
   } else if (menuPage.page === 'backup') {
     h = `<h2>Back up or restore</h2>
       <p class="sub">Your career (organs cleared, gold, upgrades, endless runs, the game in progress) and your permanent progress (organ seals, the Field Guide, Stewardship) are kept in this browser only. Copy this code somewhere safe, or to another device, to bring it back there.</p>
       <textarea id="exportCode" class="code" readonly rows="4" aria-label="Your career as a code">${esc(exportBackup(career, progress))}</textarea>
-      <div class="menuButtons"><button data-menu="copyCode" class="primary">Copy the code</button></div>
+      <div class="menuButtons"><button data-menu="copyCode" class="primary">Copy the code</button><button data-menu="saveFile">Save to a file</button></div>
       <h3>Restore</h3><p class="sub">Paste a code here to replace this career with it.</p>
       <textarea id="importCode" class="code" rows="4" placeholder="DTH1.…" aria-label="A career code to restore"></textarea>
-      <div class="menuButtons"><button data-menu="importCode">Restore from this code</button><button data-menu="settings">Back</button></div>`;
+      <div class="menuButtons"><button data-menu="importCode">Restore from this code</button><button data-menu="loadFile">Load from a file</button><button data-menu="settings">Back</button></div>
+      <input type="file" id="importFile" accept=".txt,text/plain" hidden>`;
   } else if (menuPage.page === 'importConfirm') {
     const c = pendingImport ?? career, n = c.cleared.filter(Boolean).length;
     h = `<h2>Replace your career?</h2><p>The code holds a career on <b>${esc(CONFIG.difficulty[c.difficulty].name)}</b>: ${n} of ${LEVELS.length} organs cleared, ${c.gold} gold${c.run ? `, a game in progress on the ${esc(organTitle(c.run.level).toLowerCase())}` : ''}.</p>
@@ -687,7 +716,7 @@ function renderMenu() {
       <div class="menuButtons"><button data-menu="importYes" class="primary danger">Replace it</button><button data-menu="backup">Keep my career</button></div>`;
   } else if (menuPage.page === 'organs') {
     h = `<h2>Organs</h2><p class="sub">Clear an organ to unlock the next. Cleared organs can be replayed.</p>
-      <div class="menuButtons">${LEVELS.map((l, i) => `<button data-menu="level" data-level="${i}" ${i < unlocked ? '' : 'disabled'}>${i + 1}. ${esc(organTitle(i))}${career.cleared[i] ? ` <span class="stars">${'★'.repeat(organStars(career, i))}${'☆'.repeat(3 - organStars(career, i))}</span>` : ''}<small>${i >= unlocked ? 'locked' : career.cleared[i] ? `cleared · best ${career.best[i]}/${l.hp}` : esc(l.tagline)}</small></button>${career.cleared[i] && challengeModes(career).length ? `<div class="challenge">${challengeModes(career).map((d) => { const done = !!career.challenge?.[d]?.[i]; return `<button data-menu="levelMode" data-level="${i}" data-mode="${d}" class="small">Replay on ${esc(CONFIG.difficulty[d].name)}<small>${done ? 'won' : `first win pays ${Math.round(goldFor(i, 0, true, 'normal') * (CHALLENGE_GOLD[d] ?? 1))} gold or more`}</small></button>`; }).join('')}</div>` : ''}`).join('')}</div>
+      <div class="menuButtons">${LEVELS.map((l, i) => `<button data-menu="level" data-level="${i}" ${i < unlocked ? '' : 'disabled'}>${i + 1}. ${esc(organTitle(i))}${career.cleared[i] ? ` <span class="stars">${'★'.repeat(organStars(career, i))}${'☆'.repeat(3 - organStars(career, i))}</span>` : ''}<small>${i >= unlocked ? 'locked' : career.cleared[i] ? `cleared · best ${career.best[i]}/${l.hp}${(career.fewest?.[i] ?? -1) >= 0 ? ` · fewest leaks ${career.fewest![i]}` : ''}` : esc(l.tagline)}</small></button>${career.cleared[i] && challengeModes(career).length ? `<div class="challenge">${challengeModes(career).map((d) => { const done = !!career.challenge?.[d]?.[i]; return `<button data-menu="levelMode" data-level="${i}" data-mode="${d}" class="small">Replay on ${esc(CONFIG.difficulty[d].name)}<small>${done ? 'won' : `first win pays ${Math.round(goldFor(i, 0, true, 'normal') * (CHALLENGE_GOLD[d] ?? 1))} gold or more`}</small></button>`; }).join('')}</div>` : ''}`).join('')}</div>
       <p class="sub">★ one for clearing an organ, two with 60% of its health left, three at full health. Stars unlock rewards in the shop.</p>
       <p><button data-menu="back">Back</button></p>`;
   } else if (menuPage.page === 'endless') {
@@ -802,7 +831,7 @@ function cancelTarget() { view.target = null; lastSig = ''; }
 function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
-  if (kind !== 'abx') sendWith(kind, v);
+  if (kind !== 'abx') { if (sendWith(kind, v)) startHold(kind, v); }
   else {
     const chk = abxCheck(s, v);
     if (!chk.ok) { toast(chk.reason); view.target = null; lastSig = ''; return; }
@@ -931,6 +960,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'levelMode') { pendingMode = el.dataset.mode as Difficulty; gameShown = true; playLevel(Number(el.dataset.level)); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
   else if (a === 'back') openMenu({ page: 'main' });
   else if (a === 'howto') openMenu({ page: 'howto' });
+  else if (a === 'stats') openMenu({ page: 'stats' });
   else if (a === 'guide') openMenu({ page: 'guide' });
   else if (a === 'guideEntry') openMenu({ page: 'guideEntry', type: el.dataset.type as PathogenType });
   else if (a === 'atlas') openMenu({ page: 'atlas' });
@@ -947,6 +977,26 @@ menuEl.addEventListener('click', (e) => {
     const t = menuEl.querySelector<HTMLTextAreaElement>('#exportCode')!;
     t.select();
     navigator.clipboard?.writeText(t.value).then(() => toast('Career code copied.'), () => toast('Select the code and copy it.')) ?? toast('Select the code and copy it.');
+  }
+  else if (a === 'saveFile') {
+    const blob = new Blob([exportBackup(career, progress)], { type: 'text/plain' }), url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = `defend-the-heart-career-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Career saved to a file.');
+  }
+  else if (a === 'loadFile') {
+    const input = menuEl.querySelector<HTMLInputElement>('#importFile')!;
+    input.onchange = () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      if (f.size > 2_000_000) { toast('That file is too big to be a backup.'); return; }
+      f.text().then((text) => {
+        const got = importBackup(text);
+        if (!got) toast('That file holds no backup code.');
+        else { pendingImport = got.career; pendingProgress = got.progress; openMenu({ page: 'importConfirm' }); }
+      }, () => toast('That file could not be read.'));
+    };
+    input.click();
   }
   else if (a === 'importCode') {
     const got = importBackup(menuEl.querySelector<HTMLTextAreaElement>('#importCode')!.value);
@@ -1073,6 +1123,7 @@ window.addEventListener('keydown', (e) => {
   if (inAttack() && (keyed || k === K.start || e.key === ' ')) { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
   // a cell's key picks it to send (the next vessel clicked, or its key, sends it)
   const unit = (['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'] as const).find((u) => K[u] === k);
+  if (keyed && e.repeat) return; // held: the hold keeps sending (holdTick)
   if (keyed) { if (view.target && s.phase === 'combat') commitTarget(keyed); else choose(keyed); }
   else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit); }
   else if (e.key === 'Escape' && view.target) cancelTarget();
@@ -1273,14 +1324,14 @@ function renderOverlay() {
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
     const st = organStars(career, s.level);
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${organSummaryHtml(s, vesselName)}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
     overlay.hidden = false; overlay.className = 'defeat';
     overlay.innerHTML = `<div class="plate"><p class="kicker">Endless · fell on stage ${s.stage}, the ${esc(org)}</p><h2>${stages} stage${stages === 1 ? '' : 's'} cleared</h2>
       <p>${lastPlace === 1 ? '<b>A new best!</b>' : lastPlace ? `<b>#${lastPlace}</b> on your ${esc(CONFIG.difficulty[career.difficulty].name.toLowerCase())} board (best: ${best} stages).` : `Not in your top ${CONFIG.endless.boardSize} (best: ${best} stages).`}</p>
-      ${defeatAdvice()}
+      ${defeatAdvice()}${organSummaryHtml(s, vesselName)}
       <p class="gold">+${lastPaid} gold for the waves survived · ${career.gold} in all</p>
       <button data-act="restart" class="primary">Again</button> <button data-act="shop">Shop</button> <button data-act="endlessBoard">Leaderboard</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.phase === 'victory' && s.endless) {
@@ -1292,7 +1343,7 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat') {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}</p><div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}${organSummaryHtml(s, vesselName)}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.paused) {
     overlay.hidden = false; overlay.className = 'paused';
     overlay.innerHTML = `<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> ${canRetry() ? `<button data-act="retry">Retry this wave</button> ` : ''}<button data-act="restart">Restart the organ</button> <button data-act="guide">Field Guide</button><p class="sub">Retry goes back to the start of this wave's build; restarting keeps the gold the organ has earned so far.</p></div>`;
@@ -1421,9 +1472,20 @@ function recordDiscoveries() {
   if (changed) saveProgressNow();
 }
 
+/** A boss destroyed: time slows for a moment (not with reduced motion). `seen`: the game's boss kills already slowed for. */
+const SLOW = { dur: 0.9, rate: 0.25 };
+let slowT = 0, slowSeen: { s: State | null; n: number } = { s: null, n: 0 };
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (slowSeen.s !== s) slowSeen = { s, n: s.fx.bossKills };
+  if (s.fx.bossKills > slowSeen.n) { slowSeen.n = s.fx.bossKills; if (!motion.reduced) slowT = SLOW.dur; }
+  // eases back to full speed over the last third
+  const dt = slowT > 0 ? realDt * (SLOW.rate + (1 - SLOW.rate) * Math.max(0, 1 - slowT / (SLOW.dur / 3))) : realDt;
+  slowT = Math.max(0, slowT - realDt);
+  // time played, for the career's Stats (a game on screen and running)
+  if (gameShown && !menuPage && !s.paused && !inAttack() && (s.phase === 'prep' || s.phase === 'combat')) (career.totals ??= freshTotals()).play += realDt;
+  holdTick(now);
   if (tut) { tutorialTick(tut, s); if (!tut.step) endTutorial(); }
   // the tutorial stops time at the moments that can't wait, until the player acts
   if (attack && s !== attack.state) attack = null; // the player has left attack mode for another game

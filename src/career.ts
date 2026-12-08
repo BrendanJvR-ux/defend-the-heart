@@ -288,7 +288,7 @@ export interface RunSave {
   level: number; wave: number; heartHp: number; energy: number;
   /** (Old saves: NO, no longer used.) */
   no?: number;
-  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; level?: 2 | 3; levelPaid?: number; paid?: number; discounted?: boolean }[];
+  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; cost?: number; level?: 2 | 3; levelPaid?: number; paid?: number; discounted?: boolean }[];
   /** Lymph vessels from an older version (no longer built; ignored). */
   lymph?: [string, string][];
   /** This game's shuffle of the vessels the pathogens take (absent: as listed). */
@@ -349,6 +349,32 @@ export interface Career {
   contracts?: { next: number; list: Contract[] };
   /** Cosmetics bought, and the ones worn. */
   cosmetics?: { owned: Cosmetic[]; vessel?: Cosmetic; aura?: Cosmetic };
+  /** Per organ: the fewest pathogens that got through on a win (absent or −1: no record yet). */
+  fewest?: number[];
+  /** The career's totals, added up as each organ (or endless stage) ends. */
+  totals?: Totals;
+}
+
+/** What a career adds up over every organ played. `play`: seconds spent playing (not paused, not in the menus). */
+export interface Totals {
+  kills: number; wins: number; losses: number; gold: number; play: number; cells: number; leaks: number;
+  nodeKills: Partial<Record<NodeType, number>>;
+}
+export const freshTotals = (): Totals => ({ kills: 0, wins: 0, losses: 0, gold: 0, play: 0, cells: 0, leaks: 0, nodeKills: {} });
+/** Add an organ (or endless stage) that has just ended to the career's totals. */
+export function tally(c: Career, s: State, gold: number) {
+  const T = (c.totals ??= freshTotals()), st = s.stats;
+  T.kills += Object.values(st.kills).reduce((a, n) => a + (n ?? 0), 0);
+  if (s.phase === 'victory') T.wins++; else if (s.phase === 'defeat') T.losses++;
+  T.gold += Math.max(0, gold);
+  T.cells += Object.values(st.sent ?? {}).reduce((a, n) => a + (n ?? 0), 0);
+  T.leaks += st.leaks ?? 0;
+  for (const [k, n] of Object.entries(st.nodeKills ?? {}) as [NodeType, number][]) T.nodeKills[k] = (T.nodeKills[k] ?? 0) + n;
+}
+/** The node type with the most kills over the career (null before any). */
+export function favouriteNode(T: Totals): NodeType | null {
+  const top = (Object.entries(T.nodeKills) as [NodeType, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : null;
 }
 
 /** One endless run on the leaderboard: stages (organs) cleared, waves into the stage it fell on, and the date, so a
@@ -466,6 +492,14 @@ function parse(raw: string): Career | null {
     const kinds = ['health', 'noMast', 'fewCells', 'hard'];
     c.contracts = { next: o.contracts.next, list: o.contracts.list.filter((k) => k && Number.isInteger(k.organ) && k.organ >= 0 && k.organ < LEVELS.length && kinds.includes(k.kind) && Number.isFinite(k.n) && Number.isFinite(k.gold)).slice(0, 3) };
   }
+  if (Array.isArray(o.fewest)) { c.fewest = LEVELS.map(() => -1); o.fewest.forEach((x, i) => { const j = to(i); if (j >= 0 && Number.isInteger(x) && x >= 0) c.fewest![j] = x; }); }
+  if (o.totals && typeof o.totals === 'object') {
+    const T = freshTotals(), n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
+    for (const k of ['kills', 'wins', 'losses', 'gold', 'cells', 'leaks'] as const) T[k] = Math.floor(n(o.totals[k]));
+    T.play = n(o.totals.play);
+    if (o.totals.nodeKills && typeof o.totals.nodeKills === 'object') for (const k of ['igm', 'igg', 'iga', 'ige'] as NodeType[]) { const v = Math.floor(n(o.totals.nodeKills[k])); if (v) T.nodeKills[k] = v; }
+    c.totals = T;
+  }
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
     c.cosmetics = { owned };
@@ -524,7 +558,7 @@ export function unlockedCount(c: Career): number {
 export function snapshot(s: State): RunSave {
   return {
     level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy,
-    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
+    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.cost ? { cost: n.cost } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}) })),
     borrowed: [...s.borrowed],
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,
@@ -566,10 +600,12 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
       // the run goes on: saved as the next stage's start, so leaving now and coming back carries on from there
       const k = s.stage + 1, next = LEVELS[(k - 1) % LEVELS.length];
       c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}) };
+      tally(c, s, paid);
       return paid;
     }
     lastPlace = recordEndless(c, s.stage - 1, Math.max(0, s.wave - 1), date);
     c.run = null;
+    tally(c, s, paid);
     return paid;
   }
   // failing an organ costs a share of the gold held (after its waves are paid): what the next try can buy is less
@@ -595,10 +631,13 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;
     c.best[s.level] = Math.max(c.best[s.level] ?? 0, s.heartHp);
+    const f = (c.fewest ??= LEVELS.map(() => -1)), leaks = s.stats.leaks ?? 0;
+    if (f[s.level] == null || f[s.level] < 0 || leaks < f[s.level]) f[s.level] = leaks;
     lastStarsGained = starsOf(c) - starsBefore;
     refreshContracts(c);
   }
   c.run = null;
+  tally(c, s, paid);
   return paid;
 }
 /** What the last win paid beyond its organ's gold (challenge, flawless, contracts), and the stars it added. */

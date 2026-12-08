@@ -2,6 +2,7 @@
 import { CONFIG } from './config';
 import { type State, levelDef, DUB_AT } from './sim';
 import { sfx } from './sound';
+import { buzz, BUZZ } from './haptics';
 
 // ── Sound: played for what happened since the last frame ──
 const heardRings = new WeakSet<object>(), heardBosses = new Set<number>();
@@ -12,7 +13,7 @@ export function playSounds(s: State, dt: number) {
     if (heardRings.has(r)) continue;
     heardRings.add(r);
     if (r.kind === 'pop') sfx.pop();
-    else if (r.kind === 'heart') sfx.hit();
+    else if (r.kind === 'heart') { sfx.hit(); buzz(BUZZ.leak); }
     else if (r.kind === 'sacrifice' || r.kind === 'engulf') sfx.sacrifice();
     else if (r.kind === 'cellDown' || r.kind === 'infect') sfx.cellLost();
     else if (r.kind === 'jump') sfx.jump();
@@ -31,11 +32,11 @@ export function playSounds(s: State, dt: number) {
   }
   heardUnits.s = s; heardUnits.bought = s.stats.unitsBought; heardUnits.lympho = s.lymphoLevel;
   // one horn for a boss wave, not one for every vessel's boss
-  for (const p of s.pathogens) if (CONFIG.pathogens[p.type].boss && !heardBosses.has(p.id)) { if (!s.pathogens.some((q) => q !== p && heardBosses.has(q.id) && q.hp > 0)) sfx.boss(); heardBosses.add(p.id); }
+  for (const p of s.pathogens) if (CONFIG.pathogens[p.type].boss && !heardBosses.has(p.id)) { if (!s.pathogens.some((q) => q !== p && heardBosses.has(q.id) && q.hp > 0)) { sfx.boss(); buzz(BUZZ.boss); } heardBosses.add(p.id); }
   if (s.phase !== heardPhase) {
     if (s.phase === 'combat' && heardPhase === 'prep') sfx.wave();
     else if (s.phase === 'victory') sfx.win();
-    else if (s.phase === 'defeat') sfx.lose();
+    else if (s.phase === 'defeat') { sfx.lose(); buzz(BUZZ.lost); }
     heardPhase = s.phase;
   }
   // the heart's own lub-dub, in time with its drawn beat (which keeps game time, so pause and speed carry through)

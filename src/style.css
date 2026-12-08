@@ -815,3 +815,18 @@ body.reduce-motion .plate .starRow span.on { animation: bannerFade 0.01s both; }
 #menu .plate.enter, #overlay .plate { animation: plateIn 0.22s ease-out both; }
 @keyframes plateIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 body.reduce-motion #menu .plate, body.reduce-motion #overlay .plate { animation: none; }
+
+/* The organ's summary on its win and loss screens, and the menu's Stats page */
+details.summary { text-align: left; margin: 6px auto 8px; max-width: 360px; font-size: 14px; }
+details.summary summary { font-size: 14px; font-style: italic; color: var(--red-dark); }
+details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
+.statGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 14px; text-align: left; }
+.statGrid > div { border: 1.2px solid rgba(35, 26, 20, 0.55); border-radius: var(--sketch-sm); padding: 6px 10px; background: var(--paper-2); }
+.statGrid small { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.statGrid b { font-size: 18px; }
+.statGrid b small { display: inline; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bestTable { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.bestTable th { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); font-weight: 400; border-bottom: 1.5px solid var(--ink); padding: 3px 4px; }
+.bestTable td { padding: 4px; border-bottom: 1px solid rgba(35, 26, 20, 0.2); }
+.bestTable tr.locked td { color: var(--soft); font-style: italic; }
+#menu .plate:has(.statGrid) { max-width: min(520px, 94%); }
