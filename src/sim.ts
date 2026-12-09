@@ -813,6 +813,19 @@ export const cellCount = (s: State): number => LEVELS[s.level].cells;
 /** White cells' strength (damage and health) ×: the organ's own boost each wave, and the shop's training. */
 export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1)) * (s.perks.whiteBoost ?? 1);
 
+/** What the build phase shows of the next wave: only the vessels (by entry) it comes up, and, on Easy and Normal, how
+ *  many pathogens in all up each (no kinds; on Hard and Brutal, no count either). `vessel`: the route the first takes. */
+export function wavePreview(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)): { entry: VesselId; vessel: VesselId; n: number | null }[] {
+  const counts = (s.perks.mode ?? 'normal') === 'easy' || (s.perks.mode ?? 'normal') === 'normal';
+  const out: { entry: VesselId; vessel: VesselId; n: number | null }[] = [];
+  for (const sp of spawns) {
+    if (!VESSELS[sp.vessel]) continue;
+    const e = entryOf(sp.vessel), g = out.find((x) => x.entry === e);
+    if (g) { if (g.n != null) g.n++; } else out.push({ entry: e, vessel: sp.vessel, n: counts ? 1 : null });
+  }
+  return out;
+}
+
 /** Before a wave: the vessels (by entry) the next wave comes up that no lymph node can reach, where it comes in (a
  *  wound part way along counts: a node behind it, nearer the edge, sees nothing). */
 export function unguarded(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)): VesselId[] {
