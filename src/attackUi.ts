@@ -2,7 +2,7 @@
 // HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the panel and the result screen).
 import { CONFIG, LEVELS, BACTERIA, type PathogenType } from './config';
 import { organBacteria } from './career';
-import { ATTACK, ATTACK_TYPES, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, type AttackGroup, type AttackMatch } from './attack';
+import { ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, type AttackGroup, type AttackMatch } from './attack';
 import { aliveCells, type State } from './sim';
 import { VESSELS, entryOf } from './level';
 import { esc } from './text';
@@ -30,10 +30,10 @@ export function organPickerHtml(): string {
 }
 
 const typeLabel = (t: PathogenType) => `${CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name} · ${pathogenCost(t)}`;
-function typeSelect(g: AttackGroup, i: number, bossTaken: boolean): string {
+function typeSelect(g: AttackGroup, i: number, bossTaken: boolean, level: number): string {
   const opt = (t: PathogenType) => `<option value="${t}" ${t === g.type ? 'selected' : ''} ${isBoss(t) && bossTaken && !isBoss(g.type) ? 'disabled' : ''}>${esc(typeLabel(t))}</option>`;
-  const viruses = ATTACK_TYPES.filter((t) => !isBoss(t) && !CONFIG.pathogens[t].taxon), bosses = ATTACK_TYPES.filter(isBoss);
-  return `<select data-ag="type" data-i="${i}" aria-label="Pathogen for group ${i + 1}"><optgroup label="Bacteria">${BACTERIA.map(opt).join('')}</optgroup><optgroup label="Viruses">${viruses.map(opt).join('')}</optgroup><optgroup label="Bosses (one, alone)">${bosses.map(opt).join('')}</optgroup></select>`;
+  const can = attackTypesFor(level), viruses = can.filter((t) => !isBoss(t) && !CONFIG.pathogens[t].taxon), bosses = can.filter(isBoss), bacteria = BACTERIA.filter((b) => can.includes(b));
+  return `<select data-ag="type" data-i="${i}" aria-label="Pathogen for group ${i + 1}"><optgroup label="Bacteria">${bacteria.map(opt).join('')}</optgroup><optgroup label="Viruses">${viruses.map(opt).join('')}</optgroup><optgroup label="Bosses (one, alone)">${bosses.map(opt).join('')}</optgroup></select>`;
 }
 /** One line on what a kind of pathogen is like, from its stats. */
 function statLine(t: PathogenType): string {
@@ -74,7 +74,7 @@ function timingNote(d: AttackDraft): string {
 function groupRow(d: AttackDraft, i: number): string {
   const g = d.groups[i], vs = attackVessels(d.level), bossTaken = d.groups.some((x) => isBoss(x.type));
   return `<li class="agroup">
-      <div class="agTop">${typeSelect(g, i, bossTaken)}
+      <div class="agTop">${typeSelect(g, i, bossTaken, d.level)}
         <select data-ag="vessel" data-i="${i}" aria-label="Vessel for group ${i + 1}">${vs.map((v) => `<option value="${v.id}" ${v.id === g.vessel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
         <button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}">×</button></div>
       <div class="agBottom">

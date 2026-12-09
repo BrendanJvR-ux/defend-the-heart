@@ -1,10 +1,10 @@
 // Simulated attackers for Attack mode: players of different skill drawing up plans within the budget and the
 // per-vessel limit, playing best-of-three matches and changing their plan between attacks. Used by the attack
 // balance check and the report (npx vite-node tests/balance/attackReport.ts).
-import { CONFIG, LEVELS, BACTERIA, type PathogenType, type VesselId } from '../../src/config';
+import { CONFIG, LEVELS, BACTERIA, foundIn, type PathogenType, type VesselId } from '../../src/config';
 import { organBacteria } from '../../src/career';
 import {
-  ATTACK, ATTACK_TYPES, attackBudget, attackVessels, checkPlan, isBoss, pathogenCost, perVessel, planCost, room, freshMatch, matchWinner,
+  ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, isBoss, pathogenCost, perVessel, planCost, room, freshMatch, matchWinner,
   recordAttack, simulateAttack, type AttackGroup, type AttackMatch,
 } from '../../src/attack';
 import { rng } from './population';
@@ -22,7 +22,7 @@ export function makeAttacker(seed: number): Attacker {
 /** Kinds this attacker might pick for its style; a skilled one avoids the bacteria the organ's IgG is aimed at. */
 function kinds(level: number, a: Attacker, r: () => number): PathogenType[] {
   const aimed = new Set<PathogenType>(['saureus', ...organBacteria(level)]);
-  const bact = BACTERIA.filter((b) => (r() < a.u ? !aimed.has(b) : true));
+  const bact = BACTERIA.filter((b) => (r() < a.u ? !aimed.has(b) : true)).filter((b) => foundIn(b, LEVELS[level].id)); // (H. pylori: the stomach only)
   const viruses: PathogenType[] = ['virus', 'jumper', 'hijacker'];
   if (a.style === 'swarm') return viruses;
   if (a.style === 'bacteria') return bact;
@@ -37,7 +37,7 @@ export function makePlan(level: number, a: Attacker, seed: number, avoid: Record
   const pool = kinds(level, a, r), plan: AttackGroup[] = [];
   const left = () => B - planCost(plan);
   if (a.style === 'boss') {
-    const bosses = ATTACK_TYPES.filter(isBoss).filter((t) => pathogenCost(t) <= B * 0.6);
+    const bosses = attackTypesFor(level).filter(isBoss).filter((t) => pathogenCost(t) <= B * 0.6);
     if (bosses.length) plan.push({ type: bosses[Math.floor(r() * bosses.length)], vessel: order[0], count: 1, delay: 4 });
   }
   let used = Math.min(vs.length, a.spread);

@@ -38,6 +38,8 @@ export interface PathogenStats {
   infects?: boolean;
   // ── Boss traits ──
   boss?: boolean;
+  /** Found only in this organ (by id): it never comes anywhere else, endless and attack mode included. */
+  onlyIn?: string;
   /** One line for the panel. */
   blurb?: string;
   /** On death, breaks into this many of that pathogen. */
@@ -258,11 +260,11 @@ export const CONFIG = {
       lodges: { perWave: 1 }, ability: 'Lodges: every one that reaches the organ stays, and takes 1 health at the end of every wave after.' },
     granuloma: { name: 'Tuberculous granuloma', plural: 'Granulomas', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       walled: { hits: 40, factor: 0.25 }, blurb: 'M. tuberculosis walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
-    hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'Gram− curved rod, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
+    hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'Gram− curved rod, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it, and in the stomach it lodges and starts a cancer.' },
     salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'Gram− rod, fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
       sprint: { factor: 2, for: 2 }, ability: 'Bolts: the first hit it takes sends it racing at double speed for 2 s.' },
-    burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
+    burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       burrows: { every: 5, for: 1.6, speed: 3 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', plural: 'S. pyogenes', short: 'Gram+ coccus, in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
@@ -903,3 +905,6 @@ export const LEVELS: LevelDef[] = [
 ];
 
 export const NODE_TYPES: NodeType[] = ['igm', 'igg', 'iga', 'ige'];
+
+/** Can this pathogen come to this organ (by its id)? Those found in one organ only (H. pylori: the stomach) come nowhere else. */
+export const foundIn = (t: PathogenType, organ: string) => !CONFIG.pathogens[t].onlyIn || CONFIG.pathogens[t].onlyIn === organ;

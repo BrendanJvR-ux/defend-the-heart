@@ -1,5 +1,5 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
-import { CONFIG, LEVELS, NODE_TYPES, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
+import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
 import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, type Vec } from './level';
 
@@ -393,7 +393,7 @@ export function endlessWave(level: number, n: number, stage: number): WaveDef {
   const bosses = Math.min(ordinary.length, E.bosses + Math.floor((stage - 1) / E.bossEvery));
   let extra = '', hint = base.hint;
   if (ordinary.slice(0, bosses).includes(n)) {
-    const type = BOSSES[Math.floor(hash(stage, n, 7) * BOSSES.length)], vessel = L.map.vessels[Math.floor(hash(stage, n, 11) * L.map.vessels.length)].id;
+    const can = BOSSES.filter((b) => foundIn(b, L.id)), type = can[Math.floor(hash(stage, n, 7) * can.length)], vessel = L.map.vessels[Math.floor(hash(stage, n, 11) * L.map.vessels.length)].id;
     groups.push({ type, vessel, count: 1, start: 6, interval: 1 });
     extra = ` + ${CONFIG.pathogens[type].name.toLowerCase()}`;
     hint = `${base.hint} A boss joins this wave at random: the ${CONFIG.pathogens[type].name.toLowerCase()}, up the ${L.map.vessels.find((x) => x.id === vessel)!.name.toLowerCase()}. ${CONFIG.pathogens[type].blurb ?? ''}`.trim();

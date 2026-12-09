@@ -2,7 +2,7 @@
 // how many and when; the organ is defended by the scripted defender (it builds lymph nodes without seeing the attack,
 // then sends its white cell as the wave comes). The attack wins if the organ's health reaches 0. Pure logic, no DOM.
 // Nothing here reads or writes the career or its saves.
-import { CONFIG, LEVELS, BACTERIA, type BacteriumType, type PathogenType, type VesselId } from './config';
+import { CONFIG, LEVELS, BACTERIA, foundIn, type BacteriumType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
 import { routesOf, entryOf, VESSEL_IDS, SITES, entryLength } from './level';
 import { newGame, startWave, step, sendUnit, placeNode, nodeAt, aliveCells, type Spawn, type State } from './sim';
@@ -63,6 +63,8 @@ export const ATTACK_TYPES: PathogenType[] = [
   ...(Object.keys(CONFIG.pathogens) as PathogenType[]).filter((t) => CONFIG.pathogens[t].boss),
 ];
 export const isBoss = (t: PathogenType) => !!CONFIG.pathogens[t].boss;
+/** What may be sent against this organ (H. pylori and its swarm only against the stomach). */
+export const attackTypesFor = (level: number) => ATTACK_TYPES.filter((t) => foundIn(t, LEVELS[level].id));
 
 /** A pathogen's price, from its stats: its health (a boss sends a share of its full health, as in a boss wave),
  *  (a little more than in proportion) weighted by its speed, plus the harm it does on arrival, plus its tricks (infecting cells, jumping, lodging);
@@ -105,6 +107,7 @@ export function checkPlan(level: number, plan: AttackGroup[]): { ok: boolean; re
   const vessels = attackVessels(level).map((v) => v.id);
   for (const g of plan) {
     if (!ATTACK_TYPES.includes(g.type)) return no('That pathogen cannot be sent.');
+    if (!foundIn(g.type, LEVELS[level].id)) return no(`${CONFIG.pathogens[g.type].plural} are found only in the ${CONFIG.pathogens[g.type].onlyIn}.`);
     if (!vessels.includes(g.vessel)) return no('Choose one of this organ\'s vessels.');
     if (!Number.isInteger(g.count) || g.count < 1) return no('Every group needs at least one pathogen.');
     if (g.count > (isBoss(g.type) ? 1 : A.maxCount)) return no(isBoss(g.type) ? 'A boss comes alone.' : `At most ${A.maxCount} in a group.`);

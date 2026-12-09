@@ -32,7 +32,7 @@ import { howToPlayHtml } from './howto';
 import { organSummaryHtml, careerStatsHtml } from './summary';
 import { dailyFor, dailyPerks, applyDaily, today, DAILY_MODS, dailyGold, dailyStreak } from './daily';
 import { createNotices } from './notices';
-import { launchAttack, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, ATTACK_TYPES, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
+import { launchAttack, attackTypesFor, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, type AttackDraft } from './attackUi';
 
 // ── The career: organs cleared, the game in progress, saved in this browser ──
@@ -1081,7 +1081,7 @@ function attackMenu(a: string, el: HTMLElement) {
     const vessel = el.dataset.vessel ?? draft.groups[draft.groups.length - 1]?.vessel ?? attackVessels(draft.level)[0].id;
     const left = attackBudget(draft.level) - planCost(draft.groups), room = ATTACK.maxPerVessel - perVessel(draft.groups, vessel);
     // the kind asked for (a boss: the dearest one the budget allows), as many as fit, up to a swarm for viruses
-    const want = el.dataset.type === 'boss' ? ATTACK_TYPES.filter(isBoss).filter((t) => pathogenCost(t) <= left).sort((x, y) => pathogenCost(y) - pathogenCost(x))[0]
+    const want = el.dataset.type === 'boss' ? attackTypesFor(draft.level).filter(isBoss).filter((t) => pathogenCost(t) <= left).sort((x, y) => pathogenCost(y) - pathogenCost(x))[0]
       : (el.dataset.type as PathogenType | undefined) ?? 'virus';
     if (!want) { toast('No boss fits in what is left of the budget.'); return; }
     const per = isBoss(want) ? 1 : CONFIG.pathogens[want].taxon ? 1 : 0.5;
