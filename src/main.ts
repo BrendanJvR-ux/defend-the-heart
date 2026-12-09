@@ -865,9 +865,13 @@ panel.addEventListener('click', (e) => {
 
 // ── Choosing a vessel for a cell or the local antibiotic. Map taps, the panel's vessel buttons and the
 // route keys pick one; Cancel or Escape leaves without spending anything. ──
-function startTarget(kind: 'abx' | Unit) {
+/** Pick a cell (or the antibiotic) to send with the next vessel. `byKey`: picked with its key, which picks that cell
+ *  even with none waiting (it says so), so the vessel key that follows never sends some other cell in its place. */
+function startTarget(kind: 'abx' | Unit, byKey = false) {
   const why = (kind === 'abx' ? abxCheck(s) : sendUnitCheck(s, kind)).reason;
-  if (why) { toast(why); return; }
+  const keep = byKey && kind !== 'abx' && s.phase === 'combat' && !s.paused && unitAllowed(s, kind);
+  if (why && !keep) { toast(why); return; }
+  if (why) toast(why);
   view.target = kind; closeInspect(); lastSig = '';
 }
 function cancelTarget() { view.target = null; lastSig = ''; }
@@ -1172,7 +1176,7 @@ window.addEventListener('keydown', (e) => {
   const unit = (['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'] as const).find((u) => K[u] === k);
   if (keyed && e.repeat) return; // held: the hold keeps sending (holdTick)
   if (keyed) { if (view.target && s.phase === 'combat') commitTarget(keyed); else choose(keyed); }
-  else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit); }
+  else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit, true); }
   else if (e.key === 'Escape' && view.target) cancelTarget();
   // Esc closes a pathogen's details first, then steps back from the IgG target list, then closes the build menu
   else if (e.key === 'Escape' && !infoEl.hidden) setInfo(false);
