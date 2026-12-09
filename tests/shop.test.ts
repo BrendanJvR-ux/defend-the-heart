@@ -60,7 +60,7 @@ describe('Shop: cells, antibiotics, node variants', () => {
     expect(run(2)).toBeCloseTo(run(0) * 1.4, 0);
   });
   it('the second dose and broad spectrum need the antibiotics, then work', () => {
-    const c = freshCareer(); c.gold = 5000;
+    const c = freshCareer(); c.gold = 7000;
     expect(buyCheck(c, 'abxDoses').ok).toBe(false); expect(buy(c, 'broadSpectrum').ok).toBe(false);
     buy(c, 'antibiotic'); buy(c, 'abxDoses'); buy(c, 'broadSpectrum');
     const s = newGame(0, perksOf(c)); startWave(s); s.energy = 999;
@@ -144,7 +144,7 @@ describe('Shop: stars, mastery, contracts, challenges, flawless wins', () => {
 
 describe('Shop: cosmetics and saving', () => {
   it('cosmetics are bought with gold, worn by slot; the golden aura comes with 30 stars', () => {
-    const c = freshCareer(); c.gold = 1510;
+    const c = freshCareer(); c.gold = 2260;
     expect(buyCosmetic(c, 'vesselCrimson').ok).toBe(true); expect(c.gold).toBe(10);
     expect(buyCosmetic(c, 'vesselCrimson').ok).toBe(false);
     wearCosmetic(c, 'vessel', 'vesselCrimson'); expect(c.cosmetics!.vessel).toBe('vesselCrimson');
