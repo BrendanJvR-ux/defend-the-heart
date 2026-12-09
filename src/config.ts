@@ -332,6 +332,8 @@ export interface LevelDef {
   surge?: { every: number; length: number; factor: number };
   /** Liver: organ health regained after every cleared wave. */
   regenPerWave?: number;
+  /** Gold for clearing it × this (absent: 1); an organ easier than its place in the career pays less. */
+  goldMul?: number;
   /** Kidney: on the last `fraction` of every vessel, pathogens are filtered to ×`factor` speed. */
   filtration?: { fraction: number; factor: number };
   /** Energy income multiplier for this organ (kill bounties and the wave-clear bonus). Every organ starts with the same
@@ -700,7 +702,7 @@ export const LEVELS: LevelDef[] = [
     ],
   },
   {
-    id: 'stomach', seed: 8, title: 'The Stomach', organ: 'Stomach', tagline: 'A bath of acid at the end of every vessel.',
+    id: 'stomach', seed: 8, goldMul: 0.75, title: 'The Stomach', organ: 'Stomach', tagline: 'A bath of acid at the end of every vessel.',
     damageMul: { hpylori: 2 },
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',

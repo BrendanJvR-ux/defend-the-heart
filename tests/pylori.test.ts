@@ -26,3 +26,14 @@ describe('H. pylori stays in the stomach', () => {
     }
   });
 });
+
+import { goldFor } from '../src/career';
+describe('The stomach\'s gold', () => {
+  it('pays three quarters of what its place in the career would (it is easier than the organs round it); the others as before', () => {
+    const st = LEVELS.findIndex((l) => l.id === 'stomach');
+    expect(goldFor(st, 28, true)).toBe(Math.round((88 * (st + 1) + 4 * 28) * 0.75));
+    expect(goldFor(st, 28, false)).toBe(Math.floor(goldFor(st, 28, true) / 4));
+    expect(goldFor(st - 1, 20, true)).toBe(88 * st + 80);
+    expect(goldFor(st + 1, 20, true)).toBe(88 * (st + 2) + 80);
+  });
+});

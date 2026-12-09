@@ -270,9 +270,9 @@ export function organBacteria(level: number): BacteriumType[] {
 export const missingTargets = (level: number, perks: Perks): BacteriumType[] => organBacteria(level).filter((b) => !perks.targets.includes(b));
 
 /** Gold for winning organ `level` (0-based) with `healthLeft`: full on the first clear, a quarter on a replay, scaled
- *  by the difficulty. */
+ *  by the difficulty and the organ's own `goldMul` (the stomach, easier than its place, pays three quarters). */
 export function goldFor(level: number, healthLeft: number, firstClear: boolean, mode: Difficulty = 'normal'): number {
-  const full = Math.round((CONFIG.goldPerOrgan * (level + 1) + 4 * healthLeft) * CONFIG.difficulty[mode].gold);
+  const full = Math.round((CONFIG.goldPerOrgan * (level + 1) + 4 * healthLeft) * CONFIG.difficulty[mode].gold * (LEVELS[level]?.goldMul ?? 1));
   return firstClear ? full : Math.floor(full / 4);
 }
 
