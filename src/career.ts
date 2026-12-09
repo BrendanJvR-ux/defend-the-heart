@@ -150,7 +150,8 @@ export const MASTERY_PERKS: Record<string, string> = {
 // ── Stars: up to three per organ, from its best result; totals unlock rewards ──
 /** Stars for an organ: 1 for clearing it, 2 with at least 60% of its health left, 3 at full health. */
 export function organStars(c: Career, i: number): number {
-  if (!c.cleared[i]) return 0;
+  // (from the organ's best win, so stars outlast a run that ends and locks the organ again)
+  if (!c.cleared[i] && !((c.best[i] ?? 0) > 0)) return 0;
   const hp = LEVELS[i].hp, best = c.best[i] ?? 0;
   return best >= hp ? 3 : best >= Math.ceil(hp * 0.6) ? 2 : 1;
 }
@@ -355,6 +356,8 @@ export interface Career {
   fewest?: number[];
   /** The career's totals, added up as each organ (or endless stage) ends. */
   totals?: Totals;
+  /** Tries used on the next organ to clear (the run ends when the last fails). */
+  tries?: { level: number; used: number };
   /** The daily challenge: the last date its gold was paid, and the streak of days in a row won. */
   daily?: { won: string; streak: number };
 }
@@ -504,6 +507,9 @@ function parse(raw: string): Career | null {
     if (o.totals.nodeKills && typeof o.totals.nodeKills === 'object') for (const k of ['igm', 'igg', 'iga', 'ige'] as NodeType[]) { const v = Math.floor(n(o.totals.nodeKills[k])); if (v) T.nodeKills[k] = v; }
     c.totals = T;
   }
+  if (o.tries && typeof o.tries === 'object' && Number.isInteger(o.tries.level) && Number.isInteger(o.tries.used) && o.tries.used >= 1) {
+    const j = to(o.tries.level); if (j >= 0) c.tries = { level: j, used: Math.min(TRIES, o.tries.used) };
+  }
   if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
@@ -550,6 +556,34 @@ function validRun(r: unknown): r is RunSave {
 
 /** Furthest first: more stages, then more waves into the next. */
 const byDistance = (a: EndlessRun, b: EndlessRun) => b.stages - a.stages || b.waves - a.waves;
+
+// ── Tries: the next organ to clear has three; the third failing ends the run ──
+export const TRIES = 3;
+/** The next organ to clear (−1 once every organ is). */
+export const frontier = (c: Career) => LEVELS.findIndex((_, i) => !c.cleared[i]);
+/** Is this game one whose tries count: the next organ to clear, at the career's difficulty (not a replay, a challenge
+ *  replay, the daily or endless)? */
+export const countsTries = (c: Career, s: { level: number; endless: boolean; daily?: string; perks: { mode?: Difficulty } }) =>
+  !s.endless && !s.daily && s.level === frontier(c) && (s.perks.mode ?? c.difficulty) === c.difficulty;
+/** Tries used on an organ (0 if none yet, or it is not the one being tried). */
+export const triesUsed = (c: Career, level: number) => (c.tries?.level === level ? c.tries.used : 0);
+/** A fresh try at an organ begins (a first play, a restart or a retry). False if it is the next organ to clear and its
+ *  tries are all used (the caller ends the run, or refuses). Any other organ is played freely. */
+export function useTry(c: Career, level: number): boolean {
+  if (level !== frontier(c)) return true;
+  const used = triesUsed(c, level);
+  if (used >= TRIES) return false;
+  c.tries = { level, used: used + 1 };
+  return true;
+}
+/** The run is over: every organ locks again (back to the heart) and the gold held is lost. Upgrades, stars, records,
+ *  cosmetics, the daily streak and endless boards are kept. Returns the gold lost. */
+export function endRun(c: Career): number {
+  const lost = c.gold;
+  c.gold = 0; c.cleared = LEVELS.map(() => false); c.run = null; c.tries = undefined;
+  refreshContracts(c);
+  return lost;
+}
 
 /** Endless opens once the career is complete: every organ cleared. */
 export const endlessOpen = (c: Career) => LEVELS.every((_, i) => !!c.cleared[i]);
@@ -629,11 +663,22 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     tally(c, s, paid);
     return paid;
   }
-  // failing an organ costs a share of the gold held (after its waves are paid): what the next try can buy is less
+  // failing an organ costs a share of the gold held (after its waves are paid): what the next try can buy is less;
+  // failing the last try at the next organ to clear ends the run, and all the gold held goes
+  lastRunEnded = false;
+  const counted = countsTries(c, s);
+  // (a game begun before its try was counted, such as a new player's first heart or an older save, is try 1)
+  if (counted && s.phase === 'defeat' && c.tries?.level !== s.level) c.tries = { level: s.level, used: 1 };
+  if (s.phase === 'defeat' && counted && triesUsed(c, s.level) >= TRIES) {
+    lastGoldLost = endRun(c); lastRunEnded = true; lastExtras = []; lastBests = [];
+    tally(c, s, paid);
+    return paid;
+  }
   if (s.phase === 'defeat') {
     lastGoldLost = Math.min(CONFIG.defeatGoldCap, Math.floor(c.gold * CONFIG.defeatGoldLoss));
     c.gold -= lastGoldLost;
   }
+  if (s.phase === 'victory' && c.tries?.level === s.level) c.tries = undefined;
   lastExtras = []; lastBests = [];
   const wasCleared = !!c.cleared[s.level];
   if (s.phase === 'victory') {
@@ -669,6 +714,8 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
 /** What the last win paid beyond its organ's gold (challenge, flawless, contracts), and the stars it added. */
 export let lastExtras: string[] = [];
 export let lastStarsGained = 0;
+/** The last organ failed was the last try: the run ended (`lastGoldLost` is the gold it took). */
+export let lastRunEnded = false;
 /** The last daily win: gold paid (0 if today's was already won), and the streak. */
 export let lastDaily: { paid: number; streak: number; again: boolean } | null = null;
 /** The day before a YYYY-MM-DD date. */
