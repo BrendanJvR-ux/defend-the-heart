@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel, unguarded,
+  lodgeCost, stageLevel, unguarded, waveHidden,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -1269,6 +1269,7 @@ function renderPanel() {
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${esc(def.title.replace(/^Stage \d+: /, ''))}${triesCount() ? ` · <b>${triesText()}</b>` : ''}</span></div>
       ${lodgedHtml()}
       ${bossWarningHtml()}
+      ${!inAttack() && waveHidden(s) ? `<p class="hint small"><b>This wave is hidden:</b> only the vessels it comes up are marked, not what it brings. Build for anything.</p>` : ''}
       ${(() => { const bare = inAttack() ? [] : unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
       ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)} yet: borrow one for this organ.</p>
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}

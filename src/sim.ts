@@ -813,6 +813,21 @@ export const cellCount = (s: State): number => LEVELS[s.level].cells;
 /** White cells' strength (damage and health) ×: the organ's own boost each wave, and the shop's training. */
 export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1)) * (s.perks.whiteBoost ?? 1);
 
+/** The share of waves whose pathogens are kept hidden before they start (only the vessels they come up are marked),
+ *  by difficulty: the harder, the more. */
+export const HIDDEN_SHARE: Record<NonNullable<Perks['mode']>, number> = { easy: 0.2, normal: 0.35, hard: 0.55, brutal: 0.75 };
+/** Does the build phase keep this wave's pathogens hidden? Spread evenly through the organ (never two waves in a row
+ *  more than the share calls for) from an offset this game sets, so a reload shows the same. The heart (where the game
+ *  is learnt), every organ's first wave and attack mode's plans are always shown. */
+export function waveHidden(s: State, n = s.wave): boolean {
+  if (s.plan || n <= 1 || LEVELS[s.level].id === 'heart') return false;
+  const share = HIDDEN_SHARE[s.perks.mode ?? 'normal'];
+  let h = 2166136261 ^ (s.vary + 7919 * s.level + 104729 * s.stage);
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
+  const o = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return Math.floor(n * share + o) > Math.floor((n - 1) * share + o);
+}
+
 /** Before a wave: the vessels (by entry) the next wave comes up that no lymph node can reach, where it comes in (a
  *  wound part way along counts: a node behind it, nearer the edge, sees nothing). */
 export function unguarded(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)): VesselId[] {

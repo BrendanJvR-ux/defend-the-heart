@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, unguarded, placeNode, nodeAt, resumeGame, waveSpawns } from '../src/sim';
+import { newGame, unguarded, placeNode, nodeAt, resumeGame, waveSpawns, waveHidden, HIDDEN_SHARE } from '../src/sim';
+import { NO_PERKS } from '../src/career';
 import { freshCareer, onOrganEnd, snapshot, lastBests, lastDaily, dayBefore, perksOf, exportCareer, importCareer } from '../src/career';
 import { dailyFor, dailyPerks, applyDaily, today, dailyGold, DAILY_MODS } from '../src/daily';
 
@@ -15,6 +16,29 @@ describe('The danger warning before a wave', () => {
     s.energy = 999; const site = M.SITES.find((x) => M.entryOf(x.vessel) === e && !nodeAt(s, x.id))!;
     placeNode(s, site.id, 'igm');
     expect(unguarded(s)).toEqual([]);
+  });
+});
+
+describe('Hidden waves', () => {
+  it('some waves keep what is coming hidden, more the harder the difficulty; never the heart or a first wave; fixed for a game', () => {
+    const share = (mode: keyof typeof HIDDEN_SHARE) => {
+      let hidden = 0, all = 0;
+      for (let level = 1; level < LEVELS.length; level++) { const s = newGame(level, { ...NO_PERKS, mode }); for (let vary = 1; vary <= 40; vary++) {
+        s.vary = vary;
+        for (let n = 1; n <= LEVELS[level].waves.length; n++) {
+          const h = waveHidden(s, n); expect(waveHidden(s, n)).toBe(h);
+          if (n === 1) expect(h).toBe(false); else { all++; if (h) hidden++; }
+        }
+      } }
+      return hidden / all;
+    };
+    const got = (['easy', 'normal', 'hard', 'brutal'] as const).map(share);
+    for (let i = 1; i < got.length; i++) expect(got[i]).toBeGreaterThan(got[i - 1]);
+    expect(got[0]).toBeGreaterThan(0.1); expect(got[3]).toBeGreaterThan(0.6);
+    const heart = newGame(0, { ...NO_PERKS, mode: 'brutal' });
+    expect(LEVELS[0].waves.map((_, i) => waveHidden(heart, i + 1)).some(Boolean)).toBe(false);
+    // spread out: on Normal, never two hidden waves in a row
+    const s2 = newGame(2); for (let vary = 1; vary <= 40; vary++) { const s = s2; s.vary = vary; for (let n = 2; n < LEVELS[2].waves.length; n++) expect(waveHidden(s, n) && waveHidden(s, n + 1)).toBe(false); }
   });
 });
 

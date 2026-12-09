@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -613,10 +613,12 @@ function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
   const bob = motion.reduced ? 0 : Math.sin(t * 2) * 2;
   const bk = `${key}:${s.nodes.map((n) => `${n.site}${n.type}${n.level ?? 1}`).join()}`;
   if (bk !== bareKey) { bareKey = bk; bare = unguarded(s, previewSpawns); }
+  // some waves (more on harder difficulties) keep what is coming hidden: only the vessels are marked
+  const hide = waveHidden(s);
   for (const g of groups.values()) {
     const danger = bare.includes(entryOf(g.vessel));
     const ves = VESSELS[g.vessel], q = pointAt(ves, Math.min(ves.length - 40, Math.max(70, g.pos + 70)));
-    const kinds = [...g.kinds].slice(0, 3), w = 18 + kinds.length * 46 + (danger ? 30 : 0), x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
+    const kinds = hide ? [] : [...g.kinds].slice(0, 3), w = (hide ? 40 : 18 + kinds.length * 46) + (danger ? 30 : 0), x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
     ctx.save(); ctx.globalAlpha = 0.92;
     inkTag(ctx, x - w / 2, y - 20, w, 40, danger ? 'rgba(220,110,100,0.9)' : 'rgba(242,233,212,0.95)', 7);
     if (danger) {
@@ -625,6 +627,14 @@ function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
       ctx.save(); ctx.strokeStyle = INK_RED; ctx.lineWidth = 2.6; ctx.globalAlpha = pulse;
       ctx.beginPath(); ctx.roundRect(x - w / 2 - 4, y - 24, w + 8, 48, 9); ctx.stroke(); ctx.restore();
       inkText(ctx, '!', x + w / 2 - 15, y + 8, INK_RED, 24);
+    }
+    if (hide) {
+      // the mark: three specks in a dashed ring, a question for what they are
+      const mx = x - w / 2 + 20;
+      ctx.strokeStyle = INKC; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2.5]);
+      ctx.beginPath(); ctx.arc(mx, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = danger ? INK_RED : INKC;
+      for (const [dx, dy, r] of [[-3.5, -2.5, 2.4], [3.2, -1.5, 2], [0, 3.8, 2.2]] as const) { ctx.beginPath(); ctx.arc(mx + dx, y + dy, r, 0, Math.PI * 2); ctx.fill(); }
     }
     kinds.forEach(([type, n], i) => {
       const cx = x - w / 2 + 25 + i * 46, boss = !!CONFIG.pathogens[type].boss;
