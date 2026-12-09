@@ -1268,4 +1268,18 @@ describe('Defend the Heart: the stomach\'s picture', () => {
     }
     for (let a = -Math.PI; a < Math.PI; a += 0.05) expect(stomachEdge(a)).toBeGreaterThan(1.03);
   });
+  it('the stomach is a J: each vessel ends on it, or in the hollow of the J where the gastric arteries meet it, and the hollow is open', async () => {
+    const { insideStomach, STOMACH_HOLLOW_ENDS } = await import('../src/organs');
+    const ST = LEVELS.findIndex((l) => l.id === 'stomach'); newGame(ST);
+    const { rx, ry } = LEVELS[ST].map;
+    let onIt = 0;
+    for (const v of M.VESSEL_IDS) {
+      const e = M.pointAt(M.VESSELS[v], M.VESSELS[v].length), x = ((e.x - M.HEART.x) / rx) * 200, y = ((e.y - M.HEART.y) / ry) * 150;
+      if (insideStomach(x, y)) { onIt++; continue; }
+      expect(Math.min(...STOMACH_HOLLOW_ENDS.map(([hx, hy]) => Math.hypot(hx - x, hy - y))), v).toBeLessThan(8);
+    }
+    expect(onIt).toBe(M.VESSEL_IDS.length - STOMACH_HOLLOW_ENDS.length);
+    // the hollow of the J (the lesser curvature's side) is not stomach; the body, the fundus and the antrum are
+    expect([insideStomach(120, -80), insideStomach(-150, 0), insideStomach(-150, -160), insideStomach(150, 80)]).toEqual([false, true, true, true]);
+  });
 });

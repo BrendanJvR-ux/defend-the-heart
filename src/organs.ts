@@ -327,103 +327,166 @@ export function stomachEdge(a: number): number {
   return 1.14 + 0.2 * near(-2.35, 0.4) + 0.12 * near(2.35, 0.5) + 0.08 * near(0.95, 0.25) - 0.07 * near(-0.7, 0.18);
 }
 
-/** The stomach: a J-shaped bag of muscle from the oesophagus (above) to the pylorus and duodenum (below). Its outline is
- *  drawn round the organ's oval (`stomachEdge`), so all its vessels end inside it; the J is in its shading and its
- *  folds (rugae), which sweep from the cardia down the body and round to the pylorus. A pool of acid lies in the
- *  greater curve, the gastric arteries reach in along both curvatures, and the greater omentum's fat hangs below. */
+// ── The stomach, as an anatomy plate shows it: a J of muscle hanging from the oesophagus ──
+type P = readonly [number, number];
+/** The stomach's outline (in its own units: the organ's oval is 200 × 150), as cubic curves round the J, clockwise from
+ *  the cardia: the cardiac notch, the fundus domed above it, the greater curvature down the left and round the bottom,
+ *  the antrum narrowing into the pyloric canal, the pylorus, then back along the lesser curvature, with the angular
+ *  incisure where the body turns into the antrum. */
+const STOMACH_J: [P, P, P, P][] = [
+  [[-72, -150], [-85, -175], [-110, -196], [-145, -190]], // cardiac notch, up into the fundus
+  [[-145, -190], [-195, -183], [-228, -140], [-232, -80]], // the fundus
+  [[-232, -80], [-236, -10], [-232, 60], [-205, 125]], // the greater curvature, down the body
+  [[-205, 125], [-180, 175], [-110, 205], [-30, 205]], // round the bottom
+  [[-30, 205], [60, 205], [140, 175], [190, 120]], // the antrum
+  [[190, 120], [212, 95], [222, 62], [238, 42]], // the pyloric canal
+  [[238, 42], [244, 24], [242, 4], [232, -10]], // the pylorus
+  [[232, -10], [200, -14], [150, -4], [110, 8]], // the lesser curvature of the antrum
+  [[110, 8], [80, 16], [55, 14], [45, -5]], // the angular incisure
+  [[45, -5], [30, -45], [5, -110], [-30, -142]], // the lesser curvature of the body, up to the cardia
+];
+/** Which pieces of the outline are the lesser curvature (the gastric arteries run beside it). */
+const LESSER = [7, 8, 9];
+const bez = (s: [P, P, P, P], u: number): P => {
+  const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u;
+  return [a * s[0][0] + b * s[1][0] + c * s[2][0] + d * s[3][0], a * s[0][1] + b * s[1][1] + c * s[2][1] + d * s[3][1]];
+};
+/** The outline as points (for the tests, and for finding which vessels end beside it rather than on it). */
+export function stomachPolygon(per = 24): P[] { return STOMACH_J.flatMap((s) => Array.from({ length: per }, (_, i) => bez(s, i / per))); }
+export function insideStomach(x: number, y: number, poly = stomachPolygon()): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** Where the vessels that come up into the hollow of the J end (in the stomach's units): on the lesser omentum, from
+ *  where the gastric arteries carry them to the lesser curvature. (A test holds them to the map's vessels.) */
+export const STOMACH_HOLLOW_ENDS: P[] = [[0, -158], [99, -139], [178, -81]];
+
+/** The stomach, drawn as an anatomy plate: the J from the oesophagus to the pylorus and duodenum, its serosa smooth
+ *  and pink with the muscle's fibres faint beneath, the gastroepiploic arcade along the greater curvature and the
+ *  short gastric arteries over the fundus, the left and right gastric arteries along the lesser curvature in the thin
+ *  lesser omentum that fills the hollow of the J, and the greater omentum's fat hanging below. A window cut in the
+ *  body shows the inside: the rugae and the pool of acid. Every vessel ends on the stomach or on the lesser omentum
+ *  (the omentum's edge is `stomachEdge`). */
 export function drawStomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, swell: number, kick: number) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell * rx / 200, swell * ry / 150);
   const R = seeded(91);
-  const at = (a: number, k = 1) => [Math.cos(a) * 200 * stomachEdge(a) * k, Math.sin(a) * 150 * stomachEdge(a) * k] as const;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const [ox, oy] = at(-1.76, 0.92), [dx, dy] = at(1.48, 0.92);
-  // the greater omentum: an apron of fat lobules hanging from the greater curvature, behind the stomach
-  for (let i = 0; i < 26; i++) {
-    const a = 1.75 + (i / 25) * 1.35, [x, y] = at(a, 1.02), lr = 10 + R() * 8;
-    const fg = ctx.createRadialGradient(x - lr * 0.3, y - lr * 0.3, 1, x, y, lr);
-    fg.addColorStop(0, '#fff2c4'); fg.addColorStop(1, '#e2bd6a');
-    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * 8, y + Math.sin(a) * 10, lr, lr * 0.85, a, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(150,110,50,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
-  }
-  // the oesophagus coming in from above, the duodenum leaving below, each a short stub in a gap between vessels
-  for (const [pts, w] of [[[[ox, oy], [ox - 8, oy - 50], [ox - 22, oy - 95]], 34], [[[dx, dy], [dx + 8, dy + 45], [dx + 34, dy + 85]], 30]] as [number[][], number][]) {
-    const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); };
-    path(); ctx.strokeStyle = INK; ctx.lineWidth = w + 5; ctx.stroke();
-    path(); ctx.strokeStyle = '#e0a090'; ctx.lineWidth = w; ctx.stroke();
-    path(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = w * 0.25; ctx.save(); ctx.translate(-w * 0.2, 0); ctx.stroke(); ctx.restore();
-    path(); ctx.strokeStyle = 'rgba(150,60,50,0.4)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
-  }
-  // the outline, a smooth closed curve through the edge
-  const N = 96, pts = Array.from({ length: N }, (_, i) => at((i / N) * Math.PI * 2));
-  const shape = () => {
+  const at = (a: number, k = 1) => [Math.cos(a) * 200 * stomachEdge(a) * k, Math.sin(a) * 150 * stomachEdge(a) * k] as const;
+  const J = () => { ctx.beginPath(); ctx.moveTo(STOMACH_J[0][0][0], STOMACH_J[0][0][1]); for (const s of STOMACH_J) ctx.bezierCurveTo(s[1][0], s[1][1], s[2][0], s[2][1], s[3][0], s[3][1]); ctx.closePath(); };
+  // the omentum's edge: a smooth closed curve round the organ's oval
+  const N = 96, edge = Array.from({ length: N }, (_, i) => at((i / N) * Math.PI * 2));
+  const envelope = () => {
     ctx.beginPath();
-    const mid = (i: number) => [(pts[i % N][0] + pts[(i + 1) % N][0]) / 2, (pts[i % N][1] + pts[(i + 1) % N][1]) / 2];
+    const mid = (i: number) => [(edge[i % N][0] + edge[(i + 1) % N][0]) / 2, (edge[i % N][1] + edge[(i + 1) % N][1]) / 2];
     const m0 = mid(0); ctx.moveTo(m0[0], m0[1]);
-    for (let i = 1; i <= N; i++) { const m = mid(i); ctx.quadraticCurveTo(pts[i % N][0], pts[i % N][1], m[0], m[1]); }
+    for (let i = 1; i <= N; i++) { const m = mid(i); ctx.quadraticCurveTo(edge[i % N][0], edge[i % N][1], m[0], m[1]); }
     ctx.closePath();
   };
-  // within the outline: the thin lesser omentum (pale, fatty, see-through) fills the hollow of the J ...
-  const og = ctx.createRadialGradient(80, -20, 10, 60, 0, 220);
-  og.addColorStop(0, '#fbf0d6'); og.addColorStop(1, '#eed7a8');
-  shape(); ctx.fillStyle = og; ctx.fill();
-  ctx.save(); shape(); ctx.clip();
-  // its fat in soft lobules, with fine fibres between them
-  for (let i = 0; i < 34; i++) {
-    const x = 20 + R() * 230, y = -150 + R() * 300, lr = 7 + R() * 10, fg = ctx.createRadialGradient(x - lr * 0.3, y - lr * 0.3, 1, x, y, lr);
-    fg.addColorStop(0, 'rgba(255,246,206,0.95)'); fg.addColorStop(1, 'rgba(226,186,106,0.9)');
-    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(x, y, lr, lr * 0.8, R() * 3, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(160,120,60,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+  // a curve beside the outline: `segs` of it, pushed out (+) or in (−) by `off`
+  const beside = (segs: number[], off: number, per = 16): P[] => segs.flatMap((k) => Array.from({ length: per + 1 }, (_, i) => {
+    const s = STOMACH_J[k], u = i / per, [x, y] = bez(s, u), [x2, y2] = bez(s, Math.min(1, u + 0.01)), [x1, y1] = bez(s, Math.max(0, u - 0.01));
+    const tx = x2 - x1, ty = y2 - y1, l = Math.hypot(tx, ty) || 1;
+    return [x + (ty / l) * off, y - (tx / l) * off] as P; // (clockwise: the outward normal is to the left of travel)
+  }));
+  const line = (pts: P[]) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
+
+  // ── behind: the lesser omentum, a thin translucent sheet filling the hollow of the J ──
+  envelope(); ctx.fillStyle = 'rgba(246,226,206,0.55)'; ctx.fill();
+  ctx.save(); envelope(); ctx.clip();
+  ctx.strokeStyle = 'rgba(190,150,120,0.28)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 10; i++) { ctx.beginPath(); ctx.moveTo(20 + i * 22, -200); ctx.bezierCurveTo(40 + i * 20, -120, 70 + i * 16, -60, 120 + i * 14, -10); ctx.stroke(); } // its faint grain
+  ctx.restore();
+  envelope(); ctx.strokeStyle = 'rgba(42,30,24,0.35)'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
+  // ── the greater omentum: an apron of fat hanging from the greater curvature, behind the stomach ──
+  for (let i = 0; i < 22; i++) {
+    const [x, y] = bez(STOMACH_J[3 + Math.floor(i / 11)], (i % 11) / 11), lr = 11 + R() * 8;
+    const fg = ctx.createRadialGradient(x - lr * 0.3, y + 10 - lr * 0.3, 1, x, y + 14, lr);
+    fg.addColorStop(0, '#fff2c4'); fg.addColorStop(1, '#e2bd6a');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(x, y + 16 + R() * 8, lr, lr * 0.8, R() * 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,110,50,0.55)'; ctx.lineWidth = 1.1; ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(200,160,80,0.35)'; ctx.lineWidth = 1.1;
-  for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(-20 + R() * 40, -170 + i * 40); ctx.bezierCurveTo(60, -150 + i * 40, 140, -140 + i * 42, 260, -120 + i * 38); ctx.stroke(); }
-  // ... and the stomach itself fills the rest: everything to the left of the lesser curvature, a smooth curve from the
-  // cardia bowing out to the right and back to the pylorus, so the stomach wraps round it in a J
-  const lesser = (shift: number, sy = 1) => { ctx.moveTo(ox - shift * 0.45, oy + 4); ctx.bezierCurveTo(95 - shift, -60 * sy, 105 - shift, 115 * sy, dx - shift * 0.45, dy - 4); };
-  const body = () => { ctx.beginPath(); lesser(0); ctx.lineTo(-420, 420); ctx.lineTo(-420, -420); ctx.closePath(); };
-  const g = ctx.createRadialGradient(-150, -80, 10, -100, 30, 280);
-  g.addColorStop(0, '#f6c8b0'); g.addColorStop(0.5, '#e0947e'); g.addColorStop(1, '#a4524a');
-  body(); ctx.fillStyle = g; ctx.fill();
-  if (kick > 0) { shape(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
-  ctx.save(); body(); ctx.clip();
-  // a pool of acid in the low point of the greater curve, with bubbles
-  ctx.fillStyle = 'rgba(200,210,90,0.42)'; ctx.beginPath(); ctx.ellipse(-120, 165, 175, 72, 0.12, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,130,40,0.6)'; ctx.lineWidth = 1.4;
-  for (let i = 0; i < 22; i++) { ctx.beginPath(); ctx.arc(-250 + R() * 250, 130 + R() * 70, 2 + R() * 4, 0, Math.PI * 2); ctx.stroke(); }
-  // rugae: the lining's long folds, following the lesser curvature round the J, each with a pale crest
-  // (sampled along a shifted copy of the lesser curvature, wavering, and broken into uneven lengths)
-  const foldAt = (sh: number, u: number, k: number) => {
-    const x0 = ox - sh * 0.45, x1 = 95 - sh, x2 = 105 - sh, x3 = dx - sh * 0.45;
-    const x = (1 - u) ** 3 * x0 + 3 * (1 - u) ** 2 * u * x1 + 3 * (1 - u) * u * u * x2 + u ** 3 * x3;
-    const y = (1 - u) ** 3 * (oy + 4) + 3 * (1 - u) ** 2 * u * -60 + 3 * (1 - u) * u * u * 115 + u ** 3 * (dy - 4);
-    return [x + Math.sin(u * 19 + k * 2.3) * 7 + Math.sin(u * 47 + k) * 2.5, y];
+  // ── the oesophagus coming down into the cardia, and the duodenum leaving the pylorus to the right, then down ──
+  const tube = (pts: P[], w: number, col: string) => {
+    line(pts); ctx.strokeStyle = INK; ctx.lineWidth = w + 5; ctx.stroke();
+    line(pts); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+    ctx.save(); ctx.translate(-w * 0.18, -w * 0.1); line(pts); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = w * 0.22; ctx.stroke(); ctx.restore();
+    // its rings of muscle
+    ctx.strokeStyle = 'rgba(120,50,40,0.35)'; ctx.lineWidth = 1.3;
+    for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i], [px, py] = pts[i - 1], a = Math.atan2(y - py, x - px) + Math.PI / 2; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * w * 0.45, y - Math.sin(a) * w * 0.45); ctx.lineTo(x + Math.cos(a) * w * 0.45, y + Math.sin(a) * w * 0.45); ctx.stroke(); }
   };
-  for (let k = 1; k <= 8; k++) {
-    const sh = k * 38 + (R() - 0.5) * 14;
-    for (let seg = 0; seg < 3; seg++) {
-      const a0 = seg / 3 + R() * 0.06, a1 = (seg + 1) / 3 - R() * 0.09;
-      const path = (d: number) => { ctx.beginPath(); for (let i = 0; i <= 20; i++) { const [x, y] = foldAt(sh, a0 + (a1 - a0) * (i / 20), k); i ? ctx.lineTo(x + d, y + d) : ctx.moveTo(x + d, y + d); } };
-      path(0); ctx.strokeStyle = 'rgba(110,40,40,0.5)'; ctx.lineWidth = 2 + R() * 1.6; ctx.stroke();
-      path(-1.6); ctx.strokeStyle = 'rgba(255,230,220,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
-    }
+  tube(Array.from({ length: 9 }, (_, i) => [-51 - i * 2.2, -140 - i * 15] as P), 36, '#dc9c8c');
+  tube(Array.from({ length: 8 }, (_, i) => { const u = i / 7; return [228 + 60 * Math.sin(u * 1.4), 16 + 70 * u * u] as P; }), 30, '#e2a58a');
+
+  // ── the stomach ──
+  const g = ctx.createRadialGradient(-150, -120, 10, -60, 20, 290);
+  g.addColorStop(0, '#f7cdb8'); g.addColorStop(0.45, '#e39b86'); g.addColorStop(1, '#b0574d');
+  J(); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); J(); ctx.clip();
+  // the muscle beneath the serosa: oblique fibres sweeping from the cardia round the J
+  ctx.strokeStyle = 'rgba(150,70,60,0.16)'; ctx.lineWidth = 2;
+  for (let k = 1; k <= 12; k++) { line(beside([9, 8, 7], -k * 20).reverse()); ctx.stroke(); }
+  // shade under the greater curvature, light on the fundus
+  ctx.strokeStyle = 'rgba(120,40,35,0.28)'; ctx.lineWidth = 26; line(beside([2, 3, 4, 5], -6)); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(-170, -135, 42, 15, -0.6, 0, Math.PI * 2); ctx.fill();
+  // a window cut in the body: the inside, with the rugae running down it and the acid lying in the bottom
+  const W0 = [-95, 55] as const, WR = [78, 62] as const;
+  ctx.save(); ctx.beginPath(); ctx.ellipse(W0[0], W0[1], WR[0], WR[1], -0.25, 0, Math.PI * 2); ctx.clip();
+  const ig = ctx.createLinearGradient(0, W0[1] - WR[1], 0, W0[1] + WR[1]); ig.addColorStop(0, '#8a2f33'); ig.addColorStop(1, '#b4484a');
+  ctx.fillStyle = ig; ctx.fillRect(W0[0] - 90, W0[1] - 80, 180, 160);
+  for (let k = -5; k <= 5; k++) {
+    const x0 = W0[0] + k * 15;
+    const fold = (d: number) => { ctx.beginPath(); for (let i = 0; i <= 24; i++) { const y = W0[1] - 70 + i * 6, x = x0 + Math.sin(i * 0.7 + k) * 4 + (y - W0[1]) * 0.25; i ? ctx.lineTo(x + d, y) : ctx.moveTo(x + d, y); } };
+    fold(0); ctx.strokeStyle = 'rgba(70,15,20,0.7)'; ctx.lineWidth = 4.5; ctx.stroke();
+    fold(-2); ctx.strokeStyle = 'rgba(255,190,180,0.45)'; ctx.lineWidth = 1.4; ctx.stroke();
   }
-  // the muscle coat along the greater curvature, and a wet sheen on the fundus
-  ctx.strokeStyle = 'rgba(140,60,50,0.3)'; ctx.lineWidth = 22; shape(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.26)'; ctx.beginPath(); ctx.ellipse(-165, -110, 46, 17, -0.7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(205,210,90,0.62)'; ctx.fillRect(W0[0] - 90, W0[1] + 22, 180, 60); // the acid, level in the bottom
+  ctx.strokeStyle = 'rgba(240,245,170,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(W0[0] - 90, W0[1] + 22); ctx.lineTo(W0[0] + 90, W0[1] + 22); ctx.stroke();
+  ctx.strokeStyle = 'rgba(120,130,40,0.7)'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(W0[0] - 60 + R() * 110, W0[1] + 30 + R() * 25, 2 + R() * 3, 0, Math.PI * 2); ctx.stroke(); }
   ctx.restore();
-  // the lesser curvature in ink, the gastric arterial arcade running just beside it in the omentum, its branches
-  // reaching into the stomach wall
-  ctx.beginPath(); lesser(0); ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
-  ctx.save(); ctx.translate(14, 0); ctx.beginPath(); lesser(0); ctx.strokeStyle = '#9a2a2a'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.restore();
-  ctx.globalAlpha = 0.6;
-  for (let i = 1; i < 8; i++) { const u = i / 8, x = (1 - u) ** 3 * ox + 3 * (1 - u) ** 2 * u * 95 + 3 * (1 - u) * u * u * 105 + u ** 3 * dx + 14, y = (1 - u) ** 3 * oy + 3 * (1 - u) ** 2 * u * -60 + 3 * (1 - u) * u * u * 115 + u ** 3 * dy; vesselTree(ctx, x, y, Math.PI + (R() - 0.5) * 0.6, 32, 2.2, 2, '#9a2a2a', R); }
-  for (let i = 0; i < 6; i++) { const a = 1.9 + i * 0.32, [x, y] = at(a, 0.95); vesselTree(ctx, x, y, a + Math.PI + (R() - 0.5) * 0.3, 30, 2.4, 2, '#9a2a2a', R); }
+  // the cut edge of the wall: its thickness, pale muscle between ink lines
+  ctx.beginPath(); ctx.ellipse(W0[0], W0[1], WR[0], WR[1], -0.25, 0, Math.PI * 2);
+  ctx.strokeStyle = '#efc3b0'; ctx.lineWidth = 7; ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(W0[0], W0[1], WR[0] - 4, WR[1] - 4, -0.25, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(42,30,24,0.6)'; ctx.lineWidth = 1; ctx.stroke();
+  if (kick > 0) { ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fillRect(-300, -300, 600, 600); }
+  ctx.restore();
+  // the pyloric sphincter: the wall thickened into a ring at the pylorus; the cardia where the oesophagus joins
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.ellipse(229, 16, 9, 27, 0.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(200,110,95,0.85)'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(-51, -146, 20, 6, -0.12, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(42,30,24,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
+  J(); ctx.strokeStyle = INK; ctx.lineWidth = 3.4; ctx.stroke();
+
+  // ── the arteries ──
+  const ART = '#a32a2a';
+  const artery = (pts: P[], w: number) => { line(pts); ctx.strokeStyle = 'rgba(42,30,24,0.8)'; ctx.lineWidth = w + 1.6; ctx.stroke(); line(pts); ctx.strokeStyle = ART; ctx.lineWidth = w; ctx.stroke(); };
+  // the gastroepiploic arcade, just outside the greater curvature, with straight branches onto the wall
+  const gep = beside([2, 3, 4, 5], 11);
+  artery(gep, 3);
+  ctx.globalAlpha = 0.75;
+  for (let i = 4; i < gep.length - 2; i += 5) { const [x, y] = gep[i], a = Math.atan2(y - 20, x + 40) + Math.PI; vesselTree(ctx, x, y, a + (R() - 0.5) * 0.3, 26 + R() * 10, 1.8, 1, ART, R); }
+  // the short gastric arteries over the fundus
+  for (let i = 0; i < 4; i++) { const [x, y] = bez(STOMACH_J[1], 0.15 + i * 0.2); vesselTree(ctx, x, y, Math.atan2(y + 60, x + 120) + Math.PI, 30, 1.8, 2, ART, R); }
   ctx.globalAlpha = 1;
-  ctx.restore();
-  // the pyloric sphincter, a ring of muscle where the duodenum leaves, and the cardia where the oesophagus joins
-  ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.ellipse(dx, dy, 17, 7, 0.1, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(ox, oy, 18, 7, -0.1, 0, Math.PI * 2); ctx.stroke();
-  shape(); ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.stroke();
+  // the left and right gastric arteries along the lesser curvature in the omentum, meeting at the incisure, with
+  // branches onto the wall; and from each vessel that ends in the hollow, a branch down to them
+  const arc = beside(LESSER, 13);
+  artery(arc, 3);
+  ctx.globalAlpha = 0.75;
+  for (let i = 3; i < arc.length - 2; i += 6) { const [x, y] = arc[i]; vesselTree(ctx, x, y, Math.atan2(y - 40, x + 60) + Math.PI, 24, 1.6, 1, ART, R); }
+  ctx.globalAlpha = 1;
+  for (const [ex, ey] of STOMACH_HOLLOW_ENDS) {
+    let best = arc[0], bd = Infinity;
+    for (const q of arc) { const d = Math.hypot(q[0] - ex, q[1] - ey); if (d < bd) { bd = d; best = q; } }
+    const mx = (ex + best[0]) / 2 + (R() - 0.5) * 16, my = (ey + best[1]) / 2 + (R() - 0.5) * 16;
+    const pts: P[] = Array.from({ length: 9 }, (_, i) => { const u = i / 8, v = 1 - u; return [v * v * ex + 2 * v * u * mx + u * u * best[0], v * v * ey + 2 * v * u * my + u * u * best[1]]; });
+    artery(pts, 2.4);
+    ctx.fillStyle = ART; ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
