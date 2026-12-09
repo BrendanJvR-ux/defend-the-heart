@@ -227,6 +227,8 @@ export interface State {
   kills: { type: PathogenType; method: KillMethod }[];
   seen: PathogenType[];
   seenTypes: PathogenType[];
+  /** The daily challenge's date, when this game is one (it pays only its daily gold). */
+  daily?: string;
 }
 
 /** The difficulty mode's multipliers for this game. */
@@ -322,11 +324,12 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
   s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
+  if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
-  if (!run.nodes.length && s.wave === 1) return s;
+  if (!run.nodes.length && s.wave === 1 && !run.daily) return s; // (a daily on bare vessels has none on purpose)
   s.nodes = [];
   for (const n of run.nodes) {
     const site = SITES.find((x) => x.id === n.site);
@@ -809,6 +812,19 @@ export const cellCount = (s: State): number => LEVELS[s.level].cells;
 /** The marrow's white cell grows stronger every wave cleared: its health and damage are multiplied by this. */
 /** White cells' strength (damage and health) ×: the organ's own boost each wave, and the shop's training. */
 export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1)) * (s.perks.whiteBoost ?? 1);
+
+/** Before a wave: the vessels (by entry) the next wave comes up that no lymph node can reach, where it comes in (a
+ *  wound part way along counts: a node behind it, nearer the edge, sees nothing). */
+export function unguarded(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)): VesselId[] {
+  const out: VesselId[] = [];
+  for (const sp of spawns) {
+    if (!VESSELS[sp.vessel]) continue;
+    const e = entryOf(sp.vessel), from = (sp.pos ?? 0) * VESSELS[sp.vessel].length;
+    if (out.includes(e)) continue;
+    if (!s.nodes.some((n) => entryOf(n.vessel) === e && siteById(n.site).at + nodeRange(s, n) >= from)) out.push(e);
+  }
+  return out;
+}
 
 export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;

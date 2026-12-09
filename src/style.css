@@ -830,3 +830,5 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .bestTable td { padding: 4px; border-bottom: 1px solid rgba(35, 26, 20, 0.2); }
 .bestTable tr.locked td { color: var(--soft); font-style: italic; }
 #menu .plate:has(.statGrid) { max-width: min(520px, 94%); }
+.notice.danger { background: var(--wash-red); border-color: var(--red-dark); color: var(--red-dark); }
+.newBest { margin: 4px 0; font-size: 14px; } .newBest .bossTag { font-size: 12px; }

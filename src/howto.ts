@@ -46,6 +46,8 @@ export function howToPlayHtml(): string {
         <p class="sub"><b>Your career is kept for good:</b> there is no starting over. To try an organ again, Restart it or Retry a wave; the difficulty you chose stays for the whole career.</p></section>
       <section><h3>Antibiotics</h3>
         <p class="sub">Bought once in the shop. Once a wave, treat one vessel: <b>${CONFIG.antibiotic.drugs.vanco.name}</b> for Gram-positive bacteria, <b>${CONFIG.antibiotic.drugs.genta.name}</b> for Gram-negative. The wrong one barely works.</p></section>
+      <section><h3>Daily challenge</h3>
+        <p class="sub">Once the heart is cleared, the menu offers a daily challenge: one organ, the same for every player that day, with the same vessels and one twist (a lean start, bare vessels, a cell rush …). Win it for gold once a day, more for days in a row; losing it costs nothing. Before any wave, a vessel's tag turns red if the wave comes up it and no node there can reach it.</p></section>
       <section><h3>Endless</h3>
         <p>Complete the career, every organ cleared, to open Endless: organ after organ, each one bigger, with bosses at random. Every wave survived pays a little gold; your best runs go on a leaderboard.</p></section>
       <section><h3>Attack mode</h3>

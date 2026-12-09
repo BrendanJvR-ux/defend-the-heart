@@ -318,6 +318,8 @@ export interface RunSave {
   stats?: RunStats;
   /** A challenge replay's difficulty (absent: the career's). */
   mode?: Difficulty;
+  /** The daily challenge's date, when the game is one. */
+  daily?: string;
 }
 
 export interface Career {
@@ -353,6 +355,8 @@ export interface Career {
   fewest?: number[];
   /** The career's totals, added up as each organ (or endless stage) ends. */
   totals?: Totals;
+  /** The daily challenge: the last date its gold was paid, and the streak of days in a row won. */
+  daily?: { won: string; streak: number };
 }
 
 /** What a career adds up over every organ played. `play`: seconds spent playing (not paused, not in the menus). */
@@ -500,6 +504,7 @@ function parse(raw: string): Career | null {
     if (o.totals.nodeKills && typeof o.totals.nodeKills === 'object') for (const k of ['igm', 'igg', 'iga', 'ige'] as NodeType[]) { const v = Math.floor(n(o.totals.nodeKills[k])); if (v) T.nodeKills[k] = v; }
     c.totals = T;
   }
+  if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
     c.cosmetics = { owned };
@@ -536,7 +541,7 @@ function validRun(r: unknown): r is RunSave {
       && n.targets.every((b) => (BACTERIA as string[]).includes(b)))
     && (x.borrowed === undefined || (Array.isArray(x.borrowed) && x.borrowed.every((b) => (BACTERIA as string[]).includes(b))))
     // the newer fields: whole, non-negative counts where present
-    && (x.mode === undefined || DIFFICULTIES.includes(x.mode))
+    && (x.mode === undefined || DIFFICULTIES.includes(x.mode)) && (x.daily === undefined || typeof x.daily === 'string')
     && [x.stage, x.extraCells, x.mastStock, x.vary, x.goldEarned, x.lymphoLevel].every((n) => n === undefined || (Number.isInteger(n) && n >= 0))
     && (x.stock === undefined || (typeof x.stock === 'object' && x.stock !== null && Object.values(x.stock).every((n) => Number.isInteger(n) && (n as number) >= 0)))
     && (x.lymph === undefined || (Array.isArray(x.lymph) && x.lymph.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'))))
@@ -569,6 +574,7 @@ export function snapshot(s: State): RunSave {
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
     ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
+    ...(s.daily ? { daily: s.daily } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }
@@ -593,6 +599,21 @@ export let lastPlace = 0;
 export let lastGoldLost = 0;
 export function onOrganEnd(c: Career, s: State, date = new Date().toISOString()): number {
   lastGoldLost = 0;
+  if (s.daily) {
+    // the daily: its gold once a day, on a win; nothing lost, no stars or records
+    lastExtras = []; lastBests = []; lastStarsGained = 0; lastDaily = null;
+    let paid = 0;
+    if (s.phase === 'victory') {
+      const d = c.daily, again = d?.won === s.daily, streak = again ? d!.streak : d && d.won === dayBefore(s.daily) ? d.streak + 1 : 1;
+      paid = again ? 0 : dailyGold(s.level, streak);
+      if (!again) c.daily = { won: s.daily, streak };
+      lastDaily = { paid, streak, again };
+      c.gold += paid;
+    }
+    c.run = null;
+    tally(c, s, paid);
+    return paid;
+  }
   let paid = s.goldEarned;
   c.gold += paid;
   if (s.endless) {
@@ -613,7 +634,8 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     lastGoldLost = Math.min(CONFIG.defeatGoldCap, Math.floor(c.gold * CONFIG.defeatGoldLoss));
     c.gold -= lastGoldLost;
   }
-  lastExtras = [];
+  lastExtras = []; lastBests = [];
+  const wasCleared = !!c.cleared[s.level];
   if (s.phase === 'victory') {
     const mode = s.perks.mode ?? c.difficulty, chall = mode !== c.difficulty && !!CHALLENGE_GOLD[mode];
     const won = chall ? ((c.challenge ??= {})[mode] ??= LEVELS.map(() => false)) : null;
@@ -630,8 +652,12 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     if (sg > 1) bonus = Math.round(bonus * sg);
     c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;
+    // a replay that beats the organ's records (a first clear sets them; it beats nothing)
+    const f = (c.fewest ??= LEVELS.map(() => -1)), leaks = s.stats.leaks ?? 0, before = wasCleared;
+    lastBests = [];
+    if (before && s.heartHp > (c.best[s.level] ?? 0)) lastBests.push({ kind: 'health', was: c.best[s.level] ?? 0, now: s.heartHp });
+    if (before && f[s.level] >= 0 && leaks < f[s.level]) lastBests.push({ kind: 'leaks', was: f[s.level], now: leaks });
     c.best[s.level] = Math.max(c.best[s.level] ?? 0, s.heartHp);
-    const f = (c.fewest ??= LEVELS.map(() => -1)), leaks = s.stats.leaks ?? 0;
     if (f[s.level] == null || f[s.level] < 0 || leaks < f[s.level]) f[s.level] = leaks;
     lastStarsGained = starsOf(c) - starsBefore;
     refreshContracts(c);
@@ -643,3 +669,17 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
 /** What the last win paid beyond its organ's gold (challenge, flawless, contracts), and the stars it added. */
 export let lastExtras: string[] = [];
 export let lastStarsGained = 0;
+/** The last daily win: gold paid (0 if today's was already won), and the streak. */
+export let lastDaily: { paid: number; streak: number; again: boolean } | null = null;
+/** The day before a YYYY-MM-DD date. */
+export function dayBefore(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+/** The streak a daily win today would make (1 if the last win was not yesterday or today). */
+export const dailyStreak = (c: Career, date: string) => (c.daily?.won === date ? c.daily.streak : c.daily?.won === dayBefore(date) ? c.daily.streak + 1 : 1);
+/** The gold a daily win pays: more for later organs, and up to half more for a streak of days. */
+export const dailyGold = (level: number, streak = 1) => Math.round((120 + 30 * level) * (1 + 0.1 * Math.min(5, Math.max(0, streak - 1))));
+
+/** The organ's records the last win beat (none on a first clear). */
+export let lastBests: { kind: 'health' | 'leaks'; was: number; now: number }[] = [];

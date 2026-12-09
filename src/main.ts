@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel,
+  lodgeCost, stageLevel, unguarded,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -15,7 +15,7 @@ import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
 import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
-  starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, type Cosmetic } from './career';
+  starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, type RunSave, type Cosmetic } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
 import { playSounds } from './soundEvents';
@@ -30,6 +30,7 @@ import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { organSummaryHtml, careerStatsHtml } from './summary';
+import { dailyFor, dailyPerks, applyDaily, today, DAILY_MODS, dailyGold, dailyStreak } from './daily';
 import { createNotices } from './notices';
 import { launchAttack, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, ATTACK_TYPES, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, type AttackDraft } from './attackUi';
@@ -46,12 +47,14 @@ const saveNow = () => saveCareer(store, career);
 let progress: Progress = loadProgress(store, career);
 const saveProgressNow = () => saveProgress(store, progress);
 saveProgressNow();
-const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? v;
+const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? map.LEVEL.map.vessels.find((x) => x.id === v)?.name ?? v; // (an entry of a forked vessel by its own name)
 const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');
 
 /** The career's perks: its upgrades, organ mastery (from the seals earned) and star rewards; `mode`: a challenge
  *  replay's difficulty. */
 const myPerks = (mode?: Difficulty) => { const p = perksOf(career, liveSeals()); if (mode) p.mode = mode; return p; };
+/** The perks a saved game is played with: a daily challenge's own, else the career's at the game's difficulty. */
+const runPerks = (r: RunSave) => (r.daily ? dailyPerks(myPerks(), dailyFor(r.daily)) : myPerks(r.mode));
 /** The seals earned, counting only seals the organs still have (older saves may hold retired ones). */
 function liveSeals(): Record<string, string[]> {
   return Object.fromEntries(Object.entries(progress.seals).map(([o, ids]) => [o, ids.filter((x) => (SEALS[o] ?? []).some((k) => k.id === x))]));
@@ -59,7 +62,7 @@ function liveSeals(): Record<string, string[]> {
 /** A challenge replay chosen on the Organs page, for the next organ started. */
 let pendingMode: Difficulty | null = null;
 applyLook();
-let s: State = career.run ? resumeGame(career.run, myPerks(career.run.mode)) : newGame(0, myPerks());
+let s: State = career.run ? resumeGame(career.run, runPerks(career.run)) : newGame(0, myPerks());
 const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, popMode: 'main', coachAt: null, touch: matchMedia('(pointer: coarse)').matches };
 
 // ── Attack mode: the player sends the pathogens; the scripted defender holds the organ. Kept apart from the career:
@@ -478,13 +481,14 @@ const canRetry = () => !inAttack() && !!retryRun && retryRun.level === s.level &
 function retryWave() {
   if (!canRetry() || !retryRun) return;
   const sp = s.speed, lost = s.phase === 'defeat';
-  s = resumeGame(retryRun, myPerks(retryRun.mode)); s.speed = sp;
+  s = resumeGame(retryRun, runPerks(retryRun)); s.speed = sp;
   if (lost) s.goldEarned = 0;
   career.run = snapshot(s); saveNow();
   lastPhase = `${s.level}:${s.wave}:${s.phase}`; spentToasted = 0; closeSite(); closeInspect(); lastSig = ''; overlaySig = '';
   toast(`Back to the start of wave ${s.wave}: build, then try it again.`);
 }
 function restart() { if (inAttack()) { replan(); return; }
+  if (s.daily) { startDaily(true, s.daily); return; }
   // the gold this organ's cleared waves have earned is kept, not thrown away with the run
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
   const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(), undefined, 1) : newGame(s.level, myPerks(s.perks.mode)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
@@ -559,6 +563,19 @@ function playEndless(confirmed = false) {
   const best = career.endless[career.difficulty]?.[0];
   toast(`Endless: organ after organ, each stage with longer vessels, more sites and bosses at random${best ? `; your best is ${best.stages} stage${best.stages === 1 ? '' : 's'}` : ''}.`);
 }
+/** The daily challenge opens once the heart is cleared. */
+const dailyOpen = () => !!career.cleared[0];
+/** Play the daily challenge (today's, or the one a restart repeats). */
+function startDaily(confirmed = false, date = today()) {
+  if (!dailyOpen()) { toast('Clear the heart to open the daily challenge.'); return; }
+  if (!confirmed && (runInProgress() || (s.endless && s.stage > 1 && s.phase !== 'defeat'))) { openMenu({ page: 'switch', level: 0, daily: true }); return; }
+  closeEndlessRun();
+  const d = dailyFor(date), sp = s.speed;
+  s = newGame(d.level, dailyPerks(myPerks(), d)); applyDaily(s, d); s.speed = sp;
+  prepareOrgan(d.level);
+  closeSite(); closeMenu(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; gameShown = true; s.paused = false; pausedBeforeMenu = false; organTagFor = ''; tut = null;
+  toast(`Daily challenge: the ${organTitle(d.level).toLowerCase()}. ${DAILY_MODS[d.mod].name}: ${DAILY_MODS[d.mod].text}`);
+}
 /** Endless: on to the next stage, the next organ, its map grown. */
 function nextStage() {
   if (!s.endless || s.phase !== 'victory') return;
@@ -611,7 +628,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' } | { page: 'stats' };
+type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' } | { page: 'stats' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -665,11 +682,12 @@ function renderMenu() {
     h = `<h2>Defend the Heart</h2><p class="kicker tagline">An anatomy tower defence</p>
       <p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}.</p>
       <div class="menuButtons">
-        ${run ? `<button data-menu="continue" class="primary">Continue<small>${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}</small></button>` : ''}
+        ${run ? `<button data-menu="continue" class="primary">Continue<small>${run.daily ? 'daily challenge · ' : ''}${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}</small></button>` : ''}
         ${!run && lead === 'next' ? `<button data-menu="level" data-level="${next}" class="primary">Continue<small>next organ: ${esc(LEVELS[next].title)}</small></button>` : ''}
         ${careerStarted() ? '' : `<button data-menu="new" ${lead === 'new' ? 'class="primary"' : ''}>Start playing<small>choose a difficulty</small></button>`}
         <button data-menu="organs">Organs<small>${unlocked} unlocked</small></button>
         <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : `complete the career first: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} organs cleared`}</small></button>
+        ${(() => { const d = dailyFor(today()), done = career.daily?.won === d.date; return `<button data-menu="daily" ${dailyOpen() ? '' : 'disabled'}>Daily challenge<small>${!dailyOpen() ? 'clear the heart first' : done ? `today's is won · streak ${career.daily!.streak}` : `today: the ${esc(organTitle(d.level).toLowerCase())} · ${esc(DAILY_MODS[d.mod].name)} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
         <button data-menu="attack">Attack mode<small>play the infection: send pathogens against an organ's defence</small></button>
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
         <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Shop<small>${career.gold} gold · ${canBuy() ? 'something to buy' : 'permanent upgrades'}</small></button>
@@ -696,6 +714,13 @@ function renderMenu() {
     h = atlasOrganHtml(progress, career, menuPage.level, unlocked);
   } else if (menuPage.page === 'howto') {
     h = howToPlayHtml();
+  } else if (menuPage.page === 'daily') {
+    const d = dailyFor(today()), done = career.daily?.won === d.date, streak = dailyStreak(career, d.date), M = DAILY_MODS[d.mod];
+    h = `<h2>Daily challenge</h2><p class="kicker">${esc(d.date)}</p>
+      <p>Today: <b>the ${esc(organTitle(d.level).toLowerCase())}</b>, the same for every player, with the same vessels and one twist.</p>
+      <p class="notice"><b>${esc(M.name)}.</b> ${esc(M.text)}</p>
+      <p class="sub">Played with your upgrades, on ${d.mod === 'hard' ? 'Hard' : 'Normal'} whatever your career's difficulty. ${done ? `<b>Today's is won</b> (a streak of ${career.daily!.streak} day${career.daily!.streak === 1 ? '' : 's'}): play it again for fun, with no gold.` : `Win it for <b>${dailyGold(d.level, streak)} gold</b>, once a day${streak > 1 ? ` (a ${streak}-day streak adds ${Math.min(5, streak - 1) * 10}%)` : '; win on days in a row for up to 50% more'}.`} Losing costs nothing, and nothing else in your career changes: no stars, records or gold lost. A new challenge comes at midnight.</p>
+      <div class="menuButtons"><button data-menu="playDaily" class="primary">Play the ${esc(organTitle(d.level).toLowerCase())}</button><button data-menu="back">Back</button></div>`;
   } else if (menuPage.page === 'stats') {
     h = careerStatsHtml(career);
   } else if (menuPage.page === 'settings') {
@@ -757,7 +782,9 @@ function renderMenu() {
       : s.phase === 'defeat' ? 'Your endless run is over (it is on your leaderboard).'
       : s.phase === 'victory' ? `This ends your endless run after stage ${s.stage}; it goes on your leaderboard.`
       : `This ends your endless run on stage ${s.stage} (${s.stage - 1} cleared); it goes on your leaderboard.`;
-    if (menuPage.endless) h = `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
+    if (menuPage.daily) h = `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
+      <div class="menuButtons"><button data-menu="switchDaily" class="primary">Play the daily challenge</button><button data-menu="close">Stay</button></div>`;
+    else if (menuPage.endless) h = `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchEndless" class="primary">Start an endless run</button><button data-menu="close">Stay</button></div>`;
     else h = same
       ? `<h2>Start the ${esc(L.organ.toLowerCase())} again?</h2><p>This ends your run at wave ${s.wave}.</p>
@@ -928,7 +955,7 @@ menuEl.addEventListener('click', (e) => {
   const a = el.dataset.menu;
   if (a?.startsWith('ag') || a?.startsWith('attack')) { attackMenu(a, el); return; }
   if (a === 'continue' && career.run) {
-    const sp = s.speed; s = resumeGame(career.run, myPerks(career.run.mode)); s.speed = sp; lastPhase = ''; maybeTutorial(); spentToasted = 0; gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
+    const sp = s.speed; s = resumeGame(career.run, runPerks(career.run)); s.speed = sp; lastPhase = ''; maybeTutorial(); spentToasted = 0; gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
     toast(`Welcome back: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
   } else if (a === 'new') { if (!careerStarted()) openMenu({ page: 'difficulty' }); } // (a career, once begun, is never wiped: organs are restarted instead)
   else if (a === 'newMode') startCareer(el.dataset.mode as Difficulty);
@@ -1007,7 +1034,7 @@ menuEl.addEventListener('click', (e) => {
     career = pendingImport; pendingImport = null; unlocked = unlockedCount(career); saveNow();
     // the code's permanent progress replaces this browser's (an older career-only code leaves it as it is)
     if (pendingProgress) { progress = pendingProgress; pendingProgress = null; } progress = loadProgress({ get: () => JSON.stringify(progress), set: () => {} }, career); saveProgressNow();
-    const sp = s.speed; s = career.run ? resumeGame(career.run, myPerks(career.run.mode)) : newGame(0, myPerks()); s.speed = sp;
+    const sp = s.speed; s = career.run ? resumeGame(career.run, runPerks(career.run)) : newGame(0, myPerks()); s.speed = sp;
     lastPhase = ''; spentToasted = 0; organTagFor = ''; prepareOrgan(s.level); lastSig = '';
     openMenu({ page: 'main' }); toast('Career restored.');
   }
@@ -1015,6 +1042,9 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'level') { gameShown = true; playLevel(Number(el.dataset.level)); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
   else if (a === 'tutorial') { wantTutorial = true; career.tips = career.tips.filter((x) => !x.startsWith('heart')); // the heart's notes come again too
     gameShown = true; playLevel(0); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
+  else if (a === 'switchDaily') { pausedBeforeMenu = false; startDaily(true); }
+  else if (a === 'daily') openMenu({ page: 'daily' });
+  else if (a === 'playDaily') startDaily();
   else if (a === 'switchYes') { gameShown = true; pausedBeforeMenu = false; playLevel(Number(el.dataset.level), true); s.paused = false; }
 });
 /** The attack planner's buttons: pick an organ, change groups, launch. */
@@ -1218,6 +1248,7 @@ function renderPanel() {
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${esc(def.title.replace(/^Stage \d+: /, ''))}</span></div>
       ${lodgedHtml()}
       ${bossWarningHtml()}
+      ${(() => { const bare = inAttack() ? [] : unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
       ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)} yet: borrow one for this organ.</p>
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
@@ -1318,13 +1349,20 @@ function renderOverlay() {
     return;
   }
   const L = levelDef(s), org = organTitle(s.level).toLowerCase(), plural = s.level === 1 ? 'are' : 'is';
-  if (s.phase === 'victory' && !s.endless) {
+  if (s.daily && (s.phase === 'victory' || s.phase === 'defeat')) {
+    const won = s.phase === 'victory', d = dailyFor(s.daily), M = DAILY_MODS[d.mod];
+    overlay.hidden = false; overlay.className = won ? 'victory' : 'defeat';
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Daily challenge · ${esc(s.daily)} · ${esc(M.name)}</p><div class="flourish${won ? '' : ' lost'}"></div><h2>${won ? `The ${esc(org)} ${plural} safe` : `The ${esc(L.organ.toLowerCase())} has failed`}</h2>
+      ${won ? (lastDaily && !lastDaily.again ? `<p class="gold">+${lastDaily.paid} gold${lastDaily.streak > 1 ? ` · a ${lastDaily.streak}-day streak` : ''} · ${career.gold} in all</p><p class="sub">Come back tomorrow for a new one.</p>` : `<p class="sub">Today's gold was already won: this one was for fun.</p>`) : `${defeatAdvice()}<p class="sub">Losing the daily costs nothing: try it again.</p>`}
+      ${organSummaryHtml(s, vesselName)}
+      ${!won && canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${won || !canRetry() ? 'class="primary"' : ''}>${won ? 'Play it again' : 'Start it again'}</button> <button data-act="mainMenu">Main menu</button></div>`;
+  } else if (s.phase === 'victory' && !s.endless) {
     lastSig = '';
     const next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
     const st = organStars(career, s.level);
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p><p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${organSummaryHtml(s, vesselName)}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastBests.length ? `<p class="newBest"><span class="bossTag">NEW BEST</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${organSummaryHtml(s, vesselName)}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> <button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> <button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
