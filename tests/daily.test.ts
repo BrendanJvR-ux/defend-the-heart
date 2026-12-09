@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, unguarded, placeNode, nodeAt, resumeGame, waveSpawns, wavePreview } from '../src/sim';
-import { NO_PERKS } from '../src/career';
+import { newGame, unguarded, placeNode, nodeAt, resumeGame, waveSpawns } from '../src/sim';
 import { freshCareer, onOrganEnd, snapshot, lastBests, lastDaily, dayBefore, perksOf, exportCareer, importCareer } from '../src/career';
 import { dailyFor, dailyPerks, applyDaily, today, dailyGold, DAILY_MODS } from '../src/daily';
 
@@ -16,18 +15,6 @@ describe('The danger warning before a wave', () => {
     s.energy = 999; const site = M.SITES.find((x) => M.entryOf(x.vessel) === e && !nodeAt(s, x.id))!;
     placeNode(s, site.id, 'igm');
     expect(unguarded(s)).toEqual([]);
-  });
-});
-
-describe('The wave preview', () => {
-  it('marks only the vessels the next wave comes up: a total count on Easy and Normal, none on Hard and Brutal, never the kinds', () => {
-    for (const mode of ['easy', 'normal', 'hard', 'brutal'] as const) {
-      const s = newGame(1, { ...NO_PERKS, mode }), sp = waveSpawns(s.wave, s.level, 0, mode), p = wavePreview(s, sp);
-      expect(new Set(p.map((x) => x.entry))).toEqual(new Set(sp.map((x) => M.entryOf(x.vessel))));
-      expect(p.every((x) => Object.keys(x).sort().join() === 'entry,n,vessel')).toBe(true);
-      if (mode === 'easy' || mode === 'normal') expect(p.reduce((a, x) => a + x.n!, 0)).toBe(sp.length);
-      else expect(p.every((x) => x.n === null)).toBe(true);
-    }
   });
 });
 

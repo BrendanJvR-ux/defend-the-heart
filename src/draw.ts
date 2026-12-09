@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, wavePreview } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -594,42 +594,46 @@ function markRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   if (k > 0) { ctx.globalAlpha = 0.5 * k; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(x, y, r + 12, 0, Math.PI * 2); ctx.stroke(); }
   ctx.restore();
 }
-/** Between waves: a small inked tag on the mouth of each vessel the next wave comes up. It never says what is coming:
- *  on Easy and Normal it gives how many in all, on Hard and Brutal only that something is (see `wavePreview`). A vessel
- *  that nothing guards has its tag in red. */
-let previewKey = '', previewSpawns: Spawn[] = [], preview: ReturnType<typeof wavePreview> = [];
+/** Between waves: where the next wave comes in, a small inked tag on each vessel's mouth with the kinds it brings and
+ *  how many (what the wave hint says in words, shown where it will happen). */
+let previewKey = '', previewSpawns: Spawn[] = [];
 /** The entries the next wave comes up that nothing guards (worked out again when the nodes change). */
 let bareKey = '', bare: VesselId[] = [];
 function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
   if (s.phase !== 'prep' || s.plan || s.wave > totalWaves(s)) return;
   const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}`;
-  if (key !== previewKey) { previewKey = key; previewSpawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); preview = wavePreview(s, previewSpawns); }
+  if (key !== previewKey) { previewKey = key; previewSpawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+  const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
+  for (const sp of previewSpawns) {
+    if (!VESSELS[sp.vessel]) continue;
+    const at = Math.round((sp.pos ?? 0) / 60), k = `${entryOf(sp.vessel)}:${at}`;
+    const g = groups.get(k) ?? { vessel: sp.vessel, pos: sp.pos ?? 0, kinds: new Map() };
+    g.kinds.set(sp.type, (g.kinds.get(sp.type) ?? 0) + 1); groups.set(k, g);
+  }
   const bob = motion.reduced ? 0 : Math.sin(t * 2) * 2;
   const bk = `${key}:${s.nodes.map((n) => `${n.site}${n.type}${n.level ?? 1}`).join()}`;
   if (bk !== bareKey) { bareKey = bk; bare = unguarded(s, previewSpawns); }
-  for (const g of preview) {
-    const danger = bare.includes(g.entry);
-    const ves = VESSELS[g.vessel], q = pointAt(ves, Math.min(ves.length - 40, 70));
-    const w = (g.n != null ? 66 : 38) + (danger ? 26 : 0), x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
+  for (const g of groups.values()) {
+    const danger = bare.includes(entryOf(g.vessel));
+    const ves = VESSELS[g.vessel], q = pointAt(ves, Math.min(ves.length - 40, Math.max(70, g.pos + 70)));
+    const kinds = [...g.kinds].slice(0, 3), w = 18 + kinds.length * 46 + (danger ? 30 : 0), x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
     ctx.save(); ctx.globalAlpha = 0.92;
-    inkTag(ctx, x - w / 2, y - 18, w, 36, danger ? 'rgba(220,110,100,0.9)' : 'rgba(242,233,212,0.95)', 7);
+    inkTag(ctx, x - w / 2, y - 20, w, 40, danger ? 'rgba(220,110,100,0.9)' : 'rgba(242,233,212,0.95)', 7);
     if (danger) {
       // nothing guards this vessel: a red ring that pulses (steady with reduced motion) and a warning mark
       const pulse = motion.reduced ? 1 : 0.55 + 0.45 * Math.sin(t * 6);
       ctx.save(); ctx.strokeStyle = INK_RED; ctx.lineWidth = 2.6; ctx.globalAlpha = pulse;
-      ctx.beginPath(); ctx.roundRect(x - w / 2 - 4, y - 22, w + 8, 44, 9); ctx.stroke(); ctx.restore();
-      inkText(ctx, '!', x + w / 2 - 14, y + 8, INK_RED, 22);
+      ctx.beginPath(); ctx.roundRect(x - w / 2 - 4, y - 24, w + 8, 48, 9); ctx.stroke(); ctx.restore();
+      inkText(ctx, '!', x + w / 2 - 15, y + 8, INK_RED, 24);
     }
-    // the mark: a small inked cluster of three specks in a dashed ring (something is coming, not what)
-    const mx = x - w / 2 + 19;
-    ctx.strokeStyle = INKC; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2.5]);
-    ctx.beginPath(); ctx.arc(mx, y, 10, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = danger ? INK_RED : INKC;
-    for (const [dx, dy, r] of [[-3.5, -2.5, 2.4], [3.2, -1.5, 2], [0, 3.8, 2.2]] as const) { ctx.beginPath(); ctx.arc(mx + dx, y + dy, r, 0, Math.PI * 2); ctx.fill(); }
-    if (g.n != null) inkText(ctx, `×${g.n}`, mx + 26, y + 6, INKC, 15);
+    kinds.forEach(([type, n], i) => {
+      const cx = x - w / 2 + 25 + i * 46, boss = !!CONFIG.pathogens[type].boss;
+      drawPathogen(ctx, type, cx - 6, y, 0, 0, boss ? 0.32 : 0.75, t);
+      inkText(ctx, boss ? '!' : `×${n}`, cx + 15, y + 6, boss ? INK_RED : INKC, 13);
+    });
     // a small inked pointer down to the vessel's mouth
     ctx.strokeStyle = 'rgba(35,26,20,0.6)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(q.x, y + 18); ctx.lineTo(q.x, q.y - 8); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(q.x, y + 20); ctx.lineTo(q.x, q.y - 8); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
   }
 }
