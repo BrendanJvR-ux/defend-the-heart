@@ -38,6 +38,12 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [4500] },
   igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last one more wave before they burn out, per level.', prices: [500, 2000] },
 };
+/** Every price in the shop (upgrades and cosmetics) above `SPARED` gold is half again its base, rounded to a tidy
+ *  number; the cheap early levels a first career leans on (up to `SPARED`) keep their price. */
+export const PRICE_RISE = 1.5, SPARED = 150;
+export const dearer = (p: number) => { if (p <= SPARED) return p; const x = p * PRICE_RISE, step = x < 1000 ? 10 : 50; return Math.round(x / step) * step; };
+for (const u of Object.values(UPGRADES)) u.prices = u.prices.map(dearer);
+
 /** Upgrades that need another bought first. */
 export const NEEDS: Partial<Record<UpgradeId, UpgradeId>> = { abxDoses: 'antibiotic', broadSpectrum: 'antibiotic' };
 
@@ -231,6 +237,7 @@ export const COSMETICS: Record<Cosmetic, { name: string; slot: 'vessel' | 'aura'
   auraGreen: { name: 'Green aura', slot: 'aura', price: 2500 },
   auraGold: { name: 'Golden heart aura', slot: 'aura', price: 0, stars: 30 },
 };
+for (const k of Object.values(COSMETICS)) k.price = dearer(k.price);
 export const COSMETIC_IDS = Object.keys(COSMETICS) as Cosmetic[];
 export const ownsCosmetic = (c: Career, id: Cosmetic) => COSMETICS[id].stars ? starsOf(c) >= COSMETICS[id].stars! : !!c.cosmetics?.owned.includes(id);
 export function buyCosmetic(c: Career, id: Cosmetic): { ok: boolean; reason: string } {

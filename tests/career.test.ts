@@ -149,14 +149,14 @@ describe('Career: gold and the shop', () => {
     const c = freshCareer(); c.gold = 20;
     expect(buy(c, 'dmg-igm')).toEqual({ ok: true, reason: '' }); expect(c.gold).toBe(0); expect(c.bought['dmg-igm']).toBe(1);
     expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Not enough gold.' }); expect(c.bought['dmg-igm']).toBe(1);
-    c.gold = 12130; for (let i = 0; i < 14; i++) expect(buy(c, 'dmg-igm').ok).toBe(true);
-    expect([c.bought['dmg-igm'], c.gold]).toEqual([15, 12130 - (30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110 + 1000 + 1500 + 2000 + 3000 + 4000)]);
+    c.gold = 17880; for (let i = 0; i < 14; i++) expect(buy(c, 'dmg-igm').ok).toBe(true);
+    expect([c.bought['dmg-igm'], c.gold]).toEqual([15, 17880 - (30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110 + 1500 + 2250 + 3000 + 4500 + 6000)]);
     expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top level.' }); expect(c.gold).toBe(0);
   });
 
-  it('prices match the design: fifteen damage levels (the last five dear), no IgG targets or broad IgG for sale', () => {
-    expect(UPGRADES['dmg-igg'].prices).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 1000, 1500, 2000, 3000, 4000]);
-    expect(UPGRADES.cells.prices).toEqual([100, 200]);
+  it('prices match the design (half again the base prices above 150 gold): fifteen damage levels (the last five dear), no IgG targets or broad IgG for sale', () => {
+    expect(UPGRADES['dmg-igg'].prices).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 1500, 2250, 3000, 4500, 6000]);
+    expect(UPGRADES.cells.prices).toEqual([100, 300]);
     expect([UPGRADES.extraNode.prices, UPGRADES.cheapFirst.prices]).toEqual([[150], [150]]);
     expect(Object.keys(UPGRADES).filter((k) => k.startsWith('target-') || k === 'broad')).toEqual([]);
   });
