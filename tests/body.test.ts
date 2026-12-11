@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
 import { newGame, startWave, step, feverCheck, feverUp, feverCost, resumeGame, deployAntibiotic, resistanceOf, adaptation, adaptAfter, nodeRange, unitPrice } from '../src/sim';
-import { snapshot, freshCareer, perksOf, onOrganEnd, exportCareer, importCareer, lastResistance, offerPatients, choosePatient, PATIENTS, endRun } from '../src/career';
+import { snapshot, freshCareer, perksOf, onOrganEnd, exportCareer, importCareer, lastResistance, offerPatients, choosePatient, PATIENTS, endRun, BODY, lastSpread } from '../src/career';
 import { quiet, mk } from './players';
 
 const run = (s: ReturnType<typeof newGame>, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -111,5 +111,43 @@ describe('Patients', () => {
     const pay = (id: keyof typeof PATIENTS) => { const k = freshCareer(); k.patient = id; const s = newGame(1, perksOf(k)); s.goldEarned = 100; s.phase = 'victory'; return onOrganEnd(k, s); };
     expect(pay('immuno')).toBe(Math.round(pay('adult') * 1.35));
     expect(unitPrice(plain, 'white')).toBe(unitPrice(newGame(1, with_('immuno')), 'white'));
+  });
+});
+
+describe('The body map: infection spreads between neighbouring organs', () => {
+  it('every organ is on the map, and neighbours go both ways', () => {
+    for (const L of LEVELS) expect(BODY[L.id], L.id).toBeDefined();
+    for (const [id, b] of Object.entries(BODY)) for (const o of b.near) expect(BODY[o].near, `${id}–${o}`).toContain(id);
+  });
+  it('health lost spreads to uncleared neighbours (a loss, all of it), a flawless win calms them, clearing cures', () => {
+    const c = freshCareer(); c.cleared[0] = true; // the heart cleared
+    const lungs = LEVELS.findIndex((l) => l.id === 'lungs'), hp = LEVELS[lungs].hp;
+    const s = newGame(lungs, perksOf(c)); s.heartHp = hp / 2; s.phase = 'victory'; onOrganEnd(c, s);
+    expect(c.sepsis).toEqual({ liver: 0.04, lymphnode: 0.04 }); // half its health: half of 8%; the heart, cleared, is spared
+    expect(lastSpread.map((x) => x.organ).sort()).toEqual(['liver', 'lymphnode']);
+    const lost = newGame(lungs, perksOf(c)); lost.phase = 'defeat'; onOrganEnd(c, lost);
+    expect(c.sepsis!.liver).toBe(0.12);
+    for (let k = 0; k < 3; k++) { const again = newGame(lungs, perksOf(c)); again.phase = 'defeat'; onOrganEnd(c, again); }
+    expect(c.sepsis!.liver).toBe(CONFIG.sepsis.max);
+    // the liver's pathogens are tougher by it
+    const liver = LEVELS.findIndex((l) => l.id === 'liver');
+    const sick = newGame(liver, perksOf(c)), well = newGame(liver, perksOf(freshCareer()));
+    startWave(sick); startWave(well); quiet(sick); quiet(well);
+    const a = mk(sick, 'saureus', M.VESSEL_IDS[0], 10), b = mk(well, 'saureus', M.VESSEL_IDS[0], 10);
+    expect(a.maxHp / b.maxHp).toBeCloseTo(1, 5); // (mk makes its own; the spawn is what grows)
+    // a flawless win calms; clearing the liver cures it
+    const flawless = newGame(lungs, perksOf(c)); flawless.phase = 'victory'; onOrganEnd(c, flawless);
+    expect(c.sepsis!.liver).toBe(0.11);
+    const cure = newGame(liver, perksOf(c)); cure.phase = 'victory'; onOrganEnd(c, cure);
+    expect(c.sepsis!.liver).toBeUndefined();
+    expect(importCareer(exportCareer(c))!.sepsis).toEqual(c.sepsis);
+    // endless and the daily leave it alone
+    expect(perksOf(c, {}, false).sepsis).toBeUndefined();
+  });
+  it('an infected organ\'s own pathogens come in tougher', () => {
+    const c = freshCareer(); c.sepsis = { liver: 0.1 };
+    const liver = LEVELS.findIndex((l) => l.id === 'liver');
+    const hpOf = (k: ReturnType<typeof freshCareer>) => { const s = newGame(liver, perksOf(k)); startWave(s); run(s, 4); return s.pathogens[0].maxHp; };
+    expect(hpOf(c) / hpOf(freshCareer())).toBeCloseTo(1.1, 1);
   });
 });

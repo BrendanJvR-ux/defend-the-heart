@@ -839,3 +839,26 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .resistNote { font-size: 13px; margin: 4px auto; max-width: 380px; text-align: left; background: #f2e4bc; border-left: 4px solid #8a6a20; padding: 4px 8px; border-radius: var(--sketch-sm); }
 .hint.resist { color: #6a4a10; }
 .notice.adapt { background: #e8dcf2; border-color: #5a2a78; }
+/* The body map on the Organs page */
+.bodyMap { display: block; width: min(300px, 100%); margin: 4px auto 0; }
+.bmFigure * { fill: rgba(232, 214, 190, 0.6); stroke: var(--ink); stroke-width: 1.3; }
+.bmLink { stroke: rgba(150, 40, 40, 0.45); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.bmNode { stroke: var(--ink); stroke-width: 1.6; }
+.bmNode.cleared { fill: #e9c9b6; }
+.bmNode.next { fill: #f6e6c0; stroke: var(--red-dark); stroke-width: 2.4; }
+.bmNode.locked { fill: #d8d0c4; stroke-dasharray: 2 2; }
+.bmCheck { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 1.5 2; }
+.bmSepsis { fill: #d23a2a; }
+.bmNum { font: 700 10px var(--serif); text-anchor: middle; fill: var(--ink); pointer-events: none; }
+.bmName { font: italic 8.5px var(--serif); text-anchor: middle; fill: var(--ink); pointer-events: none; }
+.bmStars { font-size: 7px; text-anchor: middle; fill: #b8861a; pointer-events: none; }
+.bmSep { font: 700 8px var(--serif); text-anchor: middle; fill: #a01e14; pointer-events: none; }
+.bmOrgan[data-menu] { cursor: pointer; }
+.bmOrgan[data-menu]:hover .bmNode, .bmOrgan[data-menu]:focus .bmNode { stroke-width: 3; }
+.bmOrgan.locked { opacity: 0.7; }
+.bmKey .k { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.3px solid var(--ink); vertical-align: -1px; margin-left: 4px; }
+.bmKey .k.cleared { background: #e9c9b6; } .bmKey .k.next { background: #f6e6c0; border-color: var(--red-dark); } .bmKey .k.locked { background: #d8d0c4; border-style: dashed; }
+.bmKey .k.check { background: none; border-style: dotted; } .bmKey .k.sepsis { background: #d23a2a; opacity: 0.6; border: none; }
+@media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .bmNode.next { animation: bmPulse 1.6s ease-in-out infinite; } }
+@keyframes bmPulse { 50% { stroke-width: 3.6; } }
+.spreadNote { font-size: 13px; margin: 4px auto; max-width: 380px; text-align: left; background: #f6d8cc; border-left: 4px solid #a01e14; padding: 4px 8px; border-radius: var(--sketch-sm); }

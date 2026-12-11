@@ -103,9 +103,44 @@ export interface Perks {
   range?: number;
   /** No free white cell each wave. */
   noFreeWhite?: boolean;
+  /** Infection spread into each organ (by id) from its neighbours: its pathogens are this share tougher. */
+  sepsis?: Record<string, number>;
   /** The patient this game is played for (absent: none, as in endless, the daily and attack mode). */
   patient?: PatientId;
 }
+
+// ── The body map: organs and their neighbours, linked by the blood; infection spreads between them ──
+/** Where each organ sits on the body (a 200 × 300 figure) and the organs it neighbours. */
+export const BODY: Record<string, { x: number; y: number; near: string[] }> = {
+  eye: { x: 100, y: 30, near: ['lymphnode', 'skin'] },
+  lymphnode: { x: 124, y: 66, near: ['eye', 'lungs', 'stomach', 'marrow', 'skin'] },
+  lungs: { x: 78, y: 92, near: ['heart', 'lymphnode', 'liver'] },
+  heart: { x: 106, y: 104, near: ['lungs', 'liver', 'kidney', 'spleen'] },
+  liver: { x: 82, y: 140, near: ['heart', 'lungs', 'stomach', 'spleen', 'kidney'] },
+  stomach: { x: 116, y: 142, near: ['liver', 'spleen', 'lymphnode'] },
+  spleen: { x: 140, y: 132, near: ['heart', 'liver', 'stomach', 'kidney', 'marrow'] },
+  kidney: { x: 100, y: 172, near: ['heart', 'liver', 'spleen'] },
+  marrow: { x: 82, y: 236, near: ['spleen', 'lymphnode', 'skin'] },
+  skin: { x: 160, y: 186, near: ['marrow', 'lymphnode', 'eye'] },
+};
+/** An organ (or attempt at one) has ended in the career: the share of its health lost spreads infection to each
+ *  uncleared neighbour; a flawless win calms them; a cleared organ is cured. `lastSpread` keeps what changed. */
+export function spreadInfection(c: Career, s: State) {
+  const S = CONFIG.sepsis, id = LEVELS[s.level].id, hp = LEVELS[s.level].hp, out: { organ: string; was: number; now: number }[] = [];
+  const sep = (c.sepsis ??= {}), lost = s.phase === 'defeat' ? 1 : Math.max(0, (hp - s.heartHp) / hp);
+  const idx = (o: string) => LEVELS.findIndex((L) => L.id === o);
+  for (const o of BODY[id]?.near ?? []) {
+    const i = idx(o); if (i < 0 || c.cleared[i]) continue;
+    const was = sep[o] ?? 0;
+    const now = s.phase === 'victory' && s.heartHp >= hp ? Math.max(0, was - S.calm) : Math.min(S.max, was + S.per * lost);
+    const r = Math.round(now * 100) / 100;
+    if (r !== was) { if (r) sep[o] = r; else delete sep[o]; out.push({ organ: o, was, now: r }); }
+  }
+  if (s.phase === 'victory') delete sep[id];
+  lastSpread = out;
+}
+/** What the last organ to end spread or calmed. */
+export let lastSpread: { organ: string; was: number; now: number }[] = [];
 
 // ── Patients: each run is played for one, chosen from three when the career begins and whenever a run ends ──
 export type PatientId = 'adult' | 'athlete' | 'child' | 'smoker' | 'diabetic' | 'elderly' | 'immuno';
@@ -175,6 +210,7 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   if (mastered('spleen')) p.basoOff = 5;
   if (mastered('lymphnode')) p.levelCost = 0.9;
   if (mastered('skin')) p.cellSpeed = 1.15;
+  if (withPatient && c.sepsis && Object.keys(c.sepsis).length) p.sepsis = { ...c.sepsis };
   const pt = withPatient ? c.patient : undefined;
   if (pt && pt !== 'adult') {
     p.patient = pt;
@@ -421,6 +457,8 @@ export interface Career {
   totals?: Totals;
   /** Antibiotic resistance each bacterial species has built over the career. */
   resistance?: Partial<Record<BacteriumType, number>>;
+  /** Infection spread into uncleared organs (by id) from neighbours that lost health. */
+  sepsis?: Record<string, number>;
   /** The run's patient, the three on offer when one is to be chosen, and the seed for the next offer. */
   patient?: PatientId; patientOffer?: PatientId[]; patientSeed?: number;
   /** Tries used on the next organ to clear (the run ends when the last fails). */
@@ -598,6 +636,11 @@ function parse(raw: string): Career | null {
     const r: Partial<Record<BacteriumType, number>> = {};
     for (const b of BACTERIA) { const v = (o.resistance as Record<string, unknown>)[b]; if (typeof v === 'number' && v > 0) r[b] = Math.min(CONFIG.resistance.max, v); }
     if (Object.keys(r).length) c.resistance = r;
+  }
+  if (o.sepsis && typeof o.sepsis === 'object') {
+    const sp: Record<string, number> = {};
+    for (const L of LEVELS) { const v = (o.sepsis as Record<string, unknown>)[L.id]; if (typeof v === 'number' && v > 0) sp[L.id] = Math.min(CONFIG.sepsis.max, v); }
+    if (Object.keys(sp).length) c.sepsis = sp;
   }
   if (typeof o.patient === 'string' && (PATIENT_IDS as string[]).includes(o.patient)) c.patient = o.patient as PatientId;
   if (Array.isArray(o.patientOffer)) { const off = o.patientOffer.filter((x): x is PatientId => (PATIENT_IDS as string[]).includes(x)); if (off.length) c.patientOffer = off.slice(0, 3); }
@@ -777,6 +820,8 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
   const counted = countsTries(c, s);
   // (a game begun before its try was counted, such as a new player's first heart or an older save, is try 1)
   if (counted && s.phase === 'defeat' && c.tries?.level !== s.level) c.tries = { level: s.level, used: 1 };
+  lastSpread = [];
+  if (!s.attack) spreadInfection(c, s);
   if (s.phase === 'defeat' && counted && triesUsed(c, s.level) >= TRIES) {
     lastGoldLost = endRun(c); lastRunEnded = true; lastExtras = []; lastBests = [];
     tally(c, s, paid);

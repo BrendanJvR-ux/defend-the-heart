@@ -180,6 +180,10 @@ export const CONFIG = {
   /** Antibiotic resistance: an organ in which a species is dosed raises its resistance by `per` (to `max`); an organ won
    *  without dosing it lowers it by `fade`. Resistance takes that share off every dose's harm to the species. */
   resistance: { per: 0.1, max: 0.6, fade: 0.05, shows: 0.2 },
+  /** Sepsis: an organ that ends having lost a share of its health spreads `per` × that share of infection to each
+   *  uncleared neighbour (to `max`); a flawless win calms each by `calm`. Infection makes an organ's pathogens tougher by
+   *  that share. */
+  sepsis: { per: 0.08, max: 0.15, calm: 0.04 },
   fever: { dur: 6, slow: 0.55, share: 0.03, bossShare: 0.015, cost: 0.1 },
   /** Every organ is tougher than the one before: pathogens have this much more health for each organ before it. */
   levelHpGrowth: 0.015,
