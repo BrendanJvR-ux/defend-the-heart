@@ -96,12 +96,51 @@ export interface Perks {
   whiteBoost?: number;
   /** Antibiotic resistance built up over the career, by bacterial species (0 to 0.6). */
   resistance?: Partial<Record<BacteriumType, number>>;
+  // ── the run's patient ──
+  /** Pathogens' health ×. */
+  pathogenHp?: number;
+  /** Lymph nodes' reach ×. */
+  range?: number;
+  /** No free white cell each wave. */
+  noFreeWhite?: boolean;
+  /** The patient this game is played for (absent: none, as in endless, the daily and attack mode). */
+  patient?: PatientId;
 }
+
+// ── Patients: each run is played for one, chosen from three when the career begins and whenever a run ends ──
+export type PatientId = 'adult' | 'athlete' | 'child' | 'smoker' | 'diabetic' | 'elderly' | 'immuno';
+export const PATIENTS: Record<PatientId, { name: string; short: string; text: string; gold: number }> = {
+  adult: { name: 'A healthy adult', short: 'Healthy adult', text: 'The game as it is.', gold: 1 },
+  athlete: { name: 'An athlete', short: 'Athlete', text: 'Fit and strong: 20 more energy at the start of every organ.', gold: 0.9 },
+  child: { name: 'A child', short: 'Child', text: 'Infections are milder (pathogens 10% weaker), but a small body yields 10% less energy.', gold: 1 },
+  smoker: { name: 'A smoker', short: 'Smoker', text: 'Inflamed, clogged vessels: lymph nodes reach 10% less far.', gold: 1.15 },
+  diabetic: { name: 'A diabetic', short: 'Diabetic', text: 'High blood sugar dulls the immune response: white cells fight 25% weaker.', gold: 1.2 },
+  elderly: { name: 'An elderly patient', short: 'Elderly', text: 'An ageing immune system: cells walk 25% slower and white cells fight 15% weaker.', gold: 1.25 },
+  immuno: { name: 'An immunocompromised patient', short: 'Immunocompromised', text: 'Few white cells to spare: no free white cell comes each wave.', gold: 1.35 },
+};
+export const PATIENT_IDS = Object.keys(PATIENTS) as PatientId[];
+/** Offer three patients to choose from (the healthy adult among them when `withAdult`), seeded by the career. */
+export function offerPatients(c: Career, withAdult = false) {
+  const seed = (c.patientSeed = (c.patientSeed ?? 0) + 1);
+  const pool = PATIENT_IDS.filter((p) => !withAdult || p !== 'adult'), out: PatientId[] = withAdult ? ['adult'] : [];
+  let h = seed * 2654435761;
+  while (out.length < 3) { h = (Math.imul(h ^ (h >>> 13), 1274126177) + 1013904223) >>> 0; const p = pool[h % pool.length]; if (!out.includes(p)) out.push(p); }
+  c.patientOffer = out;
+}
+/** Take one of the patients offered: they are the run's patient until it ends. */
+export function choosePatient(c: Career, id: PatientId): boolean {
+  if (!c.patientOffer?.includes(id)) return false;
+  c.patient = id; c.patientOffer = undefined;
+  return true;
+}
+/** The gold a game pays is × this for its patient (1 outside the career's organs). */
+export const patientGold = (s: State) => (s.perks.patient ? PATIENTS[s.perks.patient].gold : 1);
 export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
 
 /** What the career's upgrades do, with the organ mastery perks (from `seals`, the seals earned per organ) and the
  *  star rewards. */
-export function perksOf(c: Career, seals: Record<string, string[]> = {}): Perks {
+/** What the career's upgrades do; with `withPatient`, the run's patient too (not for endless or the daily). */
+export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPatient = true): Perks {
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
   const mastered = (id: string) => masteredOrgan(seals, id), stars = starsOf(c), star = (n: number) => stars >= n;
   const allDmg = star(STAR_REWARDS[2].stars) ? 0.03 : 0;
@@ -136,6 +175,16 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}): Perks 
   if (mastered('spleen')) p.basoOff = 5;
   if (mastered('lymphnode')) p.levelCost = 0.9;
   if (mastered('skin')) p.cellSpeed = 1.15;
+  const pt = withPatient ? c.patient : undefined;
+  if (pt && pt !== 'adult') {
+    p.patient = pt;
+    if (pt === 'athlete') p.startEnergy = (p.startEnergy ?? 0) + 20;
+    if (pt === 'child') { p.pathogenHp = 0.9; p.income = Math.round((p.income ?? 1) * 0.9 * 100) / 100; }
+    if (pt === 'smoker') p.range = 0.9;
+    if (pt === 'diabetic') p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.75 * 100) / 100;
+    if (pt === 'elderly') { p.cellSpeed = Math.round((p.cellSpeed ?? 1) * 0.75 * 100) / 100; p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.85 * 100) / 100; }
+    if (pt === 'immuno') p.noFreeWhite = true;
+  }
   return p;
 }
 
@@ -372,6 +421,8 @@ export interface Career {
   totals?: Totals;
   /** Antibiotic resistance each bacterial species has built over the career. */
   resistance?: Partial<Record<BacteriumType, number>>;
+  /** The run's patient, the three on offer when one is to be chosen, and the seed for the next offer. */
+  patient?: PatientId; patientOffer?: PatientId[]; patientSeed?: number;
   /** Tries used on the next organ to clear (the run ends when the last fails). */
   tries?: { level: number; used: number };
   /** The daily challenge: the last date its gold was paid, and the streak of days in a row won. */
@@ -548,6 +599,9 @@ function parse(raw: string): Career | null {
     for (const b of BACTERIA) { const v = (o.resistance as Record<string, unknown>)[b]; if (typeof v === 'number' && v > 0) r[b] = Math.min(CONFIG.resistance.max, v); }
     if (Object.keys(r).length) c.resistance = r;
   }
+  if (typeof o.patient === 'string' && (PATIENT_IDS as string[]).includes(o.patient)) c.patient = o.patient as PatientId;
+  if (Array.isArray(o.patientOffer)) { const off = o.patientOffer.filter((x): x is PatientId => (PATIENT_IDS as string[]).includes(x)); if (off.length) c.patientOffer = off.slice(0, 3); }
+  if (Number.isInteger(o.patientSeed)) c.patientSeed = o.patientSeed;
   if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
@@ -627,6 +681,7 @@ export function checkpointFor(level: number): number {
 export function endRun(c: Career): number {
   const lost = c.gold, f = frontier(c), to = checkpointFor(f < 0 ? LEVELS.length - 1 : f);
   c.gold = 0; c.cleared = LEVELS.map((_, i) => i < to && !!c.cleared[i]); c.run = null; c.tries = undefined;
+  offerPatients(c); // a new run, a new patient
   lastCheckpoint = to;
   refreshContracts(c);
   return lost;
@@ -699,7 +754,9 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     tally(c, s, paid);
     return paid;
   }
-  let paid = s.goldEarned;
+  // a harder patient pays more for everything the organ earns (the daily and endless have none)
+  const pg = patientGold(s);
+  let paid = Math.round(s.goldEarned * pg);
   c.gold += paid;
   if (s.endless) {
     if (s.phase === 'victory') {
@@ -744,8 +801,9 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
       bonus += k.gold; lastExtras.push(`contract: +${k.gold}`);
       c.contracts!.list = c.contracts!.list.filter((x) => x !== k);
     }
-    const sg = starGold(c);
-    if (sg > 1) bonus = Math.round(bonus * sg);
+    const sg = starGold(c) * pg;
+    if (sg !== 1) bonus = Math.round(bonus * sg);
+    if (pg !== 1) lastExtras.push(`${PATIENTS[s.perks.patient!].short.toLowerCase()} patient: gold ×${pg}`);
     c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;
     // a replay that beats the organ's records (a first clear sets them; it beats nothing)

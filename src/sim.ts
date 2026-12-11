@@ -509,7 +509,7 @@ export function adaptAfter(s: State): Partial<Record<Adapter, number>> {
   return out;
 }
 /** A node's reach, with its organ's handicap and its level. */
-export const nodeRange = (s: State, n: LymphNode) => CONFIG.nodes[n.type].range * (hc(s).range ?? 1) * CONFIG.nodeLevels.range[nodeLevel(n) - 1];
+export const nodeRange = (s: State, n: LymphNode) => CONFIG.nodes[n.type].range * (hc(s).range ?? 1) * (s.perks.range ?? 1) * CONFIG.nodeLevels.range[nodeLevel(n) - 1];
 
 /** Does something on `route` (a cell, a node's site) share the stretch of vessel `p` is on?
  *  Same route; or p is still undecided on the shared stem; or a stem site, which guards the whole fork. */
@@ -923,7 +923,7 @@ export function startWave(s: State): boolean {
   for (const n of s.nodes) { n.cd = 0.3; n.power = 1; n.off = false; delete n.paid; delete n.discounted; }
   // the organ's free white cell for this wave waits to be sent
   s.cells = [];
-  if (unitAllowed(s, 'white')) s.stock.white = Math.min(CONFIG.cells.white.max, s.stock.white + cellCount(s));
+  if (unitAllowed(s, 'white') && !s.perks.noFreeWhite) s.stock.white = Math.min(CONFIG.cells.white.max, s.stock.white + cellCount(s));
   s.message = '';
   return true;
 }
@@ -1014,7 +1014,7 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   if (st.boss) hp *= CONFIG.bossEveryVessel.hpShare; // one comes up every vessel (an endless stage's random boss is one of them)
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  if (!s.attack) hp *= (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1); // the organ's place in the curve
+  if (!s.attack) hp *= (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1); // the organ's place in the curve
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }

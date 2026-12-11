@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, feverCheck, feverUp, feverCost, resumeGame, deployAntibiotic, resistanceOf, adaptation, adaptAfter } from '../src/sim';
-import { snapshot, freshCareer, perksOf, onOrganEnd, exportCareer, importCareer, lastResistance } from '../src/career';
+import { newGame, startWave, step, feverCheck, feverUp, feverCost, resumeGame, deployAntibiotic, resistanceOf, adaptation, adaptAfter, nodeRange, unitPrice } from '../src/sim';
+import { snapshot, freshCareer, perksOf, onOrganEnd, exportCareer, importCareer, lastResistance, offerPatients, choosePatient, PATIENTS, endRun } from '../src/career';
 import { quiet, mk } from './players';
 
 const run = (s: ReturnType<typeof newGame>, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -84,5 +84,32 @@ describe('Endless: the infection adapts to the defence', () => {
     s.stats.nodeKills = { igm: 3, igg: 7 }; s.stats.kills = { cell: 4, node: 10 };
     expect(adaptAfter(s)).toEqual({ igm: 8, igg: 7, cell: 4 });
     s.phase = 'prep'; expect(resumeGame(snapshot(s)).adapt).toEqual({ igm: 5 });
+  });
+});
+
+describe('Patients', () => {
+  it('a new career offers three, the healthy adult among them; a run that ends offers three more', () => {
+    const c = freshCareer(); offerPatients(c, true);
+    expect(c.patientOffer!.length).toBe(3); expect(c.patientOffer![0]).toBe('adult'); expect(new Set(c.patientOffer).size).toBe(3);
+    expect(choosePatient(c, (['athlete', 'child', 'smoker', 'diabetic', 'elderly', 'immuno'] as const).find((p) => !c.patientOffer!.includes(p))!)).toBe(false); // not on offer
+    const pick = c.patientOffer![1]; expect(choosePatient(c, pick)).toBe(true); expect(c.patient).toBe(pick); expect(c.patientOffer).toBeUndefined();
+    expect(choosePatient(c, 'adult')).toBe(false); // nothing on offer
+    endRun(c); expect(c.patientOffer!.length).toBe(3); expect(c.patient).toBe(pick); // kept until another is chosen
+    expect(importCareer(exportCareer(c))!.patientOffer).toEqual(c.patientOffer);
+  });
+  it('each patient changes the fight as it says, and a harder one pays more gold', () => {
+    const with_ = (id: keyof typeof PATIENTS) => { const c = freshCareer(); c.patient = id; return perksOf(c); };
+    const plain = newGame(1, with_('adult'));
+    expect(newGame(1, with_('athlete')).energy).toBe(plain.energy + 20);
+    const smoke = newGame(1, with_('smoker')); expect(nodeRange(smoke, smoke.nodes[0])).toBeCloseTo(nodeRange(plain, plain.nodes[0]) * 0.9);
+    const imm = newGame(1, with_('immuno')); startWave(imm); expect(imm.stock.white).toBe(0);
+    const adult = newGame(1, with_('adult')); startWave(adult); expect(adult.stock.white).toBe(1);
+    expect(with_('elderly').cellSpeed).toBe(0.75); expect(with_('diabetic').whiteBoost).toBe(0.75); expect(with_('child').pathogenHp).toBe(0.9);
+    // the patient leaves endless and the daily alone
+    const c = freshCareer(); c.patient = 'immuno'; expect(perksOf(c, {}, false).noFreeWhite).toBeUndefined();
+    // gold: × the patient's
+    const pay = (id: keyof typeof PATIENTS) => { const k = freshCareer(); k.patient = id; const s = newGame(1, perksOf(k)); s.goldEarned = 100; s.phase = 'victory'; return onOrganEnd(k, s); };
+    expect(pay('immuno')).toBe(Math.round(pay('adult') * 1.35));
+    expect(unitPrice(plain, 'white')).toBe(unitPrice(newGame(1, with_('immuno')), 'white'));
   });
 });

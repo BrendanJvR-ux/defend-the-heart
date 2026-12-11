@@ -15,7 +15,7 @@ import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
 import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
-  starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastRunEnded, lastCheckpoint, checkpointFor, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic } from './career';
+  starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
 import { playSounds } from './soundEvents';
@@ -52,9 +52,10 @@ const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');
 
 /** The career's perks: its upgrades, organ mastery (from the seals earned) and star rewards; `mode`: a challenge
  *  replay's difficulty. */
-const myPerks = (mode?: Difficulty) => { const p = perksOf(career, liveSeals()); if (mode) p.mode = mode; return p; };
+/** The career's perks for a game (`withPatient`: with the run's patient, false for endless and the daily). */
+const myPerks = (mode?: Difficulty, withPatient = true) => { const p = perksOf(career, liveSeals(), withPatient); if (mode) p.mode = mode; return p; };
 /** The perks a saved game is played with: a daily challenge's own, else the career's at the game's difficulty. */
-const runPerks = (r: RunSave) => (r.daily ? dailyPerks(myPerks(), dailyFor(r.daily)) : myPerks(r.mode));
+const runPerks = (r: RunSave) => (r.daily ? dailyPerks(myPerks(undefined, false), dailyFor(r.daily)) : myPerks(r.mode, !r.stage));
 /** The seals earned, counting only seals the organs still have (older saves may hold retired ones). */
 function liveSeals(): Record<string, string[]> {
   return Object.fromEntries(Object.entries(progress.seals).map(([o, ids]) => [o, ids.filter((x) => (SEALS[o] ?? []).some((k) => k.id === x))]));
@@ -500,7 +501,7 @@ function restart() { if (inAttack()) { replan(); return; }
   if (triesCount() && !useTry(career, s.level)) { toast(NO_TRIES); return; }
   // the gold this organ's cleared waves have earned is kept, not thrown away with the run
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
-  const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(), undefined, 1) : newGame(s.level, myPerks(s.perks.mode)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
+  const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(undefined, false), undefined, 1) : newGame(s.level, myPerks(s.perks.mode)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
 /** A run worth asking about before it is thrown away: past the first wave, or with nodes built. */
 const runInProgress = () => !inAttack() && (s.phase === 'prep' || s.phase === 'combat') && (s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
 // ── The guided first wave on the heart ─────────────────────────────────────
@@ -567,7 +568,7 @@ function playEndless(confirmed = false) {
   if (!endlessOpen(career)) { toast('Complete the career, every organ cleared, to open endless.'); return; }
   if (!confirmed && (runInProgress() || (s.endless && s.stage > 1 && s.phase !== 'defeat'))) { openMenu({ page: 'switch', level: 0, endless: true }); return; }
   closeEndlessRun();
-  const sp = s.speed; s = newGame(stageLevel(1), myPerks(), undefined, 1); s.speed = sp;
+  const sp = s.speed; s = newGame(stageLevel(1), myPerks(undefined, false), undefined, 1); s.speed = sp;
   closeSite(); closeMenu(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; gameShown = true; s.paused = false; pausedBeforeMenu = false; organTagFor = '';
   const best = career.endless[career.difficulty]?.[0];
   toast(`Endless: organ after organ, each stage with longer vessels, more sites and bosses at random${best ? `; your best is ${best.stages} stage${best.stages === 1 ? '' : 's'}` : ''}.`);
@@ -580,7 +581,7 @@ function startDaily(confirmed = false, date = today()) {
   if (!confirmed && (runInProgress() || (s.endless && s.stage > 1 && s.phase !== 'defeat'))) { openMenu({ page: 'switch', level: 0, daily: true }); return; }
   closeEndlessRun();
   const d = dailyFor(date), sp = s.speed;
-  s = newGame(d.level, dailyPerks(myPerks(), d)); applyDaily(s, d); s.speed = sp;
+  s = newGame(d.level, dailyPerks(myPerks(undefined, false), d)); applyDaily(s, d); s.speed = sp;
   prepareOrgan(d.level);
   closeSite(); closeMenu(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; gameShown = true; s.paused = false; pausedBeforeMenu = false; organTagFor = ''; tut = null;
   toast(`Daily challenge: the ${organTitle(d.level).toLowerCase()}. ${DAILY_MODS[d.mod].name}: ${DAILY_MODS[d.mod].text}`);
@@ -589,7 +590,7 @@ function startDaily(confirmed = false, date = today()) {
 function nextStage() {
   if (!s.endless || s.phase !== 'victory') return;
   const k = s.stage + 1, sp = s.speed, learnt = adaptAfter(s);
-  s = newGame(stageLevel(k), myPerks(), undefined, k); s.speed = sp; s.adapt = learnt;
+  s = newGame(stageLevel(k), myPerks(undefined, false), undefined, k); s.speed = sp; s.adapt = learnt;
   closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
   toast(`Stage ${k}: the ${organTitle(s.level).toLowerCase()}. Longer vessels${map.SITES.length ? `, ${map.SITES.length} build sites` : ''}.`);
 }
@@ -598,6 +599,8 @@ function playLevel(i: number, confirmed = false) {
   if (i >= unlocked) { toast('Clear the previous organ to unlock this one.'); return; }
   if (!confirmed && (runInProgress() || (s.endless && s.stage > 1))) { openMenu({ page: 'switch', level: i }); return; }
   const mode = pendingMode ?? undefined;
+  // a new run begins with its patient chosen, before its first organ is played
+  if (career.patientOffer && i === frontier(career) && (!mode || mode === career.difficulty)) { pendingMode = null; openMenu({ page: 'patient', level: i }); return; }
   // a fresh go at the next organ to clear is one of its tries; with none left, starting it again ends the run
   if ((!mode || mode === career.difficulty) && !useTry(career, i)) { pendingMode = null; openMenu({ page: 'lastTry', level: i }); return; }
   closeEndlessRun();
@@ -640,7 +643,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' } | { page: 'stats' };
+type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' } | { page: 'stats' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -692,7 +695,7 @@ function renderMenu() {
     const next = LEVELS.findIndex((_, i) => i < unlocked && !career.cleared[i]), open = endlessOpen(career);
     const lead = run ? 'continue' : next >= 0 && careerStarted() ? 'next' : open ? 'endless' : 'new';
     h = `<h2>Defend the Heart</h2><p class="kicker tagline">An anatomy tower defence</p>
-      <p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}.</p>
+      <p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}${career.patient && careerStarted() ? ` · patient: ${esc(PATIENTS[career.patient].short.toLowerCase())}` : ''}.</p>
       <div class="menuButtons">
         ${run ? `<button data-menu="continue" class="primary">Continue<small>${run.daily ? 'daily challenge · ' : ''}${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}</small></button>` : ''}
         ${!run && lead === 'next' ? `<button data-menu="level" data-level="${next}" class="primary">Continue<small>next organ: ${esc(LEVELS[next].title)}</small></button>` : ''}
@@ -726,6 +729,11 @@ function renderMenu() {
     h = atlasOrganHtml(progress, career, menuPage.level, unlocked);
   } else if (menuPage.page === 'howto') {
     h = howToPlayHtml();
+  } else if (menuPage.page === 'patient') {
+    const offer = career.patientOffer ?? [];
+    h = `<h2>Choose your patient</h2><p class="sub">Every run is fought inside one patient, and their body changes the fight until the run ends. A harder patient pays more gold. Endless, the daily and attack mode have no patient.</p>
+      <div class="menuButtons patients">${offer.map((id) => { const P = PATIENTS[id]; return `<button data-menu="patientPick" data-id="${id}" ${id === 'adult' ? 'class="primary"' : ''}>${esc(P.name)}<small>${esc(P.text)} · gold ×${P.gold}</small></button>`; }).join('')}</div>
+      <p><button data-menu="back">Not now</button></p>`;
   } else if (menuPage.page === 'lastTry') {
     h = `<h2>No tries left</h2><p>Your ${TRIES} tries at the ${esc(organTitle(menuPage.level).toLowerCase())} are used. Starting it again <b>ends your run</b>: back to the ${esc(organTitle(checkpointFor(menuPage.level)).toLowerCase())}, your checkpoint, which locks again with every organ after it, and the ${career.gold} gold you hold is lost. Your upgrades, stars and records are kept.</p>
       ${career.run && career.run.level === menuPage.level ? '<p class="sub">Your last try is saved: Continue it from the main menu instead.</p>' : ''}
@@ -1027,7 +1035,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'shop') openMenu({ page: 'shop' });
   else if (a === 'buy') {
     const id = el.dataset.up as UpgradeId, r = buy(career, id);
-    if (r.ok) { saveNow(); sfx.coin(); if (!inAttack()) s.perks = { ...myPerks(s.perks.mode), targets: s.perks.targets }; toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
+    if (r.ok) { saveNow(); sfx.coin(); if (!inAttack()) s.perks = s.daily ? s.perks : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }; toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
     const y = menuEl.scrollTop; renderMenu(); menuEl.scrollTop = y;
   }
   else if (a === 'buyCos') {
@@ -1098,6 +1106,10 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'level') { gameShown = true; playLevel(Number(el.dataset.level)); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
   else if (a === 'tutorial') { wantTutorial = true; career.tips = career.tips.filter((x) => !x.startsWith('heart')); // the heart's notes come again too
     gameShown = true; playLevel(0); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
+  else if (a === 'patientPick' && menuPage?.page === 'patient') {
+    const level = menuPage.level;
+    if (choosePatient(career, el.dataset.id as PatientId)) { saveNow(); gameShown = true; pausedBeforeMenu = false; playLevel(level, true); s.paused = false; toast(`Your patient: ${PATIENTS[career.patient!].name.toLowerCase()}. ${PATIENTS[career.patient!].text}`); }
+  }
   else if (a === 'endRunYes') { const lost = endRun(career); unlocked = unlockedCount(career); saveNow(); gameShown = true; playLevel(lastCheckpoint, true); s.paused = false; pausedBeforeMenu = false; toast(`Your run is over: back to the ${organTitle(lastCheckpoint).toLowerCase()}, your checkpoint${lost ? ` (−${lost} gold)` : ''}.`); }
   else if (a === 'switchDaily') { pausedBeforeMenu = false; startDaily(true); }
   else if (a === 'daily') openMenu({ page: 'daily' });
@@ -1158,11 +1170,10 @@ menuEl.addEventListener('change', (e) => {
  *  cleared organs are kept for good; a player restarts an organ instead). */
 function startCareer(mode: Difficulty = 'normal') {
   if (careerStarted()) { closeMenu(); return; }
-  const seen = career.tutorialSeen; career = freshCareer(); career.tutorialSeen = seen; career.difficulty = mode; unlocked = unlockedCount(career); saveNow();
-  const sp = s.speed; s = newGame(0, myPerks()); s.speed = sp; lastPhase = ''; spentToasted = 0; gameShown = true;
-  closeMenu(); pausedBeforeMenu = false; s.paused = false;
-  maybeTutorial();
-  toast(`A new career on ${CONFIG.difficulty[mode].name.toLowerCase()}: defend the heart.`);
+  const seen = career.tutorialSeen; career = freshCareer(); career.tutorialSeen = seen; career.difficulty = mode; unlocked = unlockedCount(career);
+  offerPatients(career, true); saveNow(); // the first patient: the healthy adult among them
+  toast(`A new career on ${CONFIG.difficulty[mode].name.toLowerCase()}: choose your patient.`);
+  openMenu({ page: 'patient', level: 0 });
 }
 $('btnPause').addEventListener('click', togglePause);
 // switching away mid-wave (another tab, a phone call) pauses the game, so it waits rather than carrying on on return
