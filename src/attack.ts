@@ -185,6 +185,7 @@ export function learntWeight(level: number, seen: Record<VesselId, number>) {
 export function launchAttack(level: number, plan: AttackGroup[], learnt: Learnt = { seen: {} }): State | null {
   if (!checkPlan(level, plan).ok) return null;
   const s = newGame(level, defenderPerks(level, learnt.kinds));
+  s.attack = true;
   defenderBuild(s, learnt.seen, learntKinds(level, learnt.kinds));
   s.plan = attackSpawns(plan);
   startWave(s);

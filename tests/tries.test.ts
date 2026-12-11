@@ -6,6 +6,22 @@ import { freshCareer, onOrganEnd, useTry, triesUsed, countsTries, endRun, fronti
 const lose = (c: ReturnType<typeof freshCareer>, level: number) => { const s = newGame(level, perksOf(c)); s.phase = 'defeat'; s.wave = 3; s.goldEarned = 20; onOrganEnd(c, s); return s; };
 const win = (c: ReturnType<typeof freshCareer>, level: number) => { const s = newGame(level, perksOf(c)); s.phase = 'victory'; onOrganEnd(c, s); return s; };
 
+describe('Checkpoints: a run that ends goes back to the last one, not the heart', () => {
+  it('the heart, the kidney, the stomach and the eye are checkpoints; organs before the one reached stay cleared', async () => {
+    const { checkpointFor, CHECKPOINTS, lastCheckpoint: _ } = await import('../src/career');
+    expect(CHECKPOINTS.map((id) => LEVELS.findIndex((l) => l.id === id))).toEqual([0, 3, 6, 9]);
+    expect(LEVELS.map((_, i) => checkpointFor(i))).toEqual([0, 0, 0, 3, 3, 3, 6, 6, 6, 9]);
+    const c = freshCareer(); c.gold = 500;
+    for (let i = 0; i < 5; i++) win(c, i); // the heart to the spleen cleared: the marrow is next
+    expect(frontier(c)).toBe(5);
+    for (let k = 0; k < TRIES; k++) { expect(useTry(c, 5)).toBe(true); lose(c, 5); }
+    const career = await import('../src/career');
+    expect(career.lastRunEnded).toBe(true); expect(career.lastCheckpoint).toBe(3);
+    expect(c.cleared.slice(0, 5)).toEqual([true, true, true, false, false]); // back to the kidney
+    expect(c.gold).toBe(0); expect(frontier(c)).toBe(3); expect(unlockedCount(c)).toBe(4);
+  });
+});
+
 describe('Three tries at the next organ to clear', () => {
   it('each fresh try counts; the third failing ends the run: organs lock, the gold held goes; upgrades, stars and records stay', () => {
     const c = freshCareer(); c.gold = 400;

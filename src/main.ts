@@ -15,7 +15,7 @@ import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
 import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
-  starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastRunEnded, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic } from './career';
+  starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastRunEnded, lastCheckpoint, checkpointFor, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
 import { playSounds } from './soundEvents';
@@ -495,8 +495,8 @@ function retryWave() {
 }
 function restart() { if (inAttack()) { replan(); return; }
   if (s.daily) { startDaily(true, s.daily); return; }
-  // an organ locked again (the run ended on it): back to the heart, not a free replay of it
-  if (!s.endless && s.level >= unlocked) { playLevel(0, true); return; }
+  // an organ locked again (the run ended on it): back to its checkpoint, not a free replay of it
+  if (!s.endless && s.level >= unlocked) { playLevel(Math.max(0, unlocked - 1), true); return; }
   if (triesCount() && !useTry(career, s.level)) { toast(NO_TRIES); return; }
   // the gold this organ's cleared waves have earned is kept, not thrown away with the run
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
@@ -727,7 +727,7 @@ function renderMenu() {
   } else if (menuPage.page === 'howto') {
     h = howToPlayHtml();
   } else if (menuPage.page === 'lastTry') {
-    h = `<h2>No tries left</h2><p>Your ${TRIES} tries at the ${esc(organTitle(menuPage.level).toLowerCase())} are used. Starting it again <b>ends your run</b>: every organ locks again, back to the heart, and the ${career.gold} gold you hold is lost. Your upgrades, stars and records are kept.</p>
+    h = `<h2>No tries left</h2><p>Your ${TRIES} tries at the ${esc(organTitle(menuPage.level).toLowerCase())} are used. Starting it again <b>ends your run</b>: back to the ${esc(organTitle(checkpointFor(menuPage.level)).toLowerCase())}, your checkpoint, which locks again with every organ after it, and the ${career.gold} gold you hold is lost. Your upgrades, stars and records are kept.</p>
       ${career.run && career.run.level === menuPage.level ? '<p class="sub">Your last try is saved: Continue it from the main menu instead.</p>' : ''}
       <div class="menuButtons"><button data-menu="endRunYes" class="danger">End my run</button><button data-menu="back" class="primary">Back</button></div>`;
   } else if (menuPage.page === 'daily') {
@@ -1062,7 +1062,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'level') { gameShown = true; playLevel(Number(el.dataset.level)); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
   else if (a === 'tutorial') { wantTutorial = true; career.tips = career.tips.filter((x) => !x.startsWith('heart')); // the heart's notes come again too
     gameShown = true; playLevel(0); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
-  else if (a === 'endRunYes') { const lost = endRun(career); unlocked = unlockedCount(career); saveNow(); gameShown = true; playLevel(0, true); s.paused = false; pausedBeforeMenu = false; toast(`Your run is over: back to the heart${lost ? ` (−${lost} gold)` : ''}.`); }
+  else if (a === 'endRunYes') { const lost = endRun(career); unlocked = unlockedCount(career); saveNow(); gameShown = true; playLevel(lastCheckpoint, true); s.paused = false; pausedBeforeMenu = false; toast(`Your run is over: back to the ${organTitle(lastCheckpoint).toLowerCase()}, your checkpoint${lost ? ` (−${lost} gold)` : ''}.`); }
   else if (a === 'switchDaily') { pausedBeforeMenu = false; startDaily(true); }
   else if (a === 'daily') openMenu({ page: 'daily' });
   else if (a === 'playDaily') startDaily();
@@ -1305,7 +1305,7 @@ function renderPanel() {
   } else {
     const L = levelDef(s), next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     if (s.endless && s.phase === 'victory') h = `<h2><small>Stage ${s.stage} cleared</small>The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe</h2><div class="start"><button data-act="nextStage" class="primary">Stage ${s.stage + 1}: ${esc(LEVELS[stageLevel(s.stage + 1)].title)}</button></div>`;
-    else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : s.level >= unlocked ? 'Back to the heart' : 'Restart'}</button></div>`;
+    else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : s.level >= unlocked ? `Back to the ${esc(organTitle(Math.max(0, unlocked - 1)).toLowerCase())}` : 'Restart'}</button></div>`;
   }
   // the foot: Mastery (between waves) and Info, side by side
   const mastery = s.phase === 'prep' && !s.endless ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
@@ -1403,11 +1403,11 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat' && lastRunEnded) {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave} · try ${TRIES} of ${TRIES}</p><div class="flourish lost"></div><h2>Your run is over</h2><p>The ${esc(L.organ.toLowerCase())} has failed for the third time. Every organ is locked again: back to the heart.</p>${organSummaryHtml(s, vesselName)}<p class="gold">${lastGoldLost ? `−${lastGoldLost} gold: all you held` : 'No gold to lose'} · ${career.gold} now</p><p class="sub">Your upgrades, stars, records and the Atlas are kept.</p><button data-act="level" data-level="0" class="primary">Back to the heart</button> <button data-act="shop">Shop</button> <button data-act="mainMenu">Main menu</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave} · try ${TRIES} of ${TRIES}</p><div class="flourish lost"></div><h2>Your run is over</h2><p>The ${esc(L.organ.toLowerCase())} has failed for the third time. Back to your checkpoint, the ${esc(organTitle(lastCheckpoint).toLowerCase())}: it locks again, with every organ after it.</p>${organSummaryHtml(s, vesselName)}<p class="gold">${lastGoldLost ? `−${lastGoldLost} gold: all you held` : 'No gold to lose'} · ${career.gold} now</p><p class="sub">Your upgrades, stars, records and the Atlas are kept.</p><button data-act="level" data-level="${lastCheckpoint}" class="primary">Back to the ${esc(organTitle(lastCheckpoint).toLowerCase())}</button> <button data-act="shop">Shop</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.phase === 'defeat') {
     const tl = triesCount() ? TRIES - triesUsed(career, s.level) : -1;
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}${tl >= 0 ? ` · ${triesText()}` : ''}</p>${tl >= 0 ? `<p class="triesLeft"><b>${tl} ${tl === 1 ? 'try' : 'tries'} left.</b> ${tl === 1 ? 'If the next fails too, your run ends: back to the heart, and your gold is lost.' : 'Retry or restart to use the next.'}</p>` : ''}<div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}${organSummaryHtml(s, vesselName)}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}${tl >= 0 ? ` · ${triesText()}` : ''}</p>${tl >= 0 ? `<p class="triesLeft"><b>${tl} ${tl === 1 ? 'try' : 'tries'} left.</b> ${tl === 1 ? `If the next fails too, your run ends: back to your checkpoint, the ${esc(organTitle(checkpointFor(s.level)).toLowerCase())}, and your gold is lost.` : 'Retry or restart to use the next.'}</p>` : ''}<div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}${organSummaryHtml(s, vesselName)}<p class="gold">+${lastPaid} gold for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''} · ${career.gold} in all</p>${canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${canRetry() ? '' : 'class="primary"'}>Restart the organ</button> <button data-act="shop">Shop</button> <button data-act="atlasPage">Atlas page</button> <button data-act="mainMenu">Main menu</button></div>`;
   } else if (s.paused) {
     overlay.hidden = false; overlay.className = 'paused';
     const left = triesLeft(), dis = left ? '' : `disabled title="${NO_TRIES}"`;

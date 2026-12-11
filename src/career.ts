@@ -583,14 +583,25 @@ export function useTry(c: Career, level: number): boolean {
   c.tries = { level, used: used + 1 };
   return true;
 }
-/** The run is over: every organ locks again (back to the heart) and the gold held is lost. Upgrades, stars, records,
- *  cosmetics, the daily streak and endless boards are kept. Returns the gold lost. */
+/** Checkpoints: the heart and every third organ after it. A run that ends goes back to the last one reached. */
+export const CHECKPOINTS = ['heart', 'kidney', 'stomach', 'eye'];
+/** The checkpoint at or before an organ (by its place): where a run that ends on it goes back to. */
+export function checkpointFor(level: number): number {
+  for (let i = Math.min(level, LEVELS.length - 1); i > 0; i--) if (CHECKPOINTS.includes(LEVELS[i].id)) return i;
+  return 0;
+}
+/** The run is over: back to the last checkpoint at or before the next organ to clear. That checkpoint and every organ
+ *  after it lock again (those before it stay cleared), and the gold held is lost. Upgrades, stars, records, cosmetics,
+ *  the daily streak and endless boards are kept. Returns the gold lost; `lastCheckpoint` is where it went back to. */
 export function endRun(c: Career): number {
-  const lost = c.gold;
-  c.gold = 0; c.cleared = LEVELS.map(() => false); c.run = null; c.tries = undefined;
+  const lost = c.gold, f = frontier(c), to = checkpointFor(f < 0 ? LEVELS.length - 1 : f);
+  c.gold = 0; c.cleared = LEVELS.map((_, i) => i < to && !!c.cleared[i]); c.run = null; c.tries = undefined;
+  lastCheckpoint = to;
   refreshContracts(c);
   return lost;
 }
+/** The checkpoint the last run that ended went back to. */
+export let lastCheckpoint = 0;
 
 /** Endless opens once the career is complete: every organ cleared. */
 export const endlessOpen = (c: Career) => LEVELS.every((_, i) => !!c.cleared[i]);

@@ -300,9 +300,9 @@ describe('The gameplay rework', () => {
   it('the staph colony moves twice as fast as it did; M. tuberculosis takes 1 a wave once lodged', () => {
     expect(CONFIG.pathogens.colony.speed).toBe(30); expect(CONFIG.pathogens.mtb.lodges!.perWave).toBe(1);
   });
-  it('every organ is tougher than the one before', () => {
+  it('every organ is tougher than the one before (and then set by its own toughness, for the curve)', () => {
     // the first pathogen of each organ's first wave, against what it would have on the heart
-    const share = (level: number) => { const s = newGame(level); startWave(s); tick(s, 4); const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; return p.maxHp / (CONFIG.pathogens[p.type].hp * (LEVELS[level].handicap.hp ?? 1) * CONFIG.difficulty.normal.hp); };
+    const share = (level: number) => { const s = newGame(level); startWave(s); tick(s, 4); const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; return p.maxHp / (CONFIG.pathogens[p.type].hp * (LEVELS[level].handicap.hp ?? 1) * CONFIG.difficulty.normal.hp * (LEVELS[level].toughness ?? 1)); };
     expect(share(0)).toBeCloseTo(1, 1);
     const eye = LEVELS.length - 1; expect(share(eye)).toBeCloseTo(1 + CONFIG.levelHpGrowth * eye, 1);
   });

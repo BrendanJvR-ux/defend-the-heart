@@ -229,6 +229,8 @@ export interface State {
   seenTypes: PathogenType[];
   /** The daily challenge's date, when this game is one (it pays only its daily gold). */
   daily?: string;
+  /** Attack mode's game (its pathogens are the attacker's: the organ's own toughness is left out). */
+  attack?: boolean;
 }
 
 /** The difficulty mode's multipliers for this game. */
@@ -956,6 +958,7 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   if (st.boss) hp *= CONFIG.bossEveryVessel.hpShare; // one comes up every vessel (an endless stage's random boss is one of them)
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
+  if (!s.attack) hp *= (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1); // the organ's place in the curve
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
