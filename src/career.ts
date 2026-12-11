@@ -1,7 +1,7 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
-import type { State, RunStats, Unit } from './sim';
+import { adaptAfter, type State, type RunStats, type Unit } from './sim';
 
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
@@ -333,6 +333,8 @@ export interface RunSave {
   daily?: string;
   /** This organ's fever is used. */
   feverUsed?: boolean;
+  /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
+  adapt?: Partial<Record<NodeType | 'cell', number>>;
 }
 
 export interface Career {
@@ -657,6 +659,7 @@ export function snapshot(s: State): RunSave {
     ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
     ...(s.daily ? { daily: s.daily } : {}),
     ...(s.feverUsed ? { feverUsed: true } : {}),
+    ...(s.adapt && Object.keys(s.adapt).length ? { adapt: { ...s.adapt } } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }
@@ -702,7 +705,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     if (s.phase === 'victory') {
       // the run goes on: saved as the next stage's start, so leaving now and coming back carries on from there
       const k = s.stage + 1, next = LEVELS[(k - 1) % LEVELS.length];
-      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}) };
+      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}), adapt: adaptAfter(s) };
       tally(c, s, paid);
       return paid;
     }

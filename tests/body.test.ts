@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, feverCheck, feverUp, feverCost, resumeGame, deployAntibiotic, resistanceOf } from '../src/sim';
+import { newGame, startWave, step, feverCheck, feverUp, feverCost, resumeGame, deployAntibiotic, resistanceOf, adaptation, adaptAfter } from '../src/sim';
 import { snapshot, freshCareer, perksOf, onOrganEnd, exportCareer, importCareer, lastResistance } from '../src/career';
 import { quiet, mk } from './players';
 
@@ -62,5 +62,27 @@ describe('Antibiotic resistance', () => {
     expect(c.resistance).toEqual({ ecoli: 0.05, saureus: 0.25 });
     const again = newGame(1, perksOf(c)); again.phase = 'victory'; onOrganEnd(c, again);
     expect(c.resistance).toEqual({ saureus: 0.2 }); // gone entirely once it reaches 0
+  });
+});
+
+describe('Endless: the infection adapts to the defence', () => {
+  it('what has more than its share of the kills loses some of its damage, growing over the first stages; never outside endless', () => {
+    const A = CONFIG.endless.adapt;
+    const at = (stage: number, adapt: Record<string, number>) => { const s = newGame(0, undefined, undefined, stage); s.adapt = adapt; return s; };
+    const igg = { igg: 90, igm: 10 }; // IgG: 90% of the kills
+    expect(adaptation(at(1, igg), 'igg')).toBe(0); // not on the first stage
+    expect(adaptation(at(2, igg), 'igg')).toBeGreaterThan(0);
+    expect(adaptation(at(A.full, igg), 'igg')).toBe(A.max); // 90% − 30% = 0.6, capped
+    expect(adaptation(at(A.full, igg), 'igm')).toBe(0); // under its share: nothing
+    expect(adaptation(at(A.full, { igg: 10 }), 'igg')).toBe(0); // too few kills yet
+    const even = { igm: 25, igg: 25, iga: 25, cell: 25 };
+    expect(['igm', 'igg', 'iga', 'cell'].map((k) => adaptation(at(A.full, even), k as 'igm'))).toEqual([0, 0, 0, 0]);
+    const career = newGame(1); career.adapt = igg; expect(adaptation(career, 'igg')).toBe(0);
+  });
+  it('a stage passes on what killed in it, and a save keeps it', () => {
+    const s = newGame(0, undefined, undefined, 3); s.adapt = { igm: 5 };
+    s.stats.nodeKills = { igm: 3, igg: 7 }; s.stats.kills = { cell: 4, node: 10 };
+    expect(adaptAfter(s)).toEqual({ igm: 8, igg: 7, cell: 4 });
+    s.phase = 'prep'; expect(resumeGame(snapshot(s)).adapt).toEqual({ igm: 5 });
   });
 });

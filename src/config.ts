@@ -168,7 +168,11 @@ export const CONFIG = {
    *  stages each vessel gets another build site, pathogens have `hpGrowth` more health and come `countGrowth` more
    *  in every group, and bosses turn up at random: `bosses` of them in the first stage, one more every `bossEvery`.
    *  Every wave survived pays `goldPerWave`; each difficulty keeps your best `boardSize` runs. */
-  endless: { energyGrowth: 0.2, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10 },
+  endless: { energyGrowth: 0.2, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10,
+    /** The infection adapts over a run: whatever (a kind of node, or your cells) has more than `from` of the kills so far
+     *  loses `rate` × the excess of its damage, up to `max`, from the second stage, in full by stage `full`; after `min`
+     *  kills. */
+    adapt: { from: 0.3, rate: 1, max: 0.45, full: 4, min: 30 } },
   /** The last wave sends its boss up every vessel, a few seconds apart; each has this share of the boss's health. */
   bossEveryVessel: { gap: 3, hpShare: 0.6 },
   /** Fever, once an organ: for `dur` seconds every pathogen moves at ×`slow` and loses `share` of its full health a

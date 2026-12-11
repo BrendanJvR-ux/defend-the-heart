@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel, unguarded, waveHidden, feverCheck, feverUp, feverCost,
+  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, adaptation, type Adapter, feverCheck, feverUp, feverCost,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -588,8 +588,8 @@ function startDaily(confirmed = false, date = today()) {
 /** Endless: on to the next stage, the next organ, its map grown. */
 function nextStage() {
   if (!s.endless || s.phase !== 'victory') return;
-  const k = s.stage + 1, sp = s.speed;
-  s = newGame(stageLevel(k), myPerks(), undefined, k); s.speed = sp;
+  const k = s.stage + 1, sp = s.speed, learnt = adaptAfter(s);
+  s = newGame(stageLevel(k), myPerks(), undefined, k); s.speed = sp; s.adapt = learnt;
   closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
   toast(`Stage ${k}: the ${organTitle(s.level).toLowerCase()}. Longer vessels${map.SITES.length ? `, ${map.SITES.length} build sites` : ''}.`);
 }
@@ -934,6 +934,14 @@ function abxHtml(): string {
     ${resistLine()}
     ${s.abx ? `<p class="notice abxOn">${esc(A.drugs[s.abx.drug].name)} in the ${esc(vesselName(s.abx.route).toLowerCase())}: ${Math.ceil(s.abx.t)} s left.</p>` : ''}
     <div class="choice3 two">${DRUGS.map((d) => `<button data-act="abx" data-drug="${d}" class="abxBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || A.drugs[d].blurb)}">${esc(A.drugs[d].name)}<small>strong on Gram${A.drugs[d].gram === '+' ? '+' : '−'} bacteria</small></button>`).join('')}</div></section>`;
+}
+/** Endless: what the infection has adapted to so far in this run, and by how much. */
+function adaptHtml(): string {
+  if (!s.endless) return '';
+  const kinds: Adapter[] = [...NODE_TYPES, 'cell'], got = kinds.map((k) => [k, adaptation(s, k)] as const).filter(([, a]) => a > 0);
+  if (!got.length) return '';
+  const name = (k: Adapter) => (k === 'cell' ? 'your cells' : CONFIG.nodes[k].short);
+  return `<p class="notice adapt"><b>The infection is adapting</b> to what has been killing it: it shrugs off ${got.map(([k, a]) => `${Math.round(a * 100)}% of ${esc(name(k))}`).join(', ')}. Vary your defence and it forgets.</p>`;
 }
 /** Fever, once an organ during a wave: what it does, its price in health, and the key. */
 function feverHtml(): string {
@@ -1298,6 +1306,7 @@ function renderPanel() {
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${esc(def.title.replace(/^Stage \d+: /, ''))}${triesCount() ? ` · <b>${triesText()}</b>` : ''}</span></div>
       ${lodgedHtml()}
       ${bossWarningHtml()}
+      ${adaptHtml()}
       ${!inAttack() && waveHidden(s) ? `<p class="hint small"><b>This wave is hidden:</b> only the vessels it comes up are marked, not what it brings. Build for anything.</p>` : ''}
       ${(() => { const bare = inAttack() ? [] : unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
       ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)} yet: borrow one for this organ.</p>

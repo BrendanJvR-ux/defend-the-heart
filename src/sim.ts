@@ -235,6 +235,9 @@ export interface State {
   daily?: string;
   /** Attack mode's game (its pathogens are the attacker's: the organ's own toughness is left out). */
   attack?: boolean;
+  /** Endless: what has killed pathogens in the stages before this one (each node type, and your cells), for the
+   *  infection to adapt to. */
+  adapt?: Partial<Record<NodeType | 'cell', number>>;
 }
 
 /** The difficulty mode's multipliers for this game. */
@@ -332,6 +335,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
   if (run.feverUsed) s.feverUsed = true;
+  if (run.adapt && typeof run.adapt === 'object' && s.endless) { const a: Partial<Record<Adapter, number>> = {}; for (const [k, n] of Object.entries(run.adapt)) if ((k === 'cell' || (CONFIG.nodes as Record<string, unknown>)[k]) && Number.isFinite(n) && (n as number) > 0) a[k as Adapter] = Math.floor(n as number); s.adapt = a; }
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, dosed: [...(run.stats.dosed ?? [])], nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
@@ -485,6 +489,24 @@ export function levelUpNode(s: State, siteId: string): number {
   s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: 0.8, kind: 'levelUp' });
   s.floaters.push({ x: site.x, y: site.y - 46, text: `Level ${n.level}!`, t: 0, color: '#a8741a', size: 19 });
   return price;
+}
+// ── Endless: the infection adapts to the defence ──
+export type Adapter = NodeType | 'cell';
+/** How much of its damage something has lost to the infection's adaptation (0 outside endless, or early on). */
+export function adaptation(s: State, kind: Adapter): number {
+  const A = CONFIG.endless.adapt, k = s.adapt;
+  if (!s.endless || !k || s.stage < 2) return 0;
+  const total = Object.values(k).reduce((a, n) => a + (n ?? 0), 0);
+  if (total < A.min) return 0;
+  const share = (k[kind] ?? 0) / total;
+  return Math.round(Math.min(A.max, Math.max(0, share - A.from) * A.rate) * Math.min(1, (s.stage - 1) / (A.full - 1)) * 100) / 100;
+}
+/** What the next stage's infection has learnt: this one's adaptations plus what killed pathogens in this stage. */
+export function adaptAfter(s: State): Partial<Record<Adapter, number>> {
+  const out: Partial<Record<Adapter, number>> = { ...(s.adapt ?? {}) };
+  for (const [t, n] of Object.entries(s.stats.nodeKills ?? {}) as [NodeType, number][]) out[t] = (out[t] ?? 0) + n;
+  if (s.stats.kills.cell) out.cell = (out.cell ?? 0) + s.stats.kills.cell;
+  return out;
 }
 /** A node's reach, with its organ's handicap and its level. */
 export const nodeRange = (s: State, n: LymphNode) => CONFIG.nodes[n.type].range * (hc(s).range ?? 1) * CONFIG.nodeLevels.range[nodeLevel(n) - 1];
@@ -757,7 +779,7 @@ function moveMasts(s: State, dt: number) {
     const near = (r: number) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && entryOf(p.vessel) === e && !hidden(s, p) && dist(pathogenPos(p), q) <= r);
     if (m.s > 0 && !near(M.trigger).length) continue;
     const k = s.perks.mastBurst ?? 1;
-    for (const p of near(M.radius * k)) hurt(s, p, M.damage * k, false, 'cell');
+    for (const p of near(M.radius * k)) hurt(s, p, M.damage * k * (1 - adaptation(s, 'cell')), false, 'cell');
     s.rings.push({ x: q.x, y: q.y, r: M.radius * k, t: 0, dur: 0.7, kind: 'mast' });
     m.s = -1;
   }
@@ -1276,7 +1298,7 @@ export function step(s: State, dtRaw: number) {
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
     const tp = pathogenPos(best);
-    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
+    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
   for (const sh of s.shots) {
     sh.t += dt;
@@ -1405,7 +1427,7 @@ function moveCells(s: State, dt: number) {
       if (hijacker) { infect(s, c, hijacker); continue; }
       if (near.length) {
         // a white cell fights everything it touches at once, and stands its ground while it does
-        for (const p of near) hurt(s, p, WC.dps * cellBoost(s) * dt, false, 'cell');
+        for (const p of near) hurt(s, p, WC.dps * cellBoost(s) * (1 - adaptation(s, 'cell')) * dt, false, 'cell');
         const e = entryOf(c.vessel);
         if (!s.stats.cellHits.includes(e)) s.stats.cellHits.push(e);
         for (const p of near) { c.hp -= CONFIG.pathogens[p.type].contactDps * (LEVELS[s.level].damageMul?.[p.type] ?? 1) * dt; c.hit = 0.12; }
