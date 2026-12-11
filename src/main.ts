@@ -515,6 +515,7 @@ let coachSig = '';
 function maybeTutorial() {
   tut = s.level === 0 && s.wave === 1 && (wantTutorial || !career.tutorialSeen) ? startTutorial(s) : null;
   if (tut) s.vary = 0; // the tutorial's wave comes up the vessel it talks about
+  if (tut && s.perks.noFreeWhite) s.perks = { ...s.perks, noFreeWhite: undefined }; // (its first lesson is sending the free white cell)
   wantTutorial = false; coachSig = '';
 }
 function endTutorial() {

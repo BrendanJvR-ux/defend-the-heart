@@ -112,16 +112,16 @@ export interface Perks {
 // ── The body map: organs and their neighbours, linked by the blood; infection spreads between them ──
 /** Where each organ sits on the body (a 200 × 300 figure) and the organs it neighbours. */
 export const BODY: Record<string, { x: number; y: number; near: string[] }> = {
-  eye: { x: 100, y: 30, near: ['lymphnode', 'skin'] },
-  lymphnode: { x: 124, y: 66, near: ['eye', 'lungs', 'stomach', 'marrow', 'skin'] },
-  lungs: { x: 78, y: 92, near: ['heart', 'lymphnode', 'liver'] },
-  heart: { x: 106, y: 104, near: ['lungs', 'liver', 'kidney', 'spleen'] },
-  liver: { x: 82, y: 140, near: ['heart', 'lungs', 'stomach', 'spleen', 'kidney'] },
-  stomach: { x: 116, y: 142, near: ['liver', 'spleen', 'lymphnode'] },
-  spleen: { x: 140, y: 132, near: ['heart', 'liver', 'stomach', 'kidney', 'marrow'] },
-  kidney: { x: 100, y: 172, near: ['heart', 'liver', 'spleen'] },
-  marrow: { x: 82, y: 236, near: ['spleen', 'lymphnode', 'skin'] },
-  skin: { x: 160, y: 186, near: ['marrow', 'lymphnode', 'eye'] },
+  eye: { x: 100, y: 28, near: ['lymphnode', 'skin'] },
+  lymphnode: { x: 134, y: 60, near: ['eye', 'lungs', 'stomach', 'marrow', 'skin'] },
+  lungs: { x: 70, y: 82, near: ['heart', 'lymphnode', 'liver'] },
+  heart: { x: 104, y: 98, near: ['lungs', 'liver', 'kidney', 'spleen'] },
+  liver: { x: 76, y: 134, near: ['heart', 'lungs', 'stomach', 'spleen', 'kidney'] },
+  stomach: { x: 110, y: 146, near: ['liver', 'spleen', 'lymphnode'] },
+  spleen: { x: 138, y: 124, near: ['heart', 'liver', 'stomach', 'kidney', 'marrow'] },
+  kidney: { x: 92, y: 190, near: ['heart', 'liver', 'spleen'] },
+  marrow: { x: 72, y: 250, near: ['spleen', 'lymphnode', 'skin'] },
+  skin: { x: 164, y: 168, near: ['marrow', 'lymphnode', 'eye'] },
 };
 /** An organ (or attempt at one) has ended in the career: the share of its health lost spreads infection to each
  *  uncleared neighbour; a flawless win calms them; a cleared organ is cured. `lastSpread` keeps what changed. */

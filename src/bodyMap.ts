@@ -23,7 +23,7 @@ export function bodyMapSvg(c: Career, unlocked: number): string {
     return open ? `<g data-menu="level" data-level="${i}" class="bmOrgan" aria-label="${esc(title)}"><title>${esc(title)}</title>${body}</g>` : `<g class="bmOrgan locked" aria-label="${esc(title)}"><title>${esc(title)}</title>${body}</g>`;
   }).join('');
   // a simple inked figure: head, neck, torso, arms and legs
-  const figure = `<g class="bmFigure"><circle cx="100" cy="30" r="22"/><path d="M90 52 L90 60 Q62 62 58 78 L42 168 Q40 176 46 178 L52 178 Q56 176 57 168 L70 100 L72 196 L68 290 Q68 296 76 296 L88 296 Q94 296 94 290 L98 210 L102 210 L106 290 Q106 296 112 296 L124 296 Q132 296 132 290 L128 196 L130 100 L143 168 Q144 176 148 178 L154 178 Q160 176 158 168 L142 78 Q138 62 110 60 L110 52 Z"/></g>`;
+  const figure = `<g class="bmFigure"><circle cx="100" cy="28" r="20"/><path d="M88 46 L88 54 Q52 56 46 74 L26 172 Q24 180 30 182 L38 182 Q44 180 45 172 L58 108 L60 200 L56 292 Q56 298 64 298 L80 298 Q88 298 88 290 L96 212 L104 212 L112 290 Q112 298 120 298 L136 298 Q144 298 144 292 L140 200 L142 108 L155 172 Q156 180 162 182 L170 182 Q176 180 174 172 L154 74 Q148 56 112 54 L112 46 Z"/></g>`;
   return `<svg class="bodyMap" viewBox="0 0 200 300" role="group" aria-label="The body: your organs and how infection has spread between them">${figure}${links}${nodes}</svg>
     <p class="sub bmKey"><span class="k cleared"></span> cleared <span class="k next"></span> next <span class="k locked"></span> locked · <span class="k check"></span> checkpoint · <span class="k sepsis"></span> infection: an organ that loses health spreads it to its uncleared neighbours, making their pathogens up to ${Math.round(CONFIG.sepsis.max * 100)}% tougher; a flawless clear calms them.</p>`;
 }
