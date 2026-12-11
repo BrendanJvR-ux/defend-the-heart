@@ -836,3 +836,5 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .feverBtn { width: 100%; display: flex; flex-direction: column; align-items: center; font-weight: 700; min-height: 48px; background: var(--hatch), #f6d2b4; }
 .feverBtn small { display: block; font-size: 11px; color: var(--soft); font-weight: 400; }
 .feverBtn kbd { font-size: 11px; margin-left: 4px; }
+.resistNote { font-size: 13px; margin: 4px auto; max-width: 380px; text-align: left; background: #f2e4bc; border-left: 4px solid #8a6a20; padding: 4px 8px; border-radius: var(--sketch-sm); }
+.hint.resist { color: #6a4a10; }

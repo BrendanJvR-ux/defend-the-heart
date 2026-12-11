@@ -173,6 +173,9 @@ export const CONFIG = {
   bossEveryVessel: { gap: 3, hpShare: 0.6 },
   /** Fever, once an organ: for `dur` seconds every pathogen moves at ×`slow` and loses `share` of its full health a
    *  second (a boss `bossShare`); it costs the organ `cost` of its full health (rounded up). */
+  /** Antibiotic resistance: an organ in which a species is dosed raises its resistance by `per` (to `max`); an organ won
+   *  without dosing it lowers it by `fade`. Resistance takes that share off every dose's harm to the species. */
+  resistance: { per: 0.1, max: 0.6, fade: 0.05, shows: 0.2 },
   fever: { dur: 6, slow: 0.55, share: 0.03, bossShare: 0.015, cost: 0.1 },
   /** Every organ is tougher than the one before: pathogens have this much more health for each organ before it. */
   levelHpGrowth: 0.015,

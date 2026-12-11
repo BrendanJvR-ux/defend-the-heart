@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -1148,6 +1148,14 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 30, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
   }
 
+  // bacteria grown resistant to antibiotics over the career: a small inked shield with an R on their shoulder
+  if (s.perks.antibiotic) for (const p of s.pathogens) {
+    if (p.hp <= 0 || p.s <= 0 || resistanceOf(s, p.type) < CONFIG.resistance.shows) continue;
+    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, x = q.x + (boss ? 40 : 15), y = q.y - (boss ? 40 : 15);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y - 7); ctx.lineTo(x + 7, y + 1); ctx.quadraticCurveTo(x + 6, y + 7, x, y + 9); ctx.quadraticCurveTo(x - 6, y + 7, x - 7, y + 1); ctx.closePath();
+    ctx.fillStyle = '#e8d6a0'; ctx.fill(); ctx.strokeStyle = INKC; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
+    inkText(ctx, 'R', x, y + 4, '#5a3a10', 11);
+  }
   // pathogens a basophil has marked: a violet ring turning round it, the basophil clinging on its shoulder, and the
   // damage it now takes written beside it, so a marked one stands out at a glance
   for (const p of s.pathogens) {

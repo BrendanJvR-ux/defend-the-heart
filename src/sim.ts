@@ -77,6 +77,8 @@ export interface RunStats {
   nodeKills?: Partial<Record<NodeType, number>>;
   /** Cells sent up vessels, by kind. */
   sent?: Partial<Record<Unit, number>>;
+  /** Bacterial species an antibiotic was used on in this organ (their resistance grows when it ends). */
+  dosed?: BacteriumType[];
   /** Pathogens that got through to the organ, and the health they cost by the vessel they came up. */
   leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
 }
@@ -332,7 +334,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   if (run.feverUsed) s.feverUsed = true;
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
-  if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
+  if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, dosed: [...(run.stats.dosed ?? [])], nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
   if (!run.nodes.length && s.wave === 1 && !run.daily) return s; // (a daily on bare vessels has none on purpose)
   s.nodes = [];
@@ -797,6 +799,15 @@ export function abxCheck(s: State, r?: VesselId): { ok: boolean; reason: string 
   if (r && !VESSELS[r]) return { ok: false, reason: 'Not a vessel of this organ.' };
   return { ok: true, reason: '' };
 }
+/** How resistant to antibiotics a pathogen's species has become over the career (0 to `maxResistance`). */
+export const resistanceOf = (s: State, type: PathogenType) => { const sp = CONFIG.pathogens[type].taxon?.species; return sp ? s.perks.resistance?.[sp] ?? 0 : 0; };
+/** A dose's harm to one bacterium: its drug's match, less the resistance its species has built; the species is noted
+ *  as dosed in this organ (resistance grows from it when the organ ends). */
+function dose(s: State, p: Pathogen, amount: number, drug: Drug) {
+  const sp = CONFIG.pathogens[p.type].taxon?.species;
+  if (sp && !(s.stats.dosed ??= []).includes(sp)) s.stats.dosed.push(sp);
+  hurt(s, p, amount * drugFactor(drug, p.type, s.perks.abxOther) * (1 - resistanceOf(s, p.type)), false, 'antibiotic');
+}
 /** Bacteria the antibiotic works on in route r now. */
 const treated = (s: State, r: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && isBacterium(p.type) && !hidden(s, p) && covers(r, p));
 /** Commit a dose of `drug` into route r: energy is spent only now. */
@@ -808,7 +819,7 @@ export function deployAntibiotic(s: State, r: VesselId, profile: 'standard' | 'b
   s.stats.doses++;
   if (!s.stats.doseWaves.includes(s.wave)) s.stats.doseWaves.push(s.wave);
   if (stewardWave(s)) s.stats.stewardDoses++;
-  if (P.now) for (const p of treated(s, r)) hurt(s, p, P.now * drugFactor(drug, p.type, s.perks.abxOther), false, 'antibiotic');
+  if (P.now) for (const p of treated(s, r)) dose(s, p, P.now, drug);
   return true;
 }
 
@@ -1320,7 +1331,7 @@ export function step(s: State, dtRaw: number) {
   }
   // the local antibiotic: every bacterium in the treated vessel, including any that enter it while it lasts
   if (s.abx) {
-    for (const p of treated(s, s.abx.route)) hurt(s, p, s.abx.dps * dt * drugFactor(s.abx.drug, p.type, s.perks.abxOther), false, 'antibiotic');
+    for (const p of treated(s, s.abx.route)) dose(s, p, s.abx.dps * dt, s.abx.drug);
     s.abx.t -= dt;
     if (s.abx.t <= 0) s.abx = null;
   }

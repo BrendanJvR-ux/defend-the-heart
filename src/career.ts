@@ -94,6 +94,8 @@ export interface Perks {
   cellSpeed?: number;
   /** White cells' damage and health ×. */
   whiteBoost?: number;
+  /** Antibiotic resistance built up over the career, by bacterial species (0 to 0.6). */
+  resistance?: Partial<Record<BacteriumType, number>>;
 }
 export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
 
@@ -118,6 +120,7 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}): Perks 
   if (Object.keys(stock).length) p.startStock = stock;
   if (lvl('lymphoMemory')) p.lymphoStart = 1 + lvl('lymphoMemory');
   if (lvl('veteran')) p.veteran = true;
+  if (c.resistance && Object.keys(c.resistance).length) p.resistance = { ...c.resistance };
   if (lvl('whiteLevel')) p.whiteBoost = Math.round((1 + 0.1 * lvl('whiteLevel')) * 100) / 100;
   if (lvl('neutroEats')) p.neutroEats = 2;
   const burst = 1 + 0.2 * lvl('mastBurst') + (mastered('marrow') ? 0.2 : 0);
@@ -365,6 +368,8 @@ export interface Career {
   fewest?: number[];
   /** The career's totals, added up as each organ (or endless stage) ends. */
   totals?: Totals;
+  /** Antibiotic resistance each bacterial species has built over the career. */
+  resistance?: Partial<Record<BacteriumType, number>>;
   /** Tries used on the next organ to clear (the run ends when the last fails). */
   tries?: { level: number; used: number };
   /** The daily challenge: the last date its gold was paid, and the streak of days in a row won. */
@@ -379,6 +384,7 @@ export interface Totals {
 export const freshTotals = (): Totals => ({ kills: 0, wins: 0, losses: 0, gold: 0, play: 0, cells: 0, leaks: 0, nodeKills: {} });
 /** Add an organ (or endless stage) that has just ended to the career's totals. */
 export function tally(c: Career, s: State, gold: number) {
+  breedResistance(c, s);
   const T = (c.totals ??= freshTotals()), st = s.stats;
   T.kills += Object.values(st.kills).reduce((a, n) => a + (n ?? 0), 0);
   if (s.phase === 'victory') T.wins++; else if (s.phase === 'defeat') T.losses++;
@@ -387,6 +393,22 @@ export function tally(c: Career, s: State, gold: number) {
   T.leaks += st.leaks ?? 0;
   for (const [k, n] of Object.entries(st.nodeKills ?? {}) as [NodeType, number][]) T.nodeKills[k] = (T.nodeKills[k] ?? 0) + n;
 }
+/** An organ (or endless stage) has ended: every species an antibiotic was used on grows more resistant; on a win,
+ *  every species left untreated loses a little. `lastResistance` keeps the changes for the end screen. */
+export function breedResistance(c: Career, s: State) {
+  const R = CONFIG.resistance, dosed = s.stats.dosed ?? [], out: { species: BacteriumType; was: number; now: number }[] = [];
+  const res = (c.resistance ??= {});
+  for (const b of dosed) { const was = res[b] ?? 0, now = Math.min(R.max, Math.round((was + R.per) * 100) / 100); if (now !== was) { res[b] = now; out.push({ species: b, was, now }); } }
+  if (s.phase === 'victory') for (const b of Object.keys(res) as BacteriumType[]) {
+    if (dosed.includes(b)) continue;
+    const was = res[b]!, now = Math.max(0, Math.round((was - R.fade) * 100) / 100);
+    if (now) res[b] = now; else delete res[b];
+    if (now !== was) out.push({ species: b, was, now });
+  }
+  lastResistance = out;
+}
+/** The resistance the last organ to end changed. */
+export let lastResistance: { species: BacteriumType; was: number; now: number }[] = [];
 /** The node type with the most kills over the career (null before any). */
 export function favouriteNode(T: Totals): NodeType | null {
   const top = (Object.entries(T.nodeKills) as [NodeType, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
@@ -518,6 +540,11 @@ function parse(raw: string): Career | null {
   }
   if (o.tries && typeof o.tries === 'object' && Number.isInteger(o.tries.level) && Number.isInteger(o.tries.used) && o.tries.used >= 1) {
     const j = to(o.tries.level); if (j >= 0) c.tries = { level: j, used: Math.min(TRIES, o.tries.used) };
+  }
+  if (o.resistance && typeof o.resistance === 'object') {
+    const r: Partial<Record<BacteriumType, number>> = {};
+    for (const b of BACTERIA) { const v = (o.resistance as Record<string, unknown>)[b]; if (typeof v === 'number' && v > 0) r[b] = Math.min(CONFIG.resistance.max, v); }
+    if (Object.keys(r).length) c.resistance = r;
   }
   if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
