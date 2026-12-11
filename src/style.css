@@ -832,3 +832,7 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 #menu .plate:has(.statGrid) { max-width: min(520px, 94%); }
 .notice.danger { background: var(--wash-red); border-color: var(--red-dark); color: var(--red-dark); }
 .newBest { margin: 4px 0; font-size: 14px; } .newBest .bossTag { font-size: 12px; }
+.card.fever { border-left: 4px solid #c8501a; }
+.feverBtn { width: 100%; display: flex; flex-direction: column; align-items: center; font-weight: 700; min-height: 48px; background: var(--hatch), #f6d2b4; }
+.feverBtn small { display: block; font-size: 11px; color: var(--soft); font-weight: 400; }
+.feverBtn kbd { font-size: 11px; margin-left: 4px; }

@@ -171,6 +171,9 @@ export const CONFIG = {
   endless: { energyGrowth: 0.2, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10 },
   /** The last wave sends its boss up every vessel, a few seconds apart; each has this share of the boss's health. */
   bossEveryVessel: { gap: 3, hpShare: 0.6 },
+  /** Fever, once an organ: for `dur` seconds every pathogen moves at ×`slow` and loses `share` of its full health a
+   *  second (a boss `bossShare`); it costs the organ `cost` of its full health (rounded up). */
+  fever: { dur: 6, slow: 0.55, share: 0.03, bossShare: 0.015, cost: 0.1 },
   /** Every organ is tougher than the one before: pathogens have this much more health for each organ before it. */
   levelHpGrowth: 0.015,
   /** Seconds of warning before a boss comes onto the map. */

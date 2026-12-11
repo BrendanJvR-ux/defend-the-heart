@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel, unguarded, waveHidden,
+  lodgeCost, stageLevel, unguarded, waveHidden, feverCheck, feverUp, feverCost,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -849,6 +849,7 @@ function onAct(e: MouseEvent) {
   if (a === 'buy') buyWithEnergy(el.dataset.u as Unit);
   if (a === 'lymphoUp') { if (lymphoLevelUp(s)) { sfx.coin(); if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); } toast(`Lymphocytes now kill ${s.lymphoLevel} viruses each, for the rest of this organ.`); lastSig = ''; } else toast(lymphoLevelCheck(s).reason); }
   if (a === 'nextStage') nextStage();
+  if (a === 'fever') { raiseFever(); return; }
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
   if (a === 'send') startTarget(el.dataset.u as Unit);
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
@@ -920,6 +921,20 @@ function abxHtml(): string {
   return `<section class="card abx"><h3>Antibiotics <span class="count">${cost} energy · ${s.abxUsed >= A.perWave ? 'used' : '1 dose'}</span></h3>
     ${s.abx ? `<p class="notice abxOn">${esc(A.drugs[s.abx.drug].name)} in the ${esc(vesselName(s.abx.route).toLowerCase())}: ${Math.ceil(s.abx.t)} s left.</p>` : ''}
     <div class="choice3 two">${DRUGS.map((d) => `<button data-act="abx" data-drug="${d}" class="abxBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || A.drugs[d].blurb)}">${esc(A.drugs[d].name)}<small>strong on Gram${A.drugs[d].gram === '+' ? '+' : '−'} bacteria</small></button>`).join('')}</div></section>`;
+}
+/** Fever, once an organ during a wave: what it does, its price in health, and the key. */
+function feverHtml(): string {
+  if (inAttack() || s.phase !== 'combat') return '';
+  const chk = feverCheck(s), F = CONFIG.fever;
+  return `<section class="card fever"><h3>Fever <span class="count">${s.feverT > 0 ? `${Math.ceil(s.feverT)} s left` : s.feverUsed ? 'used' : `−${feverCost(s)} health`}</span></h3>
+    <button data-act="fever" class="feverBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">Raise a fever <kbd>${keyLabel(settings.keys.fever)}</kbd><small>${F.dur} s: every pathogen slows to ${Math.round(F.slow * 100)}% and burns; once an organ</small></button></section>`;
+}
+/** Raise the fever, if it can be. */
+function raiseFever() {
+  const chk = feverCheck(s);
+  if (!chk.ok) { toast(chk.reason); return; }
+  feverUp(s); sfx.burst(); lastSig = '';
+  toast(`Fever: for ${CONFIG.fever.dur} s every pathogen slows and burns (−${feverCost(s)} ${levelDef(s).organ.toLowerCase()} health).`);
 }
 infoBody.addEventListener('click', onAct);
 
@@ -1191,13 +1206,14 @@ window.addEventListener('keydown', (e) => {
   else if (k === K.start && tag !== 'BUTTON' && s.phase === 'prep') { e.preventDefault(); if (startWave(s)) { closeSite(); lastSig = ''; } }
   else if (k === K.pause) { e.preventDefault(); togglePause(); }
   else if (k === K.speed) { s.speed = nextSpeed(s.speed); }
+  else if (k === K.fever && s.phase === 'combat' && !inAttack()) raiseFever();
 });
 
 
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
 }
 
 
@@ -1297,6 +1313,7 @@ function renderPanel() {
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
       ${lungsLine()}
       ${cellsHtml()}
+      ${feverHtml()}
       ${abxHtml()}`;
     info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
       <section class="card"><h3>Sending cells</h3><p class="hint">Click a vessel (or press its key) to send a waiting white cell up it; to send another kind, pick it in the panel first, then the vessel. Each cell walks out from the organ along the vessel.</p>

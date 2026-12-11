@@ -222,6 +222,8 @@ export interface State {
   /** The local antibiotic working now, and doses used this wave. */
   abx: Treatment | null;
   abxUsed: number;
+  /** Fever: seconds of it left (0: none), and whether this organ's one fever is used. */
+  feverT: number; feverUsed: boolean;
   stats: RunStats;
   /** Pathogens defeated, and kinds seen for the first time in this game, for the page to record (it empties them). */
   kills: { type: PathogenType; method: KillMethod }[];
@@ -256,7 +258,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
     perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: 1, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     waveTime: 0, time: 0, heartKick: 0, fx: freshFx(), nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
-    plan: null, abx: null, abxUsed: 0, stats: freshStats(), kills: [], seen: [], seenTypes: [],
+    plan: null, abx: null, abxUsed: 0, feverT: 0, feverUsed: false, stats: freshStats(), kills: [], seen: [], seenTypes: [],
   };
   for (const n of L.startingNodes ?? []) {
     const site = SITES.find((x) => x.vessel === n.vessel && x.index === n.site);
@@ -327,6 +329,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
+  if (run.feverUsed) s.feverUsed = true;
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
@@ -700,6 +703,26 @@ export function sendUnit(s: State, u: Unit, v: VesselId): boolean {
   s.stats.maxOut = Math.max(s.stats.maxOut, aliveCells(s).length);
   return true;
 }
+// ── Fever: once an organ, the body runs hot ──
+/** The organ health a fever costs here. */
+export const feverCost = (s: State) => Math.ceil(LEVELS[s.level].hp * CONFIG.fever.cost);
+export function feverCheck(s: State): { ok: boolean; reason: string } {
+  if (s.attack) return { ok: false, reason: 'No fever in attack mode.' };
+  if (s.feverUsed) return { ok: false, reason: 'Fever is used: once an organ.' };
+  if (s.phase !== 'combat') return { ok: false, reason: 'Raise a fever during a wave.' };
+  if (s.paused) return { ok: false, reason: 'Paused.' };
+  if (s.heartHp <= feverCost(s)) return { ok: false, reason: `Too weak for a fever: it costs ${feverCost(s)} health.` };
+  return { ok: true, reason: '' };
+}
+/** Raise a fever: for a few seconds every pathogen slows and burns; the organ pays for it in health. */
+export function feverUp(s: State): boolean {
+  if (!feverCheck(s).ok) return false;
+  s.heartHp -= feverCost(s); s.feverT = CONFIG.fever.dur; s.feverUsed = true;
+  s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 60, t: 0, dur: 0.9, kind: 'burst' });
+  s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `Fever! −${feverCost(s)} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8501a', size: 20 });
+  return true;
+}
+
 /** Energy to raise the lymphocyte a level (0 at the top). */
 export const lymphoPrice = (s: State) => (s.lymphoLevel < CONFIG.lymphocyteLevels.max ? CONFIG.lymphocyteLevels.energy[s.lymphoLevel - 1] : 0);
 export function lymphoLevelCheck(s: State): { ok: boolean; reason: string } {
@@ -853,7 +876,7 @@ export function startWave(s: State): boolean {
   s.plan = null;
   s.wounds = woundsFor(s);
   s.warnings = [];
-  s.abx = null; s.abxUsed = 0; s.masts = [];
+  s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
   // what this wave brings, by vessel and kind: shown once it is over
   const came: { entry: VesselId; type: PathogenType; n: number }[] = [];
   for (const sp of s.spawns) {
@@ -1123,6 +1146,7 @@ export function step(s: State, dtRaw: number) {
   if (s.phase !== 'combat') return;
 
   s.waveTime += dt;
+  if (s.feverT > 0) s.feverT = Math.max(0, s.feverT - dt);
   // a boss is announced a few seconds before it comes onto the map
   for (const sp of s.spawns) {
     if (sp.warned || !CONFIG.pathogens[sp.type].boss || sp.at - s.waveTime > CONFIG.bossWarning) continue;
@@ -1149,7 +1173,7 @@ export function step(s: State, dtRaw: number) {
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
     const sprint = (p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1;
-    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.swarm?.speed ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.swarm?.speed ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave
@@ -1175,6 +1199,8 @@ export function step(s: State, dtRaw: number) {
     if ((p.dormantT ?? 0) > 0) { p.dormantT! -= dt; if (p.dormantT! <= 0) { p.dormantT = 0; p.hp = Math.min(p.maxHp, p.hp + CONFIG.pathogens[p.type].dormant!.heal * p.maxHp); } }
     const st = CONFIG.pathogens[p.type];
     if (st.regen && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
+    // fever burns every pathogen on the map
+    if (s.feverT > 0 && p.hp > 0 && p.s > 0) hurt(s, p, p.maxHp * (st.boss ? CONFIG.fever.bossShare : CONFIG.fever.share) * dt, false, 'organ');
     const acid = LEVELS[s.level].acid;
     const k = acid && p.hp > 0 && p.s > 0 ? acidAt(s, p) : 0;
     if (k > 0) {

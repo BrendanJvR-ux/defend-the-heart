@@ -328,6 +328,8 @@ export interface RunSave {
   mode?: Difficulty;
   /** The daily challenge's date, when the game is one. */
   daily?: string;
+  /** This organ's fever is used. */
+  feverUsed?: boolean;
 }
 
 export interface Career {
@@ -627,6 +629,7 @@ export function snapshot(s: State): RunSave {
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
     ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
     ...(s.daily ? { daily: s.daily } : {}),
+    ...(s.feverUsed ? { feverUsed: true } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }

@@ -648,6 +648,28 @@ function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
   }
 }
 
+/** A fever: the map flushes warm from the edges in, strongest as it starts and fading as it ends, with heat rising
+ *  off the organ (still with reduced motion: the flush alone). */
+function drawFever(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  if (s.feverT <= 0) return;
+  const D = CONFIG.fever.dur, k = Math.min(1, (D - s.feverT) / 0.4) * Math.min(1, s.feverT / 0.8);
+  ctx.save();
+  const g = ctx.createRadialGradient(HEART.x, HEART.y, 120, HEART.x, HEART.y, Math.hypot(W, H) * 0.6);
+  g.addColorStop(0, 'rgba(255,140,60,0)'); g.addColorStop(1, `rgba(220,80,30,${0.32 * k})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!motion.reduced) {
+    // heat rising: wavering inked strokes drifting up round the organ
+    ctx.strokeStyle = `rgba(200,80,30,${0.4 * k})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2, r = LEVEL.map.rx + 30, x = HEART.x + Math.cos(a) * r, y0 = HEART.y + Math.sin(a) * LEVEL.map.ry * 0.9, rise = ((t * 40 + i * 37) % 80);
+      ctx.beginPath();
+      for (let j = 0; j <= 10; j++) { const yy = y0 - rise - j * 4, xx = x + Math.sin(j * 0.9 + t * 5 + i) * 4; j ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /** Over the pathogens: neutrophils wrapping round what they engulf. A bacterium's ghost is held inside the closing
  *  outline as it shrinks away; a boss is gripped, then the outline slips off, torn, and it moves on. */
 function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
@@ -1139,6 +1161,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
 
   drawFxOver(ctx, s, t);
   drawWavePreview(ctx, s, t);
+  drawFever(ctx, s, t);
 
   for (const c of s.cells) {
     if (c.hp <= 0 || c.infected) continue;

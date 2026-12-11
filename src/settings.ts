@@ -7,13 +7,14 @@ import { haptics, canVibrate } from './haptics';
 export type TextSize = 'normal' | 'large' | 'larger';
 export type Motion = 'system' | 'reduced' | 'full';
 /** The actions a key can be assigned to (the vessels keep their number keys, 1–9, 0, - and =). */
-export type KeyAction = 'start' | 'pause' | 'speed' | 'sound' | 'inspect' | 'white' | 'neutrophil' | 'basophil' | 'lymphocyte' | 'mast';
+export type KeyAction = 'start' | 'pause' | 'speed' | 'sound' | 'inspect' | 'white' | 'neutrophil' | 'basophil' | 'lymphocyte' | 'mast' | 'fever';
 export const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
   { id: 'start', label: 'Start the wave' }, { id: 'pause', label: 'Pause' }, { id: 'speed', label: 'Game speed' }, { id: 'sound', label: 'Sound on or off' },
   { id: 'inspect', label: 'Pathogen details' }, { id: 'white', label: 'Pick a white cell to send' }, { id: 'neutrophil', label: 'Pick a neutrophil' },
   { id: 'basophil', label: 'Pick a basophil' }, { id: 'lymphocyte', label: 'Pick a lymphocyte' }, { id: 'mast', label: 'Pick a mast cell' },
+  { id: 'fever', label: 'Raise a fever' },
 ];
-export const DEFAULT_KEYS: Record<KeyAction, string> = { start: 'enter', pause: 'space', speed: 's', sound: 'm', inspect: 'z', white: '1', neutrophil: '2', basophil: '3', lymphocyte: '4', mast: '5' };
+export const DEFAULT_KEYS: Record<KeyAction, string> = { start: 'enter', pause: 'space', speed: 's', sound: 'm', inspect: 'z', white: '1', neutrophil: '2', basophil: '3', lymphocyte: '4', mast: '5', fever: 'f' };
 /** Saved keys from before the cells moved to 1–5 and the vessels to Q–] are dropped for these. */
 const KEYS_VERSION = 2;
 /** The vessels' keys (the letter row, Q to ]): never assignable to anything else. */
