@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from
 import * as M from '../../src/level';
 import {
   type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, sendUnit, aliveCells, abxAvailable, abxCheck,
-  deployAntibiotic, levelUpNode,
+  deployAntibiotic, levelUpNode, isVirus,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
@@ -28,6 +28,9 @@ export interface Skill {
   extras: boolean;
   /** Levels up nodes with gold between waves (keeping some gold back from upgrades for it). */
   levels: boolean;
+  /** Builds the newer nodes once unlocked: interferon where viruses come, complement against thin-walled bacteria,
+   *  and an IgD where it reaches the most nodes. */
+  newer: boolean;
 }
 
 /** A small seeded random source, so every simulated career can be played again exactly. */
@@ -46,6 +49,7 @@ export function makeSkill(seed: number): Skill {
     pulses: r() < 0.35 + 0.6 * u,
     extras: r() < 0.15 + 0.7 * u,
     levels: r() < 0.2 + 0.6 * u,
+    newer: r() < 0.1 + 0.7 * u,
   };
 }
 
@@ -57,6 +61,12 @@ function build(s: State, k: Skill, r: () => number) {
   const guards = (v: VesselId) => s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site)).length;
   const bugs = organBacteria(s.level);
   borrowTargets(s, bugs);
+  const L = LEVELS[s.level], kinds = L.waves.flatMap((w) => w.groups.map((g) => g.type));
+  const thin = kinds.some((x) => CONFIG.pathogens[x].taxon?.gram === '-');
+  // a vessel where viruses are most of what comes (by count, over the organ's waves): interferon's place
+  const groups = L.waves.flatMap((w) => w.groups);
+  const viral = (v: VesselId) => { const on = groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)), n = on.reduce((a, g) => a + g.count, 0); return n > 0 && on.filter((g) => isVirus(g.type)).reduce((a, g) => a + g.count, 0) / n >= 0.5; };
+  const has = (v: VesselId, t: NodeType) => s.nodes.some((x) => x.type === t && M.entryOf(x.vessel) === M.entryOf(v));
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
@@ -67,9 +77,24 @@ function build(s: State, k: Skill, r: () => number) {
       const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
       let want: NodeType = guards(v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
       if (want !== 'igm' && r() < k.slips) want = 'igm';
+      // complement in place of a plain IgM against thin-walled bacteria
+      if (k.newer && want === 'igm' && thin && guards(v) >= 1 && !has(v, 'cmp')) want = 'cmp';
       if (placeNode(s, site.id, want, want === 'igg' ? [aims[0] as BacteriumType] : undefined) || placeNode(s, site.id, 'igm')) placed = true;
     }
     if (!placed) break;
+  }
+  // interferon added (not in place of a node: it does nothing to bacteria) on each vessel where viruses are most of what
+  // comes, at its innermost free site
+  if (k.newer) for (const v of M.VESSEL_IDS) {
+    if (!viral(v) || has(v, 'ifn')) continue;
+    const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
+    if (site) placeNode(s, site.id, 'ifn');
+  }
+  // one IgD, where it reaches the most nodes (on any vessel), once there are enough to be worth it
+  if (k.newer && !s.nodes.some((x) => x.type === 'igd')) {
+    const reach = CONFIG.nodes.igd.range, n = (x: M.Site) => s.nodes.filter((o) => M.dist(M.siteById(o.site), x) <= reach).length;
+    const best = M.SITES.filter((x) => !nodeAt(s, x.id)).sort((a, b) => n(b) - n(a))[0];
+    if (best && n(best) >= 3) placeNode(s, best.id, 'igd');
   }
   s.energy += kept;
 }
@@ -83,6 +108,9 @@ function fight(s: State, k: Skill, memo: { next: number }) {
   if (s.phase !== 'combat' || s.waveTime < memo.next) return;
   memo.next = s.waveTime + k.react;
   const free = M.VESSEL_IDS.filter((v) => !aliveCells(s).some((c) => c.kind === 'white' && c.vessel === v));
+  // a skilled player keeps white cells off a vessel with hijackers on it (as the waves' hints say): they'd be turned
+  const hijacked = (v: VesselId) => s.pathogens.some((p) => p.hp > 0 && p.s > 0 && covers(v, p) && CONFIG.pathogens[p.type].infects);
+  if (k.u >= 0.5) for (let i = free.length - 1; i >= 0; i--) if (hijacked(free[i])) free.splice(i, 1);
   const best = free.sort((a, b) => danger(s, b, k.watch) - danger(s, a, k.watch))[0];
   if (best && s.stock.white && danger(s, best, k.watch) > 0) sendUnit(s, 'white', best);
   if (k.pulses) bossHelp(1)(s);

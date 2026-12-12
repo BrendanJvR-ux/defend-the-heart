@@ -141,6 +141,10 @@ describe('The body map: infection spreads between neighbouring organs', () => {
     expect(c.sepsis!.liver).toBeUndefined();
     c.sepsis = { lymphnode: 0.05 };
     expect(importCareer(exportCareer(c))!.sepsis).toEqual(c.sepsis);
+    // a save from before the cap was lowered comes back capped
+    c.sepsis = { lymphnode: 0.15 };
+    expect(importCareer(exportCareer(c))!.sepsis).toEqual({ lymphnode: CONFIG.sepsis.max });
+    c.sepsis = { lymphnode: 0.05 };
     // endless and the daily leave it alone
     expect(perksOf(c, {}, false).sepsis).toBeUndefined();
   });

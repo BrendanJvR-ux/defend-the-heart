@@ -138,8 +138,8 @@ export const CONFIG = {
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 3,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after three waves.' },
     // ── the newer three, unlocked one an organ from the lungs ──
-    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 5, cooldown: 1, range: 150, shotSpeed: 1,
-      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 5 health a second, and white cells in it cannot be hijacked. It does nothing to bacteria.' },
+    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 8, cooldown: 1, range: 150, shotSpeed: 1,
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 8 health a second, and white cells in it cannot be hijacked. It does nothing to bacteria.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'hole-puncher', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Each hit marks its target; a second after the first mark, the marks burst for 8 each: half again on thin-walled bacteria, half on thick-walled ones, a quarter on viruses.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 340, shotSpeed: 1,
@@ -802,7 +802,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
     toughness: 1.04,
-    hp: 26, startEnergy: 180, cells: 1, income: 1.4,
+    hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
       center: { x: 800, y: 500 }, rx: 190, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],

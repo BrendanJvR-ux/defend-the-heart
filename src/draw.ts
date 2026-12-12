@@ -1069,7 +1069,8 @@ function drawLodged(ctx: CanvasRenderingContext2D, s: State) {
 
 /** The newer nodes' reach on the map: interferon's field, a soft violet wash that breathes (still with reduced motion),
  *  and gold threads from each IgD to the nodes it strengthens. */
-function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
+function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
+  const focus = (id: string) => view.hoverSite === id || view.selectedSite === id;
   for (const n of s.nodes) {
     if (n.off) continue;
     const site = siteById(n.site);
@@ -1091,13 +1092,16 @@ function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
       for (let i = 0; i < dots; i++) { const a = turn + (i / dots) * Math.PI * 2, r = R0 - 6 + 2 * breathe; ctx.globalAlpha = 0.7 + 0.3 * (i % 2); ctx.beginPath(); ctx.arc(site.x + Math.cos(a) * r, site.y + Math.sin(a) * r * 0.82, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(106,90,30,0.8)'; ctx.lineWidth = 1; ctx.stroke(); }
       ctx.globalAlpha = 1;
       // its threads, and a faint gold glow under each node it strengthens
-      // (each thread flows from the IgD towards the node; still with reduced motion)
+      // (each thread flows from the IgD towards the node; still with reduced motion). In a wave the threads show only
+      // while the IgD, or the node, is pointed at or selected, so they don't criss-cross the fight; the tags stay.
       ctx.lineCap = 'round';
       for (const o of s.nodes) if (o !== n && !o.off && boosterOf(s, o) === n) {
         const q = siteById(o.site);
-        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(200,146,42,0.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-        ctx.setLineDash([3, 9]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 26; ctx.strokeStyle = '#b07a1a'; ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        if (s.phase !== 'combat' || focus(n.site) || focus(o.site)) {
+          ctx.setLineDash([]); ctx.strokeStyle = 'rgba(200,146,42,0.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          ctx.setLineDash([3, 9]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 26; ctx.strokeStyle = '#b07a1a'; ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        }
         const h = ctx.createRadialGradient(q.x, q.y, 12, q.x, q.y, 50); h.addColorStop(0, `rgba(255,200,90,${0.5 + 0.15 * breathe})`); h.addColorStop(1, 'rgba(255,200,90,0)');
         ctx.fillStyle = h; ctx.beginPath(); ctx.arc(q.x, q.y, 50, 0, Math.PI * 2); ctx.fill();
       }
@@ -1107,7 +1111,7 @@ function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
 }
 
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
-  drawNodeAuras(ctx, s, t);
+  drawNodeAuras(ctx, s, view, t);
   for (const site of SITES) {
     const node = nodeAt(s, site.id);
     // tether to the section of vessel it guards
