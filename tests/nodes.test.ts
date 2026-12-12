@@ -69,3 +69,29 @@ describe('IgD', () => {
     expect(CONFIG.nodes.igd.kind).toBe('support'); expect(LEVELS[CONFIG.nodes.igd.from!].id).toBe('kidney');
   });
 });
+
+describe('Each node\'s attack shows where it struck', () => {
+  const fight = (types: ('igm' | 'igg' | 'ige' | 'cmp' | 'ifn' | 'igd')[], bug: 'saureus' | 'ecoli' | 'virus' = 'saureus') => {
+    const s = newGame(3); s.nodes = []; s.energy = 9999;
+    const v = M.VESSEL_IDS[0];
+    for (const t of types) placeNode(s, siteOn(s, v, 0).id, t, t === 'igg' ? ['saureus'] : undefined);
+    startWave(s); quiet(s);
+    const at = M.SITES.find((x) => x.id === s.nodes[0].site)!.at;
+    const p = mk(s, bug, v, at); p.hp = p.maxHp = 1e5; p.slow = 0.01; p.slowT = 99;
+    const seen = new Set<string>(), strikes: { kind: string; good?: boolean }[] = [];
+    for (let k = 0; k < 30 * 3; k++) { step(s, 1 / 30); for (const x of s.fx.strikes) if (!seen.has(`${x.kind}${x.t}`)) { seen.add(`${x.kind}${x.t}`); strikes.push(x); } }
+    return strikes;
+  };
+  const kinds = (xs: { kind: string }[]) => [...new Set(xs.map((x) => x.kind))];
+  it('IgM clamps, IgG sights (strong on its match), IgE bolts', () => {
+    expect(kinds(fight(['igm']))).toContain('clamp');
+    const g = fight(['igg']); expect(kinds(g)).toContain('sight'); expect(g.find((x) => x.kind === 'sight')!.good).toBe(true); // aimed at staph, hitting staph
+    expect(kinds(fight(['ige']))).toContain('bolt');
+  });
+  it('complement\'s marks burst as a pore; interferon ripples; IgD sparks to the node it strengthens', () => {
+    expect(kinds(fight(['cmp'], 'ecoli'))).toContain('pore');
+    expect(kinds(fight(['ifn'], 'virus'))).toContain('ripple');
+    expect(kinds(fight(['igm', 'igd']))).toContain('spark');
+    expect(newGame(0).fx.strikes).toEqual([]);
+  });
+});

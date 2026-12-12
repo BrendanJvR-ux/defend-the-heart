@@ -106,6 +106,9 @@ export interface LymphNode {
 }
 export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; power: number; level: 1 | 2 | 3; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
 /** An IgA hit that slowed a pathogen: an elastic ink line from the node to it, stretching as it moves, then fading. */
+/** A node's attack, shown where it struck: IgM's clamp, IgG's sight (`good`: a strong match), IgE's bolt, complement's
+ *  pore as its marks burst, interferon's ripple through its field, and IgD's spark to a node it strengthens. */
+export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number }
 export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
 /** A neutrophil wrapping round what it engulfs: the target as it was (a bacterium vanishes at once; the drawing keeps
  *  its ghost inside the closing outline), or a boss that shrugs it off and moves on (followed by `pid`). */
@@ -115,6 +118,8 @@ export interface Engulf { pid: number; type: PathogenType; x: number; y: number;
 export interface Breach { vessel: VesselId; t: number; dur: number; ripple: number; n: number }
 export interface Fx {
   tethers: Tether[]; engulfs: Engulf[]; breaches: Breach[];
+  /** Every node's attacks (see `Strike`), each fading on its own clock. */
+  strikes: Strike[];
   /** The organ's recoil from the last leak: away from where it came in (unit vector), and how long ago. */
   recoil: { dx: number; dy: number; t: number } | null;
   /** The heart's beat: the phase of the current beat (0 to 1) and beats so far (for the lub-dub). */
@@ -122,9 +127,16 @@ export interface Fx {
   /** Bosses destroyed in this game (the page slows time for a moment on each). */
   bossKills: number;
 }
-export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], recoil: null, beat: 0, beats: 0, bossKills: 0 });
+export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], strikes: [], recoil: null, beat: 0, beats: 0, bossKills: 0 });
 /** How long the feedback lasts, in game seconds. */
-export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30 };
+export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30,
+  /** How long each node's attack shows, and how many at once at most. */
+  strike: { clamp: 0.32, sight: 0.38, bolt: 0.26, pore: 0.42, ripple: 1.1, spark: 0.34 } as Record<Strike['kind'], number>, maxStrikes: 60, rippleEvery: 1.4 };
+/** Show a node's attack (the oldest goes when there are too many). */
+export function strike(s: State, kind: Strike['kind'], nodeId: number, pid: number, x: number, y: number, tx: number, ty: number, extra: Partial<Strike> = {}) {
+  const S = s.fx.strikes; S.push({ kind, nodeId, pid, x, y, tx, ty, t: 0, dur: FX.strike[kind], ...extra });
+  if (S.length > FX.maxStrikes) S.shift();
+}
 /** The beat's shape, over one beat (phase 0 to 1): a quick contraction (systole, the 'lub' as it starts), a slower
  *  relaxation (the 'dub' as the valves shut, at DUB_AT), then rest until the next. 0 relaxed, 1 fully contracted. */
 export const DUB_AT = 0.3;
@@ -496,6 +508,17 @@ export function levelUpNode(s: State, siteId: string): number {
 /** Complement: seconds from the first mark to the burst, damage a mark, and its share on each kind of pathogen. */
 export const CMP = { delay: 1, perMark: 8, thin: 1.5, thick: 0.5, virus: 0.25 };
 /** How much harder an IgD near it makes a node hit (0 if none): the best IgD in reach on its vessel. */
+/** The IgD that strengthens a node most (undefined if none). */
+export function boosterOf(s: State, n: LymphNode): LymphNode | undefined {
+  if (n.type === 'igd') return undefined;
+  const site = siteById(n.site);
+  let best: LymphNode | undefined, b = 0;
+  for (const d of s.nodes) {
+    if (d.type !== 'igd' || d.off || entryOf(d.vessel) !== entryOf(n.vessel) || dist(siteById(d.site), site) > nodeRange(s, d)) continue;
+    const v = [0.2, 0.25, 0.3][nodeLevel(d) - 1]; if (v > b) { b = v; best = d; }
+  }
+  return best;
+}
 export function boostOf(s: State, n: LymphNode): number {
   if (n.type === 'igd') return 0;
   const site = siteById(n.site);
@@ -518,6 +541,7 @@ function fields(s: State, dt: number) {
     const st = CONFIG.nodes.ifn, site = siteById(n.site), lv = nodeLevel(n), reach = nodeRange(s, n);
     const dps = st.damage * s.perks.dmg.ifn * CONFIG.nodeLevels.damage[lv - 1] * (n.power ?? 1) * (1 - adaptation(s, 'ifn')) * (1 + boostOf(s, n));
     const slow = [0.6, 0.5, 0.45][lv - 1];
+    n.cd -= dt; if (n.cd <= 0) { n.cd = FX.rippleEvery; strike(s, 'ripple', n.id, 0, site.x, site.y, site.x, site.y, { r: reach }); }
     for (const p of s.pathogens) {
       if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(isVirus(p.type) || p.type === 'infected') || !covers(n.vessel, p, site.stem)) continue;
       if (dist(pathogenPos(p), site) > reach) continue;
@@ -536,7 +560,7 @@ function burstMarks(s: State, dt: number) {
     const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
     const dmg = CMP.perMark * (p.cmp ?? 1) * share * (p.cmpPow ?? 1), q = pathogenPos(p);
     hurt(s, p, dmg, true, 'node', 'cmp');
-    s.rings.push({ x: q.x, y: q.y, r: 14 + 3 * (p.cmp ?? 1), t: 0, dur: 0.3, kind: 'nick', a: 0 });
+    strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1) });
     if (p.hp <= 0 && p.cmpNode != null) creditKill(s, p.cmpNode);
     delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow;
   }
@@ -1196,6 +1220,8 @@ function stepFx(s: State, dt: number) {
   const F = s.fx;
   for (const x of F.tethers) x.t += dt;
   F.tethers = F.tethers.filter((x) => x.t < x.dur);
+  for (const x of F.strikes) x.t += dt;
+  F.strikes = F.strikes.filter((x) => x.t < x.dur);
   for (const x of F.engulfs) x.t += dt;
   F.engulfs = F.engulfs.filter((x) => x.t < x.dur);
   for (const x of F.breaches) { x.t += dt; x.ripple += dt; }
@@ -1340,8 +1366,9 @@ export function step(s: State, dtRaw: number) {
 
   // Lymph nodes: each fires its immunoglobulin at the most advanced pathogen on its own vessel within reach.
   for (const n of s.nodes) {
+    if (CONFIG.nodes[n.type].kind) continue; // (interferon and IgD fire nothing; interferon keeps its own clock)
     n.cd -= dt;
-    if (n.cd > 0 || n.off || CONFIG.nodes[n.type].kind) continue; // (interferon and IgD fire nothing)
+    if (n.cd > 0 || n.off) continue;
     const st = CONFIG.nodes[n.type];
     const site = siteById(n.site);
     // the most advanced pathogen in reach
@@ -1351,6 +1378,7 @@ export function step(s: State, dtRaw: number) {
     if (!best) continue;
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
+    { const d = boosterOf(s, n); if (d) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y); } }
     const tp = pathogenPos(best);
     s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)) * (1 + boostOf(s, n)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
@@ -1369,6 +1397,10 @@ export function step(s: State, dtRaw: number) {
         if (m >= 2.5) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}`, t: 0, color: '#1e5fa8', size: 22 });
         else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
       }
+      { const q = pathogenPos(p);
+        if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y);
+        else if (sh.type === 'igg') strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good: iggMultiplier(sh.targets, p.type) >= 2.5 });
+        else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y); }
       hurt(s, p, dmg, true, 'node', sh.type);
       // complement marks what it hits; the marks burst together a moment after the first
       if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }

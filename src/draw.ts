@@ -672,6 +672,86 @@ function drawFever(ctx: CanvasRenderingContext2D, s: State, t: number) {
 
 /** Over the pathogens: neutrophils wrapping round what they engulf. A bacterium's ghost is held inside the closing
  *  outline as it shrinks away; a boss is gripped, then the outline slips off, torn, and it moves on. */
+/** Under the pathogens: interferon's ripples rolling out through its field, and IgD's sparks running along its threads
+ *  to the nodes it strengthens (both left out with reduced motion: the field's wash and the threads still show). */
+function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
+  if (motion.reduced) return;
+  for (const x of s.fx.strikes) {
+    const k = x.t / x.dur;
+    if (x.kind === 'ripple') {
+      const r = (x.r ?? 150) * (0.15 + 0.85 * k);
+      ctx.save(); ctx.strokeStyle = NODE_COLORS.ifn.dark; ctx.globalAlpha = 0.45 * (1 - k); ctx.lineWidth = 2.4; ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.arc(x.x, x.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    } else if (x.kind === 'spark') {
+      const px = x.x + (x.tx - x.x) * k, py = x.y + (x.ty - x.y) * k;
+      ctx.save(); ctx.globalAlpha = 0.9 * (1 - k * 0.5);
+      const g = ctx.createRadialGradient(px, py, 0, px, py, 9); g.addColorStop(0, 'rgba(255,230,150,1)'); g.addColorStop(1, 'rgba(200,146,42,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c8922a'; ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }
+}
+/** Over the pathogens: where each node struck. IgM's five arms clamp shut on its target (its antibody has five); IgG's
+ *  sight locks on, blue and bright for a strong match, grey for a poor one, with a thin sight-line from the node; IgE
+ *  strikes with a jagged bolt and a shock ring; complement's marks ring what it has hit, and burst as a punched pore.
+ *  With reduced motion each is a still mark that fades. */
+function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  const still = motion.reduced;
+  for (const x of s.fx.strikes) {
+    if (x.kind === 'ripple' || x.kind === 'spark') continue;
+    const p = x.pid ? s.pathogens.find((q) => q.id === x.pid && q.hp > 0) : undefined;
+    if (p) { const q = pathogenPos(p); x.tx = q.x; x.ty = q.y; }
+    const k = x.t / x.dur, fade = 1 - k, boss = !!(p && CONFIG.pathogens[p.type].boss), z = boss ? 2.2 : 1;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (x.kind === 'clamp') {
+      const close = still ? 1 : Math.min(1, k / 0.4), r = (15 + (1 - close) * 18) * z, col = NODE_COLORS.igm.dark;
+      ctx.globalAlpha = Math.min(1, fade * 1.6);
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, ox = x.tx + Math.cos(a) * r, oy = x.ty + Math.sin(a) * r, ix = x.tx + Math.cos(a) * (r - 9 * z), iy = x.ty + Math.sin(a) * (r - 9 * z);
+        ctx.strokeStyle = 'rgba(242,233,212,0.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ix, iy); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ix, iy); ctx.stroke();
+        ctx.fillStyle = NODE_COLORS.igm.base; ctx.beginPath(); ctx.arc(ox, oy, 2.8 * z, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+    } else if (x.kind === 'sight') {
+      const col = x.good ? '#1e5fa8' : 'rgba(90,80,75,0.85)';
+      // the sight-line, gone almost at once
+      ctx.globalAlpha = Math.max(0, 1 - k * 2.2) * (x.good ? 0.7 : 0.4); ctx.strokeStyle = col; ctx.lineWidth = x.good ? 1.6 : 1.1; ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.moveTo(x.x, x.y); ctx.lineTo(x.tx, x.ty); ctx.stroke(); ctx.setLineDash([]);
+      // the crosshair, closing in as it locks
+      const r = (still ? 12 : 12 + 8 * Math.max(0, 1 - k * 3)) * z;
+      ctx.globalAlpha = fade; ctx.strokeStyle = col; ctx.lineWidth = x.good ? 2.2 : 1.5;
+      ctx.beginPath(); ctx.arc(x.tx, x.ty, r, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; ctx.beginPath(); ctx.moveTo(x.tx + Math.cos(a) * (r - 4), x.ty + Math.sin(a) * (r - 4)); ctx.lineTo(x.tx + Math.cos(a) * (r + 5 * z), x.ty + Math.sin(a) * (r + 5 * z)); ctx.stroke(); }
+    } else if (x.kind === 'bolt') {
+      const col = NODE_COLORS.ige.dark, R = seeded(x.nodeId * 977 + x.pid * 31), dx = x.tx - x.x, dy = x.ty - x.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      const pts: [number, number][] = [[x.x, x.y]];
+      if (!still) for (let i = 1; i < 8; i++) { const u = i / 8, j = (i % 2 ? 1 : -1) * (8 + R() * 12) * Math.sin(Math.PI * u); pts.push([x.x + dx * u + nx * j, x.y + dy * u + ny * j]); } // a zig-zag, widest mid-way
+      pts.push([x.tx, x.ty]);
+      const path = () => { ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); };
+      ctx.globalAlpha = Math.max(0, 1 - k * 1.4);
+      path(); ctx.strokeStyle = 'rgba(255,220,235,0.9)'; ctx.lineWidth = 6; ctx.stroke();
+      path(); ctx.strokeStyle = col; ctx.lineWidth = 3 * (1 - k * 0.5); ctx.stroke();
+      ctx.globalAlpha = fade; ctx.strokeStyle = NODE_COLORS.ige.base; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(x.tx, x.ty, (8 + (still ? 10 : 22 * k)) * z, 0, Math.PI * 2); ctx.stroke();
+    } else if (x.kind === 'pore') {
+      // the marks burst: a ring of complement proteins round a hole punched in the wall
+      const r = (x.r ?? 16) * (still ? 1 : 0.8 + 0.4 * k) * z, col = NODE_COLORS.cmp;
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = 'rgba(42,30,24,0.75)'; ctx.beginPath(); ctx.arc(x.tx, x.ty, r * 0.35, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; ctx.fillStyle = i % 2 ? col.light : col.base; ctx.strokeStyle = col.dark; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x.tx + Math.cos(a) * r * 0.7, x.ty + Math.sin(a) * r * 0.7, 3.6 * z, 2.8 * z, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // complement's marks, waiting to burst: small rings circling what it has hit, one for each mark
+  for (const p of s.pathogens) {
+    if (!p.cmp || p.hp <= 0) continue;
+    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 54 : 20, n = Math.min(8, p.cmp), turn = motion.reduced ? 0 : t * 2.4;
+    ctx.save(); ctx.strokeStyle = NODE_COLORS.cmp.dark; ctx.fillStyle = NODE_COLORS.cmp.light; ctx.lineWidth = 1.4;
+    for (let i = 0; i < n; i++) { const a = turn + (i / n) * Math.PI * 2; ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, boss ? 5 : 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
 function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
   for (const e of s.fx.engulfs) {
     const k = e.t / e.dur, live = e.boss ? s.pathogens.find((q) => q.id === e.pid && q.hp > 0) : undefined;
@@ -1105,6 +1185,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   }
 
   drawFxUnder(ctx, s);
+  drawStrikesUnder(ctx, s);
   for (const p of s.pathogens) {
     const q = pathogenPos(p);
     if (view.inspectId === p.id) {
@@ -1190,6 +1271,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   }
 
   drawFxOver(ctx, s, t);
+  drawStrikesOver(ctx, s, t);
   drawWavePreview(ctx, s, t);
   drawFever(ctx, s, t);
 
