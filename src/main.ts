@@ -239,12 +239,23 @@ function siteAt(p: { x: number; y: number }): string | null {
 /** A click on a vessel (on the map or its key) with no cell chosen: send a waiting white cell up it. */
 function choose(v: VesselId) { if (sendWith('white', v)) startHold('white', v); }
 /** Send a waiting cell of this kind up vessel v. */
+/** Can a cell of this kind go up a vessel now: one waiting, or (in a wave, with none waiting) one to be bought for its
+ *  energy on the spot? `buys`: it will be bought. */
+function deployCheck(u: Unit, v?: VesselId): { ok: boolean; reason: string; buys: boolean } {
+  const send = sendUnitCheck(s, u, v);
+  if (send.ok) return { ok: true, reason: '', buys: false };
+  if (s.phase === 'combat' && !s.paused && s.stock[u] <= 0) { const buy = buyUnitCheck(s, u); return buy.ok ? { ok: true, reason: '', buys: true } : { ok: false, reason: buy.reason, buys: false }; }
+  return { ok: false, reason: send.reason, buys: false };
+}
 function sendWith(u: Unit, v: VesselId): boolean {
+  // none waiting: buy one for its energy and send it at once
+  let bought = 0;
+  if (s.phase === 'combat' && !s.paused && s.stock[u] <= 0 && buyUnitCheck(s, u).ok) { bought = unitPrice(s, u); buyUnit(s, u); }
   const chk = sendUnitCheck(s, u, v);
   if (!chk.ok) { toast(u === 'white' && s.phase === 'combat' && !s.stock.white ? (unitAllowed(s, 'white') ? 'No white cell waiting: buy one in the panel, or pick another cell to send.' : `No white cells come to the ${levelDef(s).organ.toLowerCase()}.`) : chk.reason); return false; }
   sendUnit(s, u, v); sfx.coin();
   const what: Record<Unit, string> = { white: 'fights its way out', neutrophil: 'engulfs the first bacterium it meets', basophil: 'clings to the first pathogen it meets', lymphocyte: `kills the viruses it meets, ${s.lymphoLevel} at most`, mast: 'bursts at the first pathogen it meets' };
-  toast(`${unitName(u)} up the ${vesselName(v).toLowerCase()}: it ${what[u]} (${s.stock[u]} left).`);
+  toast(`${unitName(u)} up the ${vesselName(v).toLowerCase()}: it ${what[u]}${bought ? ` (bought for ${bought} energy)` : ` (${s.stock[u]} left)`}.`);
   lastSig = '';
   return true;
 }
@@ -863,7 +874,7 @@ function onAct(e: MouseEvent) {
   if (a === 'nextStage') nextStage();
   if (a === 'fever') { raiseFever(); return; }
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
-  if (a === 'send') startTarget(el.dataset.u as Unit);
+  if (a === 'send' || a === 'pickCell') { const u = el.dataset.u as Unit; if (view.target === u) cancelTarget(); else startTarget(u); }
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
   if (a === 'cancelTarget') cancelTarget();
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
@@ -881,7 +892,7 @@ panel.addEventListener('click', (e) => {
 /** Pick a cell (or the antibiotic) to send with the next vessel. `byKey`: picked with its key, which picks that cell
  *  even with none waiting (it says so), so the vessel key that follows never sends some other cell in its place. */
 function startTarget(kind: 'abx' | Unit, byKey = false) {
-  const why = (kind === 'abx' ? abxCheck(s) : sendUnitCheck(s, kind)).reason;
+  const why = (kind === 'abx' ? abxCheck(s) : deployCheck(kind)).reason;
   const keep = byKey && kind !== 'abx' && s.phase === 'combat' && !s.paused && unitAllowed(s, kind);
   if (why && !keep) { toast(why); return; }
   if (why) toast(why);
@@ -915,7 +926,7 @@ function targetHtml(): string {
   if (view.target !== 'abx') {
     const u = view.target;
     const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
-    return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u]} waiting. ${esc(UNIT_BLURB[u])} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
+    return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u] ? `${s.stock[u]} waiting.` : `None waiting: one is bought for ${unitPrice(s, u)} energy as it goes.`} ${esc(UNIT_BLURB[u])} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
@@ -990,17 +1001,26 @@ function buyWithEnergy(u: Unit) {
   lastSig = '';
   toast(`${unitName(u)} waiting at the ${levelDef(s).organ.toLowerCase()}: ${s.stock[u]} ready (−${price} energy).${s.phase === 'combat' ? ' Send it up a vessel.' : ' Send it up a vessel during the wave.'}`);
 }
-/** The cells card: each kind with how many wait, a button to buy one and (in a wave) one to send one. */
+/** The cells card: one row-button for each kind. In a wave, it picks that cell to send with the next vessel (one waiting
+ *  is sent; with none, one is bought for its energy and sent); between waves, it buys one to wait. Each shows its key, how
+ *  many wait and its price; a small +1 at its end buys one to wait at any time. */
 function cellsHtml(): string {
-  const units = UNITS.filter((u) => unitAllowed(s, u));
+  const units = UNITS.filter((u) => unitAllowed(s, u)), combat = s.phase === 'combat';
   const rows = units.map((u) => {
-    const buy = buyUnitCheck(s, u), send = sendUnitCheck(s, u), price = unitPrice(s, u), on = view.target === u;
-    const sendBtn = s.phase === 'combat' ? `<button data-act="send" data-u="${u}" class="buy${on ? ' on' : ''}" ${send.ok ? '' : 'disabled'} title="${esc(send.reason || `Send one up a vessel${u === 'white' ? ' (or just click the vessel)' : ''}`)}">Send<small>${s.stock[u]} waiting</small></button>` : `<span class="waiting">${s.stock[u]} waiting</span>`;
-    const lv = u === 'lymphocyte' ? (() => { const chk = lymphoLevelCheck(s), top = s.lymphoLevel >= CONFIG.lymphocyteLevels.max; return `<button data-act="lymphoUp" class="buy lvUp" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'For the rest of this organ')}">${top ? `Lymphocytes at level ${s.lymphoLevel}: each kills ${s.lymphoLevel} viruses` : `Level ${s.lymphoLevel + 1}: each kills ${s.lymphoLevel + 1} viruses · ${lymphoPrice(s)} energy`}</button>`; })() : '';
-    return `<li title="${esc(UNIT_BLURB[u])}"><img class="unitArt" alt="" width="26" height="26" src="${unitIcon(u)}"><b>${view.touch ? '' : `<kbd class="unitKey" title="Key">${esc(keyLabel(settings.keys[u]))}</kbd> `}${esc(unitName(u))}</b>${u === 'white' ? '' : ` <i class="role">${esc(u === 'mast' ? CONFIG.mastCell.role : CONFIG.cells[u].role)}</i>`}<span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span>${lv}</li>`;
+    const buy = buyUnitCheck(s, u), dep = deployCheck(u), price = unitPrice(s, u), on = view.target === u, n = s.stock[u];
+    const role = u === 'white' ? '' : (u === 'mast' ? CONFIG.mastCell.role : CONFIG.cells[u].role);
+    const act = combat ? 'pickCell' : 'buy', ok = combat ? dep.ok : buy.ok, why = combat ? dep.reason : buy.reason;
+    const doing = combat ? (on ? 'picked: click a vessel' : n > 0 ? 'pick, then a vessel' : `buy and send · ${price}`) : `buy one · ${price}`;
+    const main = `<button data-act="${act}" data-u="${u}" class="cellRow${on ? ' on' : ''}" ${ok ? '' : 'disabled'} title="${esc(why || UNIT_BLURB[u])}" aria-pressed="${on}">
+      <img class="unitArt" alt="" width="28" height="28" src="${unitIcon(u)}">
+      <span class="cellName">${view.touch ? '' : `<kbd class="unitKey">${esc(keyLabel(settings.keys[u]))}</kbd> `}<b>${esc(unitName(u))}</b>${role ? ` <i class="role">${esc(role)}</i>` : ''}<small>${esc(doing)}</small></span>
+      <span class="stock${n ? '' : ' none'}" aria-label="${n} waiting">×${n}</span></button>`;
+    const plus = `<button data-act="buy" data-u="${u}" class="plusOne" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || `Buy one to wait (${price} energy)`)}" aria-label="Buy one ${esc(unitName(u).toLowerCase())} to wait">+1<small>${price}</small></button>`;
+    const lv = u === 'lymphocyte' ? (() => { const chk = lymphoLevelCheck(s), top = s.lymphoLevel >= CONFIG.lymphocyteLevels.max; return `<button data-act="lymphoUp" class="lvUp" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'For the rest of this organ')}">${top ? `Lymphocytes at level ${s.lymphoLevel}: each kills ${s.lymphoLevel} viruses` : `Level ${s.lymphoLevel + 1}: each kills ${s.lymphoLevel + 1} viruses · ${lymphoPrice(s)} energy`}</button>`; })() : '';
+    return `<li>${main}${plus}${lv}</li>`;
   }).join('');
-  const hint = s.phase === 'combat' ? (view.touch ? 'Tap a vessel to send a waiting white cell up it, or pick a cell here first.' : 'Click a vessel (or press its key) to send a waiting white cell up it, or pick a cell here first.')
-    : unitAllowed(s, 'white') ? 'One white cell comes free every wave. Buy more, or other cells, to send up the vessels in the wave.' : 'No white cells come to the eye; mast cells still do.';
+  const hint = combat ? `${view.touch ? 'Tap' : 'Click'} a vessel to send a white cell, or pick a cell first. None waiting? One is bought as it goes.`
+    : unitAllowed(s, 'white') ? 'One white cell comes free every wave. In the wave, pick a cell and a vessel: one waiting goes, or one is bought and sent.' : 'No white cells come to the eye; mast cells still do.';
   return `<section class="card cellsCard"><h3>Cells <span class="count">${s.energy} energy</span></h3><p class="hint small">${hint}</p><ul class="units">${rows}</ul>${s.infections ? `<p class="hint small"><b>${s.infections} white cell${s.infections === 1 ? '' : 's'} infected.</b></p>` : ''}</section>`;
 }
 overlay.addEventListener('click', (e) => {

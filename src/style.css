@@ -712,13 +712,17 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 
 /* ── Cells to send up the vessels: one row each, its picture, name, and buy / send buttons ── */
 .cellsCard .units { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.cellsCard .units li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.cellsCard .units li > b { flex: 1 1 auto; min-width: 0; font-size: 14px; }
-.cellsCard .unitBtns { display: flex; gap: 4px; flex: none; align-items: center; }
-.cellsCard .unitBtns button { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; min-height: 34px; padding: 2px 8px; font-size: 13px; }
-.cellsCard .unitBtns button small { font-size: 10.5px; color: var(--soft); }
-.cellsCard .unitBtns button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
-.cellsCard .waiting { font-size: 12px; color: var(--soft); min-width: 60px; text-align: right; }
+.cellsCard .units li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 4px; min-width: 0; }
+.cellsCard .cellRow { min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; padding: 4px 8px; min-height: 44px; }
+.cellsCard .cellRow.on { background: var(--hatch), var(--wash-blue); border-width: 2px; box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.8), 0 0 0 2px rgba(30, 95, 168, 0.35); }
+.cellsCard .cellName { flex: 1 1 auto; min-width: 0; line-height: 1.15; font-size: 14px; overflow-wrap: anywhere; }
+.cellsCard .cellName .role { white-space: nowrap; }
+.cellsCard .cellName small { display: block; font-size: 11px; color: var(--soft); }
+.cellsCard .stock { flex: none; font: 700 15px var(--serif); min-width: 30px; text-align: center; padding: 2px 6px; border: 1.3px solid var(--ink); border-radius: var(--sketch-sm); background: var(--wash-gold); }
+.cellsCard .stock.none { background: transparent; color: var(--soft); border-style: dashed; }
+.cellsCard .plusOne { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; min-width: 46px; padding: 2px 6px; font-size: 13px; font-weight: 700; }
+.cellsCard .plusOne small { font-size: 10.5px; color: var(--soft); font-weight: 400; }
+.cellsCard .lvUp { grid-column: 1 / -1; font-size: 12px; min-height: 34px; padding: 2px 8px; }
 .unitIcon { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid var(--ink); background: #f2f6fa; position: relative; }
 .unitIcon.unit-white::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #9ab4d4; }
 .unitIcon.unit-neutrophil { background: #f6eef2; background-image: radial-gradient(circle at 30% 55%, #7a4a9a 0 3px, transparent 3.5px), radial-gradient(circle at 52% 38%, #7a4a9a 0 3px, transparent 3.5px), radial-gradient(circle at 72% 60%, #7a4a9a 0 3px, transparent 3.5px); }
@@ -726,9 +730,13 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .unitIcon.unit-mast { background: #f2dcef; background-image: radial-gradient(circle at 35% 40%, #6a2a78 0 2px, transparent 2.5px), radial-gradient(circle at 62% 35%, #6a2a78 0 2px, transparent 2.5px), radial-gradient(circle at 50% 66%, #6a2a78 0 2.4px, transparent 3px); }
 @media (orientation: landscape) and (max-height: 540px) {
   .cellsCard .units { gap: 2px; }
-  .cellsCard .units li > b { font-size: 10.5px; }
-  .cellsCard .unitBtns button { min-height: 30px; min-width: 40px; font-size: 10.5px; padding: 1px 6px; } /* (big enough for a finger) */
-  .cellsCard .unitBtns button small, .cellsCard .waiting { font-size: 8.5px; }
+  .cellsCard .cellRow { min-height: 36px; padding: 2px 6px; gap: 5px; }
+  .cellsCard .cellName { font-size: 11px; }
+  .cellsCard .cellName small { font-size: 9px; }
+  .cellsCard .stock { font-size: 12px; min-width: 24px; padding: 1px 4px; }
+  .cellsCard .plusOne { min-width: 40px; min-height: 36px; font-size: 11px; } /* (big enough for a finger) */
+  .cellsCard .plusOne small { font-size: 8.5px; }
+  .cellsCard .cellRow .unitArt { width: 20px; height: 20px; }
   .unitIcon { width: 16px; height: 16px; }
 }
 
