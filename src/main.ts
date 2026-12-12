@@ -1497,7 +1497,19 @@ function renderOverlay() {
   } else { overlay.hidden = true; overlay.innerHTML = ''; }
 }
 
+/** The atlas plate's caption under the map: which organ this is, as a figure in an anatomy book would name it. */
+const captionEl = $('plateCaption');
+let captionFor = '';
+function plateCaption() {
+  const key = `${s.level}:${s.stage}:${s.daily ?? ''}:${inAttack()}`;
+  if (key === captionFor) return;
+  captionFor = key;
+  const L = levelDef(s), roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][s.level] ?? String(s.level + 1);
+  const kind = inAttack() ? 'Attack' : s.endless ? `Endless · stage ${s.stage}` : s.daily ? `Daily challenge · ${s.daily}` : `Plate ${roman}`;
+  captionEl.innerHTML = `<span class="plateNo">${esc(kind)}</span><span class="plateTitle">${esc(L.title)}</span><span class="plateRule"></span><span class="plateText">${esc(L.tagline)} ${esc(L.twist)}</span>`;
+}
 function refresh(now: number) {
+  plateCaption();
   if (view.target && (s.phase !== 'combat' || menuPage)) view.target = null;
   const sig = signature();
   if (sig !== lastSig) { lastSig = sig; renderPanel(); }
