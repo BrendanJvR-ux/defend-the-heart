@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from
 import * as M from '../../src/level';
 import {
   type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, sendUnit, aliveCells, abxAvailable, abxCheck,
-  deployAntibiotic, levelUpNode, isVirus,
+  deployAntibiotic, levelUpNode, isVirus, boosterOf,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
@@ -131,7 +131,11 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
   while (s.phase === 'prep') {
     build(s, k, r);
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
-    if (k.levels && s.wave > 1) for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) levelUpNode(s, n.site);
+    // (an IgD boosting two or more nodes first: it kills nothing, so it never tops the kills)
+    if (k.levels && s.wave > 1) {
+      for (const d of s.nodes.filter((x) => x.type === 'igd' && s.nodes.filter((o) => boosterOf(s, o) === x).length >= 2)) levelUpNode(s, d.site);
+      for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) levelUpNode(s, n.site);
+    }
     startWave(s); memo.next = 0;
     let n = 0;
     while (fighting(s) && n++ < 30 * 400) { step(s, 1 / 30); fight(s, k, memo); }
@@ -143,7 +147,7 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
 function shop(c: Career, _level: number, keep = 0) {
   const d = (t: string, n: number) => Array<UpgradeId>(n).fill(`dmg-${t}` as UpgradeId);
   const wish: UpgradeId[] = [
-    ...d('igm', 3), ...d('igg', 3), ...d('iga', 3), ...d('igm', 3), ...d('igg', 3), 'cells', ...d('ige', 3), ...d('iga', 3), 'extraNode', 'cheapFirst', 'cells', ...d('igm', 4), ...d('igg', 4), ...d('ige', 4), ...d('iga', 4), ...d('ige', 3),
+    ...d('igm', 3), ...d('igg', 3), ...d('iga', 3), ...d('igm', 3), ...d('igg', 3), 'cells', ...d('ige', 3), ...d('iga', 3), 'extraNode', 'cheapFirst', 'cells', ...d('cmp', 3), ...d('ifn', 3), ...d('igm', 4), ...d('igg', 4), ...d('ige', 4), ...d('iga', 4), ...d('ige', 3),
   ];
   for (const id of wish) { if (keep && c.gold < keep + 120) continue; buy(c, id); }
 }
