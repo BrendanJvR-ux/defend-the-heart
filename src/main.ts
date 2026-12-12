@@ -30,7 +30,7 @@ import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { organSummaryHtml, careerStatsHtml } from './summary';
-import { bodyMapSvg } from './bodyMap';
+import { bodyMapSvg, titleArtSvg } from './bodyMap';
 import { dailyFor, dailyPerks, applyDaily, today, DAILY_MODS, dailyGold, dailyStreak } from './daily';
 import { createNotices } from './notices';
 import { launchAttack, attackTypesFor, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
@@ -831,7 +831,7 @@ function renderMenu() {
       : `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchYes" data-level="${menuPage.level}" class="primary">Play ${esc(LEVELS[menuPage.level].title)}</button><button data-menu="close">Stay</button></div>`;
   }
-  menuEl.innerHTML = `<div class="plate">${forTouch(h)}</div>`;
+  menuEl.innerHTML = `${!gameShown && menuPage.page === 'main' ? titleArtSvg() : ''}<div class="plate">${forTouch(h)}</div>`;
   menuEl.hidden = false;
   (menuEl.querySelector('button:not([disabled])') as HTMLButtonElement | null)?.focus({ preventScroll: true });
 }

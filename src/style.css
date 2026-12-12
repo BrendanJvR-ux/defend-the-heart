@@ -897,3 +897,23 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
   @container (max-height: 74px) { #plateCaption .plateNo, #plateCaption .plateRule { display: none; } }
   @container (max-height: 34px) { #plateCaption .plateTitle { display: none; } }
 }
+
+/* The title screen's plate beside the menu (wide enough screens only) */
+.titleArt { display: none; }
+@media (min-width: 900px) and (min-height: 560px) {
+  body.title #menu { display: flex; align-items: center; justify-content: center; gap: 28px; }
+  body.title #menu:has(.titleArt) .titleArt { display: block; height: min(86vh, 640px); width: auto; flex: none; filter: drop-shadow(4px 6px 0 rgba(0, 0, 0, 0.25)); }
+}
+.taPaper { fill: #f2e9d4; stroke: #2a1e18; stroke-width: 1.6; }
+.taRule { fill: none; stroke: rgba(42, 30, 24, 0.5); stroke-width: 0.6; }
+.taFigure * { fill: rgba(232, 214, 190, 0.7); }
+.taArtery { fill: none; stroke: #a32a2a; stroke-width: 1.6; stroke-linecap: round; }
+.taVein { fill: none; stroke: #3a5a9a; stroke-width: 1; stroke-linecap: round; opacity: 0.55; }
+.taOrgan { fill: #e9c9b6; stroke: #2a1e18; stroke-width: 1.3; }
+.taBug { fill: #8ab85a; stroke: #2e5a22; stroke-width: 1; }
+.taVirus circle { fill: #a878d8; stroke: #4a1e70; stroke-width: 1; }
+.taVirus line { stroke: #4a1e70; stroke-width: 1; }
+.taHeart path { fill: #c8554e; stroke: #2a1e18; stroke-width: 1.4; transform-origin: 0 0; }
+.taCaption { font: italic 9px var(--serif); text-anchor: middle; fill: #6e2622; }
+@media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .taHeart path { animation: taBeat 1.1s ease-in-out infinite; } }
+@keyframes taBeat { 0%, 60%, 100% { transform: scale(1); } 12% { transform: scale(1.22); } 28% { transform: scale(1.06); } 36% { transform: scale(1.14); } }
