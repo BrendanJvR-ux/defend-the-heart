@@ -88,7 +88,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Keys</h3><p class="sub">Click an action, then press the key you want for it (Escape to keep the old one). The vessels keep the letter row, Q to ], in their order: picking a cell lists them with their keys.</p>
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>
-      <h3>Colour</h3><p class="sub">Every lymph node carries its letter (M, G, A, E) as well as its colour, and each pathogen has its own shape, so the game can be played without telling colours apart.</p>
+      <h3>Colour</h3><p class="sub">Every lymph node carries its letter (M, G, A, E, I, C, D) as well as its colour, and each pathogen has its own shape, so the game can be played without telling colours apart.</p>
       <h3>Your career</h3><p class="sub">Kept in this browser only. Back it up as a code to move it to another device or browser.</p>
       <div class="menuButtons"><button data-menu="backup">Back up or restore</button></div>
     </div>

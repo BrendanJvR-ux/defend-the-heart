@@ -13,7 +13,7 @@ export type PathogenType = BacteriumType | 'virus' | 'hijacker' | 'jumper' | 'in
 export interface Taxon { gram: '+' | '-'; shape: 'coccus' | 'rod'; species: BacteriumType }
 /** One boss per organ, met in that organ's last wave. */
 export type BossType = 'colony' | 'flu' | 'meningo' | 'hepatitis' | 'sepsis' | 'plasmodium' | 'granuloma' | 'burrower' | 'hiv' | 'necrotizer' | 'herpes';
-export type NodeType = 'igm' | 'igg' | 'iga' | 'ige';
+export type NodeType = 'igm' | 'igg' | 'iga' | 'ige' | 'ifn' | 'cmp' | 'igd';
 /** The two local antibiotics. */
 export type Drug = 'vanco' | 'genta';
 export const DRUGS: Drug[] = ['vanco', 'genta'];
@@ -97,6 +97,12 @@ export interface NodeStats {
   short: string;
   /** Its job in a word or two, for players who don't know their immunoglobulins: "all-rounder". */
   role: string;
+  /** The first organ (by its place) it can be built on, in the career and the daily (absent: from the start; endless has
+   *  them all). */
+  from?: number;
+  /** How it works, if not by firing antibodies: a `field` (interferon) acts on everything in reach every moment; a
+   *  `support` (IgD) fires nothing and strengthens the nodes near it. */
+  kind?: 'field' | 'support';
   cost: number;
   /** Damage per antibody (IgG: before its match multiplier). */
   damage: number;
@@ -131,6 +137,13 @@ export const CONFIG = {
     iga: { name: 'IgA lymph node', short: 'IgA', role: 'slower', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 3,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after three waves.' },
+    // ── the newer three, unlocked one an organ from the lungs ──
+    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 5, cooldown: 1, range: 150, shotSpeed: 1,
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 5 health a second, and white cells in it cannot be hijacked. It does nothing to bacteria.' },
+    cmp: { name: 'Complement node', short: 'Complement', role: 'hole-puncher', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
+      blurb: 'Each hit marks its target; a second after the first mark, the marks burst for 8 each: half again on thin-walled bacteria, half on thick-walled ones, a quarter on viruses.' },
+    igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 160, shotSpeed: 1,
+      blurb: 'Fires nothing: every other node in its reach on its vessel does 20% more damage (25% at level 2, 30% at level 3).' },
   } as Record<NodeType, NodeStats>,
 
   /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a
@@ -936,7 +949,7 @@ export const LEVELS: LevelDef[] = [
   },
 ];
 
-export const NODE_TYPES: NodeType[] = ['igm', 'igg', 'iga', 'ige'];
+export const NODE_TYPES: NodeType[] = ['igm', 'igg', 'iga', 'ige', 'ifn', 'cmp', 'igd'];
 
 /** Can this pathogen come to this organ (by its id)? Those found in one organ only (H. pylori: the stomach) come nowhere else. */
 export const foundIn = (t: PathogenType, organ: string) => !CONFIG.pathogens[t].onlyIn || CONFIG.pathogens[t].onlyIn === organ;

@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, adaptation, type Adapter, feverCheck, feverUp, feverCost,
+  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, adaptation, type Adapter, feverCheck, feverUp, feverCost,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -326,7 +326,8 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const lv = nodeLevel(node), NL = CONFIG.nodeLevels, kills = node.kills ?? 0, price = levelUpPrice(node, s);
     const dmg = st.damage * s.perks.dmg[node.type] * (node.type === 'iga' ? 1 : NL.damage[lv - 1]);
     const iga = node.type === 'iga', slowTo = (l: number) => Math.round((st.slow ?? 1) * NL.igaSlow[l - 1] * 100), slowFor = (l: number) => Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[l - 1] * 10) / 10;
-    const gain = iga ? `slows to ${slowTo(lv + 1)}% speed for ${slowFor(lv + 1)}s${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
+    const gain = node.type === 'igd' ? `+${[25, 30][lv - 1] ?? 30}% for the nodes it boosts${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
+      : iga ? `slows to ${slowTo(lv + 1)}% speed for ${slowFor(lv + 1)}s${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
       : lv === 1 ? `+${Math.round((NL.damage[1] - 1) * 100)}% damage` : `+${Math.round((NL.damage[2] - 1) * 100)}% damage, +${Math.round((NL.range[2] - 1) * 100)}% reach`;
     const lvChk = inAttack() ? { ok: false, reason: '' } : levelUpCheck(s, id);
     const levelBtn = lv < 3 && !inAttack() ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
@@ -334,7 +335,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : !inAttack() && sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach on this vessel does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * CONFIG.nodeLevels.damage[lv - 1] * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
     if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined).ok); if (first) view.ghost = { site: id, type: first }; }

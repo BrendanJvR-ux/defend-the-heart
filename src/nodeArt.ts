@@ -9,6 +9,9 @@ export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: 
   igg: { base: '#4a8ad8', dark: '#1e4a8a', light: '#a8ccf6' },
   iga: { base: '#4ab88a', dark: '#1e6a4a', light: '#a8e8c8' },
   ige: { base: '#c8508a', dark: '#6a1e4a', light: '#f0b8d8' },
+  ifn: { base: '#7a6ad0', dark: '#3a2a7a', light: '#cfc6f4' },
+  cmp: { base: '#d8603a', dark: '#7a2a12', light: '#f6c0a4' },
+  igd: { base: '#c8b26a', dark: '#6a5a1e', light: '#f2e6b4' },
 };
 
 const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', PINK = '#d89090';
@@ -58,7 +61,7 @@ function outline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: numb
 /** Each body's half-size, for tendrils, halo and the level stars. */
 function extent(type: NodeType, skin: IggSkin): [number, number] {
   if (type === 'igg') return skin === 'comet' ? [50, 19] : skin === 'kidney' ? [51, 27] : skin === 'inclusion' ? [44, 26] : skin === 'spiral' ? [44, 23] : skin === 'chained' ? [44, 24] : skin === 'flagellar' ? [44, 22] : skin === 'lobed' ? [44, 25] : skin === 'capsuled' ? [52, 30] : [44, 22];
-  return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : [38, 27];
+  return type === 'igm' ? [40, 29] : type === 'iga' ? [44, 28] : type === 'ifn' ? [38, 30] : type === 'cmp' ? [38, 30] : type === 'igd' ? [36, 28] : [38, 27];
 }
 
 function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, skin: IggSkin = 'classic') {
@@ -267,6 +270,29 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     else { ctx.fillStyle = col.dark; ctx.beginPath(); ctx.roundRect(-5, -16, 10, 36, 4); ctx.fill(); }
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(-17, -2, 16, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
     badge(0, 2, 11);
+  } else if (type === 'ifn') {
+    // interferon: a cell sending out its warning in rings of signal, more rings with each level
+    outline(ctx, 0, 0, 34, 27, 5); fill(wash(0, 0, 34), 2.8);
+    capsule(29, 22, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
+    for (let i = 0; i < level + 1; i++) { ctx.strokeStyle = col.dark; ctx.globalAlpha = 0.65 - i * 0.12; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.ellipse(0, 2, 16 + i * 5, 12 + i * 4, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    for (const a of [0.3, 1.6, 2.9, 4.2, 5.4]) dot(Math.cos(a) * 27, 2 + Math.sin(a) * 20, 2.4, col.light, 0.9);
+    badge(0, 2, 11);
+  } else if (type === 'cmp') {
+    // complement: a ring of proteins round a hole, the pore it punches in a bacterium's wall
+    outline(ctx, 0, 0, 34, 27, 5, 0.06, 3); fill(wash(0, 0, 34), 2.8);
+    const n = 6 + level;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * 21, y = 2 + Math.sin(a) * 16; ctx.beginPath(); ctx.ellipse(x, y, 6.5, 5, a, 0, Math.PI * 2); fill(i % 2 ? col.light : col.base, 1.4); }
+    if (gold) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(0, 2, 28, 22, 0, 0, Math.PI * 2); ctx.stroke(); }
+    badge(0, 2, 11);
+  } else if (type === 'igd') {
+    // IgD: a pale node with the Y of an antibody across it, and arrows lifting to the nodes beside it
+    outline(ctx, 0, 0, 32, 25, 5); fill(wash(0, 0, 32), 2.6);
+    capsule(27, 20, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
+    line([[-20, -12], [-7, 0]], col.dark, 3); line([[20, -12], [7, 0]], col.dark, 3); line([[0, 6], [0, 20]], col.dark, 3);
+    for (const x of [-28, 28]) { line([[x, 8], [x, -6]], gold ? GOLD : col.dark, 2.2); line([[x - 4, -2], [x, -7], [x + 4, -2]], gold ? GOLD : col.dark, 2.2); }
+    if (level === 3) veins(4, 7);
+    badge(0, 2, 11);
   } else {
     // L1 granules and three cracks; L2 more cracks, fewer granules; L3 a glowing core with flame ticks
     outline(ctx, 0, 0, 38, 27, 6, level === 3 ? 0.1 : 0.07, 5); fill(wash(0, 0, 38));
@@ -298,7 +324,7 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => sculptSprite(c, px, (rx + ry) / 2));
   const ox = type === 'igg' && skin === 'inclusion' ? 20 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(type === 'igm' ? 'M' : type === 'igg' ? 'G' : type === 'iga' ? 'A' : 'E', ox, 3);
+  ctx.fillText(({ igm: 'M', igg: 'G', iga: 'A', ige: 'E', ifn: 'I', cmp: 'C', igd: 'D' } as Record<NodeType, string>)[type], ox, 3);
   ctx.textBaseline = 'alphabetic';
   // level stars along the top edge: one, two or three
   const [, ey] = extent(type, skin);

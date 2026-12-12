@@ -1,6 +1,6 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
-import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
+import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
 import { adaptAfter, type State, type RunStats, type Unit } from './sim';
 
 /** Things gold can buy (Stage 3 prices them). */
@@ -170,7 +170,7 @@ export function choosePatient(c: Career, id: PatientId): boolean {
 }
 /** The gold a game pays is × this for its patient (1 outside the career's organs). */
 export const patientGold = (s: State) => (s.perks.patient ? PATIENTS[s.perks.patient].gold : 1);
-export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
+export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1, ifn: 1, cmp: 1, igd: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 0, extraNode: false, cheapFirst: false, antibiotic: false };
 
 /** What the career's upgrades do, with the organ mastery perks (from `seals`, the seals earned per organ) and the
  *  star rewards. */
@@ -185,7 +185,7 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   if (lvl('headStart') >= 2) stock.neutrophil = 1;
   if (mastered('kidney')) stock.white = 1;
   const p: Perks = {
-    dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige') },
+    dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige'), ifn: dmg('ifn'), cmp: dmg('cmp'), igd: dmg('igd') },
     targets: ['saureus'], mode: c.difficulty, cheapCells: lvl('cells'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
     antibiotic: lvl('antibiotic') > 0,
   };
@@ -365,6 +365,7 @@ export function goldFor(level: number, healthLeft: number, firstClear: boolean, 
 }
 
 export function buyCheck(c: Career, id: UpgradeId): { ok: boolean; reason: string; price: number } {
+  if (!UPGRADES[id]) return { ok: false, reason: 'Not sold in the shop.', price: 0 };
   const prices = UPGRADES[id].prices, have = c.bought[id] ?? 0, need = NEEDS[id];
   if (have >= prices.length) return { ok: false, reason: 'Already at the top level.', price: 0 };
   if (need && !c.bought[need]) return { ok: false, reason: `Needs ${UPGRADES[need].name} first.`, price: prices[have] };
@@ -626,7 +627,7 @@ function parse(raw: string): Career | null {
     const T = freshTotals(), n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
     for (const k of ['kills', 'wins', 'losses', 'gold', 'cells', 'leaks'] as const) T[k] = Math.floor(n(o.totals[k]));
     T.play = n(o.totals.play);
-    if (o.totals.nodeKills && typeof o.totals.nodeKills === 'object') for (const k of ['igm', 'igg', 'iga', 'ige'] as NodeType[]) { const v = Math.floor(n(o.totals.nodeKills[k])); if (v) T.nodeKills[k] = v; }
+    if (o.totals.nodeKills && typeof o.totals.nodeKills === 'object') for (const k of NODE_TYPES) { const v = Math.floor(n(o.totals.nodeKills[k])); if (v) T.nodeKills[k] = v; }
     c.totals = T;
   }
   if (o.tries && typeof o.tries === 'object' && Number.isInteger(o.tries.level) && Number.isInteger(o.tries.used) && o.tries.used >= 1) {

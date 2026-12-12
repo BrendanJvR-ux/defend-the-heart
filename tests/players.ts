@@ -3,7 +3,7 @@
 // and is kept for comparison and for the rule tests that need a known build.
 import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from '../src/config';
 import * as M from '../src/level';
-import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, type Perks, type UpgradeId } from '../src/career';
+import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, UPGRADES, type Perks, type UpgradeId } from '../src/career';
 import {
   newGame, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, aliveCells,
   type State, type Pathogen,
@@ -85,7 +85,7 @@ export function play(prep: (s: State) => void, dilate: (s: State) => void = sens
 }
 
 /** Every upgrade at its top level. */
-export const ALL_PERKS: Perks = { dmg: { igm: 1.5, igg: 1.5, iga: 1.5, ige: 1.5 }, targets: ['saureus'], mode: 'normal', cheapCells: 2, extraNode: true, cheapFirst: true };
+export const ALL_PERKS: Perks = { dmg: { igm: 1.5, igg: 1.5, iga: 1.5, ige: 1.5, ifn: 1, cmp: 1, igd: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 2, extraNode: true, cheapFirst: true };
 
 /** The bacteria an organ's waves bring (bosses counted as their species). */
 export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((w) => w.groups.map((g) => CONFIG.pathogens[g.type].taxon?.species)).filter((x): x is BacteriumType => !!x))];
@@ -97,7 +97,7 @@ export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((
  *  it has none waiting and a vessel without one is in danger. `levels`: between waves it
  *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. */
 export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleSend, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean } = {}) {
-  const c = freshCareer(); const built: Record<NodeType, number> = { igm: 2, igg: 1, iga: 1, ige: 0 };
+  const c = freshCareer(); const built: Record<NodeType, number> = { igm: 2, igg: 1, iga: 1, ige: 0, ifn: 0, cmp: 0, igd: 0 };
   c.difficulty = opts.mode ?? 'normal';
   const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks }[] = [];
   for (let i = 0; i < LEVELS.length; i++) {
@@ -105,7 +105,7 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
     // the cheap first levels of the newer shop first, then damage for what it builds most, then the rest
     const wish: UpgradeId[] = [
       'startEnergy', 'cheapFirst', 'startEnergy',
-      ...(Object.entries(built) as [NodeType, number][]).sort((a, b) => b[1] - a[1]).flatMap(([t]) => Array<UpgradeId>(9).fill(`dmg-${t}` as UpgradeId)),
+      ...(Object.entries(built) as [NodeType, number][]).filter(([t]) => `dmg-${t}` in UPGRADES).sort((a, b) => b[1] - a[1]).flatMap(([t]) => Array<UpgradeId>(9).fill(`dmg-${t}` as UpgradeId)),
       'cells', 'cells', 'extraNode', 'cheapFirst',
     ];
     // a career that levels nodes keeps about 200 gold back for it: upgrades only above that

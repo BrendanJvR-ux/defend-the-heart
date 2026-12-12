@@ -7,7 +7,7 @@ import { quiet, mk } from './players';
 
 describe('Plain names for non-medical players', () => {
   it('every lymph node and cell has a role in a word or two', () => {
-    expect(NODE_TYPES.map(nodeLabel)).toEqual(['IgM · all-rounder', 'IgG · sniper', 'IgA · slower', 'IgE · heavy hitter']);
+    expect(NODE_TYPES.map(nodeLabel)).toEqual(['IgM · all-rounder', 'IgG · sniper', 'IgA · slower', 'IgE · heavy hitter', 'Interferon · antiviral', 'Complement · hole-puncher', 'IgD · booster']);
     expect([CONFIG.cells.neutrophil.role, CONFIG.cells.basophil.role, CONFIG.cells.lymphocyte.role, CONFIG.mastCell.role]).toEqual(['eater', 'marker', 'virus killer', 'bomb']);
   });
   it('bacteria are described by their wall and shape in plain words, never as coccus or Gram stain alone', () => {

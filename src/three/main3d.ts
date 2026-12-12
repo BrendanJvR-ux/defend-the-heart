@@ -37,7 +37,7 @@ function vesselAt(p: { x: number; y: number }): VesselId | null {
 }
 
 // ── the build menu, beside the site ──
-const NAMES: Record<NodeType, string> = { igm: 'IgM', igg: 'IgG', iga: 'IgA', ige: 'IgE' };
+const NAMES: Record<NodeType, string> = { igm: 'IgM', igg: 'IgG', iga: 'IgA', ige: 'IgE', ifn: 'Interferon', cmp: 'Complement', igd: 'IgD' };
 function igTarget() { const bugs = organBacteria(s.level); return bugs[0] ?? 'saureus'; }
 function openBuild(site: string) {
   buildFor = site;

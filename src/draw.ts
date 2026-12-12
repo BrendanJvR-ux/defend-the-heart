@@ -1,11 +1,11 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
-import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, type Vec, type Vessel } from './level';
+import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, dist, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -786,7 +786,29 @@ function drawLodged(ctx: CanvasRenderingContext2D, s: State) {
   }
 }
 
+/** The newer nodes' reach on the map: interferon's field, a soft violet wash that breathes (still with reduced motion),
+ *  and gold threads from each IgD to the nodes it strengthens. */
+function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  for (const n of s.nodes) {
+    if (n.off) continue;
+    const site = siteById(n.site);
+    if (n.type === 'ifn') {
+      const r = nodeRange(s, n), k = motion.reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 2 + n.id);
+      const g = ctx.createRadialGradient(site.x, site.y, r * 0.2, site.x, site.y, r);
+      g.addColorStop(0, 'rgba(122,106,208,0.16)'); g.addColorStop(1, 'rgba(122,106,208,0)');
+      ctx.save(); ctx.fillStyle = g; ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(site.x, site.y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    } else if (n.type === 'igd') {
+      ctx.save(); ctx.strokeStyle = 'rgba(200,146,42,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([2, 5]);
+      for (const o of s.nodes) if (o !== n && boostOf(s, o) > 0 && entryOf(o.vessel) === entryOf(n.vessel) && dist(siteById(o.site), site) <= nodeRange(s, n)) {
+        const q = siteById(o.site); ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
+  drawNodeAuras(ctx, s, t);
   for (const site of SITES) {
     const node = nodeAt(s, site.id);
     // tether to the section of vessel it guards

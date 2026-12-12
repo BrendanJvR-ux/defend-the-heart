@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { CONFIG, LEVELS } from '../src/config';
+import * as M from '../src/level';
+import { newGame, startWave, step, buildCheck, placeNode, nodeAt, boostOf, shielded, sendUnit, CMP, nodeDamage, type State } from '../src/sim';
+import { quiet, mk } from './players';
+
+const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
+/** The first free site on vessel v, nearest the edge (or the n-th). */
+const siteOn = (s: State, v: string, n = 0) => M.SITES.filter((x) => x.vessel === v && !nodeAt(s, x.id)).sort((a, b) => a.at - b.at)[n];
+
+describe('The newer nodes unlock one an organ', () => {
+  it('interferon from the lungs, complement from the liver, IgD from the kidney; endless has them all', () => {
+    const can = (level: number, t: 'ifn' | 'cmp' | 'igd', stage = 0) => { const s = newGame(level, undefined, undefined, stage); s.energy = 999; return buildCheck(s, M.SITES.find((x) => !nodeAt(s, x.id))!.id, t).ok; };
+    expect([can(0, 'ifn'), can(1, 'ifn'), can(1, 'cmp'), can(2, 'cmp'), can(2, 'igd'), can(3, 'igd')]).toEqual([false, true, false, true, false, true]);
+    expect(can(0, 'igd', 1)).toBe(true);
+    const s = newGame(0); s.energy = 999; expect(buildCheck(s, M.SITES.find((x) => !nodeAt(s, x.id))!.id, 'ifn').reason).toMatch(/Unlocks on the lung/);
+  });
+});
+
+describe('Interferon', () => {
+  it('slows and burns the viruses in its field, leaves bacteria alone, and keeps white cells there from being hijacked', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 999;
+    const v = M.VESSEL_IDS[0], site = siteOn(s, v);
+    expect(placeNode(s, site.id, 'ifn')).toBe(true);
+    startWave(s); quiet(s);
+    const at = M.SITES.find((x) => x.id === site.id)!.at;
+    const vir = mk(s, 'virus', v, at), bug = mk(s, 'saureus', v, at);
+    vir.hp = vir.maxHp = 1000; bug.hp = bug.maxHp = 1000;
+    run(s, 0.5);
+    expect(vir.hp).toBeLessThan(1000); expect(vir.slow).toBeCloseTo(0.6); expect(bug.hp).toBe(1000);
+    // a white cell inside the field shrugs off a hijacker
+    s.stock.white = 1; sendUnit(s, 'white', v); const c = s.cells[0]; c.s = at;
+    expect(shielded(s, c)).toBe(true);
+  });
+});
+
+describe('Complement', () => {
+  it('marks what it hits; the marks burst a moment after the first, harder on thin-walled bacteria than thick-walled ones', () => {
+    const burstOn = (type: 'ecoli' | 'listeria') => {
+      const s = newGame(3); s.nodes = []; startWave(s); quiet(s);
+      const p = mk(s, type, M.VESSEL_IDS[0], 10); p.hp = p.maxHp = 1000;
+      p.cmp = 3; p.cmpT = 0.01; p.cmpPow = 1;
+      step(s, 1 / 30);
+      return 1000 - p.hp;
+    };
+    expect(burstOn('ecoli')).toBeCloseTo(CMP.perMark * 3 * CMP.thin, 1);
+    expect(burstOn('listeria')).toBeCloseTo(CMP.perMark * 3 * CMP.thick, 1); // (thick-walled, and no clot shield to halve it, as staph has)
+  });
+  it('a complement node hitting a pathogen leaves marks that then burst', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 999;
+    const v = M.VESSEL_IDS[0], site = siteOn(s, v); placeNode(s, site.id, 'cmp');
+    startWave(s); quiet(s);
+    const p = mk(s, 'ecoli', v, M.SITES.find((x) => x.id === site.id)!.at); p.hp = p.maxHp = 5000; p.slow = 0.01; p.slowT = 99;
+    let marked = false; for (let k = 0; k < 30 * 3; k++) { step(s, 1 / 30); if ((p.cmp ?? 0) > 0) marked = true; }
+    expect(marked).toBe(true); expect(p.hp).toBeLessThan(5000 - CMP.perMark);
+  });
+});
+
+describe('IgD', () => {
+  it('fires nothing, and every other node in its reach on its vessel does 20% more (25%, 30% with its levels)', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 9999;
+    const v = M.VESSEL_IDS[0], a = siteOn(s, v, 0), b = siteOn(s, v, 1);
+    placeNode(s, a.id, 'igm'); const m = nodeAt(s, a.id)!;
+    const before = nodeDamage(s, m, 'saureus');
+    placeNode(s, b.id, 'igd'); const d = nodeAt(s, b.id)!;
+    expect(boostOf(s, m)).toBe(0.2); expect(boostOf(s, d)).toBe(0);
+    expect(nodeDamage(s, m, 'saureus')).toBeCloseTo(before * 1.2);
+    d.level = 3; expect(boostOf(s, m)).toBe(0.3);
+    expect(CONFIG.nodes.igd.kind).toBe('support'); expect(LEVELS[CONFIG.nodes.igd.from!].id).toBe('kidney');
+  });
+});

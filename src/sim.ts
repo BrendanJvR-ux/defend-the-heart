@@ -6,6 +6,8 @@ import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BA
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
 export interface Pathogen {
+  /** Complement marks on it, the seconds until they burst, the node that made them, and its strength then. */
+  cmp?: number; cmpT?: number; cmpNode?: number; cmpPow?: number;
   /** `vessel` is the route it travels. On a forked vessel it is the first branch until it reaches the fork
    *  (`committed` false); there it picks a branch for good. */
   id: number; type: PathogenType; vessel: VesselId; committed: boolean; s: number; hp: number; maxHp: number; hit: number; side: number; wob: number;
@@ -490,6 +492,56 @@ export function levelUpNode(s: State, siteId: string): number {
   s.floaters.push({ x: site.x, y: site.y - 46, text: `Level ${n.level}!`, t: 0, color: '#a8741a', size: 19 });
   return price;
 }
+// ── The newer nodes: interferon's field, complement's marks, IgD's boost ──
+/** Complement: seconds from the first mark to the burst, damage a mark, and its share on each kind of pathogen. */
+export const CMP = { delay: 1, perMark: 8, thin: 1.5, thick: 0.5, virus: 0.25 };
+/** How much harder an IgD near it makes a node hit (0 if none): the best IgD in reach on its vessel. */
+export function boostOf(s: State, n: LymphNode): number {
+  if (n.type === 'igd') return 0;
+  const site = siteById(n.site);
+  let best = 0;
+  for (const d of s.nodes) {
+    if (d.type !== 'igd' || d.off || entryOf(d.vessel) !== entryOf(n.vessel)) continue;
+    if (dist(siteById(d.site), site) <= nodeRange(s, d)) best = Math.max(best, [0.2, 0.25, 0.3][nodeLevel(d) - 1]);
+  }
+  return best;
+}
+/** Is this white cell inside an interferon field (and so can't be hijacked)? */
+export function shielded(s: State, c: WhiteCell): boolean {
+  const q = cellPos(c);
+  return s.nodes.some((n) => n.type === 'ifn' && !n.off && covers(n.vessel, { vessel: c.vessel, s: c.s, committed: true } as Pathogen, siteById(n.site).stem) && dist(siteById(n.site), q) <= nodeRange(s, n));
+}
+/** Interferon: every virus (and infected cell) in reach slows and burns, a little more at each level. */
+function fields(s: State, dt: number) {
+  for (const n of s.nodes) {
+    if (n.type !== 'ifn' || n.off) continue;
+    const st = CONFIG.nodes.ifn, site = siteById(n.site), lv = nodeLevel(n), reach = nodeRange(s, n);
+    const dps = st.damage * s.perks.dmg.ifn * CONFIG.nodeLevels.damage[lv - 1] * (n.power ?? 1) * (1 - adaptation(s, 'ifn')) * (1 + boostOf(s, n));
+    const slow = [0.6, 0.5, 0.45][lv - 1];
+    for (const p of s.pathogens) {
+      if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(isVirus(p.type) || p.type === 'infected') || !covers(n.vessel, p, site.stem)) continue;
+      if (dist(pathogenPos(p), site) > reach) continue;
+      if (!CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, slow); p.slowT = Math.max(p.slowT, 0.25); }
+      hurt(s, p, dps * dt, false, 'node', 'ifn');
+      if (p.hp <= 0) creditKill(s, n.id);
+    }
+  }
+}
+/** Complement's marks burst: each mark's damage, more on thin-walled bacteria, less on thick-walled ones and viruses. */
+function burstMarks(s: State, dt: number) {
+  for (const p of s.pathogens) {
+    if (p.cmpT == null || p.hp <= 0) continue;
+    p.cmpT -= dt;
+    if (p.cmpT > 0) continue;
+    const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
+    const dmg = CMP.perMark * (p.cmp ?? 1) * share * (p.cmpPow ?? 1), q = pathogenPos(p);
+    hurt(s, p, dmg, true, 'node', 'cmp');
+    s.rings.push({ x: q.x, y: q.y, r: 14 + 3 * (p.cmp ?? 1), t: 0, dur: 0.3, kind: 'nick', a: 0 });
+    if (p.hp <= 0 && p.cmpNode != null) creditKill(s, p.cmpNode);
+    delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow;
+  }
+}
+
 // ── Endless: the infection adapts to the defence ──
 export type Adapter = NodeType | 'cell';
 /** How much of its damage something has lost to the infection's adaptation (0 outside endless, or early on). */
@@ -535,7 +587,7 @@ export function iggMultiplier(targets: BacteriumType[], type: PathogenType): num
 export function antibodyDamage(type: NodeType, targets: BacteriumType[], ptype: PathogenType): number {
   return CONFIG.nodes[type].damage * (type === 'igg' ? iggMultiplier(targets, ptype) : 1);
 }
-export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype) * s.perks.dmg[n.type]; }
+export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype) * s.perks.dmg[n.type] * (1 + boostOf(s, n)); }
 
 export function pathogenPos(p: Pathogen): Vec & { angle: number } {
   const q = pointAt(VESSELS[p.vessel], p.s);
@@ -554,6 +606,8 @@ export function buildCheck(s: State, siteId: string, type: NodeType, targets?: B
   if (s.phase !== 'prep') return { ok: false, reason: 'Lymph nodes can only be placed between waves.' };
   if (!SITES.some((x) => x.id === siteId)) return { ok: false, reason: 'Not a site for a lymph node.' };
   if (nodeAt(s, siteId)) return { ok: false, reason: 'A lymph node is already there.' };
+  const from = CONFIG.nodes[type].from ?? 0;
+  if (!s.endless && s.level < from) return { ok: false, reason: `Unlocks on the ${LEVELS[from].organ.toLowerCase()} (organ ${from + 1}).` };
   if (type === 'igg') {
     const t = targetsCheck(s, targets ?? []);
     if (t) return { ok: false, reason: t };
@@ -1287,7 +1341,7 @@ export function step(s: State, dtRaw: number) {
   // Lymph nodes: each fires its immunoglobulin at the most advanced pathogen on its own vessel within reach.
   for (const n of s.nodes) {
     n.cd -= dt;
-    if (n.cd > 0 || n.off) continue;
+    if (n.cd > 0 || n.off || CONFIG.nodes[n.type].kind) continue; // (interferon and IgD fire nothing)
     const st = CONFIG.nodes[n.type];
     const site = siteById(n.site);
     // the most advanced pathogen in reach
@@ -1298,7 +1352,7 @@ export function step(s: State, dtRaw: number) {
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
     const tp = pathogenPos(best);
-    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
+    s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)) * (1 + boostOf(s, n)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
   for (const sh of s.shots) {
     sh.t += dt;
@@ -1316,6 +1370,8 @@ export function step(s: State, dtRaw: number) {
         else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
       }
       hurt(s, p, dmg, true, 'node', sh.type);
+      // complement marks what it hits; the marks burst together a moment after the first
+      if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
       if (p.hp <= 0) creditKill(s, sh.nodeId);
       // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
@@ -1337,6 +1393,8 @@ export function step(s: State, dtRaw: number) {
     }
   }
   s.shots = s.shots.filter((sh) => sh.t < sh.dur);
+  fields(s, dt);
+  burstMarks(s, dt);
 
   moveMasts(s, dt);
 
@@ -1423,7 +1481,7 @@ function moveCells(s: State, dt: number) {
     if (c.kind === 'white') {
       // (its reach along the route shrinks with the pace, as pathogens crowd closer on a straighter vessel)
       const near = mine.filter((p) => Math.abs(p.s - c.s) <= WC.attackRange * k);
-      const hijacker = near.find((p) => CONFIG.pathogens[p.type].infects);
+      const hijacker = shielded(s, c) ? undefined : near.find((p) => CONFIG.pathogens[p.type].infects); // (interferon keeps it from being hijacked)
       if (hijacker) { infect(s, c, hijacker); continue; }
       if (near.length) {
         // a white cell fights everything it touches at once, and stands its ground while it does
