@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, isVirus } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -797,6 +797,51 @@ function drawFever(ctx: CanvasRenderingContext2D, s: State, t: number) {
 
 /** Over the pathogens: neutrophils wrapping round what they engulf. A bacterium's ghost is held inside the closing
  *  outline as it shrinks away; a boss is gripped, then the outline slips off, torn, and it moves on. */
+/** How each kind dies, over the ink splat: a bacterium bursts, its wall tearing into fragments in its Gram stain's
+ *  colour (purple for thick-walled, pink for thin-walled), rods breaking in two; a virus's capsid shatters into
+ *  shards and its spikes scatter; an infected cell collapses in a purple swirl. Still with reduced motion. */
+function deathOf(ctx: CanvasRenderingContext2D, type: PathogenType, x: number, y: number, k: number, R: () => number, still: boolean) {
+  const st = CONFIG.pathogens[type], e = still ? 0.6 : Math.min(1, k * 1.8), fade = 1 - k;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = fade;
+  if (st.taxon) {
+    const pos = st.taxon.gram === '+', fillC = pos ? '#8a5cc8' : '#e07a9a', dark = pos ? '#3a1e6a' : '#7a1e3a';
+    if (st.taxon.shape === 'rod') {
+      // the rod snaps in two, the halves tumbling apart
+      for (const side of [-1, 1]) {
+        const d = 10 + 18 * e, a = side * (0.4 + e * 1.2);
+        ctx.save(); ctx.translate(x + side * d, y + side * d * 0.3); ctx.rotate(a);
+        ctx.fillStyle = fillC; ctx.strokeStyle = dark; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-9, -5, 18, 10, 5); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(side * -9, -5); ctx.lineTo(side * -6, 0); ctx.lineTo(side * -9, 5); ctx.stroke(); // the torn end
+        ctx.restore();
+      }
+    } else {
+      // the coccus pops: its wall in curved shards flying out
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + R() * 0.4, d = 8 + 22 * e;
+        ctx.fillStyle = fillC; ctx.strokeStyle = dark; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 7, a - 0.6, a + 0.6); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 3, a + 0.6, a - 0.6, true); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+    // its insides spilling: a few specks of its colour
+    ctx.fillStyle = fillC; for (let i = 0; i < 8; i++) { const a = R() * Math.PI * 2, d = (6 + R() * 24) * e; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.4 + R() * 1.6, 0, Math.PI * 2); ctx.fill(); }
+  } else if (type === 'infected') {
+    // a collapsing purple swirl
+    ctx.strokeStyle = '#8a2ab8'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40, a = u * Math.PI * 4 + k * 6, rr = 22 * (1 - u) * (1 - k * 0.6); i ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.stroke();
+  } else {
+    // a virus: the capsid shatters into shards, its spikes scattering
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.26, d = 4 + 20 * e, cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d, sp = still ? 0 : k * 3 * (i % 2 ? 1 : -1);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + sp);
+      ctx.fillStyle = '#a878d8'; ctx.strokeStyle = '#4a1e70'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(6, 4); ctx.lineTo(-6, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#4a1e70'; ctx.lineWidth = 1.2; ctx.fillStyle = '#ff7ab8';
+    for (let i = 0; i < 8; i++) { const a = R() * Math.PI * 2, d = (12 + R() * 20) * e, ex = x + Math.cos(a) * d, ey = y + Math.sin(a) * d; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(a) * 4, ey + Math.sin(a) * 4); ctx.stroke(); ctx.beginPath(); ctx.arc(ex + Math.cos(a) * 5, ey + Math.sin(a) * 5, 1.6, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
 /** Under the pathogens: interferon's ripples rolling out through its field, and IgD's sparks running along its threads
  *  to the nodes it strengthens (both left out with reduced motion: the field's wash and the threads still show). */
 function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
@@ -1098,7 +1143,7 @@ export function drawPathogen(ctx: CanvasRenderingContext2D, type: PathogenType, 
   if (CONFIG.pathogens[type].taxon) { drawBacterium(ctx, type as BacteriumType, x, y, angle, hit, scale, t); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   const h = hit > 0 ? 'hit' : '';
-  if (type === 'virus') inkSprite(ctx, `virus${h}`, 17, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 });
+  if (type === 'virus') { ctx.rotate(angle); inkSprite(ctx, `virus${h}`, 17, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 }); }
   else if (type === 'jumper') { ctx.rotate(Math.sin(t * 5) * 0.4); inkSprite(ctx, `jumper${h}`, 23, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 }); }
   else if (type === 'hijacker') { ctx.rotate(t * 2); inkSprite(ctx, `hijacker${h}`, 21, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 }); }
   else {
@@ -1378,7 +1423,16 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     // a boss hiding in a red blood cell is shown faded, with a dashed ring: nothing can touch it now
     const hide = hidden(s, p);
     if (hide) ctx.globalAlpha = 0.45;
-    drawPathogen(ctx, p.type, q.x, q.y, q.angle, p.hit, CONFIG.pathogens[p.type].boss ? 1.2 : p.type === 'infected' ? 1.35 : p.type === 'jumper' ? 1.9 : 1.4, t + p.id);
+    // each kind moves in its own way: rods swim with a wiggle, round bacteria pulse, viruses turn and bob (still with
+    // reduced motion)
+    const st = CONFIG.pathogens[p.type], live = !motion.reduced && !hide;
+    let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 2.2 : 1.7, dy = 0;
+    if (live && !st.boss) {
+      if (st.taxon?.shape === 'rod') ang += Math.sin(t * 6 + p.id) * 0.16;
+      else if (st.taxon) k *= 1 + Math.sin(t * 3.4 + p.id) * 0.05;
+      else if (isVirus(p.type)) { ang += t * 0.7 + p.id; dy = Math.sin(t * 2.6 + p.id) * 2.5; }
+    }
+    drawPathogen(ctx, p.type, q.x, q.y + dy, ang, p.hit, k, t + p.id);
     if (hide) {
       // a thick dashed ring that slowly turns, and a HIDING tag: nothing can hit it until it shows again
       ctx.globalAlpha = 1; ctx.strokeStyle = INK_RED; ctx.lineWidth = 3.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 20;
@@ -1409,7 +1463,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
       inkText(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18);
     }
     if (CONFIG.pathogens[p.type].boss) bar(ctx, q.x, q.y - 66, 80, p.hp / p.maxHp, WASH.red);
-    else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 30, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
+    else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 36, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
   }
 
   // bacteria grown resistant to antibiotics over the career: a small inked shield with an R on their shoulder
@@ -1559,6 +1613,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
         ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * far, r.y + Math.sin(a) * far, sz, 0, Math.PI * 2); ctx.fill();
       }
       if (big) { ctx.globalAlpha = fade * 0.6; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      if (r.ptype && !big) deathOf(ctx, r.ptype, r.x, r.y, k, R, still);
     } else if (r.kind === 'nick') {
       // an antibody strikes home: a tiny burst of ink ticks on the side it came from
       const a = r.a ?? 0, z = r.r * (0.6 + 0.6 * k);

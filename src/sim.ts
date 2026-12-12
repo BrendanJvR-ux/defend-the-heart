@@ -150,7 +150,8 @@ export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LE
 
 export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
   /** Bile: where the spray came from. */ from?: Vec;
-  /** A hit: the direction it came from. */ a?: number }
+  /** A hit: the direction it came from. */ a?: number;
+  /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
 export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
@@ -1062,7 +1063,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
     s.energy += Math.round(st.bounty * income(s));
     const q = pathogenPos(p);
-    s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.35, kind: 'pop' });
+    s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.55, kind: 'pop', ptype: p.type });
     if (st.boss) { s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' }); s.fx.bossKills++; }
     if (st.splitInto) {
       // the colony bursts: its bacteria spill out around where it died
