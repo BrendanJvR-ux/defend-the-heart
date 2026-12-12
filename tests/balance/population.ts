@@ -127,7 +127,11 @@ const fighting = (s: State) => s.phase === 'combat';
 
 /** One organ played by a player: the result and the health left. */
 export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
-  const s = newGame(level, perksOf(c), seed), r = rng(seed * 31 + 7), memo = { next: 0 };
+  return playGame(newGame(level, perksOf(c), seed), k, seed);
+}
+/** A game already set up (an organ, or an endless stage) played to its end by a player. */
+export function playGame(s: State, k: Skill, seed: number) {
+  const r = rng(seed * 31 + 7), memo = { next: 0 };
   while (s.phase === 'prep') {
     build(s, k, r);
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
