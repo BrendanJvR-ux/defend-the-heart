@@ -842,6 +842,8 @@ function deathOf(ctx: CanvasRenderingContext2D, type: PathogenType, x: number, y
   ctx.restore();
 }
 
+/** How much bigger a node's attacks are drawn at each level. */
+const LEVEL_SCALE = [1, 1.25, 1.5];
 /** Under the pathogens: interferon's ripples rolling out through its field, and IgD's sparks running along its threads
  *  to the nodes it strengthens (both left out with reduced motion: the field's wash and the threads still show). */
 function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
@@ -850,13 +852,13 @@ function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
     const k = x.t / x.dur;
     if (x.kind === 'ripple') {
       const r = (x.r ?? 150) * (0.15 + 0.85 * k);
-      ctx.save(); ctx.strokeStyle = NODE_COLORS.ifn.dark; ctx.globalAlpha = 0.45 * (1 - k); ctx.lineWidth = 2.4; ctx.setLineDash([10, 8]);
+      ctx.save(); ctx.strokeStyle = NODE_COLORS.ifn.dark; ctx.globalAlpha = 0.45 * (1 - k); ctx.lineWidth = 2.4 * LEVEL_SCALE[(x.lv ?? 1) - 1]; ctx.setLineDash([10, 8]);
       ctx.beginPath(); ctx.arc(x.x, x.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     } else if (x.kind === 'spark') {
-      const px = x.x + (x.tx - x.x) * k, py = x.y + (x.ty - x.y) * k;
+      const px = x.x + (x.tx - x.x) * k, py = x.y + (x.ty - x.y) * k, sz = 9 * LEVEL_SCALE[(x.lv ?? 1) - 1];
       ctx.save(); ctx.globalAlpha = 0.9 * (1 - k * 0.5);
-      const g = ctx.createRadialGradient(px, py, 0, px, py, 9); g.addColorStop(0, 'rgba(255,230,150,1)'); g.addColorStop(1, 'rgba(200,146,42,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(px, py, 0, px, py, sz); g.addColorStop(0, 'rgba(255,230,150,1)'); g.addColorStop(1, 'rgba(200,146,42,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#c8922a'; ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
   }
@@ -871,16 +873,27 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
     if (x.kind === 'ripple' || x.kind === 'spark') continue;
     const p = x.pid ? s.pathogens.find((q) => q.id === x.pid && q.hp > 0) : undefined;
     if (p) { const q = pathogenPos(p); x.tx = q.x; x.ty = q.y; }
-    const k = x.t / x.dur, fade = 1 - k, boss = !!(p && CONFIG.pathogens[p.type].boss), z = boss ? 2.2 : 1;
+    const k = x.t / x.dur, fade = 1 - k, boss = !!(p && CONFIG.pathogens[p.type].boss), z = (boss ? 2.2 : 1) * LEVEL_SCALE[(x.lv ?? 1) - 1];
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (x.kind === 'clamp') {
-      const close = still ? 1 : Math.min(1, k / 0.4), r = (15 + (1 - close) * 18) * z, col = NODE_COLORS.igm.dark;
-      ctx.globalAlpha = Math.min(1, fade * 1.6);
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, ox = x.tx + Math.cos(a) * r, oy = x.ty + Math.sin(a) * r, ix = x.tx + Math.cos(a) * (r - 9 * z), iy = x.ty + Math.sin(a) * (r - 9 * z);
-        ctx.strokeStyle = 'rgba(242,233,212,0.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ix, iy); ctx.stroke();
-        ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ix, iy); ctx.stroke();
-        ctx.fillStyle = NODE_COLORS.igm.base; ctx.beginPath(); ctx.arc(ox, oy, 2.8 * z, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
+      // IgM's net: its five arms, one antibody, flung over the target as an inked pentagon that draws tight round it,
+      // a small Y at each corner, binding what it catches
+      const col = NODE_COLORS.igm, tight = still ? 1 : 1 - Math.pow(1 - Math.min(1, k / 0.45), 3), spin = still ? 0 : (1 - tight) * 1.2;
+      const r = (30 - 14 * tight) * z, corners = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + spin + (i / 5) * Math.PI * 2; return [x.tx + Math.cos(a) * r, x.ty + Math.sin(a) * r, a] as const; });
+      ctx.globalAlpha = Math.min(1, fade * 1.7);
+      // the net: its rim and its spokes, a paper halo under the ink so it reads on the vessel
+      for (const [style, w] of [['rgba(242,233,212,0.85)', 4.5 * Math.sqrt(z)], [col.dark, 1.8 * Math.sqrt(z)]] as const) {
+        ctx.strokeStyle = style; ctx.lineWidth = w;
+        ctx.beginPath(); corners.forEach(([cx, cy], i) => (i ? ctx.lineTo(cx, cy) : ctx.moveTo(cx, cy))); ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); for (const [cx, cy] of corners) { ctx.moveTo(x.tx, x.ty); ctx.lineTo(cx, cy); } ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(246,214,138,0.25)'; ctx.beginPath(); corners.forEach(([cx, cy], i) => (i ? ctx.lineTo(cx, cy) : ctx.moveTo(cx, cy))); ctx.closePath(); ctx.fill();
+      // a small Y antibody at each corner, pointing in
+      for (const [cx, cy, a] of corners) {
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a - Math.PI / 2); ctx.scale(z * 0.9, z * 0.9);
+        ctx.strokeStyle = col.dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, 0); ctx.lineTo(-3.5, -4); ctx.moveTo(0, 0); ctx.lineTo(3.5, -4); ctx.stroke();
+        ctx.fillStyle = col.base; ctx.beginPath(); ctx.arc(0, 5, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
     } else if (x.kind === 'sight') {
       const col = x.good ? '#1e5fa8' : 'rgba(90,80,75,0.85)';
@@ -899,8 +912,8 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
       pts.push([x.tx, x.ty]);
       const path = () => { ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); };
       ctx.globalAlpha = Math.max(0, 1 - k * 1.4);
-      path(); ctx.strokeStyle = 'rgba(255,220,235,0.9)'; ctx.lineWidth = 6; ctx.stroke();
-      path(); ctx.strokeStyle = col; ctx.lineWidth = 3 * (1 - k * 0.5); ctx.stroke();
+      path(); ctx.strokeStyle = 'rgba(255,220,235,0.9)'; ctx.lineWidth = 6 * z; ctx.stroke();
+      path(); ctx.strokeStyle = col; ctx.lineWidth = 3 * z * (1 - k * 0.5); ctx.stroke();
       ctx.globalAlpha = fade; ctx.strokeStyle = NODE_COLORS.ige.base; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.arc(x.tx, x.ty, (8 + (still ? 10 : 22 * k)) * z, 0, Math.PI * 2); ctx.stroke();
     } else if (x.kind === 'cascade') {
@@ -909,7 +922,7 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
       ctx.globalAlpha = still ? fade : Math.min(1, 1.8 - k * 1.8);
       for (let i = 0; i < 7; i++) {
         const u = head - i * 0.07; if (u < 0) break;
-        const bx = x.x + dx * u + Math.sin(u * 18 + i) * 3, by = x.y + dy * u + Math.cos(u * 18 + i) * 3, br = (5 - i * 0.45) * (i ? 1 : 1.2);
+        const bx = x.x + dx * u + Math.sin(u * 18 + i) * 3, by = x.y + dy * u + Math.cos(u * 18 + i) * 3, br = (5 - i * 0.45) * (i ? 1 : 1.2) * z;
         ctx.fillStyle = i % 2 ? col.light : col.base; ctx.strokeStyle = col.dark; ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
@@ -1071,7 +1084,7 @@ function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
     } else if (n.type === 'igd') {
       // its aura: a gold glow that breathes, ringed by a band of gold dots turning slowly (stronger with its level);
       // still with reduced motion
-      const lv = nodeLevel(n), breathe = motion.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2 + n.id), R0 = 46 + 6 * lv;
+      const lv = nodeLevel(n), breathe = motion.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2 + n.id), R0 = 58 + 8 * lv;
       ctx.save();
       const g = ctx.createRadialGradient(site.x, site.y, 18, site.x, site.y, R0 + 10 * breathe);
       g.addColorStop(0, `rgba(255,200,90,${0.6 + 0.1 * lv})`); g.addColorStop(1, 'rgba(255,214,120,0)');
@@ -1364,7 +1377,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
       ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = 3.2;
       ctx.beginPath(); ctx.moveTo(sh.x - Math.cos(a) * back, sh.y - Math.sin(a) * back); ctx.lineTo(sh.x - Math.cos(a) * 5, sh.y - Math.sin(a) * 5); ctx.stroke(); ctx.restore();
     }
-    drawAntibody(ctx, sh.type, sh.x, sh.y, a);
+    { const z = LEVEL_SCALE[sh.level - 1]; ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(z, z); drawAntibody(ctx, sh.type, 0, 0, a); ctx.restore(); }
   }
 
   // planning an attack: on each vessel with pathogens planned, a badge with how many (violet for a swarm)

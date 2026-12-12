@@ -95,3 +95,15 @@ describe('Each node\'s attack shows where it struck', () => {
     expect(newGame(0).fx.strikes).toEqual([]);
   });
 });
+
+describe('Bigger attacks from higher levels; IgD\'s wider reach', () => {
+  it('a strike carries its node\'s level, so a level-3 node\'s attack is drawn half as big again', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 9999;
+    const v = M.VESSEL_IDS[0], site = siteOn(s, v, 0); placeNode(s, site.id, 'igm'); nodeAt(s, site.id)!.level = 3;
+    startWave(s); quiet(s);
+    const p = mk(s, 'saureus', v, M.SITES.find((x) => x.id === site.id)!.at); p.hp = p.maxHp = 1e5; p.slow = 0.01; p.slowT = 99;
+    let lv = 0; for (let k = 0; k < 30 * 3 && !lv; k++) { step(s, 1 / 30); lv = s.fx.strikes.find((x) => x.kind === 'clamp')?.lv ?? 0; }
+    expect(lv).toBe(3);
+    expect(CONFIG.nodes.igd.range).toBe(240);
+  });
+});

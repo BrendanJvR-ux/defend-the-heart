@@ -108,7 +108,8 @@ export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]
 /** An IgA hit that slowed a pathogen: an elastic ink line from the node to it, stretching as it moves, then fading. */
 /** A node's attack, shown where it struck: IgM's clamp, IgG's sight (`good`: a strong match), IgE's bolt, complement's
  *  pore as its marks burst, interferon's ripple through its field, and IgD's spark to a node it strengthens. */
-export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'cascade' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number }
+export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'cascade' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number;
+  /** The striking node's level (1 to 3): higher levels strike bigger. */ lv?: number }
 export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
 /** A neutrophil wrapping round what it engulfs: the target as it was (a bacterium vanishes at once; the drawing keeps
  *  its ghost inside the closing outline), or a boss that shrugs it off and moves on (followed by `pid`). */
@@ -542,7 +543,7 @@ function fields(s: State, dt: number) {
     const st = CONFIG.nodes.ifn, site = siteById(n.site), lv = nodeLevel(n), reach = nodeRange(s, n);
     const dps = st.damage * s.perks.dmg.ifn * CONFIG.nodeLevels.damage[lv - 1] * (n.power ?? 1) * (1 - adaptation(s, 'ifn')) * (1 + boostOf(s, n));
     const slow = [0.6, 0.5, 0.45][lv - 1];
-    n.cd -= dt; if (n.cd <= 0) { n.cd = FX.rippleEvery; strike(s, 'ripple', n.id, 0, site.x, site.y, site.x, site.y, { r: reach }); }
+    n.cd -= dt; if (n.cd <= 0) { n.cd = FX.rippleEvery; strike(s, 'ripple', n.id, 0, site.x, site.y, site.x, site.y, { r: reach, lv }); }
     for (const p of s.pathogens) {
       if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(isVirus(p.type) || p.type === 'infected') || !covers(n.vessel, p, site.stem)) continue;
       if (dist(pathogenPos(p), site) > reach) continue;
@@ -561,7 +562,7 @@ function burstMarks(s: State, dt: number) {
     const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
     const dmg = CMP.perMark * (p.cmp ?? 1) * share * (p.cmpPow ?? 1), q = pathogenPos(p);
     hurt(s, p, dmg, true, 'node', 'cmp');
-    strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1) });
+    { const from = s.nodes.find((n) => n.id === p.cmpNode); strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1), lv: from ? nodeLevel(from) : 1 }); }
     if (p.hp <= 0 && p.cmpNode != null) creditKill(s, p.cmpNode);
     delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow;
   }
@@ -1379,7 +1380,7 @@ export function step(s: State, dtRaw: number) {
     if (!best) continue;
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
-    { const d = boosterOf(s, n); if (d) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y); } }
+    { const d = boosterOf(s, n); if (d) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y, { lv: nodeLevel(d) }); } }
     const tp = pathogenPos(best);
     s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)) * (1 + boostOf(s, n)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
@@ -1399,10 +1400,10 @@ export function step(s: State, dtRaw: number) {
         else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
       }
       { const q = pathogenPos(p);
-        if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y);
-        else if (sh.type === 'igg') strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good: iggMultiplier(sh.targets, p.type) >= 2.5 });
-        else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y);
-        else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y); }
+        if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
+        else if (sh.type === 'igg') strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good: iggMultiplier(sh.targets, p.type) >= 2.5, lv: sh.level });
+        else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
+        else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
       hurt(s, p, dmg, true, 'node', sh.type);
       // complement marks what it hits; the marks burst together a moment after the first
       if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }
