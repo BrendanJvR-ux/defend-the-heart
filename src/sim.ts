@@ -108,7 +108,7 @@ export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]
 /** An IgA hit that slowed a pathogen: an elastic ink line from the node to it, stretching as it moves, then fading. */
 /** A node's attack, shown where it struck: IgM's clamp, IgG's sight (`good`: a strong match), IgE's bolt, complement's
  *  pore as its marks burst, interferon's ripple through its field, and IgD's spark to a node it strengthens. */
-export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number }
+export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'cascade' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number }
 export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
 /** A neutrophil wrapping round what it engulfs: the target as it was (a bacterium vanishes at once; the drawing keeps
  *  its ghost inside the closing outline), or a boss that shrugs it off and moves on (followed by `pid`). */
@@ -131,7 +131,7 @@ export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], stri
 /** How long the feedback lasts, in game seconds. */
 export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30,
   /** How long each node's attack shows, and how many at once at most. */
-  strike: { clamp: 0.32, sight: 0.38, bolt: 0.26, pore: 0.42, ripple: 1.1, spark: 0.34 } as Record<Strike['kind'], number>, maxStrikes: 60, rippleEvery: 1.4 };
+  strike: { clamp: 0.32, sight: 0.38, bolt: 0.26, cascade: 0.34, pore: 0.5, ripple: 1.1, spark: 0.34 } as Record<Strike['kind'], number>, maxStrikes: 60, rippleEvery: 1.4 };
 /** Show a node's attack (the oldest goes when there are too many). */
 export function strike(s: State, kind: Strike['kind'], nodeId: number, pid: number, x: number, y: number, tx: number, ty: number, extra: Partial<Strike> = {}) {
   const S = s.fx.strikes; S.push({ kind, nodeId, pid, x, y, tx, ty, t: 0, dur: FX.strike[kind], ...extra });
@@ -1400,7 +1400,8 @@ export function step(s: State, dtRaw: number) {
       { const q = pathogenPos(p);
         if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y);
         else if (sh.type === 'igg') strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good: iggMultiplier(sh.targets, p.type) >= 2.5 });
-        else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y); }
+        else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y);
+        else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y); }
       hurt(s, p, dmg, true, 'node', sh.type);
       // complement marks what it hits; the marks burst together a moment after the first
       if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }

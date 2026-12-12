@@ -695,7 +695,7 @@ function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
  *  sight locks on, blue and bright for a strong match, grey for a poor one, with a thin sight-line from the node; IgE
  *  strikes with a jagged bolt and a shock ring; complement's marks ring what it has hit, and burst as a punched pore.
  *  With reduced motion each is a still mark that fades. */
-function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
+function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
   const still = motion.reduced;
   for (const x of s.fx.strikes) {
     if (x.kind === 'ripple' || x.kind === 'spark') continue;
@@ -733,21 +733,42 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
       path(); ctx.strokeStyle = col; ctx.lineWidth = 3 * (1 - k * 0.5); ctx.stroke();
       ctx.globalAlpha = fade; ctx.strokeStyle = NODE_COLORS.ige.base; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.arc(x.tx, x.ty, (8 + (still ? 10 : 22 * k)) * z, 0, Math.PI * 2); ctx.stroke();
+    } else if (x.kind === 'cascade') {
+      // the complement cascade: a chain of protein beads running from the node to its target, each a step of the cascade
+      const col = NODE_COLORS.cmp, dx = x.tx - x.x, dy = x.ty - x.y, head = still ? 1 : Math.min(1, k / 0.6);
+      ctx.globalAlpha = still ? fade : Math.min(1, 1.8 - k * 1.8);
+      for (let i = 0; i < 7; i++) {
+        const u = head - i * 0.07; if (u < 0) break;
+        const bx = x.x + dx * u + Math.sin(u * 18 + i) * 3, by = x.y + dy * u + Math.cos(u * 18 + i) * 3, br = (5 - i * 0.45) * (i ? 1 : 1.2);
+        ctx.fillStyle = i % 2 ? col.light : col.base; ctx.strokeStyle = col.dark; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     } else if (x.kind === 'pore') {
-      // the marks burst: a ring of complement proteins round a hole punched in the wall
-      const r = (x.r ?? 16) * (still ? 1 : 0.8 + 0.4 * k) * z, col = NODE_COLORS.cmp;
+      // the ring closes and punches through: a flash, the complete ring of proteins round a dark hole, and a spray of
+      // droplets bursting out of it (still: the ring and the hole)
+      const r = (x.r ?? 16) * z, col = NODE_COLORS.cmp, open = still ? 1 : Math.min(1, k / 0.25);
+      if (!still && k < 0.3) { ctx.globalAlpha = 1 - k / 0.3; const g = ctx.createRadialGradient(x.tx, x.ty, 0, x.tx, x.ty, r * 1.6); g.addColorStop(0, 'rgba(255,236,200,0.95)'); g.addColorStop(1, 'rgba(255,170,110,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x.tx, x.ty, r * 1.6, 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = fade;
-      ctx.fillStyle = 'rgba(42,30,24,0.75)'; ctx.beginPath(); ctx.arc(x.tx, x.ty, r * 0.35, 0, Math.PI * 2); ctx.fill();
-      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; ctx.fillStyle = i % 2 ? col.light : col.base; ctx.strokeStyle = col.dark; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x.tx + Math.cos(a) * r * 0.7, x.ty + Math.sin(a) * r * 0.7, 3.6 * z, 2.8 * z, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(42,30,24,0.8)'; ctx.beginPath(); ctx.arc(x.tx, x.ty, r * 0.42 * open, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col.dark; ctx.lineWidth = 2.6 * z; ctx.beginPath(); ctx.arc(x.tx, x.ty, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; ctx.fillStyle = i % 2 ? col.light : col.base; ctx.beginPath(); ctx.ellipse(x.tx + Math.cos(a) * r * 0.72, x.ty + Math.sin(a) * r * 0.72, 3.2 * z, 2.4 * z, a, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col.dark; ctx.lineWidth = 1; ctx.stroke(); }
+      if (!still) { const R = seeded(x.pid * 13 + 5); ctx.fillStyle = col.base; for (let i = 0; i < 9; i++) { const a = R() * Math.PI * 2, d = r * (0.8 + k * (1.2 + R())); ctx.beginPath(); ctx.arc(x.tx + Math.cos(a) * d, x.ty + Math.sin(a) * d, (1.4 + R() * 1.6) * (1 - k), 0, Math.PI * 2); ctx.fill(); } }
     }
     ctx.restore();
   }
-  // complement's marks, waiting to burst: small rings circling what it has hit, one for each mark
+  // complement's marks, waiting to burst: a ring of proteins assembling round what it has hit, a segment for each mark
+  // (eight close it), drawn in as it gathers
   for (const p of s.pathogens) {
     if (!p.cmp || p.hp <= 0) continue;
-    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 54 : 20, n = Math.min(8, p.cmp), turn = motion.reduced ? 0 : t * 2.4;
-    ctx.save(); ctx.strokeStyle = NODE_COLORS.cmp.dark; ctx.fillStyle = NODE_COLORS.cmp.light; ctx.lineWidth = 1.4;
-    for (let i = 0; i < n; i++) { const a = turn + (i / n) * Math.PI * 2; ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, boss ? 5 : 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 58 : 24, n = Math.min(8, p.cmp), col = NODE_COLORS.cmp;
+    const settle = motion.reduced ? 1 : Math.min(1, 1 - (p.cmpT ?? 0) + 0.4), start = -Math.PI / 2;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(122,42,18,0.25)'; ctx.lineWidth = boss ? 3 : 2; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    for (let i = 0; i < n; i++) {
+      const a0 = start + (i / 8) * Math.PI * 2 + 0.06, a1 = start + ((i + 1) / 8) * Math.PI * 2 - 0.06;
+      ctx.strokeStyle = col.dark; ctx.lineWidth = (boss ? 9 : 7) * settle + 2; ctx.beginPath(); ctx.arc(q.x, q.y, r, a0, a1); ctx.stroke();
+      ctx.strokeStyle = i % 2 ? col.light : col.base; ctx.lineWidth = (boss ? 6 : 4.5) * settle; ctx.beginPath(); ctx.arc(q.x, q.y, r, a0, a1); ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -878,9 +899,23 @@ function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
       g.addColorStop(0, 'rgba(122,106,208,0.16)'); g.addColorStop(1, 'rgba(122,106,208,0)');
       ctx.save(); ctx.fillStyle = g; ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(site.x, site.y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     } else if (n.type === 'igd') {
-      ctx.save(); ctx.strokeStyle = 'rgba(200,146,42,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([2, 5]);
+      // its aura: a gold glow that breathes, ringed by a band of gold dots turning slowly (stronger with its level);
+      // still with reduced motion
+      const lv = nodeLevel(n), breathe = motion.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.2 + n.id), R0 = 46 + 6 * lv;
+      ctx.save();
+      const g = ctx.createRadialGradient(site.x, site.y, 18, site.x, site.y, R0 + 10 * breathe);
+      g.addColorStop(0, `rgba(255,200,90,${0.6 + 0.1 * lv})`); g.addColorStop(1, 'rgba(255,214,120,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(site.x, site.y, R0 + 10 * breathe, 0, Math.PI * 2); ctx.fill();
+      const turn = motion.reduced ? 0 : t * 0.5, dots = 10 + 2 * lv;
+      ctx.fillStyle = '#c8922a';
+      for (let i = 0; i < dots; i++) { const a = turn + (i / dots) * Math.PI * 2, r = R0 - 6 + 2 * breathe; ctx.globalAlpha = 0.7 + 0.3 * (i % 2); ctx.beginPath(); ctx.arc(site.x + Math.cos(a) * r, site.y + Math.sin(a) * r * 0.82, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(106,90,30,0.8)'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      // its threads, and a faint gold glow under each node it strengthens
+      ctx.strokeStyle = 'rgba(200,146,42,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([2, 5]);
       for (const o of s.nodes) if (o !== n && boostOf(s, o) > 0 && entryOf(o.vessel) === entryOf(n.vessel) && dist(siteById(o.site), site) <= nodeRange(s, n)) {
         const q = siteById(o.site); ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        const h = ctx.createRadialGradient(q.x, q.y, 12, q.x, q.y, 50); h.addColorStop(0, `rgba(255,200,90,${0.5 + 0.15 * breathe})`); h.addColorStop(1, 'rgba(255,200,90,0)');
+        ctx.fillStyle = h; ctx.beginPath(); ctx.arc(q.x, q.y, 50, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }

@@ -89,7 +89,7 @@ describe('Each node\'s attack shows where it struck', () => {
     expect(kinds(fight(['ige']))).toContain('bolt');
   });
   it('complement\'s marks burst as a pore; interferon ripples; IgD sparks to the node it strengthens', () => {
-    expect(kinds(fight(['cmp'], 'ecoli'))).toContain('pore');
+    const c = kinds(fight(['cmp'], 'ecoli')); expect(c).toContain('cascade'); expect(c).toContain('pore');
     expect(kinds(fight(['ifn'], 'virus'))).toContain('ripple');
     expect(kinds(fight(['igm', 'igd']))).toContain('spark');
     expect(newGame(0).fx.strikes).toEqual([]);
