@@ -104,6 +104,6 @@ describe('Bigger attacks from higher levels; IgD\'s wider reach', () => {
     const p = mk(s, 'saureus', v, M.SITES.find((x) => x.id === site.id)!.at); p.hp = p.maxHp = 1e5; p.slow = 0.01; p.slowT = 99;
     let lv = 0; for (let k = 0; k < 30 * 3 && !lv; k++) { step(s, 1 / 30); lv = s.fx.strikes.find((x) => x.kind === 'clamp')?.lv ?? 0; }
     expect(lv).toBe(3);
-    expect(CONFIG.nodes.igd.range).toBe(240);
+    expect(CONFIG.nodes.igd.range).toBe(340);
   });
 });
