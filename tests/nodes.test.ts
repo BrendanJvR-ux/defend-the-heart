@@ -57,7 +57,7 @@ describe('Complement', () => {
 });
 
 describe('IgD', () => {
-  it('fires nothing, and every other node in its reach on its vessel does 20% more (25%, 30% with its levels)', () => {
+  it('fires nothing, and every other node in its reach, on any vessel, does 20% more (25%, 30% with its levels)', () => {
     const s = newGame(3); s.nodes = []; s.energy = 9999;
     const v = M.VESSEL_IDS[0], a = siteOn(s, v, 0), b = siteOn(s, v, 1);
     placeNode(s, a.id, 'igm'); const m = nodeAt(s, a.id)!;
@@ -67,6 +67,13 @@ describe('IgD', () => {
     expect(nodeDamage(s, m, 'saureus')).toBeCloseTo(before * 1.2);
     d.level = 3; expect(boostOf(s, m)).toBe(0.3);
     expect(CONFIG.nodes.igd.kind).toBe('support'); expect(LEVELS[CONFIG.nodes.igd.from!].id).toBe('kidney');
+    // a node on another vessel is boosted too, if it is in reach; one out of reach is not
+    const other = M.SITES.filter((x) => M.entryOf(x.vessel) !== M.entryOf(v) && !nodeAt(s, x.id)), dd = (x: M.Site) => M.dist(x, M.siteById(b.id));
+    const near = other.filter((x) => dd(x) <= CONFIG.nodes.igd.range * CONFIG.nodeLevels.range[2]).sort((x, y) => dd(x) - dd(y))[0];
+    const far = other.filter((x) => dd(x) > CONFIG.nodes.igd.range * CONFIG.nodeLevels.range[2])[0];
+    expect(near && far).toBeTruthy();
+    placeNode(s, near.id, 'igm'); placeNode(s, far.id, 'igm');
+    expect(boostOf(s, nodeAt(s, near.id)!)).toBe(0.3); expect(boostOf(s, nodeAt(s, far.id)!)).toBe(0);
   });
 });
 

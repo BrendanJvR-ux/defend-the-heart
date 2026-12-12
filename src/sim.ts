@@ -497,14 +497,14 @@ export function levelUpNode(s: State, siteId: string): number {
 // ── The newer nodes: interferon's field, complement's marks, IgD's boost ──
 /** Complement: seconds from the first mark to the burst, damage a mark, and its share on each kind of pathogen. */
 export const CMP = { delay: 1, perMark: 8, thin: 1.5, thick: 0.5, virus: 0.25 };
-/** How much harder an IgD near it makes a node hit (0 if none): the best IgD in reach on its vessel. */
+/** How much harder an IgD near it makes a node hit (0 if none): the best IgD in reach, on any vessel. */
 /** The IgD that strengthens a node most (undefined if none). */
 export function boosterOf(s: State, n: LymphNode): LymphNode | undefined {
   if (n.type === 'igd') return undefined;
   const site = siteById(n.site);
   let best: LymphNode | undefined, b = 0;
   for (const d of s.nodes) {
-    if (d.type !== 'igd' || d.off || entryOf(d.vessel) !== entryOf(n.vessel) || dist(siteById(d.site), site) > nodeRange(s, d)) continue;
+    if (d.type !== 'igd' || d.off || dist(siteById(d.site), site) > nodeRange(s, d)) continue;
     const v = [0.2, 0.25, 0.3][nodeLevel(d) - 1]; if (v > b) { b = v; best = d; }
   }
   return best;
@@ -514,7 +514,7 @@ export function boostOf(s: State, n: LymphNode): number {
   const site = siteById(n.site);
   let best = 0;
   for (const d of s.nodes) {
-    if (d.type !== 'igd' || d.off || entryOf(d.vessel) !== entryOf(n.vessel)) continue;
+    if (d.type !== 'igd' || d.off) continue;
     if (dist(siteById(d.site), site) <= nodeRange(s, d)) best = Math.max(best, [0.2, 0.25, 0.3][nodeLevel(d) - 1]);
   }
   return best;

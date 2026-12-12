@@ -143,7 +143,7 @@ export const CONFIG = {
     cmp: { name: 'Complement node', short: 'Complement', role: 'hole-puncher', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Each hit marks its target; a second after the first mark, the marks burst for 8 each: half again on thin-walled bacteria, half on thick-walled ones, a quarter on viruses.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 340, shotSpeed: 1,
-      blurb: 'Fires nothing: every other node in its reach on its vessel does 20% more damage (25% at level 2, 30% at level 3).' },
+      blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage (25% at level 2, 30% at level 3).' },
   } as Record<NodeType, NodeStats>,
 
   /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a
