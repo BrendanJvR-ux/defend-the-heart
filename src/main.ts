@@ -33,8 +33,6 @@ import { organSummaryHtml, careerStatsHtml } from './summary';
 import { bodyMapSvg, titleArtSvg } from './bodyMap';
 import { dailyFor, dailyPerks, applyDaily, today, DAILY_MODS, dailyGold, dailyStreak } from './daily';
 import { createNotices } from './notices';
-import { launchAttack, attackTypesFor, defenderTick, attackOutcome, freshMatch, matchWinner, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, ATTACK, type AttackMatch } from './attack';
-import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, type AttackDraft } from './attackUi';
 
 // ── The career: organs cleared, the game in progress, saved in this browser ──
 const store: KV = {
@@ -67,78 +65,6 @@ applyLook();
 let s: State = career.run ? resumeGame(career.run, runPerks(career.run)) : newGame(0, myPerks());
 const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, popMode: 'main', coachAt: null, touch: matchMedia('(pointer: coarse)').matches };
 
-// ── Attack mode: the player sends the pathogens; the scripted defender holds the organ. Kept apart from the career:
-// nothing in it is saved, and it earns and spends no gold. `attack.state` is the game being watched (while `s` is it). ──
-let attack: { draft: AttackDraft; state: State; recorded: boolean; planning?: boolean } | null = null;
-/** While planning on the map: the vessel whose pop-up is open. */
-let planVessel: VesselId | null = null;
-/** The best-of-three match on the organ being attacked. */
-let match: AttackMatch | null = null;
-/** The plan being drawn up (kept for a re-plan after the attack). */
-let draft: AttackDraft | null = null;
-const inAttack = () => !!attack && s === attack.state;
-/** Planning an attack on the organ's map (before launching it). */
-const planning = () => inAttack() && !!attack!.planning;
-function launch() {
-  if (!draft) return;
-  if (!match || match.level !== draft.level || matchWinner(match)) match = freshMatch(draft.level);
-  const g = launchAttack(draft.level, draft.groups, match);
-  if (!g) { toast('That attack is not allowed: check the budget.'); return; }
-  // a tutorial in progress just stops (not marked seen: attack mode leaves the career alone)
-  if (tut) { tut = null; coachSig = ''; coachEl.hidden = true; document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl')); }
-  const sp = s.speed; s = g; s.speed = sp; attack = { draft: { level: draft.level, groups: draft.groups.map((x) => ({ ...x })) }, state: g, recorded: false };
-  closeSite(); closeInspect(); gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false; lastSig = ''; overlaySig = ''; organTagFor = '';
-  toast(`The attack is under way: the defender built ${s.nodes.length} lymph nodes.`);
-}
-/** Back to the planner, with the plan just played. */
-/** Count a finished attack in the match, once; one given up part-way counts as held. */
-function settleAttack() {
-  if (!attack || attack.recorded || attack.planning || !match) return;
-  const out = attackOutcome(attack.state);
-  attack.recorded = true;
-  recordAttack(match, attack.draft.groups, out === 'won' ? 'won' : 'held');
-}
-function replan(level?: number) {
-  if (inAttack()) settleAttack();
-  if (level != null && (!draft || draft.level !== level)) { draft = freshDraft(level); match = freshMatch(level); }
-  if (!match || (draft && match.level !== draft.level)) match = freshMatch(draft?.level ?? level ?? 0);
-  else if (attack) draft = { level: attack.draft.level, groups: attack.draft.groups.map((x) => ({ ...x })) };
-  if (!draft) { openMenu({ page: 'attack' }); return; }
-  planOnMap();
-}
-/** Show the organ's map to plan on: its vessels and empty sites (the defender builds only once the attack launches,
- *  without seeing the plan). Tapping a vessel opens what can be sent up it. */
-function planOnMap() {
-  if (!draft) return;
-  const g = newGame(draft.level, defenderPerks(draft.level));
-  g.nodes = [];
-  const sp = s.speed; s = g; s.speed = sp;
-  attack = { draft, state: g, recorded: true, planning: true };
-  planVessel = null; closeSite(); closeInspect(); gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
-  overlay.hidden = true; lastSig = ''; overlaySig = ''; organTagFor = '';
-  toast('Tap a vessel to choose what to send up it.');
-}
-/** Open (or refresh) the pop-up beside a vessel while planning. */
-function openPlanVessel(entry: VesselId) {
-  if (!draft) return;
-  planVessel = entry; view.selectedSite = null;
-  const y = popover.querySelector('.attackGroups')?.scrollTop ?? 0;
-  popover.innerHTML = vesselPopHtml(draft, entry);
-  popover.classList.add('planPop');
-  popover.hidden = false;
-  // beside the vessel's middle, on the side with more room, kept inside the map
-  const v = map.VESSELS[map.routesOf(entry)[0]], at = map.pointAt(v, v.length * 0.45);
-  const fw = canvas.clientWidth, fh = canvas.clientHeight, pw = popover.offsetWidth, ph = popover.offsetHeight;
-  const cx = (at.x / W) * fw, cy = (at.y / H) * fh, left = at.x > W * 0.5 ? cx - pw - 24 : cx + 24;
-  popover.style.left = `${Math.max(6, Math.min(fw - pw - 6, left))}px`;
-  popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, cy - ph / 2))}px`;
-  const list = popover.querySelector('.attackGroups'); if (list) list.scrollTop = y;
-}
-/** After a change to the plan: the pop-up, the panel and the map's badges. */
-function planChanged() {
-  lastSig = '';
-  if (planVessel && !popover.hidden) openPlanVessel(planVessel);
-}
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('board');
@@ -340,12 +266,12 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const gain = node.type === 'igd' ? `+${[25, 30][lv - 1] ?? 30}% for the nodes it boosts${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
       : iga ? `slows to ${slowTo(lv + 1)}% speed for ${slowFor(lv + 1)}s${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
       : lv === 1 ? `+${Math.round((NL.damage[1] - 1) * 100)}% damage` : `+${Math.round((NL.damage[2] - 1) * 100)}% damage, +${Math.round((NL.range[2] - 1) * 100)}% reach`;
-    const lvChk = inAttack() ? { ok: false, reason: '' } : levelUpCheck(s, id);
-    const levelBtn = lv < 3 && !inAttack() ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
+    const lvChk = levelUpCheck(s, id);
+    const levelBtn = lv < 3 ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
     const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${kills} kill${kills === 1 ? '' : 's'} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
-      : !inAttack() && sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
+      : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
     popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach on this vessel does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * CONFIG.nodeLevels.damage[lv - 1] * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
@@ -370,7 +296,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
 }
 function closeSite() {
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; planVessel = null; organCardOpen = false; popover.classList.remove('planPop', 'wide', 'organCard');
+  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; popover.classList.remove('wide', 'organCard');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
 let preloadedLast = -1;
@@ -389,13 +315,6 @@ popover.addEventListener('focusin', (e) => {
 });
 popover.addEventListener('pointerleave', () => { view.ghost = null; });
 popover.addEventListener('click', (e) => {
-  if (planVessel) {
-    const m = (e.target as HTMLElement).closest('[data-menu],[data-act]') as HTMLButtonElement | null;
-    if (!m || m.disabled) return;
-    if (m.dataset.act === 'close') { closeSite(); return; }
-    if (m.dataset.menu) attackMenu(m.dataset.menu, m);
-    return;
-  }
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
   const id = view.selectedSite;
   if (!el || el.disabled || !id) { if (el?.dataset.act === 'close') closeSite(); return; }
@@ -445,17 +364,6 @@ document.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   if (swallowTap) { swallowTap = false; return; }
   const p = toMap(e);
-  if (planning()) {
-    const v = vesselAt(p);
-    if (v) openPlanVessel(map.entryOf(v)); else closeSite();
-    return;
-  }
-  if (inAttack()) {
-    // watching: the defender plays the organ; a pathogen can still be looked at
-    const bug = s.phase === 'combat' ? pathogenAt(s, p, view.touch ? Math.max(8, px(14) - 16) : 0) : null;
-    if (bug) { view.inspectId = bug.id; inspectSig = ''; inspectEl.hidden = false; updateInspect(); } else closeInspect();
-    return;
-  }
   if (s.phase === 'prep') {
     const site = siteAt(p);
     if (site) { openSite(site); return; }
@@ -478,8 +386,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const p = toMap(e);
   view.hoverSite = siteAt(p);
-  view.hoverVessel = (s.phase === 'combat' && !inAttack()) || planning() ? vesselAt(p) : null;
-  if (inAttack()) view.hoverSite = null;
+  view.hoverVessel = s.phase === 'combat' ? vesselAt(p) : null;
   canvas.style.cursor = (s.phase === 'prep' && view.hoverSite) || view.hoverVessel ? 'pointer' : 'default';
 });
 canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; endHold(); });
@@ -492,11 +399,11 @@ let retryRun: ReturnType<typeof snapshot> | null = null;
 /** Retry this wave: back to the start of its build phase, with the health, energy, nodes and cells it had then. After
  *  a loss the gold its cleared waves earned has been paid, so it isn't counted again. */
 /** This game's tries, when they count (the next organ to clear): "try 2 of 3"; and whether another may begin. */
-const triesCount = () => !inAttack() && countsTries(career, s);
+const triesCount = () => countsTries(career, s);
 const triesText = () => (triesCount() ? `try ${Math.max(1, triesUsed(career, s.level))} of ${TRIES}` : '');
 const triesLeft = () => !triesCount() || triesUsed(career, s.level) < TRIES;
 const NO_TRIES = 'No tries left: this is your third try at this organ.';
-const canRetry = () => !inAttack() && !!retryRun && retryRun.level === s.level && (s.phase === 'combat' || (s.phase === 'defeat' && !s.endless));
+const canRetry = () => !!retryRun && retryRun.level === s.level && (s.phase === 'combat' || (s.phase === 'defeat' && !s.endless));
 function retryWave() {
   if (!canRetry() || !retryRun) return;
   if (triesCount() && !useTry(career, s.level)) { toast(NO_TRIES); return; }
@@ -507,7 +414,7 @@ function retryWave() {
   lastPhase = `${s.level}:${s.wave}:${s.phase}`; spentToasted = 0; closeSite(); closeInspect(); lastSig = ''; overlaySig = '';
   toast(`Back to the start of wave ${s.wave}: build, then try it again.`);
 }
-function restart() { if (inAttack()) { replan(); return; }
+function restart() {
   if (s.daily) { startDaily(true, s.daily); return; }
   // an organ locked again (the run ended on it): back to its checkpoint, not a free replay of it
   if (!s.endless && s.level >= unlocked) { playLevel(Math.max(0, unlocked - 1), true); return; }
@@ -516,7 +423,7 @@ function restart() { if (inAttack()) { replan(); return; }
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
   const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(undefined, false), undefined, 1) : newGame(s.level, myPerks(s.perks.mode)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
 /** A run worth asking about before it is thrown away: past the first wave, or with nodes built. */
-const runInProgress = () => !inAttack() && (s.phase === 'prep' || s.phase === 'combat') && (s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
+const runInProgress = () => (s.phase === 'prep' || s.phase === 'combat') && (s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
 // ── The guided first wave on the heart ─────────────────────────────────────
 let tut: Tutorial | null = null;
 /** Set by the menu's Tutorial button: the next heart started runs the tutorial. */
@@ -643,7 +550,7 @@ const bossesSeen = new Set<number>();
 let nudge: { dx: number; dy: number; at: number } | null = null;
 function autosave() {
   const key = `${s.level}:${s.wave}:${s.phase}`;
-  if (!gameShown || key === lastPhase || inAttack()) return;
+  if (!gameShown || key === lastPhase) return;
   lastPhase = key;
   if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); }
   else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); } // the build phase just left: where Retry this wave goes back to
@@ -657,7 +564,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'attack' } | { page: 'attackPlan' } | { page: 'mastery' } | { page: 'stats' };
+type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -717,7 +624,6 @@ function renderMenu() {
         <button data-menu="organs">Organs<small>${unlocked} unlocked</small></button>
         <button data-menu="endless" ${open ? '' : 'disabled'} ${lead === 'endless' ? 'class="primary"' : ''}>Endless<small>${open ? 'organ after organ, ever bigger · your leaderboard' : `complete the career first: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} organs cleared`}</small></button>
         ${(() => { const d = dailyFor(today()), done = career.daily?.won === d.date; return `<button data-menu="daily" ${dailyOpen() ? '' : 'disabled'}>Daily challenge<small>${!dailyOpen() ? 'clear the heart first' : done ? `today's is won · streak ${career.daily!.streak}` : `today: the ${esc(organTitle(d.level).toLowerCase())} · ${esc(DAILY_MODS[d.mod].name)} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
-        <button data-menu="attack">Attack mode<small>play the infection: send pathogens against an organ's defence</small></button>
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
         <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Shop<small>${career.gold} gold · ${canBuy() ? 'something to buy' : 'permanent upgrades'}</small></button>
         <button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
@@ -727,10 +633,6 @@ function renderMenu() {
         <button data-menu="settings">Settings<small>text size, motion, music, back up your career</small></button>
         ${gameShown ? '<button data-menu="close">Back to the game</button>' : ''}
       </div>`;
-  } else if (menuPage.page === 'attack') {
-    h = organPickerHtml();
-  } else if (menuPage.page === 'attackPlan') {
-    h = organPickerHtml();
   } else if (menuPage.page === 'mastery') {
     h = `${masteryCardHtml(s, progress)}<p><button data-menu="close" class="primary">Close</button></p>`;
   } else if (menuPage.page === 'guide') {
@@ -745,7 +647,7 @@ function renderMenu() {
     h = howToPlayHtml();
   } else if (menuPage.page === 'patient') {
     const offer = career.patientOffer ?? [];
-    h = `<h2>Choose your patient</h2><p class="sub">Every run is fought inside one patient, and their body changes the fight until the run ends. A harder patient pays more gold. Endless, the daily and attack mode have no patient.</p>
+    h = `<h2>Choose your patient</h2><p class="sub">Every run is fought inside one patient, and their body changes the fight until the run ends. A harder patient pays more gold. Endless and the daily have no patient.</p>
       <div class="menuButtons patients">${offer.map((id) => { const P = PATIENTS[id]; return `<button data-menu="patientPick" data-id="${id}" ${id === 'adult' ? 'class="primary"' : ''}>${esc(P.name)}<small>${esc(P.text)} · gold ×${P.gold}</small></button>`; }).join('')}</div>
       <p><button data-menu="back">Not now</button></p>`;
   } else if (menuPage.page === 'lastTry') {
@@ -858,9 +760,6 @@ function onAct(e: MouseEvent) {
   if (!el || el.disabled) return;
   const a = el.dataset.act;
   if (a === 'info') { setInfo(infoEl.hidden); return; }
-  if (a === 'attackReplan') { replan(); return; }
-  if (a === 'attackOrgans') { replan(); openMenu({ page: 'attack' }); return; }
-  if (inAttack()) return;
   if (infoEl.contains(el) && a !== 'borrow') setInfo(false);
   if (a === 'site') openSite(el.dataset.site!);
   if (a === 'start') { if (startWave(s)) { closeSite(); lastSig = ''; } }
@@ -880,12 +779,6 @@ function onAct(e: MouseEvent) {
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
 }
 panel.addEventListener('click', onAct);
-// planning on the map: the panel's plan buttons (launch, open a group's vessel, remove a group, another organ)
-panel.addEventListener('click', (e) => {
-  if (!planning()) return;
-  const m = (e.target as HTMLElement).closest('[data-menu]') as HTMLButtonElement | null;
-  if (m && !m.disabled) attackMenu(m.dataset.menu!, m);
-});
 
 // ── Choosing a vessel for a cell or the local antibiotic. Map taps, the panel's vessel buttons and the
 // route keys pick one; Cancel or Escape leaves without spending anything. ──
@@ -975,7 +868,7 @@ function adaptHtml(): string {
 }
 /** Fever, once an organ during a wave: what it does, its price in health, and the key. */
 function feverHtml(): string {
-  if (inAttack() || s.phase !== 'combat') return '';
+  if (s.phase !== 'combat') return '';
   const chk = feverCheck(s), F = CONFIG.fever;
   return `<section class="card fever"><h3>Fever <span class="count">${s.feverT > 0 ? `${Math.ceil(s.feverT)} s left` : s.feverUsed ? 'used' : `−${feverCost(s)} health`}</span></h3>
     <button data-act="fever" class="feverBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">Raise a fever <kbd>${keyLabel(settings.keys.fever)}</kbd><small>${F.dur} s: every pathogen slows to ${Math.round(F.slow * 100)}% and burns; once an organ</small></button></section>`;
@@ -1025,9 +918,6 @@ function cellsHtml(): string {
 }
 overlay.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
-  if (a?.dataset.act === 'attackReplan') { replan(); return; }
-  if (a?.dataset.act === 'attackNewMatch') { replan(); if (draft) match = freshMatch(draft.level); renderMenu(); return; }
-  if (a?.dataset.act === 'attackOrgans') { replan(); openMenu({ page: 'attack' }); return; }
   if (a?.dataset.act === 'restart') restart();
   if (a?.dataset.act === 'retry') retryWave();
   if (a?.dataset.act === 'level') playLevel(Number(a.dataset.level));
@@ -1048,7 +938,6 @@ menuEl.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-menu]') as HTMLButtonElement | null;
   if (!el || el.disabled) return;
   const a = el.dataset.menu;
-  if (a?.startsWith('ag') || a?.startsWith('attack')) { attackMenu(a, el); return; }
   if (a === 'continue' && career.run) {
     const sp = s.speed; s = resumeGame(career.run, runPerks(career.run)); s.speed = sp; lastPhase = ''; maybeTutorial(); spentToasted = 0; gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
     toast(`Welcome back: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
@@ -1066,7 +955,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'shop') openMenu({ page: 'shop' });
   else if (a === 'buy') {
     const id = el.dataset.up as UpgradeId, r = buy(career, id);
-    if (r.ok) { saveNow(); sfx.coin(); if (!inAttack()) s.perks = s.daily ? s.perks : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }; toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
+    if (r.ok) { saveNow(); sfx.coin(); s.perks = s.daily ? s.perks : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }; toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
     const y = menuEl.scrollTop; renderMenu(); menuEl.scrollTop = y;
   }
   else if (a === 'buyCos') {
@@ -1147,55 +1036,6 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'playDaily') startDaily();
   else if (a === 'switchYes') { gameShown = true; pausedBeforeMenu = false; playLevel(Number(el.dataset.level), true); s.paused = false; }
 });
-/** The attack planner's buttons: pick an organ, change groups, launch. */
-function attackMenu(a: string, el: HTMLElement) {
-  const i = Number(el.dataset.i), g = draft?.groups[i];
-  const keep = () => { if (planning()) { planChanged(); return; } const y = menuEl.querySelector('.plate')?.scrollTop ?? 0; renderMenu(); const p = menuEl.querySelector('.plate'); if (p) p.scrollTop = y; };
-  if (a === 'attack') openMenu({ page: 'attack' });
-  else if (a === 'attackPick') { replan(Number(el.dataset.level)); }
-  else if (a === 'attackLaunch') launch();
-  else if (!draft) return;
-  else if (a === 'planOpen' && el.dataset.vessel) openPlanVessel(el.dataset.vessel);
-  else if (a === 'agAdd') {
-    const vessel = el.dataset.vessel ?? draft.groups[draft.groups.length - 1]?.vessel ?? attackVessels(draft.level)[0].id;
-    const left = attackBudget(draft.level) - planCost(draft.groups), room = ATTACK.maxPerVessel - perVessel(draft.groups, vessel);
-    // the kind asked for (a boss: the dearest one the budget allows), as many as fit, up to a swarm for viruses
-    const want = el.dataset.type === 'boss' ? attackTypesFor(draft.level).filter(isBoss).filter((t) => pathogenCost(t) <= left).sort((x, y) => pathogenCost(y) - pathogenCost(x))[0]
-      : (el.dataset.type as PathogenType | undefined) ?? 'virus';
-    if (!want) { toast('No boss fits in what is left of the budget.'); return; }
-    const per = isBoss(want) ? 1 : CONFIG.pathogens[want].taxon ? 1 : 0.5;
-    const count = isBoss(want) ? 1 : Math.max(1, Math.min(CONFIG.pathogens[want].taxon ? 6 : ATTACK.swarm.from, Math.floor(room / per), Math.floor(left / pathogenCost(want))));
-    if (pathogenCost(want) > left || room < per) { toast('That does not fit: check the budget and the vessel\'s room.'); return; }
-    draft.groups.push({ type: want, vessel, count, delay: 0 }); keep();
-  }
-  else if (a === 'agRemove' && g) { draft.groups.splice(i, 1); keep(); }
-  else if (a === 'agMax' && g) { g.count = maxCount(draft, i); keep(); }
-  else if (a === 'agStep' && g) {
-    const d = Number(el.dataset.d);
-    if (el.dataset.f === 'count') g.count = Math.max(1, Math.min(maxCount(draft, i), g.count + d));
-    else g.delay = Math.max(0, Math.min(40, g.delay + d));
-    keep();
-  }
-}
-// the planner's pickers (in the vessel pop-up while planning on the map): a group's pathogen and its vessel
-popover.addEventListener('change', (e) => {
-  const el = e.target as HTMLSelectElement;
-  const i = Number(el.dataset.i), g = draft?.groups[i];
-  if (!planVessel || !g || !draft) return;
-  if (el.dataset.ag === 'type') { g.type = el.value as PathogenType; g.count = Math.min(g.count, maxCount(draft, i)); }
-  else if (el.dataset.ag === 'vessel') g.vessel = el.value;
-  planChanged();
-  (popover.querySelector(`[data-ag="${el.dataset.ag}"][data-i="${i}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
-});
-menuEl.addEventListener('change', (e) => {
-  const el = e.target as HTMLSelectElement;
-  const i = Number(el.dataset.i), g = draft?.groups[i];
-  if (!g || !draft) return;
-  if (el.dataset.ag === 'type') { g.type = el.value as PathogenType; g.count = Math.min(g.count, maxCount(draft, i)); }
-  else if (el.dataset.ag === 'vessel') g.vessel = el.value;
-  const y = menuEl.querySelector('.plate')?.scrollTop ?? 0; renderMenu(); const p = menuEl.querySelector('.plate'); if (p) p.scrollTop = y;
-  (menuEl.querySelector(`[data-ag="${el.dataset.ag}"][data-i="${i}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
-});
 
 /** The first start: a fresh career on the chosen difficulty. Never once a career has begun (its gold, upgrades and
  *  cleared organs are kept for good; a player restarts an organ instead). */
@@ -1249,7 +1089,6 @@ window.addEventListener('keydown', (e) => {
   const keyed = k.length === 1 && ROUTE_KEYS.includes(k) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(k)] : undefined;
   if (k === K.sound) { toggleSound(); return; }
   if (menuPage) { if (e.key === 'Escape' && gameShown && menuPage.page !== 'switch') { if (menuPage.page === 'main') closeMenu(); else openMenu({ page: 'main' }); } return; }
-  if (inAttack() && (keyed || k === K.start || e.key === ' ')) { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
   // a cell's key picks it to send (the next vessel clicked, or its key, sends it)
   const unit = (['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'] as const).find((u) => K[u] === k);
   if (keyed && e.repeat) return; // held: the hold keeps sending (holdTick)
@@ -1269,14 +1108,14 @@ window.addEventListener('keydown', (e) => {
   else if (k === K.start && tag !== 'BUTTON' && s.phase === 'prep') { e.preventDefault(); if (startWave(s)) { closeSite(); lastSig = ''; } }
   else if (k === K.pause) { e.preventDefault(); togglePause(); }
   else if (k === K.speed) { s.speed = nextSpeed(s.speed); }
-  else if (k === K.fever && s.phase === 'combat' && !inAttack()) raiseFever();
+  else if (k === K.fever && s.phase === 'combat') raiseFever();
 });
 
 
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
+  return JSON.stringify([view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
 }
 
 
@@ -1325,7 +1164,7 @@ let organTagFor = '';
 function renderOrganTag() {
   const key = `${s.level}:${s.stage}`, L = levelDef(s);
   // shown through the first build and the first seconds of wave 1; a click puts it away
-  const want = gameShown && !menuPage && !tut && !inAttack() && s.wave === 1 && (s.phase === 'prep' || (s.phase === 'combat' && s.waveTime < 8)) && organTagFor !== `${key}:shut`;
+  const want = gameShown && !menuPage && !tut && s.wave === 1 && (s.phase === 'prep' || (s.phase === 'combat' && s.waveTime < 8)) && organTagFor !== `${key}:shut`;
   if (!want) { organTag.hidden = true; return; }
   if (organTagFor !== key) {
     organTagFor = key;
@@ -1335,8 +1174,6 @@ function renderOrganTag() {
 }
 
 function renderPanel() {
-  if (planning()) { panel.innerHTML = planPanelHtml(draft!, match && match.level === draft!.level ? match : freshMatch(draft!.level)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
-  if (inAttack()) { panel.innerHTML = attackPanelHtml(s, attack!.draft, match!); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   const def = wave(s);
   let h = '', info = '';
   if (s.phase === 'prep') {
@@ -1349,9 +1186,9 @@ function renderPanel() {
       ${lodgedHtml()}
       ${bossWarningHtml()}
       ${adaptHtml()}
-      ${(() => { const sp = !inAttack() && !s.endless && !s.daily ? s.perks.sepsis?.[levelDef(s).id] ?? 0 : 0; return sp ? `<p class="notice danger">Infection has spread here from neighbouring organs: its pathogens are <b>${Math.round(sp * 100)}% tougher</b>. Clearing it cures it.</p>` : ''; })()}
-      ${!inAttack() && waveHidden(s) ? `<p class="hint small"><b>This wave is hidden:</b> only the vessels it comes up are marked, not what it brings. Build for anything.</p>` : ''}
-      ${(() => { const bare = inAttack() ? [] : unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
+      ${(() => { const sp = !s.endless && !s.daily ? s.perks.sepsis?.[levelDef(s).id] ?? 0 : 0; return sp ? `<p class="notice danger">Infection has spread here from neighbouring organs: its pathogens are <b>${Math.round(sp * 100)}% tougher</b>. Clearing it cures it.</p>` : ''; })()}
+      ${waveHidden(s) ? `<p class="hint small"><b>This wave is hidden:</b> only the vessels it comes up are marked, not what it brings. Build for anything.</p>` : ''}
+      ${(() => { const bare = unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
       ${(() => { const miss = missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)); return miss.length ? `<p class="notice">No IgG target for ${bugNames(miss)} yet: borrow one for this organ.</p>
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
@@ -1404,17 +1241,16 @@ function renderHud() {
   $('levelName').textContent = `Level ${s.level + 1} of ${LEVELS.length} · ${CONFIG.difficulty[s.perks.mode ?? career.difficulty].name}${s.perks.mode && s.perks.mode !== career.difficulty ? ' replay' : ''}`;
   $('hpLabel').textContent = `${L.organ} health`;
   document.title = `Defend the ${organTitle(s.level)}`;
-  if (inAttack()) { $('title').textContent = `Attack the ${organTitle(s.level)}`; $('levelName').textContent = 'Attack mode · the defender\'s figures'; document.title = `Attack the ${organTitle(s.level)}`; }
   $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
-  $('btnMenu').classList.toggle('badge', !inAttack() && canBuy());
-  $('wave').textContent = inAttack() ? '1/1' : s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`;
+  $('btnMenu').classList.toggle('badge', canBuy());
+  $('wave').textContent = s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`;
   $('energy').textContent = String(s.energy);
   $('gold').textContent = String(career.gold);
   $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
   // IgE nodes that burnt out: say so once, and close a popover left open on their site
-  if (!inAttack() && s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
+  if (s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
     spentToasted = s.wave;
     if (view.selectedSite && s.spent.some((x) => x.site === view.selectedSite)) closeSite();
     toast(s.spent.length === 1 ? `IgE spent: the site beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their sites are free again.`);
@@ -1441,17 +1277,9 @@ function defeatAdvice(): string {
   return `<p>${where}, and ${who} did the most harm.</p><p class="tip"><b>Next time:</b> ${esc(sum.advice)}</p>`;
 }
 function renderOverlay() {
-  const sig = `${s.phase}|${s.paused}|${inAttack() ? attackOutcome(s) : ''}`;
+  const sig = `${s.phase}|${s.paused}`;
   if (sig === overlaySig) return;
   overlaySig = sig;
-  if (planning()) { overlay.hidden = true; overlay.innerHTML = ''; return; }
-  if (inAttack()) {
-    const out = attackOutcome(s);
-    if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!); lastSig = ''; }
-    else if (s.paused) { overlay.hidden = false; overlay.className = 'paused'; overlay.innerHTML = '<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> <button data-act="attackReplan">Give up this attack (it counts as held)</button></div>'; }
-    else { overlay.hidden = true; overlay.innerHTML = ''; }
-    return;
-  }
   const L = levelDef(s), org = organTitle(s.level).toLowerCase(), plural = s.level === 1 ? 'are' : 'is';
   if (s.daily && (s.phase === 'victory' || s.phase === 'defeat')) {
     const won = s.phase === 'victory', d = dailyFor(s.daily), M = DAILY_MODS[d.mod];
@@ -1510,7 +1338,7 @@ function refresh(now: number) {
   setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
-  view.levelGold = s.phase === 'prep' && !inAttack() && !tut ? s.energy : 0;
+  view.levelGold = s.phase === 'prep' && !tut ? s.energy : 0;
   // a boss coming onto the map: the view leans briefly towards it and settles back (not with reduced motion)
   for (const p of s.pathogens) if (CONFIG.pathogens[p.type].boss && !bossesSeen.has(p.id)) {
     bossesSeen.add(p.id);
@@ -1582,7 +1410,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
 ];
 function tips() {
   placeTip();
-  if (tut || menuPage || !gameShown || inAttack()) { tipEl.hidden = true; return; }
+  if (tut || menuPage || !gameShown) { tipEl.hidden = true; return; }
   if (tipShown) return;
   const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
   if (!t) return;
@@ -1606,7 +1434,6 @@ tipEl.addEventListener('click', (e) => {
 
 /** What the game reports seeing and defeating goes into the permanent Field Guide. */
 function recordDiscoveries() {
-  if (inAttack()) { s.seen = []; s.kills = []; return; } // attack mode keeps clear of the permanent Field Guide
   if (!s.seen.length && !s.kills.length) return;
   let changed = false;
   for (const t of s.seen) if (recordSeen(progress, t)) { changed = true; toast(`Field Guide: a new entry, ${CONFIG.pathogens[t].name}.`); }
@@ -1631,19 +1458,14 @@ function frame(now: number) {
   const dt = slowT > 0 ? realDt * (SLOW.rate + (1 - SLOW.rate) * Math.max(0, 1 - slowT / (SLOW.dur / 3))) : realDt;
   slowT = Math.max(0, slowT - realDt);
   // time played, for the career's Stats (a game on screen and running)
-  if (gameShown && !menuPage && !s.paused && !inAttack() && (s.phase === 'prep' || s.phase === 'combat')) (career.totals ??= freshTotals()).play += realDt;
+  if (gameShown && !menuPage && !s.paused && (s.phase === 'prep' || s.phase === 'combat')) (career.totals ??= freshTotals()).play += realDt;
   holdTick(now);
   if (tut) { tutorialTick(tut, s); if (!tut.step) endTutorial(); }
   // the tutorial stops time at the moments that can't wait, until the player acts
-  if (attack && s !== attack.state) attack = null; // the player has left attack mode for another game
-  // in attack mode the defender acts every frame of the wave; the attack is over once the organ falls or the wave ends
-  view.planTags = planning() && draft ? attackVessels(draft.level).map((v) => ({ vessel: v.id, n: draft!.groups.filter((g) => g.vessel === v.id).reduce((a, g) => a + g.count, 0), swarm: draft!.groups.some((g) => g.vessel === v.id && !!swarmOf(g)), open: planVessel === v.id })).filter((x) => x.n || x.open) : null;
-  if (planning()) { /* nothing moves while planning */ }
-  else if (inAttack()) { if (!s.paused && attackOutcome(s) === 'running') { defenderTick(s); advance(s, dt); } }
-  else if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
+  if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
   autosave();
   recordDiscoveries();
-  notices.tick(s, dt, !!tut || inAttack()); // (no campaign wave hint over an attack)
+  notices.tick(s, dt, !!tut);
   refresh(now);
   updateInspect();
   describeMap();

@@ -1,5 +1,4 @@
 // The menu's "How to play" page: the whole game on one page, with the pictures from the map.
-import { ATTACK } from './attack';
 import { CONFIG, NODE_TYPES } from './config';
 import { STAR_REWARDS, CHALLENGE_GOLD } from './career';
 import { icon, nodeIcon } from './icons';
@@ -57,9 +56,6 @@ export function howToPlayHtml(): string {
       <section><h3>Endless</h3>
         <p>Complete the career, every organ cleared, to open Endless: organ after organ, each one bigger, with bosses at random. Every wave survived pays a little gold; your best runs go on a leaderboard.</p>
         <p class="sub">The infection <b>adapts</b> over a run: whatever has been doing most of the killing (one kind of node, or your cells) starts to lose some of its damage from the second stage. Vary your defence and it forgets.</p></section>
-      <section><h3>Attack mode</h3>
-        <p>Play the infection. Choose an organ and win a <b>best of ${ATTACK.rounds}</b> match: each attack is planned on the organ's map: tap a vessel to choose what to send up it (pathogen, how many, when), within a budget, and you win an attack by bringing the organ's health to 0. At most <b>${ATTACK.maxPerVessel} pathogens up one vessel</b> (a virus counts as half).</p>
-        <p class="sub"><b>${ATTACK.swarm.from} or more viruses</b> in a group are a swarm: faster, and they shrug off part of every hit. A boss comes alone and does its full harm. The defender builds without seeing your plan, has one white cell a wave and is <b>slow to decide</b> where to send it: time groups to reach the organ together (the planner shows when each arrives). After each attack it builds more on the vessels you used and aims IgG at the bacteria you sent, so change both. Nothing in attack mode touches your career.</p></section>
       <section><h3>Keys</h3>
         <p class="sub">1, 2, 3, 4, 5: pick a white cell, neutrophil, basophil, lymphocyte or mast cell · Q to ] (the letter row): send it (a white cell if none is picked) up a vessel, in their order (picking a cell lists them with their keys) · F: fever · Enter: start the wave · Space: pause · S: speed · Z: pathogen details · M: sound and music · Escape: close. Change any of them (but the vessels' keys) in Settings.</p></section>
     </div>

@@ -40,7 +40,7 @@ export interface PathogenStats {
   infects?: boolean;
   // ── Boss traits ──
   boss?: boolean;
-  /** Found only in this organ (by id): it never comes anywhere else, endless and attack mode included. */
+  /** Found only in this organ (by id): it never comes anywhere else, endless included. */
   onlyIn?: string;
   /** One line for the panel. */
   blurb?: string;

@@ -1,5 +1,5 @@
 // The scripted defender: how a sensible player builds lymph nodes and sends cells up the vessels. The balance tests
-// drive games with it, and in Attack mode it runs the organ the player is attacking.
+// drive games with it.
 import { CONFIG, type BacteriumType, type NodeType, type VesselId } from './config';
 import * as M from './level';
 import { organBacteria } from './career';

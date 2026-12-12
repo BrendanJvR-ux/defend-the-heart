@@ -21,10 +21,6 @@ export interface Pathogen {
   wallHits?: number;
   /** A frenzied boss: its speed multiplier, raised by every strike. */
   frenzy?: number;
-  /** Attack mode's virus swarm: a speed multiplier, and the share of each hit it shrugs off. */
-  swarm?: { speed: number; guard: number };
-  /** Attack mode's lone boss: a multiplier on the harm it does on arrival. */
-  harm?: number;
   /** A boss that goes dormant: seconds of dormancy left, and how many times it has gone dormant. */
   dormantT?: number; dormantUsed?: number;
   /** Bosses that shed: seconds until the next one. */
@@ -157,10 +153,6 @@ export interface Floater { x: number; y: number; text: string; t: number; color:
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
-  /** Attack mode: a big swarm of viruses moves faster and shrugs off part of each hit. */
-  swarm?: { speed: number; guard: number };
-  /** Attack mode: a boss sent alone does this times the harm a boss-wave share would on arrival. */
-  harm?: number;
   /** A boss whose coming has been announced. */
   warned?: boolean;
 }
@@ -235,8 +227,6 @@ export interface State {
   killed: number;
   infections: number;
   message: string;
-  /** A wave plan to use in place of the organ's own (attack mode's), taken when the wave starts. */
-  plan: Spawn[] | null;
   /** The local antibiotic working now, and doses used this wave. */
   abx: Treatment | null;
   abxUsed: number;
@@ -249,8 +239,6 @@ export interface State {
   seenTypes: PathogenType[];
   /** The daily challenge's date, when this game is one (it pays only its daily gold). */
   daily?: string;
-  /** Attack mode's game (its pathogens are the attacker's: the organ's own toughness is left out). */
-  attack?: boolean;
   /** Endless: what has killed pathogens in the stages before this one (each node type, and your cells), for the
    *  infection to adapt to. */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
@@ -279,7 +267,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
     perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: 1, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     waveTime: 0, time: 0, heartKick: 0, fx: freshFx(), nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
-    plan: null, abx: null, abxUsed: 0, feverT: 0, feverUsed: false, stats: freshStats(), kills: [], seen: [], seenTypes: [],
+    abx: null, abxUsed: 0, feverT: 0, feverUsed: false, stats: freshStats(), kills: [], seen: [], seenTypes: [],
   };
   for (const n of L.startingNodes ?? []) {
     const site = SITES.find((x) => x.vessel === n.vessel && x.index === n.site);
@@ -811,7 +799,6 @@ export function sendUnit(s: State, u: Unit, v: VesselId): boolean {
 /** The organ health a fever costs here. */
 export const feverCost = (s: State) => Math.ceil(LEVELS[s.level].hp * CONFIG.fever.cost);
 export function feverCheck(s: State): { ok: boolean; reason: string } {
-  if (s.attack) return { ok: false, reason: 'No fever in attack mode.' };
   if (s.feverUsed) return { ok: false, reason: 'Fever is used: once an organ.' };
   if (s.phase !== 'combat') return { ok: false, reason: 'Raise a fever during a wave.' };
   if (s.paused) return { ok: false, reason: 'Paused.' };
@@ -956,9 +943,9 @@ export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.
 export const HIDDEN_SHARE: Record<NonNullable<Perks['mode']>, number> = { easy: 0.2, normal: 0.35, hard: 0.55, brutal: 0.75 };
 /** Does the build phase keep this wave's pathogens hidden? Spread evenly through the organ (never two waves in a row
  *  more than the share calls for) from an offset this game sets, so a reload shows the same. The heart (where the game
- *  is learnt), every organ's first wave and attack mode's plans are always shown. */
+ *  is learnt) and every organ's first wave are always shown. */
 export function waveHidden(s: State, n = s.wave): boolean {
-  if (s.plan || n <= 1 || LEVELS[s.level].id === 'heart') return false;
+  if (n <= 1 || LEVELS[s.level].id === 'heart') return false;
   const share = HIDDEN_SHARE[s.perks.mode ?? 'normal'];
   let h = 2166136261 ^ (s.vary + 7919 * s.level + 104729 * s.stage);
   h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
@@ -985,8 +972,7 @@ export function startWave(s: State): boolean {
   s.paused = false; // a wave always starts running
   s.waveTime = 0;
   s.neutroWave = false;
-  s.spawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
-  s.plan = null;
+  s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
   s.wounds = woundsFor(s);
   s.warnings = [];
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
@@ -1038,7 +1024,6 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     dmg *= wall.factor;
     if (struck) { p.wallHits = (p.wallHits ?? 0) + 1; if (p.wallHits >= wall.hits) wallBroken(s, p); }
   }
-  if (p.swarm) dmg *= 1 - p.swarm.guard;
   // H. pylori in the stomach's acid: strengthened by it, it shrugs off part of every hit
   const acid = LEVELS[s.level].acid;
   if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
@@ -1094,7 +1079,7 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   if (st.boss) hp *= CONFIG.bossEveryVessel.hpShare; // one comes up every vessel (an endless stage's random boss is one of them)
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  if (!s.attack) hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1); // the organ's place in the curve
+  hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1); // the organ's place in the curve
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
@@ -1272,9 +1257,7 @@ export function step(s: State, dtRaw: number) {
   s.warnings = s.warnings.filter((w) => w.at > s.waveTime - 1.5);
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
     const sp = s.spawns.shift()!, at = sp.pos ? sp.pos * VESSELS[sp.vessel].length : 0;
-    const np = newPathogen(s, sp.type, sp.vessel, at);
-    if (sp.swarm) np.swarm = sp.swarm;
-    if (sp.harm) np.harm = sp.harm;
+    newPathogen(s, sp.type, sp.vessel, at);
     // a wound opening for the first time stays marked for the rest of the organ
     if (sp.pos && !s.wounds.some((w) => w.vessel === sp.vessel && Math.abs(w.at - at) < 20)) s.wounds.push({ vessel: sp.vessel, at });
   }
@@ -1288,7 +1271,7 @@ export function step(s: State, dtRaw: number) {
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
     const sprint = (p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1;
-    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.swarm?.speed ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave
@@ -1459,7 +1442,7 @@ export function step(s: State, dtRaw: number) {
       // a boss that comes up every vessel carries a share of the boss, and does that share of its harm: one leak too
       // many costs a few health, not a third of the organ
       const st = CONFIG.pathogens[p.type], L = LEVELS[s.level], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
-      const dmg = Math.round(st.heartDamage * share * (p.harm ?? 1) * (L.damageMul?.[p.type] ?? 1));
+      const dmg = Math.round(st.heartDamage * share * (L.damageMul?.[p.type] ?? 1));
       // some lodge in the organ, and go on costing health at every wave's end
       if (st.lodges && (!st.lodges.only || st.lodges.only === L.id)) {
         s.lodged[p.type] = (s.lodged[p.type] ?? 0) + 1;
