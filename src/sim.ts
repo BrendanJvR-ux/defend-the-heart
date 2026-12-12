@@ -1125,8 +1125,8 @@ export function leakSummary(s: State): LeakSummary | null {
   else if (type === 'herpes') advice = 'Herpes goes dormant twice and comes back healed: keep enough IgM and IgE on its vessel to finish it after it wakes.';
   else if (type === 'hiv') advice = 'HIV switches off every lymph node it passes and white cells can\'t touch it: stack IgM and IgE far out on its vessel, so it dies before it gets far.';
   else if (type === 'burrower') advice = 'The swarm is acid-proof and burrows out of reach every few seconds: put many nodes on its vessel, IgG aimed at H. pylori first, so it is worn down in the moments it is out.';
-  else if (type === 'granuloma') advice = 'The granuloma\'s wall soaks up three quarters of every hit until enough antibodies have struck it: build many fast-firing nodes on its vessel, or break it at once with the pulse.';
-  else if (type === 'plasmodium') advice = 'Plasmodium is a parasite, not a bacterium: IgM and IgE wear it down, and time the pulse for when it comes out of its red blood cell.';
+  else if (type === 'granuloma') advice = 'The TB nodule\'s wall soaks up three quarters of every hit until enough antibodies have struck it: build many fast-firing nodes on its vessel, or break it at once with the pulse.';
+  else if (type === 'plasmodium') advice = 'The malaria parasite is not a bacterium: IgM and IgE wear it down, and time the pulse for when it comes out of its red blood cell.';
   else if (st.boss) advice = `${st.name}: IgM and IgE hit it hardest; IgG barely scratches a virus.`;
   else if (type === 'virus') advice = 'Viruses are fast and come in groups: an IgA node slows them so your other nodes can land their hits.';
   else advice = 'Hijacker viruses turned your white cells against you: kill them before they reach your cells, or keep the cells on another vessel.';

@@ -1,6 +1,6 @@
 // Attack mode's pages: the organ picker, the attack planner, the panel while it plays out, and the result.
 // HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the panel and the result screen).
-import { CONFIG, LEVELS, BACTERIA, type PathogenType } from './config';
+import { CONFIG, LEVELS, BACTERIA, describeBug, type PathogenType } from './config';
 import { organBacteria } from './career';
 import { ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, type AttackGroup, type AttackMatch } from './attack';
 import { aliveCells, type State } from './sim';
@@ -40,7 +40,7 @@ function statLine(t: PathogenType): string {
   const st = CONFIG.pathogens[t];
   const tricks = [st.infects ? 'infects white cells' : '', st.jumps ? 'jumps vessel' : '', st.lodges ? 'lodges' : '', st.slowImmune ? 'IgA can\'t slow it' : ''].filter(Boolean);
   const hp = Math.round(st.hp * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1));
-  return `${hp} health · speed ${st.speed} · ${Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1))} damage${st.short ? ` · ${st.short}` : ''}${tricks.length ? ` · ${tricks.join(', ')}` : ''}`;
+  return `${hp} health · speed ${st.speed} · ${Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1))} damage${describeBug(t) ? ` · ${describeBug(t)}` : ''}${tricks.length ? ` · ${tricks.join(', ')}` : ''}`;
 }
 
 /** The match so far: which attack this is, the score, and where the defender has learnt to look. */

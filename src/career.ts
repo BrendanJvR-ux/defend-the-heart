@@ -25,7 +25,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   cells: { name: 'Cheaper cells', blurb: 'White cells, neutrophils, basophils and mast cells cost 10% less energy, per level.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
-  antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (strong on Gram-positive bacteria) or gentamicin (strong on Gram-negative). Pick the one that matches what is coming.', prices: [300] },
+  antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (for thick-walled, Gram-positive bacteria) or gentamicin (for thin-walled, Gram-negative ones). Pick the one that matches what is coming.', prices: [300] },
   startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [100, 300, 800, 1600, 3000] },
   headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [400, 2000] },
   lymphoMemory: { name: 'Lymphocyte training', blurb: 'Lymphocytes start every organ a level higher, per level, so each kills one more virus (up to level 5).', prices: [300, 1500, 3000, 5000] },
@@ -34,7 +34,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [1800] },
   mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per level.', prices: [400, 1600] },
   abxDoses: { name: 'Second dose', blurb: 'The antibiotics can be used twice a wave. Needs the local antibiotics.', prices: [2500] },
-  broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other Gram stain. Needs the local antibiotics.', prices: [1500] },
+  broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other kind of wall. Needs the local antibiotics.', prices: [1500] },
   igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [4500] },
   igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last one more wave before they burn out, per level.', prices: [500, 2000] },
 };

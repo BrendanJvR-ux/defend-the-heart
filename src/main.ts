@@ -1,5 +1,5 @@
 import './style.css';
-import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
+import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
@@ -275,16 +275,16 @@ function targetButtons(act: string, disabled: (b: BacteriumType) => string): str
   // the look the node will take on, aimed at this bacterium
   const look = (b: BacteriumType) => { const sk = IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
   // grouped by Gram stain, each group headed and each button marked, so the stain a target shares is plain
-  const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Gram-positive <small>(stains purple)</small>' : 'Gram-negative <small>(stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
+  const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Thick-walled <small>(Gram-positive: stains purple)</small>' : 'Thin-walled <small>(Gram-negative: stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
     const st = CONFIG.pathogens[b];
     if (!hasTarget(s, b)) {
       // not yet this organ's: borrow it for this organ for some energy
       const why = borrowCheck(s, b).reason;
-      return `<button data-act="borrow" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(why || `${awayNote(b)}Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${awayNote(b)}Borrow · ${fee} energy</small></span></button>`;
+      return `<button data-act="borrow" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(why || `${awayNote(b)}Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc([shapeName(st.taxon!.shape), st.short].filter(Boolean).join(', '))}</em><small>${awayNote(b)}Borrow · ${fee} energy</small></span></button>`;
     }
     const why = disabled(b), n = aimedAt(s, b, view.selectedSite ?? undefined);
     const count = `${n} of ${CONFIG.iggPerTarget} aimed`;
-    return `<button data-act="${act}" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(awayNote(b) + why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc(st.short ?? '')}</em><small>${esc(awayNote(b))}${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
+    return `<button data-act="${act}" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(awayNote(b) + why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc([shapeName(st.taxon!.shape), st.short].filter(Boolean).join(', '))}</em><small>${esc(awayNote(b))}${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
   }).join('')}</div>`;
   return group('+') + group('-');
 }
@@ -301,7 +301,7 @@ function borrow(b: BacteriumType): boolean {
 /** Bacteria names in italics, joined. */
 const bugNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(', ');
 const targetNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(' and ');
-const MULT_LINE = '×3 on its target, ×2.5 on the same shape, ×2 on the same Gram stain, ×0.5 on other bacteria, ×0.25 on viruses.';
+const MULT_LINE = '×3 on its target, ×2.5 on the same shape, ×2 on the same kind of wall (thick or thin), ×0.5 on other bacteria, ×0.25 on viruses.';
 
 function openSite(id: string, mode: View['popMode'] = 'main') {
   if (s.phase !== 'prep') { toast('Lymph nodes can only be placed between waves.'); return; }
@@ -334,7 +334,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : !inAttack() && sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)}</h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : ''} every ${st.cooldown}s${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
     if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined).ok); if (first) view.ghost = { site: id, type: first }; }
@@ -343,7 +343,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
         const st = CONFIG.nodes[t];
         // IgG still needs a target: judge it with any unlocked target, the next step picks one
         const c = buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined);
-        return `<button data-act="build" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}"><img alt="" src="${nodeIcon(t)}" width="44" height="34"><span><b>${esc(st.short)}</b> · ${nodeCost(s, t)} energy<small>${esc(t === 'ige' ? st.blurb.replace('three waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb)}</small></span></button>`;
+        return `<button data-act="build" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}"><img alt="" src="${nodeIcon(t)}" width="44" height="34"><span><b>${esc(st.short)}</b> <i class="role">${esc(st.role)}</i> · ${nodeCost(s, t)} energy<small>${esc(t === 'ige' ? st.blurb.replace('three waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb)}</small></span></button>`;
       }).join('')}</div>`;
   }
   popover.hidden = false;
@@ -753,7 +753,7 @@ function renderMenu() {
     h = settingsHtml(settings, keyWaiting);
   } else if (menuPage.page === 'backup') {
     h = `<h2>Back up or restore</h2>
-      <p class="sub">Your career (organs cleared, gold, upgrades, endless runs, the game in progress) and your permanent progress (organ seals, the Field Guide, Stewardship) are kept in this browser only. Copy this code somewhere safe, or to another device, to bring it back there.</p>
+      <p class="sub">Your career (organs cleared, gold, upgrades, endless runs, the game in progress) and your permanent progress (organ seals, the Field Guide, Careful use) are kept in this browser only. Copy this code somewhere safe, or to another device, to bring it back there.</p>
       <textarea id="exportCode" class="code" readonly rows="4" aria-label="Your career as a code">${esc(exportBackup(career, progress))}</textarea>
       <div class="menuButtons"><button data-menu="copyCode" class="primary">Copy the code</button><button data-menu="saveFile">Save to a file</button></div>
       <h3>Restore</h3><p class="sub">Paste a code here to replace this career with it.</p>
@@ -918,7 +918,7 @@ function targetHtml(): string {
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
-  const info = `${cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every Gram-${D.gram === '+' ? 'positive' : 'negative'} bacterium in that vessel (${Math.round(D.other * 100)}% on the others), including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
+  const info = `${cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every ${D.gram === '+' ? 'thick-walled (Gram-positive)' : 'thin-walled (Gram-negative)'} bacterium in that vessel (${Math.round(D.other * 100)}% on the others), including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
   const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${cost} energy${view.touch ? '' : ` · key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
   return `<section class="card targeting"><h3>${esc(head)}</h3><p class="hint small">${esc(info)} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
 }
@@ -951,7 +951,7 @@ function abxHtml(): string {
   return `<section class="card abx"><h3>Antibiotics <span class="count">${cost} energy · ${s.abxUsed >= A.perWave ? 'used' : '1 dose'}</span></h3>
     ${resistLine()}
     ${s.abx ? `<p class="notice abxOn">${esc(A.drugs[s.abx.drug].name)} in the ${esc(vesselName(s.abx.route).toLowerCase())}: ${Math.ceil(s.abx.t)} s left.</p>` : ''}
-    <div class="choice3 two">${DRUGS.map((d) => `<button data-act="abx" data-drug="${d}" class="abxBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || A.drugs[d].blurb)}">${esc(A.drugs[d].name)}<small>strong on Gram${A.drugs[d].gram === '+' ? '+' : '−'} bacteria</small></button>`).join('')}</div></section>`;
+    <div class="choice3 two">${DRUGS.map((d) => `<button data-act="abx" data-drug="${d}" class="abxBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || A.drugs[d].blurb)}">${esc(A.drugs[d].name)}<small>for ${A.drugs[d].gram === '+' ? 'thick-walled (Gram+)' : 'thin-walled (Gram−)'} bacteria</small></button>`).join('')}</div></section>`;
 }
 /** Endless: what the infection has adapted to so far in this run, and by how much. */
 function adaptHtml(): string {
@@ -996,7 +996,7 @@ function cellsHtml(): string {
     const buy = buyUnitCheck(s, u), send = sendUnitCheck(s, u), price = unitPrice(s, u), on = view.target === u;
     const sendBtn = s.phase === 'combat' ? `<button data-act="send" data-u="${u}" class="buy${on ? ' on' : ''}" ${send.ok ? '' : 'disabled'} title="${esc(send.reason || `Send one up a vessel${u === 'white' ? ' (or just click the vessel)' : ''}`)}">Send<small>${s.stock[u]} waiting</small></button>` : `<span class="waiting">${s.stock[u]} waiting</span>`;
     const lv = u === 'lymphocyte' ? (() => { const chk = lymphoLevelCheck(s), top = s.lymphoLevel >= CONFIG.lymphocyteLevels.max; return `<button data-act="lymphoUp" class="buy lvUp" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'For the rest of this organ')}">${top ? `Lymphocytes at level ${s.lymphoLevel}: each kills ${s.lymphoLevel} viruses` : `Level ${s.lymphoLevel + 1}: each kills ${s.lymphoLevel + 1} viruses · ${lymphoPrice(s)} energy`}</button>`; })() : '';
-    return `<li title="${esc(UNIT_BLURB[u])}"><img class="unitArt" alt="" width="26" height="26" src="${unitIcon(u)}"><b>${view.touch ? '' : `<kbd class="unitKey" title="Key">${esc(keyLabel(settings.keys[u]))}</kbd> `}${esc(unitName(u))}</b><span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span>${lv}</li>`;
+    return `<li title="${esc(UNIT_BLURB[u])}"><img class="unitArt" alt="" width="26" height="26" src="${unitIcon(u)}"><b>${view.touch ? '' : `<kbd class="unitKey" title="Key">${esc(keyLabel(settings.keys[u]))}</kbd> `}${esc(unitName(u))}</b>${u === 'white' ? '' : ` <i class="role">${esc(u === 'mast' ? CONFIG.mastCell.role : CONFIG.cells[u].role)}</i>`}<span class="unitBtns"><button data-act="buy" data-u="${u}" class="buy" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || UNIT_BLURB[u])}">+1<small>${price} energy</small></button>${sendBtn}</span>${lv}</li>`;
   }).join('');
   const hint = s.phase === 'combat' ? (view.touch ? 'Tap a vessel to send a waiting white cell up it, or pick a cell here first.' : 'Click a vessel (or press its key) to send a waiting white cell up it, or pick a cell here first.')
     : unitAllowed(s, 'white') ? 'One white cell comes free every wave. Buy more, or other cells, to send up the vessels in the wave.' : 'No white cells come to the eye; mast cells still do.';
@@ -1335,7 +1335,7 @@ function renderPanel() {
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
-        <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
+        <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <i class="role">${esc(CONFIG.nodes[t].role)}</i> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
       ${cellsHtml()}
       ${abxHtml()}
@@ -1346,7 +1346,7 @@ function renderPanel() {
       <p class="hint">What comes, and up which vessels, you will see once the wave begins: build for anything. Building locks once the wave begins.</p>
       ${s.borrowed.length ? `<p class="hint small">Borrowed for this organ: ${bugNames(s.borrowed)}. At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium.</p>` : `<p class="hint small">At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium on an organ.</p>`}
       <section class="card"><h3>Lymph nodes</h3>
-        <p class="hint">Click a + site beside a vessel to place a node. Each fires its immunoglobulin at pathogens on its own vessel.</p>
+        <p class="hint">Click a + site beside a vessel to place a node. Each fires its antibodies at pathogens on its own vessel.</p>
         <ul class="key">${NODE_TYPES.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${CONFIG.nodes[t].short}</b> · ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('')}</ul>
         <p class="hint small">A node placed since the last wave can be cancelled, for everything paid back: click it.</p>
         <details><summary>Place by list (keyboard)</summary><div class="flist">${empties.map((x) => `<button data-act="site" data-site="${x.id}">${esc(vesselName(x.vessel))} · ${map.siteLabel(x)}</button>`).join('') || '<em>Every site has a node.</em>'}</div></details></section>
@@ -1527,7 +1527,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the hint at the top says which). An IgA slows the viruses so your other nodes can hit them. A free white cell waits every wave.' },
   { id: 'heart3', when: () => heartWave(3), title: 'Aim an IgG',
-    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at S. aureus: it hits staph three times as hard as an IgM, but barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
+    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at staph: it hits staph three times as hard as an IgM, but barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
     body: 'A virus swarm on every side. Sites are few, so make nodes stronger: click one and Level up (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
   { id: 'heart5', when: () => heartWave(5), title: 'Hijackers',
@@ -1535,7 +1535,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'heart6', when: () => heartWave(6), title: 'The boss',
     body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. A basophil sent up its vessel clings to it so everything does it double damage, and a neutrophil takes a quarter of its health. It bursts into three bacteria: keep nodes further in to catch them.` },
   { id: 'antibiotics', when: () => abxAvailable(s) && s.phase === 'combat', title: 'Two antibiotics',
-    body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is strong on Gram-positive bacteria, gentamicin on Gram-negative: click a pathogen to see its Gram stain, then pick the drug that matches what is coming.` },
+    body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is for thick-walled (Gram-positive) bacteria, gentamicin for thin-walled (Gram-negative): click a pathogen to see its wall, then pick the drug that matches what is coming.` },
   { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Level up your lymph nodes',
     body: `Energy can make a node stronger for the rest of this organ. Between waves, click a node and Level up: level 2 for ${CONFIG.nodeLevels.energy[1]} energy, level 3 for ${CONFIG.nodeLevels.energy[2]} more. IgM, IgG and IgE hit harder; IgA slows harder and for longer. A gold arrow marks the nodes you can afford to level. With fewer sites to build on, levels are how a defence grows.` },
   { id: 'shop', when: () => s.phase === 'victory' || s.phase === 'defeat', title: 'The shop',
@@ -1545,7 +1545,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',
     body: 'Click or tap any pathogen (or press I) to see its details: its health, speed, how hard your IgG hits it, and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
-    body: `Bacteria come here that your IgG can't aim at yet. IgG always knows S. aureus; borrow any other target for this organ for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
+    body: `Bacteria come here that your IgG can't aim at yet. IgG always knows staph; borrow any other target for this organ for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
   { id: 'boss', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss), title: 'Mark the boss',
     body: `A basophil (${CONFIG.cells.basophil.energy} energy) sent up a boss's vessel clings to it, and from then on everything does it ${CONFIG.cells.basophil.factor} times the damage. A neutrophil takes a quarter of its health in one bite.` },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',
@@ -1553,7 +1553,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'jumper', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.type === 'jumper' && p.s > 0), title: 'Jumping viruses',
     body: 'A third of the way in, each jumping virus leaps once to another vessel, landing as far along it. Guard more than the vessel they come up.' },
   { id: 'lodged', when: () => lodgeCost(s) > 0, title: 'Lodged in the organ',
-    body: 'M. tuberculosis that reaches an organ lodges there, and costs 1 health at the end of every wave until the organ ends. In the stomach, so does H. pylori (1 each), and it starts a small cancer.' },
+    body: 'TB that reaches an organ lodges there, and costs 1 health at the end of every wave until the organ ends. In the stomach, so does H. pylori (1 each), and it starts a small cancer.' },
   { id: 'infectedNode', when: () => s.pathogens.some((p) => p.goalSite), title: 'An infected cell is after your node',
     body: 'A white cell taken over by a hijacker virus goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there. Kill it on the way.' },
   { id: 'hiv', when: () => s.phase === 'prep' && levelDef(s).id === 'lymphnode' && s.wave === levelDef(s).waves.length, title: 'HIV is coming',

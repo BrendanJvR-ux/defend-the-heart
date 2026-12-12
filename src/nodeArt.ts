@@ -16,13 +16,13 @@ const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', 
 /** IgG's looks: one for each bacterium it can be aimed at (generic for S. aureus, free). */
 export type IggSkin = 'classic' | 'lancet' | 'chained' | 'comet' | 'kidney' | 'inclusion' | 'spiked' | 'lobed' | 'capsuled' | 'flagellar' | 'veined' | 'spiral';
 export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
-  { skin: 'classic', name: 'Generic', targets: 'S. aureus (free)' },
-  { skin: 'lancet', name: 'Lancet pairs', targets: 'S. pneumoniae' },
-  { skin: 'chained', name: 'Chained', targets: 'S. pyogenes' },
+  { skin: 'classic', name: 'Generic', targets: 'Staph (free)' },
+  { skin: 'lancet', name: 'Lancet pairs', targets: 'Pneumococci' },
+  { skin: 'chained', name: 'Chained', targets: 'Strep' },
   { skin: 'comet', name: 'Comet tails', targets: 'Listeria' },
-  { skin: 'kidney', name: 'Kidney pair', targets: 'N. meningitidis' },
+  { skin: 'kidney', name: 'Kidney pair', targets: 'Meningococci' },
   { skin: 'inclusion', name: 'Inclusion', targets: 'Chlamydia' },
-  { skin: 'spiked', name: 'Spiked', targets: 'M. tuberculosis' },
+  { skin: 'spiked', name: 'Spiked', targets: 'TB' },
   { skin: 'lobed', name: 'Lobed', targets: 'E. coli' },
   { skin: 'capsuled', name: 'Capsuled', targets: 'Klebsiella' },
   { skin: 'flagellar', name: 'Flagellar', targets: 'Salmonella' },

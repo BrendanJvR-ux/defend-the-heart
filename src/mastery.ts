@@ -59,7 +59,7 @@ export const SEALS: Record<string, Seal[]> = {
   ],
   marrow: [
     clearSeal('Marrow Held', 'Clear all five waves of the bone marrow.'),
-    { id: 'noLodging', title: 'No Lodging', goal: 'Clear the marrow with no M. tuberculosis lodged in it.',
+    { id: 'noLodging', title: 'No Lodging', goal: 'Clear the marrow with no TB lodged in it.',
       met: (s) => !s.lodged.mtb, progress: (s) => (s.lodged.mtb ? `${s.lodged.mtb} lodged: not this time.` : 'None lodged so far.') },
     { id: 'fullMuster', title: 'Full Muster', goal: 'Have five white cells out on vessels at once (the marrow makes one more each wave).',
       met: (s) => s.stats.maxOut >= 5, progress: (s) => count(s.stats.maxOut, 5, 'cells out at once, at most') },
@@ -98,7 +98,7 @@ export const SEALS: Record<string, Seal[]> = {
 export const STEWARDSHIP = {
   organ: CONFIG.antibiotic.stewardship.organ,
   wave: CONFIG.antibiotic.stewardship.wave,
-  title: 'Stewardship',
+  title: 'Careful use',
   goal: `Clear the organ. During the marked wave (wave ${CONFIG.antibiotic.stewardship.wave}), use exactly one antibiotic dose and defeat at least ${CONFIG.antibiotic.stewardship.kills} bacteria with that dose.`,
   met: (s: State) => s.stats.stewardDoses === 1 && s.stats.stewardKills >= CONFIG.antibiotic.stewardship.kills,
   progress: (s: State) => (s.wave < CONFIG.antibiotic.stewardship.wave ? 'The marked wave is still to come.'

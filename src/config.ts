@@ -20,6 +20,8 @@ export const DRUGS: Drug[] = ['vanco', 'genta'];
 
 export interface PathogenStats {
   name: string;
+  /** Its everyday name, where it has one ("Staph"), shown before the Latin. */
+  common?: string;
   plural: string;
   hp: number;
   /** Map units per second, carried with the blood flow towards the heart. */
@@ -93,6 +95,8 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'brutal'];
 export interface NodeStats {
   name: string;
   short: string;
+  /** Its job in a word or two, for players who don't know their immunoglobulins: "all-rounder". */
+  role: string;
   cost: number;
   /** Damage per antibody (IgG: before its match multiplier). */
   damage: number;
@@ -121,11 +125,11 @@ export const CONFIG = {
   vesselRestWidth: 30,
 
   nodes: {
-    igm: { name: 'IgM lymph node', short: 'IgM', cost: 60, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
-    igg: { name: 'IgG lymph node', short: 'IgG', cost: 50, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
+    igm: { name: 'IgM lymph node', short: 'IgM', role: 'all-rounder', cost: 60, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
+    igg: { name: 'IgG lymph node', short: 'IgG', role: 'sniper', cost: 50, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
       blurb: 'Cheap and aimed at one bacterium you pick: ×3 on it, ×2–2.5 on its look-alikes, but weak on other bacteria and almost useless on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
-    ige: { name: 'IgE lymph node', short: 'IgE', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 3,
+    iga: { name: 'IgA lymph node', short: 'IgA', role: 'slower', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
+    ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 3,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after three waves.' },
   } as Record<NodeType, NodeStats>,
 
@@ -147,9 +151,9 @@ export const CONFIG = {
    *  its level, passing bacteria by (a boss virus loses `bossShare` of its health, and counts as one). */
   cells: {
     white: { name: 'White cell', energy: 25, max: 5 },
-    neutrophil: { name: 'Neutrophil', energy: 15, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4 },
-    basophil: { name: 'Basophil', energy: 20, max: 5, speed: 150, trigger: 30, factor: 2 },
-    lymphocyte: { name: 'Lymphocyte', energy: 20, max: 5, speed: 150, trigger: 30, bossShare: 1 / 4 },
+    neutrophil: { name: 'Neutrophil', role: 'eater', energy: 15, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4 },
+    basophil: { name: 'Basophil', role: 'marker', energy: 20, max: 5, speed: 150, trigger: 30, factor: 2 },
+    lymphocyte: { name: 'Lymphocyte', role: 'virus killer', energy: 20, max: 5, speed: 150, trigger: 30, bossShare: 1 / 4 },
   },
   /** The lymphocyte's level for the organ (1 to 5): each one sent kills that many viruses before it dies. `energy`: the
    *  price of each step up, to level 2, 3, 4 and 5. It lasts the rest of the organ. */
@@ -212,7 +216,7 @@ export const CONFIG = {
   /** Mast cells, bought with `energy` at any time during an organ (up to `max` waiting), and sent up a vessel during a
    *  wave: one runs out along it at `speed` and bursts at the first pathogen it comes within `trigger` of (or at the vessel's far end), dealing `damage` to
    *  every pathogen within `radius` on that vessel, and dies. */
-  mastCell: { energy: 20, max: 5, speed: 170, trigger: 36, radius: 90, damage: 50 },
+  mastCell: { role: 'bomb', energy: 20, max: 5, speed: 170, trigger: 36, radius: 90, damage: 50 },
   /** Every wave of an organ is tougher than the last: pathogens have this much more health a wave after the first
    *  (on top of any growth the organ has of its own). */
   waveHpGrowth: 0.045,
@@ -225,8 +229,8 @@ export const CONFIG = {
   antibiotic: {
     cost: 100, perWave: 1, bossFactor: 0.3,
     drugs: {
-      vanco: { name: 'Vancomycin', gram: '+', other: 0.2, blurb: 'Breaks the thick wall of Gram-positive bacteria; barely touches Gram-negatives.' },
-      genta: { name: 'Gentamicin', gram: '-', other: 0.3, blurb: 'Gets through the outer membrane of Gram-negative bacteria; weak on Gram-positives.' },
+      vanco: { name: 'Vancomycin', gram: '+', other: 0.2, blurb: 'Breaks the thick wall of thick-walled (Gram-positive) bacteria; barely touches thin-walled ones.' },
+      genta: { name: 'Gentamicin', gram: '-', other: 0.3, blurb: 'Slips through the thin outer membrane of thin-walled (Gram-negative) bacteria; weak on thick-walled ones.' },
     } as Record<Drug, { name: string; gram: '+' | '-'; other: number; blurb: string }>,
     standard: { now: 0, dps: 20, duration: 6 },
     burst: { now: 80, dps: 20, duration: 2 },
@@ -240,17 +244,17 @@ export const CONFIG = {
 
 
   pathogens: {
-    saureus: { name: 'Staphylococcus aureus', plural: 'S. aureus', short: 'Gram+ coccus, in clusters, quick', hp: 70, speed: 38, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
+    saureus: { name: 'Staphylococcus aureus', common: 'Staph', plural: 'Staph', short: 'in clusters, quick', hp: 70, speed: 38, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
       walled: { hits: 2, factor: 0.5 }, ability: 'Clot shield: it wraps itself in clotted blood, so its first 2 antibody hits do half damage.' },
-    spneumo: { name: 'Streptococcus pneumoniae', plural: 'S. pneumoniae', short: 'Gram+ coccus, in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'spneumo' },
+    spneumo: { name: 'Streptococcus pneumoniae', common: 'Pneumococcus', plural: 'Pneumococci', short: 'in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'spneumo' },
       resists: { igm: 0.75 }, ability: 'Slippery capsule: IgM does only 75% damage to it.' },
-    listeria: { name: 'Listeria monocytogenes', plural: 'Listeria', short: 'Gram+ rod', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'rod', species: 'listeria' },
+    listeria: { name: 'Listeria monocytogenes', plural: 'Listeria', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'rod', species: 'listeria' },
       ignoresCells: true, ability: 'Hides inside cells: white cells can\'t catch it, so only lymph nodes can kill it.' },
-    nmening: { name: 'Neisseria meningitidis', plural: 'N. meningitidis', short: 'Gram− coccus, in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
-      slowImmune: true, ability: 'Thick capsule: IgA can\'t slow it.', blurb: 'Its thick capsule shrugs off IgA: nothing slows it. Aim IgG at N. meningitidis instead.' },
-    ecoli: { name: 'Escherichia coli', plural: 'E. coli', short: 'Gram− rod', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'ecoli' },
+    nmening: { name: 'Neisseria meningitidis', common: 'Meningococcus', plural: 'Meningococci', short: 'in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
+      slowImmune: true, ability: 'Thick capsule: IgA can\'t slow it.', blurb: 'Its thick capsule shrugs off IgA: nothing slows it. Aim IgG at meningococci instead.' },
+    ecoli: { name: 'Escherichia coli', plural: 'E. coli', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'ecoli' },
       divides: { after: 6, hp: 0.5 }, ability: 'Fast divider: 6 s after it enters, it splits off a second E. coli at half health.' },
-    kpneumo: { name: 'Klebsiella pneumoniae', plural: 'Klebsiella', short: 'Gram− rod, capsulated', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'kpneumo' },
+    kpneumo: { name: 'Klebsiella pneumoniae', plural: 'Klebsiella', short: 'slimy coat', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'kpneumo' },
       regen: 1.5, ability: 'Mucus coat: it heals 1.5 health a second.' },
     virus: { name: 'Virus', plural: 'Viruses', hp: 10, speed: 74, heartDamage: 1, contactDps: 2, bounty: 2,
       resists: { cell: 0.5 }, ability: 'Tiny: white cells do only half damage to it.' },
@@ -261,38 +265,38 @@ export const CONFIG = {
     infected: { name: 'Infected white cell', plural: 'Infected white cells', hp: 55, speed: 46, heartDamage: 3, contactDps: 4, bounty: 6,
       ability: 'Goes for your lymph nodes: it knocks out the first one it reaches.' },
     colony: { name: 'Staph colony', plural: 'Staph colonies', hp: 435, speed: 30, heartDamage: 6, contactDps: 3, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
-      splitInto: { type: 'saureus', count: 3, hpFactor: 0.5 }, blurb: 'A grape-bunch of S. aureus. Burst it and three weakened staph spill out. IgG aimed at S. aureus hits it three times as hard.' },
+      splitInto: { type: 'saureus', count: 3, hpFactor: 0.5 }, blurb: 'A grape-bunch of staph. Burst it and three weakened staph spill out. IgG aimed at staph hits it three times as hard.' },
     flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 485, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       sheds: { type: 'virus', every: 2.4 }, blurb: 'Releases a new virus every few seconds as it travels. Kill it fast: IgM and IgE do it best.' },
     meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 460, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
-      slowImmune: true, blurb: 'A giant N. meningitidis. IgA cannot slow it; IgG aimed at N. meningitidis hits it three times as hard.' },
+      slowImmune: true, blurb: 'A giant meningococcus. IgA cannot slow it; IgG aimed at meningococci hits it three times as hard.' },
     hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 600, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       regen: 9, blurb: 'Heals itself as it travels. Damage must outpace its regrowth: IgM and IgE, not IgG.' },
-    sepsis: { name: 'Sepsis hijacker', plural: 'Sepsis hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
+    sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
       infects: true, infectsMany: true, blurb: 'A giant hijacker: it infects every white cell it touches and keeps going.' },
-    mtb: { name: 'Mycobacterium tuberculosis', plural: 'M. tuberculosis', short: 'Acid-fast rod, slow and very tough', hp: 220, speed: 24, heartDamage: 1, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
+    mtb: { name: 'Mycobacterium tuberculosis', common: 'TB', plural: 'TB', short: 'waxy wall, slow and very tough', hp: 220, speed: 24, heartDamage: 1, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       lodges: { perWave: 1 }, ability: 'Lodges: every one that reaches the organ stays, and takes 1 health at the end of every wave after.' },
-    granuloma: { name: 'Tuberculous granuloma', plural: 'Granulomas', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
-      walled: { hits: 40, factor: 0.25 }, blurb: 'M. tuberculosis walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
-    hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'Gram− curved rod, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
+    granuloma: { name: 'TB nodule', plural: 'TB nodules', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
+      walled: { hits: 40, factor: 0.25 }, blurb: 'A granuloma: TB walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
+    hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'curved, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it, and in the stomach it lodges and starts a cancer.' },
-    salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'Gram− rod, fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
+    salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
       sprint: { factor: 2, for: 2 }, ability: 'Bolts: the first hit it takes sends it racing at double speed for 2 s.' },
     burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       burrows: { every: 5, for: 1.6, speed: 3 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
-    spyogenes: { name: 'Streptococcus pyogenes', plural: 'S. pyogenes', short: 'Gram+ coccus, in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
+    spyogenes: { name: 'Streptococcus pyogenes', common: 'Strep', plural: 'Strep', short: 'in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
-    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'Gram− rod, one whip-like flagellum', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
+    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'one whip-like tail', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
       resists: { abx: 0.25 }, ability: 'Biofilm: antibiotics do only a quarter of their harm to it.' },
-    chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'Gram− coccoid, lives inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
+    chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'hides inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
       hides: { every: 5, for: 1.2 }, ability: 'Lives inside cells: every 5 s it ducks out of reach for a moment.' },
     necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 600, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
-      frenzy: { per: 0.02, max: 2.2 }, blurb: 'Necrotising fasciitis: S. pyogenes tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or kill it fast with IgE.' },
+      frenzy: { per: 0.02, max: 2.2 }, blurb: 'Necrotising fasciitis: strep tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or kill it fast with IgE.' },
     herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 550, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       dormant: { times: 2, for: 3, heal: 0.25 }, blurb: 'Herpes simplex, which hides in nerves. Twice, when its health falls to half, it goes dormant for 3 s, out of reach, and comes back with a quarter of its health restored. IgM and IgE.' },
     hiv: { name: 'HIV', plural: 'HIV', hp: 530, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, switchesOffNodes: true,
       blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave. Kill it before it gets far: IgM and IgE.' },
-    plasmodium: { name: 'Plasmodium', plural: 'Plasmodia', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
+    plasmodium: { name: 'Malaria parasite', plural: 'Malaria parasites', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       hides: { every: 6, for: 2 }, blurb: 'The malaria parasite. Every few seconds it hides inside a red blood cell, where nothing can touch it. Not a bacterium: IgM and IgE, not IgG.' },
   } as Record<PathogenType, PathogenStats>,
 };
@@ -432,7 +436,7 @@ export const LEVELS: LevelDef[] = [
       },
       {
         title: 'Staph clusters',
-        hint: 'More staph. Place an IgG and aim it at S. aureus: it hits staph three times as hard as an IgM.',
+        hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph three times as hard as an IgM.',
         groups: [
           { type: 'saureus', vessel: 'upper', count: 7, start: 1, interval: 3.4 },
           { type: 'saureus', vessel: 'left', count: 5, start: 8, interval: 3.5 },
@@ -510,11 +514,11 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'First breath', hint: 'Pneumococci (S. pneumoniae) come up the left vessel: an IgG aimed at them hits three times as hard. On every inhale, pathogens surge forward.',
+      { title: 'First breath', hint: 'Pneumococci come up the left vessel: an IgG aimed at them hits three times as hard. On every inhale, pathogens surge forward.',
         groups: [g('spneumo', 'left', 6, 1, 3.4), g('virus', 'right', 8, 6, 0.35), g('virus', 'upperRight', 6, 12, 0.35)] },
       { title: 'Deep breaths', hint: 'Viral clusters on both sides, bacteria from below.',
         groups: [g('virus', 'left', 8, 2, 0.3), g('saureus', 'lower', 5, 1, 3.2), g('virus', 'right', 8, 14, 0.3), g('kpneumo', 'upperLeft', 4, 8, 3.2)] },
-      { title: 'Pneumonia', hint: 'Bacteria on every vessel: pneumococci and staph are both cocci, so one IgG aimed at either hits both hard. Klebsiella is a Gram-negative rod.',
+      { title: 'Pneumonia', hint: 'Bacteria on every vessel: pneumococci and staph are both round, thick-walled bacteria, so one IgG aimed at either hits both hard. Klebsiella is a thin-walled rod.',
         groups: [g('spneumo', 'left', 5, 1, 3.2), g('kpneumo', 'right', 5, 4, 3.2), g('spneumo', 'lower', 4, 10, 3.2), g('virus', 'lower', 8, 20, 0.3), g('saureus', 'upperRight', 4, 6, 3.2), g('virus', 'upperLeft', 8, 14, 0.3)] },
       { title: 'Coughing fit', hint: 'Hijackers ride the surges. Keep your white cell away from them, or kill them first.',
         groups: [g('kpneumo', 'lower', 6, 1, 2.6), g('virus', 'right', 10, 2, 0.3), g('hijacker', 'left', 5, 4, 1), g('hijacker', 'right', 4, 16, 1), g('virus', 'left', 8, 20, 0.3), g('virus', 'upperRight', 8, 10, 0.3)] },
@@ -560,7 +564,7 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'From the gut', hint: 'E. coli comes up the long portal vein. Line it with nodes; IgG aimed at E. coli (or any Gram-negative rod) hits hard.',
+      { title: 'From the gut', hint: 'E. coli comes up the long portal vein. Line it with nodes; IgG aimed at E. coli (or any thin-walled rod) hits hard.',
         groups: [g('ecoli', 'portal', 7, 1, 3), g('virus', 'upperRight', 11, 10, 0.35)] },
       { title: 'Two supplies', hint: 'The gut keeps sending bacteria; viruses arrive by the artery and from above.',
         groups: [g('ecoli', 'portal', 13, 1, 2.6), g('virus', 'artery', 16, 6, 0.3), g('virus', 'upper', 11, 14, 0.3), g('saureus', 'upperRight', 6, 4, 3)] },
@@ -671,7 +675,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('spneumo', 'left', 8, 1, 3), g('nmening', 'lowerRight', 7, 3, 3), g('hijacker', 'upper', 4, 8, 1), g('kpneumo', 'lower', 6, 5, 3), g('virus', 'right', 10, 14, 0.3)] },
       { title: 'Sepsis of the blood', hint: 'Everything at once, from every side.',
         groups: [g('spneumo', 'right', 8, 1, 2.8), g('nmening', 'left', 8, 3, 2.8), g('kpneumo', 'lowerLeft', 7, 5, 3), g('saureus', 'lowerRight', 6, 2, 3), g('hijacker', 'upper', 5, 10, 1), g('virus', 'lower', 12, 14, 0.3)] },
-      { title: 'Boss: malaria', hint: 'Plasmodium, the malaria parasite, climbs from below and hides in red blood cells: nothing can hit it then. IgM and IgE wear it down; IgG barely scratches it.',
+      { title: 'Boss: malaria', hint: 'The malaria parasite (Plasmodium) climbs from below and hides in red blood cells: nothing can hit it then. IgM and IgE wear it down; IgG barely scratches it.',
         groups: [g('plasmodium', 'lowerLeft', 1, 2, 1), g('spneumo', 'left', 8, 6, 3), g('virus', 'right', 13, 12, 0.3)] },
     ],
   },
@@ -713,13 +717,13 @@ export const LEVELS: LevelDef[] = [
     waves: [
       { title: 'Osteomyelitis', hint: 'Staph has reached the bone. Your white cell starts plain: the marrow sends it out stronger after every wave you clear.',
         groups: [g('saureus', 'topLeft', 8, 1, 2.8), g('saureus', 'bottomRight', 6, 4, 3), g('virus', 'topMid', 8, 8, 0.35)] },
-      { title: 'A slow cough', hint: 'M. tuberculosis: slow, tough and hard to see. Aim IgG at it if you have the target.',
+      { title: 'A slow cough', hint: 'TB (tuberculosis): slow, tough and hard to see. Aim IgG at it if you have the target.',
         groups: [g('mtb', 'topRight', 6, 1, 3.4), g('saureus', 'topLeft', 7, 3, 3), g('ecoli', 'bottomMid', 4, 6, 3), g('virus', 'bottomRight', 8, 10, 0.3)] },
       { title: 'Seeded in the bone', hint: 'Tuberculosis from both sides, hijackers from below.',
         groups: [g('mtb', 'topLeft', 5, 1, 3.2), g('mtb', 'bottomRight', 4, 4, 3.2), g('ecoli', 'topMid', 7, 6, 3), g('hijacker', 'bottomMid', 4, 9, 1), g('saureus', 'bottomLeft', 6, 3, 3), g('virus', 'topRight', 10, 14, 0.3)] },
       { title: 'Every side', hint: 'Five white cells now: spread them where the bacteria are thickest.',
         groups: [g('mtb', 'bottomLeft', 5, 1, 3.2), g('saureus', 'topRight', 9, 2, 2.6), g('ecoli', 'bottomRight', 6, 4, 3.2), g('mtb', 'topMid', 3, 6, 3.4), g('hijacker', 'topLeft', 5, 10, 1), g('virus', 'bottomMid', 12, 14, 0.3)] },
-      { title: 'Boss: the granuloma', hint: 'A tuberculous granuloma: bacteria walled in by your own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.',
+      { title: 'Boss: the TB nodule', hint: 'A TB nodule (a granuloma): bacteria walled in by your own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.',
         groups: [g('granuloma', 'topLeft', 1, 2, 1), g('mtb', 'bottomRight', 6, 6, 3), g('virus', 'topRight', 10, 12, 0.3)] },
     ],
   },
@@ -820,7 +824,7 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'Strep throat', hint: 'S. pyogenes in long chains up the left, staph from the right. Every pathogen that reaches the node weakens the lymph nodes on its vessel until the wave ends.',
+      { title: 'Strep throat', hint: 'Strep in long chains up the left, staph from the right. Every pathogen that reaches the node weakens the lymph nodes on its vessel until the wave ends.',
         groups: [g('spyogenes', 'left', 8, 1, 2.6), g('saureus', 'right', 6, 4, 3), g('virus', 'top', 8, 8, 0.35)] },
       { title: 'Swollen glands', hint: 'From the upper left and lower right; hijackers from above.',
         groups: [g('spyogenes', 'topLeft', 8, 1, 2.6), g('saureus', 'bottomRight', 7, 3, 3), g('ecoli', 'left', 6, 6, 3), g('hijacker', 'top', 3, 9, 1), g('virus', 'right', 10, 12, 0.3)] },
@@ -872,7 +876,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('saureus', 'left', 4, 1, 2.8), g('spyogenes', 'bottomRight', 3, 4, 2.8), g('virus', 'topMid', 4, 8, 0.35)] },
       { title: 'Burn wound', hint: 'Pseudomonas, the burn-ward bacterium: tough, and quick through wounds.',
         groups: [g('paeruginosa', 'right', 7, 1, 3), g('saureus', 'left', 7, 3, 2.8), g('spyogenes', 'bottomMid', 6, 6, 3), g('paeruginosa', 'topMid', 4, 10, 3), g('virus', 'bottomRight', 9, 10, 0.3)] },
-      { title: 'Infected cut', hint: 'Pseudomonas from two sides, S. pyogenes from above, and jumping viruses that leap once to another vessel.',
+      { title: 'Infected cut', hint: 'Pseudomonas from two sides, strep from above, and jumping viruses that leap once to another vessel.',
         groups: [g('paeruginosa', 'left', 8, 1, 2.8), g('paeruginosa', 'bottomRight', 7, 4, 3), g('spyogenes', 'topMid', 8, 6, 2.8), g('saureus', 'bottomLeft', 8, 3, 2.8), g('virus', 'bottomMid', 10, 9, 0.35), g('jumper', 'right', 7, 14, 0.4)] },
       { title: 'Cellulitis', hint: 'The infection spreads under the skin: every vessel at once, and a few hijackers. Keep your white cells away from them.',
         groups: [g('paeruginosa', 'bottomLeft', 7, 1, 2.6), g('paeruginosa', 'left', 6, 5, 2.6), g('saureus', 'right', 7, 2, 2.4), g('saureus', 'topMid', 6, 7, 2.4), g('spyogenes', 'bottomRight', 6, 4, 2.6), g('spyogenes', 'bottomMid', 6, 8, 2.6), g('paeruginosa', 'topMid', 5, 12, 2.8), g('paeruginosa', 'right', 5, 14, 2.8), g('hijacker', 'left', 3, 16, 1.2), g('jumper', 'bottomMid', 12, 14, 0.4)] },
@@ -936,3 +940,17 @@ export const NODE_TYPES: NodeType[] = ['igm', 'igg', 'iga', 'ige'];
 
 /** Can this pathogen come to this organ (by its id)? Those found in one organ only (H. pylori: the stomach) come nowhere else. */
 export const foundIn = (t: PathogenType, organ: string) => !CONFIG.pathogens[t].onlyIn || CONFIG.pathogens[t].onlyIn === organ;
+
+// ── Plain words for the lab's terms, used wherever bacteria are described ──
+/** A bacterium's wall, as the Gram stain shows it. */
+export const wallName = (gram: '+' | '-') => (gram === '+' ? 'thick-walled (Gram+)' : 'thin-walled (Gram−)');
+/** A bacterium's shape. */
+export const shapeName = (shape: string) => (shape === 'coccus' ? 'round' : shape === 'rod' ? 'rod-shaped' : shape);
+/** A bacterium described in plain words: its wall, its shape and what else marks it ('' if not a bacterium). */
+export function describeBug(t: PathogenType): string {
+  const st = CONFIG.pathogens[t], tx = st.taxon;
+  if (!tx) return st.short ?? '';
+  return [wallName(tx.gram), shapeName(tx.shape), st.short].filter(Boolean).join(', ');
+}
+/** A lymph node type with its role: "IgM · all-rounder". */
+export const nodeLabel = (t: NodeType) => `${CONFIG.nodes[t].short} · ${CONFIG.nodes[t].role}`;

@@ -1,5 +1,5 @@
 // What the player is told about a pathogen they click: its details card. Pure functions of the game state.
-import { CONFIG } from './config';
+import { CONFIG, describeBug } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { type State, type Pathogen, pathogenPos, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf } from './sim';
 import { esc } from './text';
@@ -20,7 +20,7 @@ export function pathogenAt(s: State, p: { x: number; y: number }, extra = 0): Pa
 export function inspectHtml(s: State, q: Pathogen): string {
   const st = CONFIG.pathogens[q.type], tx = st.taxon;
   const rows: string[] = [];
-  rows.push(`<p class="sub">${esc(tx ? `${tx.gram === '+' ? 'Gram+' : 'Gram−'} ${tx.shape}${st.short ? ` · ${st.short.replace(/^Gram[+−-] (coccus|rod),? ?/, '')}` : ''}` : st.short ?? (st.boss ? 'Boss' : 'Virus'))}</p>`);
+  rows.push(`<p class="sub">${esc(tx ? describeBug(q.type) : st.short ?? (st.boss ? 'Boss' : 'Virus'))}</p>`);
   rows.push(`<p><b>Health</b> ${Math.ceil(q.hp)} / ${q.maxHp}</p><p class="nogauge"><i style="width:${Math.max(0, (q.hp / q.maxHp) * 100)}%"></i></p>`);
   // what it does here: this organ's own speed-up and harder hitters count
   const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * (q.swarm?.speed ?? 1) * 10) / 10;
@@ -59,5 +59,5 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.lodges && (!st.lodges.only || st.lodges.only === L.id)) traits.push(`<b>Lodges</b> if it reaches the ${esc(L.organ.toLowerCase())}: −${st.lodges.perWave} at the end of every wave until the organ ends.`);
   if (q.goalSite) { const site = siteById(q.goalSite); traits.push(`<b>Going for the lymph node</b> beside the ${esc((VESSELS[site.vessel]?.name ?? 'vessel').toLowerCase())}: it knocks it out for the wave if it gets there.`); }
   if (traits.filter(Boolean).length) rows.push(`<p class="sub">${traits.filter(Boolean).join(' ')}</p>`);
-  return `<button class="x" data-act="closeInspect" aria-label="Close">×</button><h3>${st.boss ? '<span class="bossTag">BOSS</span> ' : ''}<i>${esc(st.name)}</i></h3>${rows.join('')}`;
+  return `<button class="x" data-act="closeInspect" aria-label="Close">×</button><h3>${st.boss ? '<span class="bossTag">BOSS</span> ' : ''}${st.common && st.common !== st.name ? `${esc(st.common)} <small><i>${esc(st.name)}</i></small>` : `<i>${esc(st.name)}</i>`}</h3>${rows.join('')}`;
 }

@@ -1,12 +1,12 @@
 // The Pathogen Field Guide's entries: what each kind is, how to tell it, what it does, and a tactical note drawn from
 // its actual behaviour (and a second, unlocked by defeating it two different ways).
-import { CONFIG, LEVELS, type PathogenType } from './config';
+import { CONFIG, LEVELS, describeBug, type PathogenType } from './config';
 
 export interface GuideEntry { name: string; kind: string; looks: string; traits: string[]; note: string; second: string }
 
 const LOOKS: Partial<Record<PathogenType, string>> = {
-  saureus: 'Round cocci in grape-like clusters.', spneumo: 'Lancet-shaped cocci in pairs, in a pale capsule.', listeria: 'Short rods tumbling end over end.',
-  nmening: 'Bean-shaped cocci face to face in pairs, in a heavy capsule.', ecoli: 'Plump rods trailing flagella.', kpneumo: 'Fat rods in a thick, glistening capsule.',
+  saureus: 'Round bacteria in grape-like clusters.', spneumo: 'Lancet-shaped pairs in a pale, slimy capsule.', listeria: 'Short rods tumbling end over end.',
+  nmening: 'Bean-shaped bacteria face to face in pairs, in a heavy capsule.', ecoli: 'Plump rods trailing flagella.', kpneumo: 'Fat rods in a thick, glistening capsule.',
   virus: 'A small faceted capsid studded with spikes.', jumper: 'A spiky capsid on springy legs.', hijacker: 'A faceted head on a tail and splayed legs, like a phage.',
   infected: 'One of your own white cells, purple with the virus inside it.', mtb: 'Slender rods in loose cords, waxy-walled.', hpylori: 'A curved, corkscrew rod with flagella at one end.',
   salmonella: 'Rods ringed with flagella.', spyogenes: 'Cocci in long chains.', paeruginosa: 'Rods with one whip-like flagellum.', chlamydia: 'Tiny round bodies, packed together.',
@@ -23,7 +23,7 @@ function comesIn(t: PathogenType): string {
 
 export function guideEntry(t: PathogenType): GuideEntry {
   const st = CONFIG.pathogens[t], tx = st.taxon;
-  const kind = st.boss ? 'Boss' : tx ? `${tx.gram === '+' ? 'Gram-positive' : 'Gram-negative'} ${tx.shape}` : t === 'infected' ? 'Infected white cell' : t === 'plasmodium' ? 'Parasite' : 'Virus';
+  const kind = st.boss ? 'Boss' : tx ? describeBug(t) : t === 'infected' ? 'Infected white cell' : t === 'plasmodium' ? 'Parasite' : 'Virus';
   const traits = [`${st.hp} health · speed ${st.speed} · ${st.heartDamage} organ damage.`, comesIn(t)];
   if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
   if (st.slowImmune && !st.ability) traits.push('IgA cannot slow it.');
@@ -53,8 +53,8 @@ export function guideEntry(t: PathogenType): GuideEntry {
     : tx ? `IgG aimed at ${species} hits it three times as hard; other bacteria of its shape take two and a half times.`
     : 'Fast and fragile: IgM and IgE finish it in a hit or two, and IgA slows the group so they land.';
   const second = st.boss ? 'Annotated: the boss comes up every vessel in its wave, each carrying a share of its health; a neutrophil takes a quarter of one, a basophil doubles the damage it takes, and the matching antibiotic (bacterial bosses only) works on it at reduced strength.'
-    : tx ? `Annotated: it is Gram-${tx?.gram === '+' ? 'positive, so vancomycin' : 'negative, so gentamicin'} is the antibiotic for it; a dose works on every ${species === '' ? 'bacterium' : species} in its vessel for its whole course, so it is best spent where a group is about to arrive.`
+    : tx ? `Annotated: it is ${tx?.gram === '+' ? 'thick-walled (Gram-positive), so vancomycin' : 'thin-walled (Gram-negative), so gentamicin'} is the antibiotic for it; a dose works on every ${species === '' ? 'bacterium' : species} in its vessel for its whole course, so it is best spent where a group is about to arrive.`
     : t === 'infected' ? 'Annotated: an infected cell heads for the nearest lymph node on its vessel and knocks it out for the wave; nodes and white cells stop it.'
     : 'Annotated: antibiotics do nothing to it. Count on nodes and white cells, and a basophil to make it easier to kill.';
-  return { name: st.name, kind, looks: LOOKS[t] ?? (st.short ?? ''), traits, note, second };
+  return { name: st.common ? `${st.common} (${st.name})` : st.name, kind, looks: LOOKS[t] ?? (st.short ?? ''), traits, note, second };
 }

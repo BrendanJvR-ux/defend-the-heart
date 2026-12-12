@@ -862,3 +862,4 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 @media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .bmNode.next { animation: bmPulse 1.6s ease-in-out infinite; } }
 @keyframes bmPulse { 50% { stroke-width: 3.6; } }
 .spreadNote { font-size: 13px; margin: 4px auto; max-width: 380px; text-align: left; background: #f6d8cc; border-left: 4px solid #a01e14; padding: 4px 8px; border-radius: var(--sketch-sm); }
+.role { font-weight: 400; font-size: 0.82em; color: var(--soft); }

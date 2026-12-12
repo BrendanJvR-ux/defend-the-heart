@@ -831,7 +831,7 @@ describe('Defend the Heart: what leaked', () => {
     const sum = leakSummary(s)!;
     if (sum.kind !== 'leak') throw new Error('expected a leak');
     expect(sum.vessel).toBe('lower'); expect(sum.type).toBe('saureus'); expect(sum.share).toBeCloseTo(0.75);
-    expect(sum.advice).toMatch(/IgG aimed at S\. aureus/);
+    expect(sum.advice).toMatch(/IgG aimed at Staph/);
     s.leaks = { byVessel: { right: 5 }, byType: { virus: 5 } }; expect(leakSummary(s)!.advice).toMatch(/IgA/);
     s.leaks = { byVessel: { right: 5 }, byType: { infected: 5 } }; expect(leakSummary(s)!.advice).toMatch(/hijacker/i);
     s.leaks = { byVessel: {}, byType: {} }; expect(leakSummary(s)).toBeNull();
