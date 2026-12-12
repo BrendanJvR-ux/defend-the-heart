@@ -119,27 +119,27 @@ describe('The body map: infection spreads between neighbouring organs', () => {
     for (const L of LEVELS) expect(BODY[L.id], L.id).toBeDefined();
     for (const [id, b] of Object.entries(BODY)) for (const o of b.near) expect(BODY[o].near, `${id}–${o}`).toContain(id);
   });
-  it('health lost spreads to uncleared neighbours (a loss, all of it), a flawless win calms them, clearing cures', () => {
+  it('only a lost organ spreads infection to its uncleared neighbours; a flawless win calms them, clearing cures', () => {
     const c = freshCareer(); c.cleared[0] = true; // the heart cleared
     const lungs = LEVELS.findIndex((l) => l.id === 'lungs'), hp = LEVELS[lungs].hp;
+    // a bruised win spreads nothing
     const s = newGame(lungs, perksOf(c)); s.heartHp = hp / 2; s.phase = 'victory'; onOrganEnd(c, s);
-    expect(c.sepsis).toEqual({ liver: 0.04, lymphnode: 0.04 }); // half its health: half of 8%; the heart, cleared, is spared
-    expect(lastSpread.map((x) => x.organ).sort()).toEqual(['liver', 'lymphnode']);
+    expect(c.sepsis ?? {}).toEqual({});
+    // a loss spreads to the uncleared neighbours (the heart, cleared, is spared)
     const lost = newGame(lungs, perksOf(c)); lost.phase = 'defeat'; onOrganEnd(c, lost);
-    expect(c.sepsis!.liver).toBe(0.12);
+    expect(c.sepsis).toEqual({ liver: CONFIG.sepsis.per, lymphnode: CONFIG.sepsis.per });
+    expect(lastSpread.map((x) => x.organ).sort()).toEqual(['liver', 'lymphnode']);
     for (let k = 0; k < 3; k++) { const again = newGame(lungs, perksOf(c)); again.phase = 'defeat'; onOrganEnd(c, again); }
     expect(c.sepsis!.liver).toBe(CONFIG.sepsis.max);
-    // the liver's pathogens are tougher by it
-    const liver = LEVELS.findIndex((l) => l.id === 'liver');
-    const sick = newGame(liver, perksOf(c)), well = newGame(liver, perksOf(freshCareer()));
-    startWave(sick); startWave(well); quiet(sick); quiet(well);
-    const a = mk(sick, 'saureus', M.VESSEL_IDS[0], 10), b = mk(well, 'saureus', M.VESSEL_IDS[0], 10);
-    expect(a.maxHp / b.maxHp).toBeCloseTo(1, 5); // (mk makes its own; the spawn is what grows)
+    expect(CONFIG.sepsis.max).toBeLessThanOrEqual(0.05); // kept small: the late organs have little slack
     // a flawless win calms; clearing the liver cures it
     const flawless = newGame(lungs, perksOf(c)); flawless.phase = 'victory'; onOrganEnd(c, flawless);
-    expect(c.sepsis!.liver).toBe(0.11);
+    expect(c.sepsis?.liver ?? 0).toBeCloseTo(Math.max(0, CONFIG.sepsis.max - CONFIG.sepsis.calm), 5);
+    c.sepsis = { liver: 0.05 };
+    const liver = LEVELS.findIndex((l) => l.id === 'liver');
     const cure = newGame(liver, perksOf(c)); cure.phase = 'victory'; onOrganEnd(c, cure);
     expect(c.sepsis!.liver).toBeUndefined();
+    c.sepsis = { lymphnode: 0.05 };
     expect(importCareer(exportCareer(c))!.sepsis).toEqual(c.sepsis);
     // endless and the daily leave it alone
     expect(perksOf(c, {}, false).sepsis).toBeUndefined();

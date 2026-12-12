@@ -123,11 +123,11 @@ export const BODY: Record<string, { x: number; y: number; near: string[] }> = {
   marrow: { x: 72, y: 250, near: ['spleen', 'lymphnode', 'skin'] },
   skin: { x: 164, y: 168, near: ['marrow', 'lymphnode', 'eye'] },
 };
-/** An organ (or attempt at one) has ended in the career: the share of its health lost spreads infection to each
- *  uncleared neighbour; a flawless win calms them; a cleared organ is cured. `lastSpread` keeps what changed. */
+/** An organ (or attempt at one) has ended in the career: a loss spreads infection to each uncleared neighbour; a
+ *  flawless win calms them; a cleared organ is cured. `lastSpread` keeps what changed. */
 export function spreadInfection(c: Career, s: State) {
   const S = CONFIG.sepsis, id = LEVELS[s.level].id, hp = LEVELS[s.level].hp, out: { organ: string; was: number; now: number }[] = [];
-  const sep = (c.sepsis ??= {}), lost = s.phase === 'defeat' ? 1 : Math.max(0, (hp - s.heartHp) / hp);
+  const sep = (c.sepsis ??= {}), lost = s.phase === 'defeat' ? 1 : 0;
   const idx = (o: string) => LEVELS.findIndex((L) => L.id === o);
   for (const o of BODY[id]?.near ?? []) {
     const i = idx(o); if (i < 0 || c.cleared[i]) continue;
