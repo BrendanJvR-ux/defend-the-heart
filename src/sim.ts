@@ -94,6 +94,8 @@ export interface LymphNode {
   paid?: number; discounted?: boolean;
   /** Pathogens it has finished off on this organ. */
   kills?: number;
+  /** An IgD: the damage its boost has added to the nodes near it on this organ. */
+  boostDealt?: number;
   /** Energy paid to place it (absent for a free node): half of this and its levels comes back if it is sold. */
   cost?: number;
   /** Its level, bought with energy between waves (1 when absent), and the energy paid for it. */
@@ -354,6 +356,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     if (n.type === 'igg' && !targets.length) targets = ['saureus'];
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
+    if (typeof n.boostDealt === 'number' && n.boostDealt > 0) node.boostDealt = n.boostDealt;
     if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelPaid = Math.max(0, (n.levelPaid ?? 0) | 0); }
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
     if (Number.isInteger(n.cost) && n.cost! > 0) node.cost = n.cost;
@@ -497,34 +500,35 @@ export function levelUpNode(s: State, siteId: string): number {
 // ── The newer nodes: interferon's field, complement's marks, IgD's boost ──
 /** Complement: seconds from the first mark to the burst, damage a mark, and its share on each kind of pathogen. */
 export const CMP = { delay: 1, perMark: 8, thin: 1.5, thick: 0.5, virus: 0.25 };
-/** How much harder an IgD near it makes a node hit (0 if none): the best IgD in reach, on any vessel. */
-/** The IgD that strengthens a node most (undefined if none). */
-export function boosterOf(s: State, n: LymphNode): LymphNode | undefined {
-  if (n.type === 'igd') return undefined;
+/** IgD: its boost at each level, and the most that several IgDs together can add to one node. */
+export const IGD = { boost: [0.2, 0.25, 0.3], cap: 0.6 };
+/** Every IgD whose reach takes in this node (on any vessel), and switched on. */
+export function boostersOf(s: State, n: LymphNode): LymphNode[] {
+  if (n.type === 'igd') return [];
   const site = siteById(n.site);
-  let best: LymphNode | undefined, b = 0;
-  for (const d of s.nodes) {
-    if (d.type !== 'igd' || d.off || dist(siteById(d.site), site) > nodeRange(s, d)) continue;
-    const v = [0.2, 0.25, 0.3][nodeLevel(d) - 1]; if (v > b) { b = v; best = d; }
-  }
-  return best;
+  return s.nodes.filter((d) => d.type === 'igd' && !d.off && dist(siteById(d.site), site) <= nodeRange(s, d));
 }
+/** How much harder the IgDs near it make a node hit (0 if none): their boosts add up, to `IGD.cap` at most. */
 export function boostOf(s: State, n: LymphNode): number {
-  if (n.type === 'igd') return 0;
-  const site = siteById(n.site);
-  let best = 0;
-  for (const d of s.nodes) {
-    if (d.type !== 'igd' || d.off) continue;
-    if (dist(siteById(d.site), site) <= nodeRange(s, d)) best = Math.max(best, [0.2, 0.25, 0.3][nodeLevel(d) - 1]);
-  }
-  return best;
+  const sum = boostersOf(s, n).reduce((a, d) => a + IGD.boost[nodeLevel(d) - 1], 0);
+  return Math.min(IGD.cap, Math.round(sum * 100) / 100);
+}
+/** Health a boosted node has just taken off: the part its boost added goes to the IgDs behind it, each by its share. */
+function creditBoost(s: State, n: LymphNode | undefined, dealt: number) {
+  if (!n || !(dealt > 0)) return;
+  const ds = boostersOf(s, n); if (!ds.length) return;
+  const b = boostOf(s, n), extra = (dealt * b) / (1 + b), whole = ds.reduce((a, d) => a + IGD.boost[nodeLevel(d) - 1], 0);
+  for (const d of ds) d.boostDealt = (d.boostDealt ?? 0) + (extra * IGD.boost[nodeLevel(d) - 1]) / whole;
 }
 /** Is this white cell inside an interferon field (and so can't be hijacked)? */
 export function shielded(s: State, c: WhiteCell): boolean {
   const q = cellPos(c);
   return s.nodes.some((n) => n.type === 'ifn' && !n.off && covers(n.vessel, { vessel: c.vessel, s: c.s, committed: true } as Pathogen, siteById(n.site).stem) && dist(siteById(n.site), q) <= nodeRange(s, n));
 }
-/** Interferon: every virus (and infected cell) in reach slows and burns, a little more at each level. */
+/** Interferon slows the bacteria in its field to this (it burns viruses alone). */
+export const IFN_BACTERIA_SLOW = 0.85;
+/** Interferon: every virus (and infected cell) in reach slows and burns, a little more at each level; bacteria in it
+ *  slow a little. */
 function fields(s: State, dt: number) {
   for (const n of s.nodes) {
     if (n.type !== 'ifn' || n.off) continue;
@@ -533,10 +537,12 @@ function fields(s: State, dt: number) {
     const slow = [0.6, 0.5, 0.45][lv - 1];
     n.cd -= dt; if (n.cd <= 0) { n.cd = FX.rippleEvery; strike(s, 'ripple', n.id, 0, site.x, site.y, site.x, site.y, { r: reach, lv }); }
     for (const p of s.pathogens) {
-      if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(isVirus(p.type) || p.type === 'infected') || !covers(n.vessel, p, site.stem)) continue;
+      if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !covers(n.vessel, p, site.stem)) continue;
       if (dist(pathogenPos(p), site) > reach) continue;
+      // bacteria in the field are only slowed a little (it burns viruses alone)
+      if (!(isVirus(p.type) || p.type === 'infected')) { if (!CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, IFN_BACTERIA_SLOW); p.slowT = Math.max(p.slowT, 0.25); } continue; }
       if (!CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, slow); p.slowT = Math.max(p.slowT, 0.25); }
-      hurt(s, p, dps * dt, false, 'node', 'ifn');
+      { const h0 = p.hp; hurt(s, p, dps * dt, false, 'node', 'ifn'); creditBoost(s, n, h0 - Math.max(0, p.hp)); }
       if (p.hp <= 0) creditKill(s, n.id);
     }
   }
@@ -549,7 +555,10 @@ function burstMarks(s: State, dt: number) {
     if (p.cmpT > 0) continue;
     const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
     const dmg = CMP.perMark * (p.cmp ?? 1) * share * (p.cmpPow ?? 1), q = pathogenPos(p);
-    hurt(s, p, dmg, true, 'node', 'cmp');
+    const h0 = p.hp; hurt(s, p, dmg, true, 'node', 'cmp'); const lost = h0 - Math.max(0, p.hp);
+    creditBoost(s, s.nodes.find((n) => n.id === p.cmpNode), lost);
+    // the burst's total, in complement's colour, bigger the more marks burst together
+    if (lost >= 1) s.floaters.push({ x: q.x, y: q.y - 28, text: `−${Math.round(lost)}`, t: 0, color: '#8a3a2a', size: Math.min(34, 20 + 3 * (p.cmp ?? 1)) });
     { const from = s.nodes.find((n) => n.id === p.cmpNode); strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1), lv: from ? nodeLevel(from) : 1 }); }
     if (p.hp <= 0 && p.cmpNode != null) creditKill(s, p.cmpNode);
     delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow;
@@ -1363,7 +1372,7 @@ export function step(s: State, dtRaw: number) {
     if (!best) continue;
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
-    { const d = boosterOf(s, n); if (d) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y, { lv: nodeLevel(d) }); } }
+    for (const d of boostersOf(s, n)) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y, { lv: nodeLevel(d) }); }
     const tp = pathogenPos(best);
     s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)) * (1 + boostOf(s, n)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
@@ -1387,7 +1396,7 @@ export function step(s: State, dtRaw: number) {
         else if (sh.type === 'igg') strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good: iggMultiplier(sh.targets, p.type) >= 2.5, lv: sh.level });
         else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
         else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
-      hurt(s, p, dmg, true, 'node', sh.type);
+      { const h0 = p.hp; hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, s.nodes.find((n) => n.id === sh.nodeId), h0 - Math.max(0, p.hp)); }
       // complement marks what it hits; the marks burst together a moment after the first
       if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, buildCheck, placeNode, nodeAt, boostOf, shielded, sendUnit, CMP, nodeDamage, type State } from '../src/sim';
+import { newGame, startWave, step, buildCheck, placeNode, nodeAt, boostOf, boostersOf, IGD, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, nodeDamage, type State } from '../src/sim';
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -18,7 +18,7 @@ describe('The newer nodes unlock one an organ', () => {
 });
 
 describe('Interferon', () => {
-  it('slows and burns the viruses in its field, leaves bacteria alone, and keeps white cells there from being hijacked', () => {
+  it('slows and burns the viruses in its field, only slows bacteria a little, and keeps white cells there from being hijacked', () => {
     const s = newGame(3); s.nodes = []; s.energy = 999;
     const v = M.VESSEL_IDS[0], site = siteOn(s, v);
     expect(placeNode(s, site.id, 'ifn')).toBe(true);
@@ -27,7 +27,7 @@ describe('Interferon', () => {
     const vir = mk(s, 'virus', v, at), bug = mk(s, 'saureus', v, at);
     vir.hp = vir.maxHp = 1000; bug.hp = bug.maxHp = 1000;
     run(s, 0.5);
-    expect(vir.hp).toBeLessThan(1000); expect(vir.slow).toBeCloseTo(0.6); expect(bug.hp).toBe(1000);
+    expect(vir.hp).toBeLessThan(1000); expect(vir.slow).toBeCloseTo(0.6); expect(bug.hp).toBe(1000); expect(bug.slow).toBeCloseTo(IFN_BACTERIA_SLOW);
     // a white cell inside the field shrugs off a hijacker
     s.stock.white = 1; sendUnit(s, 'white', v); const c = s.cells[0]; c.s = at;
     expect(shielded(s, c)).toBe(true);
@@ -75,6 +75,24 @@ describe('IgD', () => {
     placeNode(s, near.id, 'igm'); placeNode(s, far.id, 'igm');
     expect(boostOf(s, nodeAt(s, near.id)!)).toBe(0.3); expect(boostOf(s, nodeAt(s, far.id)!)).toBe(0);
   });
+  it('several IgDs in reach add up, to a cap, and each is credited with the damage its boost adds', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 9999;
+    const v = M.VESSEL_IDS[0], a = siteOn(s, v, 0);
+    placeNode(s, a.id, 'igm'); const m = nodeAt(s, a.id)!;
+    const near = M.SITES.filter((x) => x.id !== a.id).sort((x, y) => M.dist(x, M.siteById(a.id)) - M.dist(y, M.siteById(a.id)));
+    for (const x of near.slice(0, 3)) placeNode(s, x.id, 'igd');
+    const ds = s.nodes.filter((n) => n.type === 'igd');
+    for (const d of ds) d.level = 3; // the widest reach: all three take in the IgM
+    expect(boostersOf(s, m).length).toBe(3);
+    expect(boostOf(s, m)).toBe(IGD.cap); // 3 × 30% = 90%, capped
+    s.nodes = s.nodes.filter((n) => n !== ds[2]); for (const d of ds) delete d.level;
+    expect(boostOf(s, m)).toBeCloseTo(0.4); // two at level 1: 20% + 20%
+    // a fight: the IgM's hits credit both IgDs, equally (same level)
+    startWave(s); quiet(s); const bug = mk(s, 'saureus', v, M.siteById(a.id).at); bug.hp = bug.maxHp = 5000;
+    run(s, 4);
+    expect(ds[0].boostDealt ?? 0).toBeGreaterThan(0); expect(ds[0].boostDealt).toBeCloseTo(ds[1].boostDealt!, 5);
+    const dealt = 5000 - bug.hp; expect(ds[0].boostDealt! + ds[1].boostDealt!).toBeCloseTo(dealt * 0.4 / 1.4, 0);
+  });
 });
 
 describe('Each node\'s attack shows where it struck', () => {
@@ -111,6 +129,6 @@ describe('Bigger attacks from higher levels; IgD\'s wider reach', () => {
     const p = mk(s, 'saureus', v, M.SITES.find((x) => x.id === site.id)!.at); p.hp = p.maxHp = 1e5; p.slow = 0.01; p.slowT = 99;
     let lv = 0; for (let k = 0; k < 30 * 3 && !lv; k++) { step(s, 1 / 30); lv = s.fx.strikes.find((x) => x.kind === 'clamp')?.lv ?? 0; }
     expect(lv).toBe(3);
-    expect(CONFIG.nodes.igd.range).toBe(340);
+    expect(CONFIG.nodes.igd.range).toBe(300);
   });
 });

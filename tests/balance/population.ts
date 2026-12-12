@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from
 import * as M from '../../src/level';
 import {
   type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, sendUnit, aliveCells, abxAvailable, abxCheck,
-  deployAntibiotic, levelUpNode, isVirus, boosterOf,
+  deployAntibiotic, levelUpNode, isVirus, boostersOf,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
@@ -137,7 +137,7 @@ export function playGame(s: State, k: Skill, seed: number) {
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
     // (an IgD boosting two or more nodes first: it kills nothing, so it never tops the kills)
     if (k.levels && s.wave > 1) {
-      for (const d of s.nodes.filter((x) => x.type === 'igd' && s.nodes.filter((o) => boosterOf(s, o) === x).length >= 2)) levelUpNode(s, d.site);
+      for (const d of s.nodes.filter((x) => x.type === 'igd' && s.nodes.filter((o) => boostersOf(s, o).includes(x)).length >= 2)) levelUpNode(s, d.site);
       for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) levelUpNode(s, n.site);
     }
     startWave(s); memo.next = 0;

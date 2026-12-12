@@ -139,11 +139,11 @@ export const CONFIG = {
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after three waves.' },
     // ── the newer three, unlocked one an organ from the lungs ──
     ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 8, cooldown: 1, range: 150, shotSpeed: 1,
-      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 8 health a second, and white cells in it cannot be hijacked. It does nothing to bacteria.' },
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 8 health a second, and white cells in it cannot be hijacked. Bacteria in it only slow a little, to 85%.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'hole-puncher', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Each hit marks its target; a second after the first mark, the marks burst for 8 each: half again on thin-walled bacteria, half on thick-walled ones, a quarter on viruses.' },
-    igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 340, shotSpeed: 1,
-      blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage (25% at level 2, 30% at level 3).' },
+    igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 300, shotSpeed: 1,
+      blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage (25% at level 2, 30% at level 3). Several IgDs add up, to +60% at most.' },
   } as Record<NodeType, NodeStats>,
 
   /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a

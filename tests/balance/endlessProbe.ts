@@ -1,4 +1,5 @@
-// Endless with the newer nodes: how far a strong player gets, with and without them, and what the infection learns.
+// Endless with the newer nodes (npm run endless): how far a strong, fully upgraded player gets, with and without them,
+// on four seeds, and what the infection learns. About a minute.
 import { CONFIG } from '../../src/config';
 import { newGame, stageLevel, adaptAfter } from '../../src/sim';
 import { freshCareer, buy, perksOf, UPGRADES, type UpgradeId } from '../../src/career';

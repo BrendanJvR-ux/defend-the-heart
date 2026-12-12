@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boosterOf, isVirus } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -1095,7 +1095,7 @@ function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, view: View, t: n
       // (each thread flows from the IgD towards the node; still with reduced motion). In a wave the threads show only
       // while the IgD, or the node, is pointed at or selected, so they don't criss-cross the fight; the tags stay.
       ctx.lineCap = 'round';
-      for (const o of s.nodes) if (o !== n && !o.off && boosterOf(s, o) === n) {
+      for (const o of s.nodes) if (o !== n && !o.off && boostersOf(s, o).includes(n)) {
         const q = siteById(o.site);
         if (s.phase !== 'combat' || focus(n.site) || focus(o.site)) {
           ctx.setLineDash([]); ctx.strokeStyle = 'rgba(200,146,42,0.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();

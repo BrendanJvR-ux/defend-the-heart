@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, boostOf, boosterOf, adaptation, type Adapter, feverCheck, feverUp, feverCost,
+  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverUp, feverCost,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -268,14 +268,14 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
       : iga ? `slows to ${slowTo(lv + 1)}% speed for ${slowFor(lv + 1)}s${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
       : lv === 1 ? `+${Math.round((NL.damage[1] - 1) * 100)}% damage` : `+${Math.round((NL.damage[2] - 1) * 100)}% damage, +${Math.round((NL.range[2] - 1) * 100)}% reach`;
     // which nodes an IgD is strengthening, or what strengthens this one
-    const boosted = node.type === 'igd' ? s.nodes.filter((o) => !o.off && boosterOf(s, o) === node) : [];
-    const by = node.type === 'igd' || node.off ? undefined : boosterOf(s, node);
+    const boosted = node.type === 'igd' ? s.nodes.filter((o) => !o.off && boostersOf(s, o).includes(node)) : [];
+    const by = node.type === 'igd' || node.off ? [] : boostersOf(s, node), added = Math.round(node.boostDealt ?? 0);
     const boostLine = node.type === 'igd'
-      ? (node.off ? '' : boosted.length ? `<p class="notice boostNote">Boosting <b>${boosted.length} node${boosted.length === 1 ? '' : 's'}</b> now: each wears a gold tag on the map.</p>` : '<p class="notice">Boosting no nodes yet: build others in its reach.</p>')
-      : by ? `<p class="notice boostNote">Boosted by a level ${nodeLevel(by)} IgD nearby (its gold thread runs here): <b>+${Math.round(boostOf(s, node) * 100)}% damage</b>.</p>` : '';
+      ? (node.off ? '' : `<p class="notice boostNote">${boosted.length ? `Boosting <b>${boosted.length} node${boosted.length === 1 ? '' : 's'}</b> now: each wears a gold tag on the map.` : 'Boosting no nodes yet: build others in its reach.'}</p>`)
+      : by.length ? `<p class="notice boostNote">Boosted by ${by.length === 1 ? `a level ${nodeLevel(by[0])} IgD` : `${by.length} IgDs`} nearby (gold threads run here): <b>+${Math.round(boostOf(s, node) * 100)}% damage</b>${by.length > 1 && boostOf(s, node) >= IGD.cap ? ` (the most IgDs can add)` : ''}.</p>` : '';
     const lvChk = levelUpCheck(s, id);
     const levelBtn = lv < 3 ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
-    const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${kills} kill${kills === 1 ? '' : 's'} on this organ.</p>${levelBtn}`;
+    const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${node.type === 'igd' ? `its boost has added ${added} damage` : `${kills} kill${kills === 1 ? '' : 's'}`} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';

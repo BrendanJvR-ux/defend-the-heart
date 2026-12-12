@@ -3,6 +3,7 @@ import { CONFIG, describeBug } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { type State, type Pathogen, pathogenPos, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf } from './sim';
 import { esc } from './text';
+import { nodeFit } from './guide';
 
 /** The pathogen under a point (bosses are bigger targets), if any. */
 /** `extra`: added reach in map units (a finger on a touch screen). */
@@ -33,6 +34,8 @@ export function inspectHtml(s: State, q: Pathogen): string {
     const best = selectableTargets(s).map((b) => iggMultiplier([b], q.type)).reduce((a, b) => Math.max(a, b), 0);
     rows.push(`<p><b>IgG</b> ×${best} at best with your targets${hasTarget(s, tx.species) ? '' : ` (×3 once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
   } else rows.push('<p><b>IgG</b> ×0.25: not a bacterium. IgM and IgE are best.</p>');
+  // once complement is open to build (from the liver), say which of the newer nodes suits it
+  if (s.endless || s.level >= (CONFIG.nodes.cmp.from ?? 0)) rows.push(`<p class="sub">${esc(nodeFit(q.type))}</p>`);
   const traits: string[] = [];
   // its own trick first, in a sentence
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);

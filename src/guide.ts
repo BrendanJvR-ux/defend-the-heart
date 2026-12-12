@@ -1,6 +1,7 @@
 // The Pathogen Field Guide's entries: what each kind is, how to tell it, what it does, and a tactical note drawn from
 // its actual behaviour (and a second, unlocked by defeating it two different ways).
 import { CONFIG, LEVELS, describeBug, type PathogenType } from './config';
+import { CMP, IFN_BACTERIA_SLOW, isVirus } from './sim';
 
 export interface GuideEntry { name: string; kind: string; looks: string; traits: string[]; note: string; second: string }
 
@@ -15,6 +16,15 @@ const LOOKS: Partial<Record<PathogenType, string>> = {
   burrower: 'A seething swarm of H. pylori.', necrotizer: 'A chain of strep tearing at the vessel wall.', herpes: 'A large capsid in a lumpy envelope.', hiv: 'A round virus studded with knobs.',
 };
 
+/** Which of the newer nodes suits it: complement's bursts by its wall, interferon's field for viruses. */
+export function nodeFit(t: PathogenType): string {
+  const tx = CONFIG.pathogens[t].taxon, slows = `interferon only slows it a little (to ${Math.round(IFN_BACTERIA_SLOW * 100)}%)`;
+  if (tx?.gram === '-') return `Complement suits it: thin-walled, so the bursts hit it ×${CMP.thin}; stack two or three on its vessel. ${slows[0].toUpperCase() + slows.slice(1)}.`;
+  if (tx) return `Complement's bursts hit it only ×${CMP.thick} (thick-walled), and ${slows}.`;
+  if (isVirus(t) || t === 'infected') return `Interferon suits it: its field burns and slows it. Complement's bursts hit it only ×${CMP.virus}.`;
+  return `Complement's bursts hit it only ×${CMP.virus}, and ${slows}.`;
+}
+
 /** Where it comes, in campaign order. */
 function comesIn(t: PathogenType): string {
   const where = LEVELS.filter((L) => L.waves.some((w) => w.groups.some((g) => g.type === t))).map((L) => L.title.replace(/^The /, '').toLowerCase());
@@ -24,7 +34,7 @@ function comesIn(t: PathogenType): string {
 export function guideEntry(t: PathogenType): GuideEntry {
   const st = CONFIG.pathogens[t], tx = st.taxon;
   const kind = st.boss ? 'Boss' : tx ? describeBug(t) : t === 'infected' ? 'Infected white cell' : t === 'plasmodium' ? 'Parasite' : 'Virus';
-  const traits = [`${st.hp} health · speed ${st.speed} · ${st.heartDamage} organ damage.`, comesIn(t)];
+  const traits = [`${st.hp} health · speed ${st.speed} · ${st.heartDamage} organ damage.`, comesIn(t), nodeFit(t)];
   if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
   if (st.slowImmune && !st.ability) traits.push('IgA cannot slow it.');
   // its own trick, then (for a boss, whose tricks are its whole fight) each in a line
