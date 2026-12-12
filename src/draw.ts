@@ -1,11 +1,11 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
-import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, dist, type Vec, type Vessel } from './level';
+import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, isVirus } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boosterOf, isVirus } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -1091,9 +1091,13 @@ function drawNodeAuras(ctx: CanvasRenderingContext2D, s: State, t: number) {
       for (let i = 0; i < dots; i++) { const a = turn + (i / dots) * Math.PI * 2, r = R0 - 6 + 2 * breathe; ctx.globalAlpha = 0.7 + 0.3 * (i % 2); ctx.beginPath(); ctx.arc(site.x + Math.cos(a) * r, site.y + Math.sin(a) * r * 0.82, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(106,90,30,0.8)'; ctx.lineWidth = 1; ctx.stroke(); }
       ctx.globalAlpha = 1;
       // its threads, and a faint gold glow under each node it strengthens
-      ctx.strokeStyle = 'rgba(200,146,42,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([2, 5]);
-      for (const o of s.nodes) if (o !== n && boostOf(s, o) > 0 && entryOf(o.vessel) === entryOf(n.vessel) && dist(siteById(o.site), site) <= nodeRange(s, n)) {
-        const q = siteById(o.site); ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      // (each thread flows from the IgD towards the node; still with reduced motion)
+      ctx.lineCap = 'round';
+      for (const o of s.nodes) if (o !== n && !o.off && boosterOf(s, o) === n) {
+        const q = siteById(o.site);
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(200,146,42,0.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        ctx.setLineDash([3, 9]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 26; ctx.strokeStyle = '#b07a1a'; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke();
         const h = ctx.createRadialGradient(q.x, q.y, 12, q.x, q.y, 50); h.addColorStop(0, `rgba(255,200,90,${0.5 + 0.15 * breathe})`); h.addColorStop(1, 'rgba(255,200,90,0)');
         ctx.fillStyle = h; ctx.beginPath(); ctx.arc(q.x, q.y, 50, 0, Math.PI * 2); ctx.fill();
       }
@@ -1118,6 +1122,9 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       if (node.off) ctx.globalAlpha = 0.4;
       drawNodeIcon(ctx, node.type, site.x, site.y, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
       ctx.globalAlpha = 1;
+      // a node an IgD strengthens wears a gold tag with how much (the IgD's threads run to it)
+      const boost = node.off ? 0 : boostOf(s, node);
+      if (boost > 0) boostTag(ctx, site.x - 38, site.y + 30, boost);
       // between waves, a gold arrow on each node the player has the gold to level up
       if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
       // a node that can still be cancelled wears a small dashed ring
@@ -1618,6 +1625,14 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
 
 
 /** A small gold up-arrow in a ring, bobbing gently: this node can be levelled up with the energy to hand. */
+/** The gold tag on a node an IgD strengthens: "+20%" and so on. */
+function boostTag(ctx: CanvasRenderingContext2D, x: number, y: number, boost: number) {
+  const txt = `+${Math.round(boost * 100)}%`;
+  ctx.save(); ctx.font = '800 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(txt).width + 14;
+  inkTag(ctx, x - w / 2, y - 12, w, 24, WASH.gold, 7);
+  ctx.fillStyle = '#6a4a10'; ctx.fillText(txt, x, y + 1); ctx.restore();
+}
 function levelArrow(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
   const b = Math.sin(t * 3) * 2;
   ctx.save(); ctx.translate(x, y + b); ctx.scale(1.5, 1.5);

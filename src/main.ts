@@ -6,7 +6,7 @@ import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
-  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, adaptation, type Adapter, feverCheck, feverUp, feverCost,
+  lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, boostOf, boosterOf, adaptation, type Adapter, feverCheck, feverUp, feverCost,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -266,13 +266,19 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const gain = node.type === 'igd' ? `+${[25, 30][lv - 1] ?? 30}% for the nodes it boosts${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
       : iga ? `slows to ${slowTo(lv + 1)}% speed for ${slowFor(lv + 1)}s${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
       : lv === 1 ? `+${Math.round((NL.damage[1] - 1) * 100)}% damage` : `+${Math.round((NL.damage[2] - 1) * 100)}% damage, +${Math.round((NL.range[2] - 1) * 100)}% reach`;
+    // which nodes an IgD is strengthening, or what strengthens this one
+    const boosted = node.type === 'igd' ? s.nodes.filter((o) => !o.off && boosterOf(s, o) === node) : [];
+    const by = node.type === 'igd' || node.off ? undefined : boosterOf(s, node);
+    const boostLine = node.type === 'igd'
+      ? (node.off ? '' : boosted.length ? `<p class="notice boostNote">Boosting <b>${boosted.length} node${boosted.length === 1 ? '' : 's'}</b> now: each wears a gold tag on the map.</p>` : '<p class="notice">Boosting no nodes yet: build others in its reach on this vessel.</p>')
+      : by ? `<p class="notice boostNote">Boosted by a level ${nodeLevel(by)} IgD nearby (its gold thread runs here): <b>+${Math.round(boostOf(s, node) * 100)}% damage</b>.</p>` : '';
     const lvChk = levelUpCheck(s, id);
     const levelBtn = lv < 3 ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
     const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${kills} kill${kills === 1 ? '' : 's'} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach on this vessel does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * CONFIG.nodeLevels.damage[lv - 1] * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${level}${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach on this vessel does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * CONFIG.nodeLevels.damage[lv - 1] * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${boostLine}${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
     if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined).ok); if (first) view.ghost = { site: id, type: first }; }
