@@ -1345,11 +1345,14 @@ function regenMark(ctx: CanvasRenderingContext2D, x: number, y: number, t: numbe
 
 /** IgE gathering itself before it fires: an amber glow round the node, swelling as its next shot nears (`left`: the
  *  share of its reload still to go). */
-function igeCharge(ctx: CanvasRenderingContext2D, x: number, y: number, left: number, t: number) {
-  const k = Math.max(0, 1 - left / 0.45); // the last part of its reload
+export function igeCharge(ctx: CanvasRenderingContext2D, x: number, y: number, left: number, t: number) {
+  // only in the last quarter of its reload, small and faint, so it hints at the shot without clouding the field. Held
+  // at full once it is ready: an IgE waiting for a target counts on below zero, and the glow used to grow with it into
+  // an orange fog over the map.
+  const k = Math.min(1, Math.max(0, 1 - left / 0.25));
   if (k <= 0) return;
-  const r = 30 + 10 * k + (motion.reduced ? 0 : Math.sin(t * 18) * 1.5 * k);
-  const g = ctx.createRadialGradient(x, y, 8, x, y, r); g.addColorStop(0, `rgba(240,170,60,${0.4 * k})`); g.addColorStop(1, 'rgba(240,170,60,0)');
+  const r = 22 + 4 * k + (motion.reduced ? 0 : Math.sin(t * 18) * 0.8 * k);
+  const g = ctx.createRadialGradient(x, y, 12, x, y, r); g.addColorStop(0, `rgba(240,170,60,${0.14 * k})`); g.addColorStop(1, 'rgba(240,170,60,0)');
   ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
 

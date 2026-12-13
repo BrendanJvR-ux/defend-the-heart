@@ -121,3 +121,18 @@ describe('Play data: local only', () => {
     for (const w of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'http://', 'https://']) expect(src).not.toContain(w);
   });
 });
+
+describe('The IgE\'s charging glow', () => {
+  it('stays small and faint, even for an IgE long ready and waiting for a target (it used to swell into a fog)', async () => {
+    const { igeCharge } = await import('../src/draw');
+    for (const left of [1, 0.2, 0, -1, -17, -500]) {
+      const radii: number[] = [], alphas: number[] = [];
+      const ctx = { save() {}, restore() {}, beginPath() {}, fill() {}, set fillStyle(_: unknown) {}, arc(_x: number, _y: number, r: number) { radii.push(r); },
+        createRadialGradient: () => ({ addColorStop: (_: number, c: string) => { const m = /,([\d.]+)\)$/.exec(c); if (m) alphas.push(Number(m[1])); } }) };
+      igeCharge(ctx as unknown as CanvasRenderingContext2D, 0, 0, left, 0);
+      for (const r of radii) expect(r, `left ${left}`).toBeLessThanOrEqual(27);
+      for (const a of alphas) expect(a, `left ${left}`).toBeLessThanOrEqual(0.14);
+      if (left >= 1) expect(radii).toEqual([]);
+    }
+  });
+});
