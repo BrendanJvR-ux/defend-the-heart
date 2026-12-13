@@ -85,6 +85,8 @@ export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, units
  *  `wavesFought`: cleared waves since it was placed (IgE burns out). */
 export interface LymphNode {
   id: number; site: string; vessel: VesselId; type: NodeType; cd: number; flash: number; targets: BacteriumType[]; wavesFought: number;
+  /** The way it last fired (drawn only: it kicks back from it as it fires). */
+  aim?: number;
   /** Lymph node organ: its damage this wave (1 = full), worn down by pathogens reaching the organ on its vessel. */
   power?: number;
   /** Switched off by HIV for the rest of the wave. */
@@ -151,7 +153,7 @@ export interface Ring { x: number; y: number; r: number; t: number; dur: number;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
-export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number }
+export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number; /** A damage number (hidden when the player turns them off). */ dmg?: boolean }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
@@ -563,7 +565,7 @@ function burstMarks(s: State, dt: number) {
     const h0 = p.hp; hurt(s, p, dmg, true, 'node', 'cmp'); const lost = h0 - Math.max(0, p.hp);
     creditBoost(s, s.nodes.find((n) => n.id === p.cmpNode), lost);
     // the burst's total, in complement's colour, bigger the more marks burst together
-    if (lost >= 1) s.floaters.push({ x: q.x, y: q.y - 28, text: `−${Math.round(lost)}`, t: 0, color: '#8a3a2a', size: Math.min(34, 20 + 3 * (p.cmp ?? 1)) });
+    if (lost >= 1) s.floaters.push({ x: q.x, y: q.y - 28, text: `−${Math.round(lost)}`, t: 0, color: '#8a3a2a', size: Math.min(34, 20 + 3 * (p.cmp ?? 1)), dmg: true });
     { const from = s.nodes.find((n) => n.id === p.cmpNode); strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1), lv: from ? nodeLevel(from) : 1 }); }
     if (p.hp <= 0 && p.cmpNode != null) creditKill(s, p.cmpNode);
     delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow;
@@ -1250,7 +1252,7 @@ function stepFx(s: State, dt: number) {
     if (!p.dmgAcc) continue;
     p.dmgT = (p.dmgT ?? 0) + dt;
     if (p.dmgT < FX.bossNumbers) continue;
-    if (p.dmgAcc >= 1 && p.hp > 0) { const q = pathogenPos(p); s.floaters.push({ x: q.x + 48, y: q.y - 40, text: `−${Math.round(p.dmgAcc)}`, t: 0, color: '#6e2622', size: 17, life: 0.9 }); }
+    if (p.dmgAcc >= 1 && p.hp > 0) { const q = pathogenPos(p); s.floaters.push({ x: q.x + 48, y: q.y - 40, text: `−${Math.round(p.dmgAcc)}`, t: 0, color: '#6e2622', size: 17, life: 0.9, dmg: true }); }
     p.dmgAcc = 0; p.dmgT = 0;
   }
   F.beat += (dt * heartRate(s)) / 60;
@@ -1395,6 +1397,7 @@ export function step(s: State, dtRaw: number) {
     n.flash = 0.4;
     for (const d of boostersOf(s, n)) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y, { lv: nodeLevel(d) }); }
     const tp = pathogenPos(best);
+    n.aim = Math.atan2(tp.y - site.y, tp.x - site.x);
     s.shots.push({ nodeId: n.id, type: n.type, targets: n.targets, power: (n.power ?? 1) * (n.type === 'iga' ? 1 : CONFIG.nodeLevels.damage[nodeLevel(n) - 1]) * (1 - adaptation(s, n.type)) * (1 + boostOf(s, n)), level: nodeLevel(n), vessel: n.vessel, x: site.x, y: site.y, sx: site.x, sy: site.y, targetId: best.id, t: 0, dur: Math.max(0.08, dist(site, tp) / st.shotSpeed) });
   }
   for (const sh of s.shots) {
@@ -1409,8 +1412,8 @@ export function step(s: State, dtRaw: number) {
       if (sh.type === 'igg') {
         // show how well the IgG matched: big and bright for a good match, small and grey for a poor one
         const m = iggMultiplier(sh.targets, p.type), q = pathogenPos(p);
-        if (m >= 2.5) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}`, t: 0, color: '#1e5fa8', size: 22 });
-        else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14 });
+        if (m >= 2.5) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}!`, t: 0, color: '#1e5fa8', size: 25, dmg: true }); // a strong match: the critical hit
+        else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14, dmg: true });
       }
       { const q = pathogenPos(p);
         if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });

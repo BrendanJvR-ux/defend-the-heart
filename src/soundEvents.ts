@@ -13,6 +13,8 @@ export function playSounds(s: State, dt: number) {
     if (heardRings.has(r)) continue;
     heardRings.add(r);
     if (r.kind === 'pop') sfx.pop();
+    else if (r.kind === 'mast') sfx.mastBoom();
+    else if (r.kind === 'build') sfx.place();
     else if (r.kind === 'heart') { sfx.hit(); buzz(BUZZ.leak); }
     else if (r.kind === 'sacrifice' || r.kind === 'engulf') sfx.sacrifice();
     else if (r.kind === 'cellDown' || r.kind === 'infect') sfx.cellLost();
@@ -23,6 +25,8 @@ export function playSounds(s: State, dt: number) {
     else if (r.kind === 'burst') sfx.burst();
     else if (r.kind === 'levelUp') sfx.levelUp();
   }
+  // lymph nodes firing (each kind its own voice, kept sparse)
+  for (const sh of s.shots) if (!heardRings.has(sh)) { heardRings.add(sh); sfx.fire(sh.type); }
   // cells sent up vessels (each kind its own sound) and cells bought; a lymphocyte level is a level up too
   for (const c of s.cells) if (!heardRings.has(c)) { heardRings.add(c); sfx.send(c.kind); }
   for (const m of s.masts) if (!heardRings.has(m)) { heardRings.add(m); sfx.send('mast'); }
@@ -35,6 +39,7 @@ export function playSounds(s: State, dt: number) {
   for (const p of s.pathogens) if (CONFIG.pathogens[p.type].boss && !heardBosses.has(p.id)) { if (!s.pathogens.some((q) => q !== p && heardBosses.has(q.id) && q.hp > 0)) { sfx.boss(); buzz(BUZZ.boss); } heardBosses.add(p.id); }
   if (s.phase !== heardPhase) {
     if (s.phase === 'combat' && heardPhase === 'prep') sfx.wave();
+    else if (s.phase === 'prep' && heardPhase === 'combat') sfx.waveClear();
     else if (s.phase === 'victory') sfx.win();
     else if (s.phase === 'defeat') { sfx.lose(); buzz(BUZZ.lost); }
     heardPhase = s.phase;

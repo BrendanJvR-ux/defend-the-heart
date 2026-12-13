@@ -5,7 +5,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkA
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus } from './sim';
+import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -1130,8 +1130,12 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       }
       if (node.off) ctx.globalAlpha = 0.4;
-      drawNodeIcon(ctx, node.type, site.x, site.y, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
+      // it kicks back from the way it fired, and settles (still with reduced motion)
+      const kick = motion.reduced || node.aim == null ? 0 : (node.flash / 0.4) * 6, kx = site.x - Math.cos(node.aim ?? 0) * kick, ky = site.y - Math.sin(node.aim ?? 0) * kick;
+      if (node.type === 'ige' && s.phase === 'combat' && !node.off) igeCharge(ctx, kx, ky, node.cd / CONFIG.nodes.ige.cooldown, t);
+      drawNodeIcon(ctx, node.type, kx, ky, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
       ctx.globalAlpha = 1;
+      if (node.type === 'ige') igeWear(ctx, s, node.wavesFought, site.x, site.y, node.id, t);
       // a node an IgD strengthens wears a gold tag with how much (the IgD's threads run to it)
       const boost = node.off ? 0 : boostOf(s, node);
       if (boost > 0) boostTag(ctx, site.x - 38, site.y + 30, boost);
@@ -1296,6 +1300,116 @@ function drawAntibody(ctx: CanvasRenderingContext2D, type: NodeType, x: number, 
   ctx.restore();
 }
 
+/** A pathogen's wear as it loses health, drawn over its (cached) sprite: past a quarter lost a faded wash and a crack,
+ *  past half more cracks, past three quarters it is splitting, ink weeping from it. Seeded by its id, so each
+ *  wears its own way and the cracks hold still. `r`: about its radius. */
+function wear(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, frac: number, id: number) {
+  const stage = frac > 0.75 ? 0 : frac > 0.5 ? 1 : frac > 0.25 ? 2 : 3;
+  if (!stage) return;
+  const R = seeded(id * 131 + 17);
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // its colour draining: a pale wash over it
+  ctx.fillStyle = `rgba(242,232,212,${0.1 + 0.08 * stage})`; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.fill();
+  // cracks running in from its rim, each with a fork
+  ctx.strokeStyle = 'rgba(42,30,24,0.8)'; ctx.lineWidth = Math.max(1.1, r / 14);
+  for (let i = 0; i < stage * 2 - 1; i++) {
+    const a = R() * Math.PI * 2, len = r * (0.45 + R() * 0.35), bend = (R() - 0.5) * 0.9;
+    const x0 = Math.cos(a) * r * 0.95, y0 = Math.sin(a) * r * 0.95, xm = Math.cos(a + bend * 0.5) * (r * 0.95 - len * 0.5), ym = Math.sin(a + bend * 0.5) * (r * 0.95 - len * 0.5);
+    const x1 = Math.cos(a + bend) * (r * 0.95 - len), y1 = Math.sin(a + bend) * (r * 0.95 - len);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xm, ym); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(xm, ym); ctx.lineTo(xm + Math.cos(a + 2) * len * 0.3, ym + Math.sin(a + 2) * len * 0.3); ctx.stroke();
+  }
+  if (stage === 3) {
+    // split open: a dark gash and drops of ink weeping from it
+    const a = R() * Math.PI * 2;
+    ctx.strokeStyle = '#6e2622'; ctx.lineWidth = Math.max(1.6, r / 9);
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.lineTo(Math.cos(a + Math.PI) * r * 0.2, Math.sin(a + Math.PI) * r * 0.2); ctx.stroke();
+    ctx.fillStyle = 'rgba(42,30,24,0.75)';
+    for (let i = 0; i < 3; i++) { const b = R() * Math.PI * 2; ctx.beginPath(); ctx.arc(Math.cos(b) * r * 1.05, Math.sin(b) * r * 1.05, Math.max(1, r / 12) * (0.7 + R() * 0.6), 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+/** A pathogen that heals itself: a small green cross, pulsing, on its shoulder while it is hurt. */
+function regenMark(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const k = motion.reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 5);
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fillStyle = '#e4f0d4'; ctx.fill(); ctx.strokeStyle = INKC; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.fillStyle = '#3e8a3a'; ctx.fillRect(-1.8, -5.2, 3.6, 10.4); ctx.fillRect(-5.2, -1.8, 10.4, 3.6);
+  ctx.restore();
+}
+
+/** IgE gathering itself before it fires: an amber glow round the node, swelling as its next shot nears (`left`: the
+ *  share of its reload still to go). */
+function igeCharge(ctx: CanvasRenderingContext2D, x: number, y: number, left: number, t: number) {
+  const k = Math.max(0, 1 - left / 0.45); // the last part of its reload
+  if (k <= 0) return;
+  const r = 30 + 10 * k + (motion.reduced ? 0 : Math.sin(t * 18) * 1.5 * k);
+  const g = ctx.createRadialGradient(x, y, 8, x, y, r); g.addColorStop(0, `rgba(240,170,60,${0.4 * k})`); g.addColorStop(1, 'rgba(240,170,60,0)');
+  ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+/** IgE wearing out: a crack across it for each wave it has fought, and on its last wave a flickering "last wave" tag
+ *  (and in the build phase before, so it can be planned for). */
+function igeWear(ctx: CanvasRenderingContext2D, s: State, fought: number, x: number, y: number, id: number, t: number) {
+  const life = igeLife(s), left = life - fought;
+  if (fought > 0) {
+    const R = seeded(id * 71 + 5);
+    ctx.save(); ctx.strokeStyle = 'rgba(42,30,24,0.75)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (let i = 0; i < Math.min(fought, 3); i++) {
+      const a = R() * Math.PI * 2, x0 = x + Math.cos(a) * 24, y0 = y + Math.sin(a) * 24;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - Math.cos(a) * 9 + (R() - 0.5) * 6, y0 - Math.sin(a) * 9 + (R() - 0.5) * 6); ctx.lineTo(x0 - Math.cos(a) * 16, y0 - Math.sin(a) * 16); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (left === 1) {
+    const on = s.phase !== 'combat' || motion.reduced || Math.sin(t * 6) > -0.3;
+    if (on) {
+      ctx.save(); ctx.font = '800 14px Palatino, Georgia, serif'; const w = ctx.measureText('last wave').width + 14; ctx.restore();
+      inkTag(ctx, x - w / 2, y - 62, w, 20, WASH.red, 4);
+      inkText(ctx, 'last wave', x, y - 47, INK_RED, 14);
+    }
+  }
+}
+
+/** The nearest ordinary pathogen closing on the organ: a soft red pulse where its vessel meets the organ, stronger
+ *  the closer it is (from 80% of the way in). Bosses have their own warning. */
+function approachWarning(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  const near = new Map<VesselId, number>();
+  for (const p of s.pathogens) {
+    if (p.hp <= 0 || hidden(s, p) || CONFIG.pathogens[p.type].boss) continue;
+    const ves = VESSELS[p.vessel], k = (p.s / ves.length - 0.8) / 0.2;
+    if (k > 0 && k > (near.get(p.vessel) ?? 0)) near.set(p.vessel, Math.min(1, k));
+  }
+  for (const [v, k] of near) {
+    const ves = VESSELS[v], end = pointAt(ves, ves.length - 4), pulse = motion.reduced ? 0.6 : 0.5 + 0.5 * Math.sin(t * (6 + 8 * k));
+    ctx.save(); ctx.strokeStyle = `rgba(168,40,34,${(0.25 + 0.5 * k) * (0.5 + 0.5 * pulse)})`; ctx.lineWidth = 3 + 3 * k; ctx.setLineDash([9, 6]);
+    ctx.beginPath(); ctx.arc(end.x, end.y, 30 + 12 * pulse, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
+}
+
+/** Where pathogens crowd so close they can't be told apart (five or more within a small stretch of one vessel), a
+ *  "×N" tag over the crowd, so its size reads at a glance. */
+function stackCounts(ctx: CanvasRenderingContext2D, s: State) {
+  const byV = new Map<VesselId, { s: number; x: number; y: number }[]>();
+  for (const p of s.pathogens) {
+    if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || CONFIG.pathogens[p.type].boss) continue;
+    const q = pathogenPos(p); (byV.get(p.vessel) ?? byV.set(p.vessel, []).get(p.vessel)!).push({ s: p.s, x: q.x, y: q.y });
+  }
+  for (const list of byV.values()) {
+    list.sort((a, b) => a.s - b.s);
+    for (let i = 0; i < list.length;) {
+      let j = i; while (j + 1 < list.length && list[j + 1].s - list[i].s < 70) j++;
+      const n = j - i + 1;
+      if (n >= 5) {
+        const g = list.slice(i, j + 1), x = g.reduce((a, b) => a + b.x, 0) / n, y = Math.min(...g.map((b) => b.y)) - 44;
+        inkTag(ctx, x - 22, y - 15, 44, 24, WASH.red, 5); inkText(ctx, `×${n}`, x, y + 3, INK_RED, 17);
+      }
+      i = j + 1;
+    }
+  }
+}
+
 function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, frac: number, col: string) {
   inkBar(ctx, x - w / 2, y, w, 5, frac, col);
 }
@@ -1343,7 +1457,36 @@ export function drawBasophil(ctx: CanvasRenderingContext2D, x: number, y: number
 /** A mast cell: oval, packed with purple granules; it turns a little as it races along. */
 export function drawMastCell(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'mast', mastCellArt, x, y, r, t, motion.reduced ? 0 : Math.sin(t * 3) * 0.25); }
 
+/** The player's display choices (from Settings): damage numbers shown, and the map shaking at blasts and blows. */
+export const display = { damageNumbers: true, shake: true };
+
+// ── Shake: a short, small tremor of the whole map when a mast cell bursts or the organ is struck; never with reduced
+// motion or with shake turned off. Each burst or blow is felt once.
+const felt = new WeakSet<object>();
+let shakeAmp = 0, shakeT = 0;
+export const SHAKE = { mast: 4, heart: 3, decay: 0.28 };
+function shakeOffset(s: State, dt: number): [number, number] {
+  for (const r of s.rings) {
+    if (felt.has(r)) continue;
+    felt.add(r);
+    if (r.kind === 'mast') shakeAmp = Math.max(shakeAmp, SHAKE.mast);
+    else if (r.kind === 'heart') shakeAmp = Math.max(shakeAmp, SHAKE.heart);
+  }
+  if (motion.reduced || !display.shake || shakeAmp <= 0.05 || s.paused) { if (s.paused) return [0, 0]; shakeAmp = 0; return [0, 0]; }
+  shakeT += dt; shakeAmp *= Math.exp(-dt / SHAKE.decay * 3);
+  return [Math.sin(shakeT * 71) * shakeAmp, Math.cos(shakeT * 59) * shakeAmp];
+}
+
 export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
+  const [sx, sy] = shakeOffset(s, Math.max(0, Math.min(0.1, t - lastT)));
+  if (!sx && !sy) { drawScene(ctx, s, view, t); return; }
+  // scaled up a touch about the middle as it shakes, so no edge shows
+  ctx.save(); ctx.translate(W / 2 + sx, H / 2 + sy); const z = 1 + (2 * Math.hypot(sx, sy) + 2) / W; ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+  drawScene(ctx, s, view, t);
+  ctx.restore();
+}
+
+function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
   flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1);
   ctx.drawImage(restingMap(ctx), 0, 0, W, H);
@@ -1419,7 +1562,12 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
       else if (st.taxon) k *= 1 + Math.sin(t * 3.4 + p.id) * 0.05;
       else if (isVirus(p.type)) { ang += t * 0.7 + p.id; dy = Math.sin(t * 2.6 + p.id) * 2.5; }
     }
-    drawPathogen(ctx, p.type, q.x, q.y + dy, ang, p.hit, k, t + p.id);
+    // badly hurt, it falters: a small unsteady shake (not with reduced motion)
+    const frac = p.maxHp > 0 ? p.hp / p.maxHp : 1, dx = live && frac < 0.25 ? Math.sin(t * 23 + p.id) * 1.6 : 0;
+    if (live && frac < 0.25) dy += Math.cos(t * 19 + p.id * 3) * 1.2;
+    drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id);
+    if (!hide) wear(ctx, q.x + dx, q.y + dy, st.boss ? 46 : p.type === 'infected' ? 22 : 15, frac, p.id);
+    if (st.regen && !hide && p.hp < p.maxHp) regenMark(ctx, q.x + (st.boss ? -48 : -17), q.y - (st.boss ? 40 : 15), t + p.id);
     if (hide) {
       // a thick dashed ring that slowly turns, and a HIDING tag: nothing can hit it until it shows again
       ctx.globalAlpha = 1; ctx.strokeStyle = INK_RED; ctx.lineWidth = 3.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 20;
@@ -1435,11 +1583,12 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     const wl = wallLeft(p);
     if (wl > 0) {
       // the granuloma's wall: a ring of stone blocks, one fewer for each share of the strikes it has taken
-      const total = CONFIG.pathogens[p.type].walled!.hits, n = 20, standing = Math.ceil((n * wl) / total);
+      // (sized to what it walls in: the granuloma's great ring, or a small clot shield round a bacterium)
+      const total = CONFIG.pathogens[p.type].walled!.hits, big = !!st.boss, n = big ? 20 : 10, R0 = big ? 55 : 23, bz = big ? 1 : 0.55, standing = Math.ceil((n * wl) / total);
       ctx.save();
       for (let i = 0; i < standing; i++) {
         const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-        ctx.save(); ctx.translate(q.x + Math.cos(a) * 55, q.y + Math.sin(a) * 55); ctx.rotate(a + Math.PI / 2);
+        ctx.save(); ctx.translate(q.x + Math.cos(a) * R0, q.y + Math.sin(a) * R0); ctx.rotate(a + Math.PI / 2); ctx.scale(bz, bz);
         ctx.beginPath(); ctx.roundRect(-7.5, -5, 15, 10, 2.5);
         ctx.fillStyle = '#e4d6b8'; ctx.fill();
         const hp = hatchPattern(ctx); if (hp) { ctx.fillStyle = hp; ctx.globalAlpha = 0.4; ctx.fill(); ctx.globalAlpha = 1; }
@@ -1447,7 +1596,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
         ctx.restore();
       }
       ctx.restore();
-      inkText(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18);
+      if (big) inkText(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18);
     }
     if (CONFIG.pathogens[p.type].boss) bar(ctx, q.x, q.y - 66, 80, p.hp / p.maxHp, WASH.red);
     else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 36, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
@@ -1472,6 +1621,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
     inkText(ctx, `×${CONFIG.cells.basophil.factor}`, q.x - off - (boss ? 6 : 2), q.y - off + 2, '#3a2a8a', boss ? 20 : 15);
   }
 
+  if (s.phase === 'combat') { approachWarning(ctx, s, t); stackCounts(ctx, s); }
   drawFxOver(ctx, s, t);
   drawStrikesOver(ctx, s, t);
   drawWavePreview(ctx, s, t);
@@ -1616,6 +1766,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   ctx.font = 'italic 700 24px Palatino, Georgia, serif';
   const avoid: { x: number; y: number; w: number; h: number }[] = [];
   for (const f of s.floaters) {
+    if (f.dmg && !display.damageNumbers) continue;
     const size = Math.round((f.size ?? 24) * 0.8);
     ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`;
     const tw = ctx.measureText(f.text).width, x = Math.max(tw / 2 + 24, Math.min(W - tw / 2 - 24, f.x));

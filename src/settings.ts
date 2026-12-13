@@ -1,6 +1,6 @@
 // Player settings, kept in this browser apart from the career: text size, motion and music. Applied to the page at once.
-import { motion } from './draw';
-import { setMusicLevel } from './sound';
+import { motion, display } from './draw';
+import { setMusicLevel, setFxLevels, type FxLevel } from './sound';
 import type { MusicLevel } from './music';
 import { haptics, canVibrate } from './haptics';
 
@@ -34,19 +34,26 @@ export function bindKey(keys: Record<KeyAction, string>, action: KeyAction, key:
 }
 
 export type Vibrate = 'on' | 'off';
-export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; vibrate: Vibrate; keys: Record<KeyAction, string> }
+export type OnOff = 'on' | 'off';
+export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; vibrate: Vibrate; keys: Record<KeyAction, string>;
+  /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's shake, On or Off. */
+  sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff }
 
 const KEY = 'dth-settings';
 const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: MusicLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS } };
+  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', numbers: 'on', shake: 'on' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
     if (MOTION.includes(raw?.motion)) out.motion = raw.motion;
     if (MUSIC.includes(raw?.music)) out.music = raw.music;
     if (raw?.vibrate === 'on' || raw?.vibrate === 'off') out.vibrate = raw.vibrate;
+    if (MUSIC.includes(raw?.sfx)) out.sfx = raw.sfx;
+    if (MUSIC.includes(raw?.heartbeat)) out.heartbeat = raw.heartbeat;
+    if (raw?.numbers === 'on' || raw?.numbers === 'off') out.numbers = raw.numbers;
+    if (raw?.shake === 'on' || raw?.shake === 'off') out.shake = raw.shake;
     // keys: each a string that can be assigned, and no key twice (a clash keeps the defaults)
     if (raw?.keys && typeof raw.keys === 'object' && raw.keysVersion === KEYS_VERSION) {
       const k = { ...DEFAULT_KEYS };
@@ -68,6 +75,9 @@ export function applySettings(x: Settings) {
   motion.reduced = x.motion === 'reduced' || (x.motion === 'system' && systemReduced.matches);
   b.classList.toggle('reduce-motion', motion.reduced);
   setMusicLevel(x.music);
+  setFxLevels(x.sfx, x.heartbeat);
+  display.damageNumbers = x.numbers !== 'off';
+  display.shake = x.shake !== 'off';
   haptics.on = x.vibrate !== 'off';
 }
 /** Follow the system's reduced-motion setting while the player leaves it to the system. */
@@ -83,7 +93,11 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Text size</h3><div class="choice3">${choice('text', 'normal', x.text, 'Normal')}${choice('text', 'large', x.text, 'Large')}${choice('text', 'larger', x.text, 'Larger')}</div>
       <h3>Motion</h3><div class="choice3">${choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now')}${choice('motion', 'reduced', x.motion, 'Reduced', 'no shaking or flashing')}${choice('motion', 'full', x.motion, 'Full')}</div>
       <h3>Music</h3><div class="choice3">${choice('music', 'on', x.music, 'On')}${choice('music', 'quiet', x.music, 'Quiet')}${choice('music', 'off', x.music, 'Off')}</div>
+      <h3>Sound effects</h3><div class="choice3">${choice('sfx', 'on', x.sfx, 'On')}${choice('sfx', 'quiet', x.sfx, 'Quiet')}${choice('sfx', 'off', x.sfx, 'Off')}</div>
+      <h3>Heartbeat</h3><div class="choice3">${choice('heartbeat', 'on', x.heartbeat, 'On', 'quickens as the organ weakens')}${choice('heartbeat', 'quiet', x.heartbeat, 'Quiet')}${choice('heartbeat', 'off', x.heartbeat, 'Off')}</div>
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>
+      <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'IgG hits, bursts, bosses')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
+      <h3>Screen shake</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'small: mast cells, organ hits')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never shakes with reduced motion.</p>
       ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}
       <h3>Keys</h3><p class="sub">Click an action, then press the key you want for it (Escape to keep the old one). The vessels keep the letter row, Q to ], in their order: picking a cell lists them with their keys.</p>
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
