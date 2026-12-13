@@ -107,6 +107,15 @@ button.danger { color: var(--red-dark); }
 .popover p { margin: 4px 0; line-height: 1.35; }
 .popover .sub { color: var(--soft); font-size: 13px; }
 .popover .x { position: absolute; top: 4px; right: 4px; min-height: 30px; padding: 0 9px; border: none; box-shadow: none; background: transparent; font-size: 20px; }
+.newTag { font-style: normal; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #fff; background: #2c6a2c; border-radius: 6px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+.nodeStats { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.nodeStats th { text-align: left; font-weight: 600; color: var(--soft); padding: 1px 6px 1px 0; width: 30%; }
+.nodeStats td { padding: 1px 4px; font-variant-numeric: tabular-nums; }
+.nodeStats td.up { color: #2c6a2c; font-weight: 700; }
+.nodeStats td.head { font-size: 11px; color: var(--soft); }
+.prio { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 6px; }
+.prio button { min-height: 28px; padding: 2px 8px; font-size: 12.5px; }
+.prio button.on { background: var(--ink); color: var(--paper); }
 .types { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .types button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; }
 .types button small, .key small { display: block; font-size: 12px; color: var(--soft); line-height: 1.25; }
@@ -762,6 +771,20 @@ button.badge::after { content: ''; position: absolute; top: -4px; right: -4px; w
 @keyframes bannerIn { 0% { opacity: 0; transform: translateX(-80%); } 14% { opacity: 1; transform: translateX(-50%); } 80% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-20%); } }
 body.reduce-motion #waveBanner.go { animation: bannerFade 2.2s ease both; }
 @keyframes bannerFade { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* a cleared wave's summary: a small ink card at the top of the map, gone by itself (or at a click) */
+#waveSummary { position: absolute; left: 50%; top: 10px; z-index: 5; transform: translateX(-50%); min-width: 280px; max-width: min(420px, 90%); cursor: pointer;
+  padding: 8px 18px 10px; background: var(--hatch), var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch); text-align: center;
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 3.8px rgba(35, 26, 20, 0.55), 3px 4px 0 rgba(35, 26, 20, 0.18); font-size: 13.5px; }
+#waveSummary h4 { margin: 0; font-size: 19px; font-style: italic; color: var(--red-dark); letter-spacing: 0.04em; }
+#waveSummary .dist { margin: 2px 0 4px; font-style: italic; font-weight: 700; color: #2c5a2c; }
+#waveSummary ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: auto auto; gap: 1px 14px; text-align: left; }
+#waveSummary li b { font-variant-numeric: tabular-nums; }
+#waveSummary .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
+#waveSummary .tags span { border: 1.4px solid var(--ink); border-radius: 10px; padding: 0 7px; font-size: 12px; background: #e6efd8; }
+#waveSummary.go { animation: summaryIn 0.35s ease both; }
+@keyframes summaryIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.reduce-motion #waveSummary.go { animation: none; }
 
 /* the end of an organ: an ink flourish under the heading, and the stars won filling in one by one */
 .plate .flourish { height: 14px; margin: 2px auto 4px; width: 180px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 14'%3E%3Cpath d='M4 7h62M114 7h62' stroke='%23231a14' stroke-width='1.2'/%3E%3Cpath d='M66 7q12-9 24 0t24 0' fill='none' stroke='%23231a14' stroke-width='1.4'/%3E%3Ccircle cx='90' cy='7' r='2.6' fill='%236e2622'/%3E%3C/svg%3E"); }

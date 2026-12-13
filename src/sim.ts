@@ -83,10 +83,62 @@ export interface RunStats {
 export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, unitsBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
 /** `targets`: what an IgG node is aimed at (one); empty for other types.
  *  `wavesFought`: cleared waves since it was placed (IgE burns out). */
+/** Which pathogen in reach a node fires at: the one furthest in (as every node did), the one furthest back, the one
+ *  with most health or least, the fastest, or (IgG) its own target first. */
+export type Priority = 'first' | 'last' | 'strong' | 'weak' | 'fast' | 'aimed';
+export const PRIORITIES: { id: Priority; label: string; blurb: string }[] = [
+  { id: 'first', label: 'First', blurb: 'the one furthest in' },
+  { id: 'last', label: 'Last', blurb: 'the one furthest back' },
+  { id: 'strong', label: 'Strongest', blurb: 'the most health' },
+  { id: 'weak', label: 'Weakest', blurb: 'the least health: finishes them off' },
+  { id: 'fast', label: 'Fastest', blurb: 'the quickest mover' },
+  { id: 'aimed', label: 'Its target', blurb: 'what it is aimed at first, then the one furthest in' },
+];
+/** The priorities a node of this kind can take (interferon and IgD fire nothing; only IgG has a target). */
+export const prioritiesFor = (t: NodeType): Priority[] => (CONFIG.nodes[t].kind ? [] : PRIORITIES.map((p) => p.id).filter((p) => p !== 'aimed' || t === 'igg'));
+
+/** What happened in the wave being fought, for its summary and distinctions (not saved: a wave is never saved
+ *  half-fought). */
+export interface WaveTally {
+  kills: number; byNode: Record<number, number>; byMethod: Partial<Record<KillMethod, number>>; bosses: number; sent: number;
+  /** Kills in the last second, and the most in any one second. */
+  recent: number[]; chain: number;
+  /** A pathogen killed after it was 95% of the way in. */
+  rescue: boolean;
+  /** How far in any pathogen got (a share of its route's organ stretch; 1 = it reached the organ). */
+  furthest: number;
+  iggHits: number; iggGood: number; hpStart: number;
+}
+export const freshTally = (hp: number): WaveTally => ({ kills: 0, byNode: {}, byMethod: {}, bosses: 0, sent: 0, recent: [], chain: 0, rescue: false, furthest: 0, iggHits: 0, iggGood: 0, hpStart: hp });
+
+/** A distinction a wave can earn: its name and what earned it. */
+export interface Distinction { id: string; name: string; why: string }
+/** A cleared wave's summary, shown as the next build phase opens. */
+export interface WaveSummary { wave: number; kills: number; loss: number; mvp: string | null; energy: number; bonus: number; distinctions: Distinction[] }
+
+/** The distinctions a wave earned (each only when it was truly met). */
+export function distinctionsOf(t: WaveTally, loss: number, hpEnd: number, maxHp: number): Distinction[] {
+  const out: Distinction[] = [], D = (id: string, name: string, why: string) => out.push({ id, name, why });
+  if (loss === 0 && t.kills >= 5) D('flawless', 'Flawless defence', 'nothing reached the organ');
+  if (t.rescue) D('rescue', 'Last-second rescue', 'stopped one at the organ\'s edge');
+  if (t.iggHits >= 8 && t.iggGood === t.iggHits) D('targeting', 'Perfect targeting', `all ${t.iggHits} IgG hits on their target`);
+  if (t.chain >= 5) D('chain', 'Chain reaction', `${t.chain} destroyed within a second`);
+  if (t.sent === 0 && loss === 0 && t.kills >= 5) D('nocells', 'No cells required', 'the nodes held it alone');
+  if (t.furthest < 0.5 && t.kills >= 5) D('overwhelming', 'Overwhelming immunity', 'none got halfway in');
+  if (t.hpStart <= maxHp * 0.3 && loss === 0 && t.kills >= 3) D('comeback', 'Comeback', 'held, from low health');
+  if (hpEnd > 0 && hpEnd <= Math.max(2, maxHp * 0.15) && t.bosses > 0) D('odds', 'Against all odds', 'a boss down, at the very edge');
+  if (t.bosses > 0) D('boss', 'Boss slayer', t.bosses > 1 ? `${t.bosses} bosses destroyed` : 'the boss destroyed');
+  return out;
+}
+
 export interface LymphNode {
   id: number; site: string; vessel: VesselId; type: NodeType; cd: number; flash: number; targets: BacteriumType[]; wavesFought: number;
   /** The way it last fired (drawn only: it kicks back from it as it fires). */
   aim?: number;
+  /** Which pathogen in reach it fires at (the one furthest in if not set). */
+  priority?: Priority;
+  /** Damage it has dealt on this organ. */
+  dealt?: number;
   /** Lymph node organ: its damage this wave (1 = full), worn down by pathogens reaching the organ on its vessel. */
   power?: number;
   /** Switched off by HIV for the rest of the wave. */
@@ -237,6 +289,8 @@ export interface State {
   /** Fever: seconds of it left (0: none), and whether this organ's one fever is used. */
   feverT: number; feverUsed: boolean;
   stats: RunStats;
+  /** The wave being fought, tallied for its summary; and the last cleared wave's summary. */
+  wt?: WaveTally; lastSummary?: WaveSummary | null;
   /** Pathogens defeated, and kinds seen for the first time in this game, for the page to record (it empties them). */
   kills: { type: PathogenType; method: KillMethod }[];
   seen: PathogenType[];
@@ -364,6 +418,8 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
     if (typeof n.boostDealt === 'number' && n.boostDealt > 0) node.boostDealt = n.boostDealt;
+    if (typeof n.dealt === 'number' && n.dealt > 0) node.dealt = n.dealt;
+    if (n.priority && prioritiesFor(n.type).includes(n.priority) && n.priority !== 'first') node.priority = n.priority;
     if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelPaid = Math.max(0, (n.levelPaid ?? 0) | 0); }
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
     if (Number.isInteger(n.cost) && n.cost! > 0) node.cost = n.cost;
@@ -563,7 +619,7 @@ function burstMarks(s: State, dt: number) {
     const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
     const dmg = CMP.perMark * (p.cmp ?? 1) * share * (p.cmpPow ?? 1), q = pathogenPos(p);
     const h0 = p.hp; hurt(s, p, dmg, true, 'node', 'cmp'); const lost = h0 - Math.max(0, p.hp);
-    creditBoost(s, s.nodes.find((n) => n.id === p.cmpNode), lost);
+    { const from = s.nodes.find((n) => n.id === p.cmpNode); creditBoost(s, from, lost); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, lost); }
     // the burst's total, in complement's colour, bigger the more marks burst together
     if (lost >= 1) s.floaters.push({ x: q.x, y: q.y - 28, text: `−${Math.round(lost)}`, t: 0, color: '#8a3a2a', size: Math.min(34, 20 + 3 * (p.cmp ?? 1)), dmg: true });
     { const from = s.nodes.find((n) => n.id === p.cmpNode); strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1), lv: from ? nodeLevel(from) : 1 }); }
@@ -818,6 +874,7 @@ export function sendUnitCheck(s: State, u: Unit, v?: VesselId): { ok: boolean; r
 export function sendUnit(s: State, u: Unit, v: VesselId): boolean {
   if (!sendUnitCheck(s, u, v).ok) return false;
   s.stock[u]--;
+  if (s.wt) s.wt.sent++;
   if (u === 'mast') { s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 }); const m = (s.stats.sent ??= {}); m.mast = (m.mast ?? 0) + 1; return true; }
   const hp = u === 'white' ? Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1) * cellBoost(s)) : 1;
   const out = s.cells.filter((c) => c.vessel === v).length;
@@ -1008,6 +1065,7 @@ export function startWave(s: State): boolean {
   s.wounds = woundsFor(s);
   s.warnings = [];
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
+  s.wt = freshTally(s.heartHp); s.lastSummary = null;
   // what this wave brings, by vessel and kind: shown once it is over
   const came: { entry: VesselId; type: PathogenType; n: number }[] = [];
   for (const sp of s.spawns) {
@@ -1076,6 +1134,11 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     const st = CONFIG.pathogens[p.type];
     s.killed++;
     s.kills.push({ type: p.type, method: by });
+    if (s.wt) {
+      const w = s.wt; w.kills++; w.byMethod[by] = (w.byMethod[by] ?? 0) + 1; if (st.boss) w.bosses++;
+      w.recent = w.recent.filter((x) => s.waveTime - x < 1); w.recent.push(s.waveTime); w.chain = Math.max(w.chain, w.recent.length);
+      if (p.s >= alongOwn(p.vessel, 0.95)) w.rescue = true;
+    }
     s.stats.kills[by] = (s.stats.kills[by] ?? 0) + 1;
     if (nodeType === 'igg') s.stats.iggKills++;
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
@@ -1095,11 +1158,31 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   }
 }
 
+/** How a node with a priority rates a pathogen in its reach (the highest is fired at). */
+function priorityScore(n: LymphNode): (p: Pathogen) => number {
+  switch (n.priority) {
+    case 'last': return (p) => -p.s;
+    case 'strong': return (p) => p.hp + p.s * 1e-6;
+    case 'weak': return (p) => -p.hp + p.s * 1e-6;
+    case 'fast': return (p) => CONFIG.pathogens[p.type].speed * (p.slowT > 0 ? p.slow : 1) + p.s * 1e-6;
+    case 'aimed': return (p) => (n.targets.includes(p.type as BacteriumType) ? 1e6 : 0) + p.s;
+    default: return (p) => p.s;
+  }
+}
+/** Set which pathogen a node fires at. */
+export function setPriority(s: State, siteId: string, p: Priority): boolean {
+  const n = nodeAt(s, siteId);
+  if (!n || !prioritiesFor(n.type).includes(p)) return false;
+  n.priority = p === 'first' ? undefined : p;
+  return true;
+}
+
 /** A node finished a pathogen off: count it. */
 function creditKill(s: State, nodeId: number) {
   const n = s.nodes.find((x) => x.id === nodeId);
   if (!n) return;
   n.kills = (n.kills ?? 0) + 1;
+  if (s.wt) s.wt.byNode[n.id] = (s.wt.byNode[n.id] ?? 0) + 1;
   const k = (s.stats.nodeKills ??= {}); k[n.type] = (k[n.type] ?? 0) + 1;
 }
 
@@ -1287,6 +1370,7 @@ export function step(s: State, dtRaw: number) {
     if (s.warnings.filter((w) => w.at > s.waveTime).length === 1) s.notices.push(`Boss incoming: the ${CONFIG.pathogens[sp.type].name.toLowerCase()}, up the ${(entryDef(entryOf(sp.vessel))?.name ?? 'vessel').toLowerCase()} in ${Math.max(1, Math.round(sp.at - s.waveTime))} s!`);
   }
   s.warnings = s.warnings.filter((w) => w.at > s.waveTime - 1.5);
+  if (s.wt) for (const p of s.pathogens) if (p.hp > 0 && p.s > 0) { const f = ownShare(p.vessel, p.s); if (f > s.wt.furthest) s.wt.furthest = f; }
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
     const sp = s.spawns.shift()!, at = sp.pos ? woundAt(sp.vessel, sp.pos) : 0;
     newPathogen(s, sp.type, sp.vessel, at);
@@ -1388,10 +1472,16 @@ export function step(s: State, dtRaw: number) {
     if (n.cd > 0 || n.off) continue;
     const st = CONFIG.nodes[n.type];
     const site = siteById(n.site);
-    // the most advanced pathogen in reach
+    // the pathogen in reach its priority picks (the one furthest in, unless set otherwise)
     let best: Pathogen | null = null;
     const reach = nodeRange(s, n);
-    for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach && (!best || p.s > best.s)) best = p;
+    if (!n.priority || n.priority === 'first') {
+      for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach && (!best || p.s > best.s)) best = p;
+    } else {
+      const score = priorityScore(n);
+      let top = -Infinity;
+      for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach) { const v = score(p); if (v > top) { top = v; best = p; } }
+    }
     if (!best) continue;
     n.cd = st.cooldown * (hc(s).cooldown ?? 1);
     n.flash = 0.4;
@@ -1417,10 +1507,10 @@ export function step(s: State, dtRaw: number) {
       }
       { const q = pathogenPos(p);
         if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
-        else if (sh.type === 'igg') strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good: iggMultiplier(sh.targets, p.type) >= 2.5, lv: sh.level });
+        else if (sh.type === 'igg') { const good = iggMultiplier(sh.targets, p.type) >= 2.5; strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good, lv: sh.level }); if (s.wt) { s.wt.iggHits++; if (good) s.wt.iggGood++; } }
         else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
         else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
-      { const h0 = p.hp; hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, s.nodes.find((n) => n.id === sh.nodeId), h0 - Math.max(0, p.hp)); }
+      { const h0 = p.hp, from = s.nodes.find((n) => n.id === sh.nodeId); hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, from, h0 - Math.max(0, p.hp)); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, h0 - Math.max(0, p.hp)); }
       // complement marks what it hits; the marks burst together a moment after the first
       if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
@@ -1656,9 +1746,22 @@ function endWave(s: State) {
   }
   // every wave cleared earns gold, paid when the organ ends, won or lost
   s.goldEarned += waveGold(s);
-  if (s.wave >= totalWaves(s)) { s.phase = 'victory'; return; }
+  // the wave's summary and the distinctions it earned (each pays a little energy, up to a cap: a retried wave starts
+  // from its build phase's save, so nothing can be farmed)
+  const loss = s.stats.waveLoss[s.wave] ?? 0, t = s.wt, Ld = LEVELS[s.level];
+  const earned = t ? distinctionsOf(t, loss, s.heartHp, Ld.hp) : [];
+  const last = s.wave >= totalWaves(s);
+  const prize = last ? 0 : Math.min(CONFIG.distinctions.maxEnergy, earned.length * CONFIG.distinctions.energy);
+  if (t) {
+    const top = Object.entries(t.byNode).sort((a, b) => b[1] - a[1])[0], node = top ? s.nodes.find((n) => n.id === Number(top[0])) : undefined;
+    const cellKills = t.byMethod.cell ?? 0;
+    const mvp = cellKills > (top?.[1] ?? 0) ? `White cells (${cellKills})` : node ? `${CONFIG.nodes[node.type].short} by the ${(entryDef(entryOf(node.vessel))?.name ?? 'vessel').toLowerCase()} (${top![1]})` : null;
+    s.lastSummary = { wave: s.wave, kills: t.kills, loss, mvp, energy: last ? 0 : Math.round(CONFIG.waveClearEnergy(s.wave) * income(s)), bonus: prize, distinctions: earned };
+  }
+  s.wt = undefined;
+  if (last) { s.phase = 'victory'; return; }
   const bonus = Math.round(CONFIG.waveClearEnergy(s.wave) * income(s));
-  s.energy += bonus;
+  s.energy += bonus + prize;
   s.discountUsed = false;
   const L = LEVELS[s.level];
   const regen = L.regenPerWave ? Math.min(L.regenPerWave, L.hp - s.heartHp) : 0;

@@ -123,6 +123,8 @@ export interface WaveDef { title: string; hint: string; groups: WaveGroup[] }
 export const CONFIG = {
   /** Energy for a cleared wave (energy pays for lymph nodes). */
   waveClearEnergy: (wave: number) => 40 + 4 * wave,
+  /** A cleared wave's distinctions (flawless, chain reaction …): energy for each, and the most a wave can earn. */
+  distinctions: { energy: 5, maxEnergy: 10 },
   /** Energy income ramps gently through an organ: kills and the wave-clear bonus in wave `w` pay
    *  (1 + `taper` × `pivot`) / (1 + `taper` × (w − 1)) of the organ's income: more early, less late, even at wave
    *  `pivot` + 1. Later waves bring more pathogens with bigger bounties, so without it energy piled up towards the boss. */

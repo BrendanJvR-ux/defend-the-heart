@@ -79,12 +79,17 @@ Audited against the brief. The code is the source of truth; parts of README.md d
 | Audio: firing, mast boom, place, wave clear | ✅ | `sfx.fire` per node kind (pitch varied ±8%, one a kind per 0.15 s, eight a second in all), `mastBoom`, `place`, `waveClear` |
 | Pathogen size +20–30% | ➖ deferred | the maps are already busy at the zoomed-out scale; revisit with the stack counts in play |
 
-## Phase 2: player experience (⬜)
-- Wave-cleared summary card with genuine distinctions. Restarting can't farm it: nothing is paid out at first.
-- Node card: DPS, range, total damage, and a before → after comparison for level-ups.
-- Targeting priorities (First / Last / Strongest / Weakest / Fastest), defaulting to First, as now.
-- Tutorial: brief's progressive reveal over the heart's waves; positioning away from action.
-- A count of pathogens left; an early wave call with a small energy reward, if the build phase allows it.
+## Phase 2: player experience (✅, branch polish-phase2)
+| Item | Status | Notes |
+|---|---|---|
+| Wave-cleared summary card | ✅ | `s.lastSummary`, built in `endWave`: destroyed, organ damage, most valuable node, energy, distinctions; shown over the map in the build phase, closed by a click or the next wave |
+| Distinctions | ✅ | `distinctionsOf`: flawless defence, last-second save, precise targeting (≥8 IgG hits, all on their target), chain reaction (5 kills inside 1 s), no cells required, overwhelming force (nothing past half way), comeback, against the odds, boss defeated. Each is met, never handed out; +5 energy each, at most +10 a wave, none on the last wave (nothing to spend it on). A restart replays the wave, so it can't be farmed |
+| Node card numbers | ✅ | damage, interval, damage a second and reach, with a "→ next level" column; damage dealt on this organ (`node.dealt`, saved with the run) |
+| Targeting priorities | ✅ | First (default, the old loop, unchanged), Last, Strongest, Weakest, Fastest, and Its target for IgG. Field and support nodes take none. Saved with the run; an old save resumes as First |
+| Pathogens left | ✅ | the HUD's wave reads "N/6 · K left" in a wave |
+| Progressive reveal on the heart | ✅ | `src/reveal.ts`: a first time on the heart (nothing cleared, not endless or daily), the build menu and cell list open wave by wave as the waves teach them: IgM and the white cell; IgA (wave 2); IgG and the neutrophil (3); IgE, lymphocyte and mast cell (4); basophil (6). Each is tagged NEW on its wave. Display only: the sim, and the balance lab, are untouched. The tutorial's two steps that listed every kind are reworded for it |
+| Early wave call | ➖ not applicable | the build phase has no timer: a wave starts when the player presses Start, so there is nothing to call early |
+| Tutorial positioning away from the action | ⬜ not done | not yet reviewed: the callouts sit by the panel or site they point at |
 
 ## Phase 3: campaign quality (⬜)
 - Boss intros (a card on first meeting), phases for later bosses, and defeat animations.
@@ -112,5 +117,15 @@ Audited against the brief. The code is the source of truth; parts of README.md d
   - The save was restored to its baseline after.
   - The balance lab was not rerun: no gameplay change.
 
+- 2026-12-13, Phase 2:
+  - `tsc --noUnusedLocals` clean; `vitest run` 308 passed, 8 skipped (new: tests/phase2.test.ts, 6 tests: the default target unchanged, Strongest and Last turn it, priorities per kind, the priority saved and resumed, damage dealt counted, each distinction only when met, the summary and its capped energy, the reveal order).
+  - In the browser (dev server, a fresh career on Normal, heart, 1600×1000), seen:
+    - wave 1: only IgM in the build menu and panel, only the white cell, with "More kinds open as the heart's waves go on"
+    - the node card's table (10 → 11 damage, 11 → 12 a second, reach 175, 0 dealt) and its Fires at row; Weakest set, highlighted, toasted and stored
+    - "1/6 · 7 left" in the wave
+    - after the wave: the summary (7 destroyed, 0 damage, IgM by the left vessel (4), +71 and +10 for Flawless defence and No cells required), and IgA tagged NEW
+  - The balance lab (200 careers): mid first-try wins heart 99, lungs 90, liver 93, kidney 80, spleen 80, marrow 74, stomach 61, lymph node 58, skin 59, knee 68, eye 31. Before: 97, 90, 86, 81, 74, 72, 61, 61, 63, 67, 37. Every organ moved 7 points or less, both ways, which I read as mostly noise (roughly ±6 points for a third of 200 careers, an estimate); the eye's fall to 31 is worth watching.
+  - The save was restored to its baseline after.
+
 ## Outstanding issues
-- The difficulty ladder (shipped earlier, a75bde8): mid first-try wins are knee 67% (target 50) and eye 37% (target 45). Both organs are cliffs for the scripted players.
+- The difficulty ladder (shipped earlier, a75bde8): mid first-try wins are knee 67% (target 50) and eye 37% (target 45). Both organs are cliffs for the scripted players. After Phase 2's run the eye read 31%.

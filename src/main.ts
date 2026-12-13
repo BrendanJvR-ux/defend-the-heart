@@ -1,4 +1,5 @@
 import './style.css';
+import { revealed } from './reveal';
 import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
@@ -7,7 +8,7 @@ import {
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
   lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverUp, feverCost,
-  abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
+  abxAvailable, abxCheck, abxCost, deployAntibiotic, play, nodeRange, setPriority, prioritiesFor, PRIORITIES, type Priority,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
@@ -67,6 +68,9 @@ const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, pop
 
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** What the build menu and the cell list show now (a first time on the heart: a little more each wave). */
+const shown = () => revealed(s.level === 0 && !s.endless && !s.daily && !career.cleared[0], s.wave);
+const newTag = (k: NodeType | Unit) => (shown().fresh.has(k) ? ' <em class="newTag">new</em>' : '');
 const canvas = $<HTMLCanvasElement>('board');
 const ctx = canvas.getContext('2d')!;
 const panel = $('panel');
@@ -133,6 +137,7 @@ function updateInspect() {
   inspectEl.style.left = `${Math.max(6, Math.min(fw - w - 6, x + (x + w + 40 > fw ? -w - 30 : 30)))}px`;
   inspectEl.style.top = `${Math.max(6, Math.min(fh - h - 6, y - h / 2))}px`;
 }
+$('waveSummary').addEventListener('click', () => { $('waveSummary').hidden = true; });
 inspectEl.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act=closeInspect]')) closeInspect(); });
 
 /** Is a map point on the organ's picture? */
@@ -274,22 +279,33 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
       ? (node.off ? '' : `<p class="notice boostNote">${boosted.length ? `Boosting <b>${boosted.length} node${boosted.length === 1 ? '' : 's'}</b> now: each wears a gold tag on the map.` : 'Boosting no nodes yet: build others in its reach.'}</p>`)
       : by.length ? `<p class="notice boostNote">Boosted by ${by.length === 1 ? `a level ${nodeLevel(by[0])} IgD` : `${by.length} IgDs`} nearby (gold threads run here): <b>+${Math.round(boostOf(s, node) * 100)}% damage</b>${by.length > 1 && boostOf(s, node) >= IGD.cap ? ` (the most IgDs can add)` : ''}.</p>` : '';
     const lvChk = levelUpCheck(s, id);
+    // its numbers, and (below level 3) what the next level makes them: damage, how often, a second, reach
+    const fires = !st.kind, reach = Math.round(nodeRange(s, node)), every = st.cooldown;
+    const nextDmg = lv < 3 && !iga ? dmg * NL.damage[lv] / NL.damage[lv - 1] : dmg, nextReach = lv < 3 ? Math.round(reach * NL.range[lv] / NL.range[lv - 1]) : reach;
+    const fmt = (v: number) => (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
+    const row = (label: string, now: string, next: string) => `<tr><th>${label}</th><td>${now}</td>${lv < 3 ? `<td class="${next !== now ? 'up' : ''}">${next !== now ? `→ ${next}` : ''}</td>` : ''}</tr>`;
+    const statTable = fires ? `<table class="nodeStats">${lv < 3 ? `<tr><th></th><td></td><td class="head">level ${lv + 1}</td></tr>` : ''}
+      ${node.type === 'iga' ? '' : row('Damage', fmt(dmg) + (node.type === 'igg' ? ' × match' : ''), fmt(nextDmg) + (node.type === 'igg' ? ' × match' : ''))}
+      ${row('Every', `${every}s`, `${every}s`)}${node.type === 'iga' ? '' : row('A second', fmt(dmg / every), fmt(nextDmg / every))}${row('Reach', String(reach), String(nextReach))}
+      <tr><th>Dealt</th><td colspan="2">${Math.round(node.dealt ?? 0)} damage on this organ</td></tr></table>` : '';
+    // which pathogen in reach it fires at (set between waves)
+    const prio = fires && prioritiesFor(node.type).length ? `<div class="prio"><span class="sub">Fires at:</span> ${PRIORITIES.filter((p) => prioritiesFor(node.type).includes(p.id)).map((p) => `<button data-act="prio" data-prio="${p.id}" class="${(node.priority ?? 'first') === p.id ? 'on' : ''}" aria-pressed="${(node.priority ?? 'first') === p.id}" title="${esc(p.blurb)}">${p.label}</button>`).join('')}</div>` : '';
     const levelBtn = lv < 3 ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
     const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${node.type === 'igd' ? `its boost has added ${added} damage` : `${kills} kill${kills === 1 ? '' : 's'}`} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${boostLine}${level}${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${statTable}${prio}${boostLine}${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
-    if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) view.ghost = { site: id, type: first }; }
+    if (view.touch && !view.ghost) { const first = shown().nodes.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) view.ghost = { site: id, type: first }; }
     popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
-      <div class="types">${NODE_TYPES.map((t) => {
+      <div class="types">${shown().nodes.map((t) => {
         const st = CONFIG.nodes[t];
         // IgG still needs a target, picked (or borrowed) in the next step: open while any target can take it
         const c = t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
-        return `<button data-act="build" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}"><img alt="" src="${nodeIcon(t)}" width="44" height="34"><span><b>${esc(st.short)}</b> <i class="role">${esc(st.role)}</i> · ${nodeCost(s, t)} energy<small>${esc(t === 'ige' ? st.blurb.replace('three waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb)}</small></span></button>`;
-      }).join('')}</div>`;
+        return `<button data-act="build" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}"><img alt="" src="${nodeIcon(t)}" width="44" height="34"><span><b>${esc(st.short)}</b>${newTag(t)} <i class="role">${esc(st.role)}</i> · ${nodeCost(s, t)} energy<small>${esc(t === 'ige' ? st.blurb.replace('three waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb)}</small></span></button>`;
+      }).join('')}</div>${shown().nodes.length < NODE_TYPES.length ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
   }
   popover.hidden = false;
   // beside the site, on the side with more room, kept wholly inside the map (its own coordinates: a zoomed map scrolls)
@@ -349,6 +365,8 @@ popover.addEventListener('click', (e) => {
   } else if (act === 'aim') {
     const b = el.dataset.target as BacteriumType;
     if (placeNode(s, id, 'igg', [b])) { toast(`IgG lymph node placed, aimed at ${CONFIG.pathogens[b].plural}.`); closeSite(); lastSig = ''; }
+  } else if (act === 'prio') {
+    if (setPriority(s, id, el.dataset.prio as Priority)) { toast(`It now fires at ${PRIORITIES.find((p) => p.id === el.dataset.prio)!.blurb}.`); openSite(id, view.popMode); }
   } else if (act === 'reaim') {
     const b = el.dataset.target as BacteriumType;
     if (retargetNode(s, id, [b])) { toast(`IgG re-aimed at ${CONFIG.pathogens[b].plural} (−${CONFIG.iggRetarget} energy).`); closeSite(); lastSig = ''; }
@@ -457,7 +475,7 @@ coachEl.addEventListener('click', (e) => {
 });
 /** Draw the coach: the callout box beside what it points at, and a highlight on panel controls. */
 function renderCoach() {
-  const text = tut && !menuPage ? tutorialText(tut, s) : null;
+  const text = tut && !menuPage ? tutorialText(tut, s, shown().nodes.length < NODE_TYPES.length) : null;
   const target = tut && text ? tutorialTarget(tut, s) : null;
   view.coachAt = target?.at ?? null;
   const sig = JSON.stringify([tut?.step, text?.title, target, panel.innerHTML.length]);
@@ -552,6 +570,21 @@ function waveBanner() {
   clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { el.hidden = true; }, 2300);
 }
 let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+/** A wave cleared: a short card with what it took and any distinctions earned; it goes by itself after a few
+ *  seconds, or at a click. Only for the wave just fought (not for a save reopened in its build phase). */
+function showWaveSummary() {
+  const w = s.lastSummary, el = $('waveSummary');
+  if (!w || w.wave !== s.wave - 1) { el.hidden = true; return; }
+  s.lastSummary = null; // shown once
+  const top = w.distinctions[0];
+  el.innerHTML = `<h4>Wave ${w.wave} cleared</h4>${top ? `<div class="dist">${esc(top.name)}</div>` : ''}
+    <ul><li>Destroyed</li><li><b>${w.kills}</b></li><li>Organ damage</li><li><b>${w.loss}</b></li>${w.mvp ? `<li>Most valuable</li><li><b>${esc(w.mvp)}</b></li>` : ''}
+    <li>Energy</li><li><b>+${w.energy}</b>${w.bonus ? ` and <b>+${w.bonus}</b> for distinctions` : ''}</li></ul>
+    ${w.distinctions.length ? `<div class="tags">${w.distinctions.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}`;
+  el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { el.hidden = true; }, 3000 + 900 * w.distinctions.length);
+}
+let summaryTimer: ReturnType<typeof setTimeout> | undefined;
 /** Bosses already greeted with a lean of the view, and the lean under way. */
 const bossesSeen = new Set<number>();
 let nudge: { dx: number; dy: number; at: number } | null = null;
@@ -559,8 +592,8 @@ function autosave() {
   const key = `${s.level}:${s.wave}:${s.phase}`;
   if (!gameShown || key === lastPhase) return;
   lastPhase = key;
-  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); }
-  else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); } // the build phase just left: where Retry this wave goes back to
+  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); showWaveSummary(); }
+  else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); $('waveSummary').hidden = true; } // the build phase just left: where Retry this wave goes back to
   else if (s.phase === 'victory' || s.phase === 'defeat') {
     lastFirstClear = s.phase === 'victory' && !s.endless && !career.cleared[s.level]; lastPaid = onOrganEnd(career, s); unlocked = unlockedCount(career); saveNow(); lastSig = '';
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
@@ -905,7 +938,7 @@ function buyWithEnergy(u: Unit) {
  *  is sent; with none, one is bought for its energy and sent); between waves, it buys one to wait. Each shows its key, how
  *  many wait and its price; a small +1 at its end buys one to wait at any time. */
 function cellsHtml(): string {
-  const units = UNITS.filter((u) => unitAllowed(s, u)), combat = s.phase === 'combat';
+  const units = UNITS.filter((u) => unitAllowed(s, u) && shown().units.includes(u)), combat = s.phase === 'combat';
   const rows = units.map((u) => {
     const buy = buyUnitCheck(s, u), dep = deployCheck(u), price = unitPrice(s, u), on = view.target === u, n = s.stock[u];
     const role = u === 'white' ? '' : (u === 'mast' ? CONFIG.mastCell.role : CONFIG.cells[u].role);
@@ -913,7 +946,7 @@ function cellsHtml(): string {
     const doing = combat ? (on ? 'picked: click a vessel' : n > 0 ? 'pick, then a vessel' : `buy and send · ${price}`) : `buy one · ${price}`;
     const main = `<button data-act="${act}" data-u="${u}" class="cellRow${on ? ' on' : ''}" ${ok ? '' : 'disabled'} title="${esc(why || UNIT_BLURB[u])}" aria-pressed="${on}">
       <img class="unitArt" alt="" width="28" height="28" src="${unitIcon(u)}">
-      <span class="cellName">${view.touch ? '' : `<kbd class="unitKey">${esc(keyLabel(settings.keys[u]))}</kbd> `}<b>${esc(unitName(u))}</b>${role ? ` <i class="role">${esc(role)}</i>` : ''}<small>${esc(doing)}</small></span>
+      <span class="cellName">${view.touch ? '' : `<kbd class="unitKey">${esc(keyLabel(settings.keys[u]))}</kbd> `}<b>${esc(unitName(u))}</b>${newTag(u)}${role ? ` <i class="role">${esc(role)}</i>` : ''}<small>${esc(doing)}</small></span>
       <span class="stock${n ? '' : ' none'}" aria-label="${n} waiting">×${n}</span></button>`;
     const plus = `<button data-act="buy" data-u="${u}" class="plusOne" ${buy.ok ? '' : 'disabled'} title="${esc(buy.reason || `Buy one to wait (${price} energy)`)}" aria-label="Buy one ${esc(unitName(u).toLowerCase())} to wait">+1<small>${price}</small></button>`;
     const lv = u === 'lymphocyte' ? (() => { const chk = lymphoLevelCheck(s), top = s.lymphoLevel >= CONFIG.lymphocyteLevels.max; return `<button data-act="lymphoUp" class="lvUp" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason || 'For the rest of this organ')}">${top ? `Lymphocytes at level ${s.lymphoLevel}: each kills ${s.lymphoLevel} viruses` : `Level ${s.lymphoLevel + 1}: each kills ${s.lymphoLevel + 1} viruses · ${lymphoPrice(s)} energy`}</button>`; })() : '';
@@ -1200,7 +1233,7 @@ function renderPanel() {
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
-        <ul class="key compact">${NODE_TYPES.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b> <i class="role">${esc(CONFIG.nodes[t].role)}</i> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
+        <ul class="key compact">${shown().nodes.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b>${newTag(t)} <i class="role">${esc(CONFIG.nodes[t].role)}</i> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
       ${cellsHtml()}
       ${abxHtml()}
@@ -1212,7 +1245,7 @@ function renderPanel() {
       ${s.borrowed.length ? `<p class="hint small">Borrowed for this organ: ${bugNames(s.borrowed)}. At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium.</p>` : `<p class="hint small">At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium on an organ.</p>`}
       <section class="card"><h3>Lymph nodes</h3>
         <p class="hint">Click a + site beside a vessel to place a node. Each fires its antibodies at pathogens on its own vessel.</p>
-        <ul class="key">${NODE_TYPES.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${CONFIG.nodes[t].short}</b> · ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('')}</ul>
+        <ul class="key">${shown().nodes.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${CONFIG.nodes[t].short}</b>${newTag(t)} · ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('')}</ul>
         <p class="hint small">A node placed since the last wave can be cancelled, for everything paid back: click it.</p>
         <details><summary>Place by list (keyboard)</summary><div class="flist">${empties.map((x) => `<button data-act="site" data-site="${x.id}">${esc(vesselName(x.vessel))} · ${map.siteLabel(x)}</button>`).join('') || '<em>Every site has a node.</em>'}</div></details></section>
       <section class="card"><h3>Cells</h3>
@@ -1252,7 +1285,8 @@ function renderHud() {
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
   $('btnMenu').classList.toggle('badge', canBuy());
-  $('wave').textContent = s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`;
+  { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
+    $('wave').textContent = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? ` · ${left} left` : ''); }
   $('energy').textContent = String(s.energy);
   $('gold').textContent = String(career.gold);
   $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
