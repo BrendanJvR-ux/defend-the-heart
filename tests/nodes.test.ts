@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IGD, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, nodeDamage, type State } from '../src/sim';
+import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IGD, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, nodeDamage, hurt, type State } from '../src/sim';
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -35,24 +35,33 @@ describe('Interferon', () => {
 });
 
 describe('Complement', () => {
-  it('marks what it hits; the marks burst a moment after the first, harder on thin-walled bacteria than thick-walled ones', () => {
-    const burstOn = (type: 'ecoli' | 'listeria') => {
+  it('its marks make everything hurt what it has marked more: most on thin-walled bacteria, less on thick-walled ones', () => {
+    const hitOn = (type: 'ecoli' | 'listeria', marks: number) => {
       const s = newGame(3); s.nodes = []; startWave(s); quiet(s);
       const p = mk(s, type, M.VESSEL_IDS[0], 10); p.hp = p.maxHp = 1000;
-      p.cmp = 3; p.cmpT = 0.01; p.cmpPow = 1;
-      step(s, 1 / 30);
+      if (marks) { p.cmp = marks; p.cmpT = 2; p.cmpPow = 1; }
+      hurt(s, p, 10, false, 'cell');
       return 1000 - p.hp;
     };
-    expect(burstOn('ecoli')).toBeCloseTo(CMP.perMark * 3 * CMP.thin, 1);
-    expect(burstOn('listeria')).toBeCloseTo(CMP.perMark * 3 * CMP.thick, 1); // (thick-walled, and no clot shield to halve it, as staph has)
+    expect(hitOn('ecoli', 0)).toBeCloseTo(10);
+    expect(hitOn('ecoli', 2)).toBeCloseTo(10 * (1 + CMP.perMark * 2 * CMP.thin));
+    expect(hitOn('listeria', 2)).toBeCloseTo(10 * (1 + CMP.perMark * 2 * CMP.thick));
+    expect(hitOn('ecoli', 9)).toBeCloseTo(10 * (1 + CMP.perMark * CMP.max * CMP.thin)); // no more than the most marks
   });
-  it('a complement node hitting a pathogen leaves marks that then burst', () => {
+  it('the marks wear off a few seconds after the latest hit, and hurt nothing themselves', () => {
+    const s = newGame(3); s.nodes = []; startWave(s); quiet(s);
+    const p = mk(s, 'ecoli', M.VESSEL_IDS[0], 10); p.hp = p.maxHp = 1000; p.slow = 0.01; p.slowT = 99; p.cmp = 3; p.cmpT = CMP.last; p.cmpPow = 1;
+    for (let k = 0; k < 30 * (CMP.last + 0.5); k++) step(s, 1 / 30);
+    expect(p.hp).toBe(1000); expect(p.cmp).toBeUndefined();
+  });
+  it('a complement node hitting a pathogen marks it, and its own hits are small', () => {
     const s = newGame(3); s.nodes = []; s.energy = 999;
     const v = M.VESSEL_IDS[0], site = siteOn(s, v); placeNode(s, site.id, 'cmp');
     startWave(s); quiet(s);
     const p = mk(s, 'ecoli', v, M.SITES.find((x) => x.id === site.id)!.at); p.hp = p.maxHp = 5000; p.slow = 0.01; p.slowT = 99;
-    let marked = false; for (let k = 0; k < 30 * 3; k++) { step(s, 1 / 30); if ((p.cmp ?? 0) > 0) marked = true; }
-    expect(marked).toBe(true); expect(p.hp).toBeLessThan(5000 - CMP.perMark);
+    let most = 0; for (let k = 0; k < 30 * 3; k++) { step(s, 1 / 30); most = Math.max(most, p.cmp ?? 0); }
+    expect(most).toBeGreaterThanOrEqual(2); expect(most).toBeLessThanOrEqual(CMP.max);
+    expect(5000 - p.hp).toBeLessThan(60); // a few small hits in three seconds: it amplifies, it is no heavy hitter
   });
 });
 

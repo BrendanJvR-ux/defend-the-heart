@@ -407,7 +407,7 @@ describe('Defend the Heart: organ levels', () => {
   });
 
   it('every organ but the heart (the gentle first one) is a network of forking vessels, up to 12 routes', () => {
-    const expected = [[4, 4, 0], [5, 10, 5], [5, 10, 5], [5, 10, 5], [6, 11, 5], [6, 10, 4], [7, 12, 5], [7, 12, 5], [6, 10, 4], [5, 10, 5], [5, 10, 5]]; // entries, routes, forks
+    const expected = [[4, 4, 0], [5, 10, 5], [6, 12, 6], [5, 10, 5], [6, 11, 5], [6, 10, 4], [7, 12, 5], [7, 12, 5], [6, 10, 4], [5, 10, 5], [5, 10, 5]]; // entries, routes, forks
     LEVELS.forEach((_, i) => {
       newGame(i);
       const forks = M.ENTRY_IDS.filter((e) => M.routesOf(e).length === 2).length;

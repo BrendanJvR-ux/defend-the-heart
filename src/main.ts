@@ -292,9 +292,12 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const fires = !st.kind, reach = Math.round(nodeRange(s, node)), every = st.cooldown;
     const nextDmg = lv < 3 && !iga ? dmg * NL.damage[lv] / NL.damage[lv - 1] : dmg, nextReach = lv < 3 ? Math.round(reach * NL.range[lv] / NL.range[lv - 1]) : reach;
     const fmt = (v: number) => (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
+    // complement: the most its four marks add on a thin-walled bacterium, at this strength
+    const markPct = (d: number) => Math.round(CMP.perMark * CMP.max * CMP.thin * (d / CONFIG.nodes.cmp.damage) * 100);
     const row = (label: string, now: string, next: string) => `<tr><th>${label}</th><td>${now}</td>${lv < 3 ? `<td class="${next !== now ? 'up' : ''}">${next !== now ? `→ ${next}` : ''}</td>` : ''}</tr>`;
     const statTable = fires ? `<table class="nodeStats">${lv < 3 ? `<tr><th></th><td></td><td class="head">level ${lv + 1}</td></tr>` : ''}
       ${node.type === 'iga' ? '' : row('Damage', fmt(dmg) + (node.type === 'igg' ? ' × match' : ''), fmt(nextDmg) + (node.type === 'igg' ? ' × match' : ''))}
+      ${node.type === 'cmp' ? row('Marks', `up to +${markPct(dmg)}%`, `up to +${markPct(nextDmg)}%`) : ''}
       ${row('Every', `${every}s`, `${every}s`)}${node.type === 'iga' ? '' : row('A second', fmt(dmg / every), fmt(nextDmg / every))}${row('Reach', String(reach), String(nextReach))}
       <tr><th>Dealt</th><td colspan="2">${Math.round(node.dealt ?? 0)} damage on this organ</td></tr></table>` : '';
     // which pathogen in reach it fires at (set between waves)

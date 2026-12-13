@@ -24,7 +24,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   'dmg-iga': { name: 'IgA damage', blurb: '+5% damage for every IgA node, per level.', prices: DMG_PRICES },
   'dmg-ige': { name: 'IgE damage', blurb: '+5% damage for every IgE node, per level.', prices: DMG_PRICES },
   'dmg-ifn': { name: 'Interferon damage', blurb: '+5% burn in every interferon field, per level.', prices: DMG_PRICES },
-  'dmg-cmp': { name: 'Complement damage', blurb: '+5% damage for every complement node, its hits and its bursts, per level.', prices: DMG_PRICES },
+  'dmg-cmp': { name: 'Complement damage', blurb: '+5% strength for every complement node, its hits and its marks, per level.', prices: DMG_PRICES },
   cells: { name: 'Cheaper cells', blurb: 'White cells, neutrophils, basophils and mast cells cost 10% less energy, per level.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },

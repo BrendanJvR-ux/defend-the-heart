@@ -8,7 +8,7 @@ export interface GuideEntry { name: string; kind: string; looks: string; traits:
 const LOOKS: Partial<Record<PathogenType, string>> = {
   saureus: 'Round bacteria in grape-like clusters.', spneumo: 'Lancet-shaped pairs in a pale, slimy capsule.', listeria: 'Short rods tumbling end over end.',
   nmening: 'Bean-shaped bacteria face to face in pairs, in a heavy capsule.', ecoli: 'Plump rods trailing flagella.', kpneumo: 'Fat rods in a thick, glistening capsule.',
-  virus: 'A small faceted capsid studded with spikes.', jumper: 'A spiky capsid on springy legs.', hijacker: 'A faceted head on a tail and splayed legs, like a phage.',
+  virus: 'A small faceted capsid studded with spikes.', jumper: 'A lime capsid crowned with knobbed spikes, hopping along on a coiled spring.', hijacker: 'A faceted head on a tail and splayed legs, like a phage.',
   infected: 'One of your own white cells, purple with the virus inside it.', mtb: 'Slender rods in loose cords, waxy-walled.', hpylori: 'A curved, corkscrew rod with flagella at one end.',
   salmonella: 'Rods ringed with flagella.', spyogenes: 'Cocci in long chains.', paeruginosa: 'Rods with one whip-like flagellum.', chlamydia: 'Tiny round bodies, packed together.',
   colony: 'A great clump of staph.', flu: 'A swollen capsid shedding small viruses.', meningo: 'A giant meningococcus pair in its capsule.', hepatitis: 'A huge, slowly mending capsid.',
@@ -16,13 +16,15 @@ const LOOKS: Partial<Record<PathogenType, string>> = {
   burrower: 'A seething swarm of H. pylori.', necrotizer: 'A chain of strep tearing at the vessel wall.', herpes: 'A large capsid in a lumpy envelope.', hiv: 'A round virus studded with knobs.',
 };
 
-/** Which of the newer nodes suits it: complement's bursts by its wall, interferon's field for viruses. */
+/** The extra damage one complement mark adds on a pathogen with this share, in per cent. */
+const pctMark = (share: number) => Math.round(CMP.perMark * share * 1000) / 10;
+/** Which of the newer nodes suits it: complement's marks by its wall, interferon's field for viruses. */
 export function nodeFit(t: PathogenType): string {
   const tx = CONFIG.pathogens[t].taxon, slows = `interferon only slows it a little (to ${Math.round(IFN_BACTERIA_SLOW * 100)}%)`;
-  if (tx?.gram === '-') return `Complement suits it: thin-walled, so the bursts hit it ×${CMP.thin}; stack two or three on its vessel. ${slows[0].toUpperCase() + slows.slice(1)}.`;
-  if (tx) return `Complement's bursts hit it only ×${CMP.thick} (thick-walled), and ${slows}.`;
-  if (isVirus(t) || t === 'infected') return `Interferon suits it: its field burns and slows it. Complement's bursts hit it only ×${CMP.virus}.`;
-  return `Complement's bursts hit it only ×${CMP.virus}, and ${slows}.`;
+  if (tx?.gram === '-') return `Complement suits it: thin-walled, so each mark makes everything hit it ${pctMark(CMP.thin)}% harder; put it beside your strongest nodes on its vessel. ${slows[0].toUpperCase() + slows.slice(1)}.`;
+  if (tx) return `Complement's marks add only ${pctMark(CMP.thick)}% each (thick-walled), and ${slows}.`;
+  if (isVirus(t) || t === 'infected') return `Interferon suits it: its field burns and slows it. Complement's marks add only ${pctMark(CMP.virus)}% each.`;
+  return `Complement's marks add only ${pctMark(CMP.virus)}% each, and ${slows}.`;
 }
 
 /** Where it comes, in campaign order. */

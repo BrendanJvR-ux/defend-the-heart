@@ -183,3 +183,10 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - Phase 2's "tutorial positioning away from the action" was not reviewed and is still open.
 - With events switched on (Phase 4), the knee's mid first-try wins are 56% against 71% with them off; the others are within about 10 points. Events are experimental and off by default.
 - Phase 4's browser check had one coordinate click on a research card that did nothing (the same card clicked by its element worked). Not reproduced.
+
+## After the brief (2026-12-13)
+- Complement is now an amplifier, not a damage dealer: its own hits are small (3), and each puts a mark on its target (up to 4, lasting 3 s from the latest hit); every mark makes everything (nodes, cells, antibiotics) hurt it more: 30% on thin-walled bacteria, 15% on thick-walled ones, 10% on viruses, scaled by its level and upgrades. With all four marks the ring closes into a pore (drawn only). The extra damage counts as the complement node's on its card, where a Marks row shows the most it adds. The old burst is gone. The first version (10% a mark) left the knee, skin and kidney 11–15 points down in the lab; 20% a mark brought them back.
+- The liver has a sixth vessel, the bile duct, winding in from the empty left side (gut bacteria climbing it, as in ascending cholangitis): two E. coli in waves 2, 4 and 5 and two Klebsiella in wave 3. To pay for it the liver starts with 240 energy (was 180) and its pathogens' toughness is 1 (was 1.08). A shorter duct carrying more was far too hard (mid first-try 26%).
+- The jumping virus is drawn anew: a lime capsid crowned with knobbed spikes on a coiled spring, hopping as it goes (still with reduced motion).
+- Balance lab, mid first-try wins before → after: liver 93 → 91, kidney 80 → 77, spleen 80 → 80, marrow 72 → 81, stomach 58 → 53, lymph node 63 → 64, skin 59 → 61, knee 71 → 66, eye 37 → 42; careers finished 50% → 56%.
+- `vitest run` 342 passed, 8 skipped; `npm run build` ok. Seen in the browser: the liver's map with the duct, Complement listed as "amplifier", the new jumper on the heart's vessels.

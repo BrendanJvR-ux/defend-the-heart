@@ -7,7 +7,8 @@ import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BA
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
 export interface Pathogen {
-  /** Complement marks on it, the seconds until they burst, the node that made them, and its strength then. */
+  /** Complement marks on it (it takes more damage from everything while they last), the seconds they last, the node
+   *  that made them, and that node's strength. */
   cmp?: number; cmpT?: number; cmpNode?: number; cmpPow?: number;
   /** `vessel` is the route it travels. On a forked vessel it is the first branch until it reaches the fork
    *  (`committed` false); there it picks a branch for good. */
@@ -162,7 +163,7 @@ export interface LymphNode {
 export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]; power: number; level: 1 | 2 | 3; vessel: VesselId; x: number; y: number; sx: number; sy: number; targetId: number; t: number; dur: number }
 /** An IgA hit that slowed a pathogen: an elastic ink line from the node to it, stretching as it moves, then fading. */
 /** A node's attack, shown where it struck: IgM's clamp, IgG's sight (`good`: a strong match), IgE's bolt, complement's
- *  pore as its marks burst, interferon's ripple through its field, and IgD's spark to a node it strengthens. */
+ *  pore as its ring of marks closes, interferon's ripple through its field, and IgD's spark to a node it strengthens. */
 export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'cascade' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number;
   /** The striking node's level (1 to 3): higher levels strike bigger. */ lv?: number }
 export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
@@ -577,8 +578,16 @@ export function levelUpNode(s: State, siteId: string): number {
   return price;
 }
 // ── The newer nodes: interferon's field, complement's marks, IgD's boost ──
-/** Complement: seconds from the first mark to the burst, damage a mark, and its share on each kind of pathogen. */
-export const CMP = { delay: 1, perMark: 8, thin: 1.5, thick: 0.5, virus: 0.25 };
+/** Complement opsonises: each hit puts a mark on what it hits (up to `max`), each mark making it take `perMark` more
+ *  damage from everything, scaled by its wall (thin-walled bacteria the most, viruses the least) and the node's
+ *  strength. The marks last `last` seconds from the latest hit. */
+export const CMP = { perMark: 0.2, max: 4, last: 3, thin: 1.5, thick: 0.75, virus: 0.5 };
+/** How much more damage complement's marks make a pathogen take (1: none). */
+export function cmpAmp(p: Pathogen): number {
+  if (!p.cmp || !((p.cmpT ?? 0) > 0)) return 1;
+  const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
+  return 1 + CMP.perMark * Math.min(CMP.max, p.cmp) * share * (p.cmpPow ?? 1);
+}
 /** IgD: its boost at each level, and the most that several IgDs together can add to one node. */
 export const IGD = { boost: [0.2, 0.25, 0.3], cap: 0.6 };
 /** Every IgD whose reach takes in this node (on any vessel), and switched on. */
@@ -626,22 +635,20 @@ function fields(s: State, dt: number) {
     }
   }
 }
-/** Complement's marks burst: each mark's damage, more on thin-walled bacteria, less on thick-walled ones and viruses. */
-function burstMarks(s: State, dt: number) {
+/** Complement's marks wear off a few seconds after the latest hit. */
+function fadeMarks(s: State, dt: number) {
   for (const p of s.pathogens) {
-    if (p.cmpT == null || p.hp <= 0) continue;
+    if (p.cmpT == null) continue;
     p.cmpT -= dt;
-    if (p.cmpT > 0) continue;
-    const tx = CONFIG.pathogens[p.type].taxon, share = !tx ? CMP.virus : tx.gram === '-' ? CMP.thin : CMP.thick;
-    const dmg = CMP.perMark * (p.cmp ?? 1) * share * (p.cmpPow ?? 1), q = pathogenPos(p);
-    const h0 = p.hp; hurt(s, p, dmg, true, 'node', 'cmp'); const lost = h0 - Math.max(0, p.hp);
-    { const from = s.nodes.find((n) => n.id === p.cmpNode); creditBoost(s, from, lost); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, lost); }
-    // the burst's total, in complement's colour, bigger the more marks burst together
-    if (lost >= 1) s.floaters.push({ x: q.x, y: q.y - 28, text: `−${Math.round(lost)}`, t: 0, color: '#8a3a2a', size: Math.min(34, 20 + 3 * (p.cmp ?? 1)), dmg: true });
-    { const from = s.nodes.find((n) => n.id === p.cmpNode); strike(s, 'pore', p.cmpNode ?? 0, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * (p.cmp ?? 1), lv: from ? nodeLevel(from) : 1 }); }
-    if (p.hp <= 0 && p.cmpNode != null) creditKill(s, p.cmpNode);
-    delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow;
+    if (p.cmpT <= 0) { delete p.cmp; delete p.cmpT; delete p.cmpNode; delete p.cmpPow; }
   }
+}
+/** Complement marks what it hits: one more mark (up to the most), the marks renewed, the ring closing into a pore
+ *  (drawn only) when the last mark lands. */
+function markWithComplement(s: State, p: Pathogen, nodeId: number, pow: number, level: number) {
+  const was = p.cmp ?? 0;
+  p.cmp = Math.min(CMP.max, was + 1); p.cmpT = CMP.last; p.cmpNode = nodeId; p.cmpPow = Math.max(p.cmpPow ?? 0, pow);
+  if (p.cmp === CMP.max && was < CMP.max) { const q = pathogenPos(p); strike(s, 'pore', nodeId, p.id, q.x, q.y, q.x, q.y, { r: 14 + 3 * CMP.max, lv: level }); }
 }
 
 // ── Endless: the infection adapts to the defence ──
@@ -1137,6 +1144,13 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
   // a clot on its vessel (an experimental event) holds it for the nodes: it takes more
   if (s.event?.vessel && entryOf(p.vessel) === s.event.vessel && eventOn(s, 'clot')) dmg *= EVENT_POWER.clot;
+  // complement's marks: everything hurts it more, and what they add counts as the complement node's damage
+  const amp = cmpAmp(p);
+  if (amp > 1 && dmg > 0) {
+    const before = dmg; dmg *= amp;
+    const from = s.nodes.find((n) => n.id === p.cmpNode);
+    if (from) from.dealt = (from.dealt ?? 0) + Math.min(dmg, Math.max(0, p.hp)) * (1 - before / dmg);
+  }
   p.hp -= dmg;
   p.hit = 0.15;
   if (CONFIG.pathogens[p.type].boss) p.dmgAcc = (p.dmgAcc ?? 0) + Math.max(0, dmg);
@@ -1578,8 +1592,8 @@ export function step(s: State, dtRaw: number) {
         else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
         else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
       { const h0 = p.hp, from = s.nodes.find((n) => n.id === sh.nodeId); hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, from, h0 - Math.max(0, p.hp)); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, h0 - Math.max(0, p.hp)); }
-      // complement marks what it hits; the marks burst together a moment after the first
-      if (sh.type === 'cmp' && p.hp > 0) { p.cmp = (p.cmp ?? 0) + 1; p.cmpNode = sh.nodeId; p.cmpPow = s.perks.dmg.cmp * sh.power; if (p.cmpT == null) p.cmpT = CMP.delay; }
+      // complement marks what it hits, so everything hurts it more while the marks last
+      if (sh.type === 'cmp' && p.hp > 0) markWithComplement(s, p, sh.nodeId, s.perks.dmg.cmp * sh.power, sh.level);
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
       if (p.hp <= 0) creditKill(s, sh.nodeId);
       // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
@@ -1602,7 +1616,7 @@ export function step(s: State, dtRaw: number) {
   }
   s.shots = s.shots.filter((sh) => sh.t < sh.dur);
   fields(s, dt);
-  burstMarks(s, dt);
+  fadeMarks(s, dt);
 
   moveMasts(s, dt);
 
