@@ -1,5 +1,5 @@
 // Player settings, kept in this browser apart from the career: text size, motion and music. Applied to the page at once.
-import { motion, display } from './draw';
+import { motion, display, type Quality } from './draw';
 import { setMusicLevel, setFxLevels, type FxLevel } from './sound';
 import type { MusicLevel } from './music';
 import { haptics, canVibrate } from './haptics';
@@ -40,13 +40,17 @@ export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; v
   /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's shake, On or Off. */
   sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
   /** Experimental systems (experiments.ts), all off at first; and the event kinds left out. */
-  research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[] }
+  research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[];
+  /** Graphics quality: High as the game always was; Medium and Low draw fewer passing effects at a lower resolution. */
+  graphics: Quality;
+  /** Play data (telemetry.ts), kept in this browser only: recorded unless Off. */
+  telemetry: OnOff }
 
 const KEY = 'dth-settings';
 const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: MusicLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [] };
+  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', telemetry: 'on' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
@@ -57,6 +61,8 @@ export function loadSettings(): Settings {
     if (MUSIC.includes(raw?.heartbeat)) out.heartbeat = raw.heartbeat;
     if (raw?.numbers === 'on' || raw?.numbers === 'off') out.numbers = raw.numbers;
     if (raw?.shake === 'on' || raw?.shake === 'off') out.shake = raw.shake;
+    if (raw?.telemetry === 'on' || raw?.telemetry === 'off') out.telemetry = raw.telemetry;
+    if (raw?.graphics === 'high' || raw?.graphics === 'medium' || raw?.graphics === 'low') out.graphics = raw.graphics;
     for (const k of ['research', 'events', 'challenges'] as const) if (raw?.[k] === 'on' || raw?.[k] === 'off') out[k] = raw[k];
     if (Array.isArray(raw?.eventsOff)) out.eventsOff = [...new Set(raw.eventsOff as string[])].filter((k): k is EventKind => k in EVENTS);
     // keys: each a string that can be assigned, and no key twice (a clash keeps the defaults)
@@ -83,6 +89,7 @@ export function applySettings(x: Settings) {
   setFxLevels(x.sfx, x.heartbeat);
   display.damageNumbers = x.numbers !== 'off';
   display.shake = x.shake !== 'off';
+  display.quality = x.graphics;
   haptics.on = x.vibrate !== 'off';
   experiments.research = x.research === 'on'; experiments.events = x.events === 'on'; experiments.challenges = x.challenges === 'on';
   for (const k of Object.keys(EVENTS) as EventKind[]) experiments.eventKinds[k] = !x.eventsOff.includes(k);
@@ -105,7 +112,9 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>
       <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'IgG hits, bursts, bosses')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
       <h3>Screen shake</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'small: mast cells, organ hits')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never shakes with reduced motion.</p>
+      <h3>Graphics</h3><div class="choice3">${choice('graphics', 'high', x.graphics, 'High')}${choice('graphics', 'medium', x.graphics, 'Medium', 'fewer effects at once')}${choice('graphics', 'low', x.graphics, 'Low', 'for slower devices')}</div><p class="sub">Only the drawing changes: the game plays the same at every level.</p>
       ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}
+      <h3>Play data</h3><div class="choice3">${choice('telemetry', 'on', x.telemetry, 'Record', 'organs, research, smoothness')}${choice('telemetry', 'off', x.telemetry, 'Off')}<button data-menu="telemetry">See it<small>copy or clear</small></button></div><p class="sub">Kept in this browser only, never sent anywhere.</p>
       <h3>Experimental</h3><p class="sub">New systems still being tuned, all off at first. Each takes effect from the next build phase or organ; what you have already chosen is kept.</p>
       <h4>Research cards</h4><div class="choice3">${choice('research', 'on', x.research, 'On', 'choose one of three after each cleared wave')}${choice('research', 'off', x.research, 'Off')}</div>
       <h4>Events</h4><div class="choice3">${choice('events', 'on', x.events, 'On', 'surges, clots and more, announced 5 s ahead')}${choice('events', 'off', x.events, 'Off')}</div>

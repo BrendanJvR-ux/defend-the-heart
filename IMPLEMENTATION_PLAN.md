@@ -109,10 +109,13 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 | Events | ✅ | One in most waves from the second (60%), seeded like research: Blood surge (one vessel 20% faster for 8 s), Clotting (pathogens on one vessel take 30% more damage for 6 s; a first version that slowed them made them bunch and arrive together, which hurt more than it helped), Cytokine rush (nodes fire 30% more often for 8 s), Mutation (what enters in 10 s has 15% more health), Reinforcements (two white cells), Lymph blockage (one vessel's nodes stop for 3 s). Announced 5 s ahead by a toast, a countdown in the panel, and on the map a tag on the vessel, washed green or red while it lasts. Never a hindrance in the boss wave; never in the daily |
 | Optional challenges | ✅ | Six, chosen in the panel before an organ's first wave (career organs only, not endless or the daily): Quickened (pathogens +15% speed, +20% gold), Hardy strains (+15% health, +20%), Scarce antibodies (nodes +15 energy, +15%), Sluggish nodes (+15% between shots, +20%), Lean times (−15% income, +15%), Costly cells (+30% price, +10%). They merge into the organ's handicap (`hc`), so every rule that reads it obeys them; saved with the run; a win pays the sum as a share more of its gold (shown as "challenges: +N") |
 
-## Phase 5: validation (⬜)
-- Graphics quality levels and particle caps.
-- A check that game speed doesn't change outcomes.
-- Save migration tests and a local-only telemetry panel.
+## Phase 5: validation (✅ branch polish-phase5)
+| Item | Status | Notes |
+|---|---|---|
+| Game speed can't change outcomes | ✅ | Found: each frame used to step the game by its own length (split in two at ×2, three at ×3), so a game played at ×1.5, or on a 144 Hz screen, or with uneven frames, could end differently. Now `advance` moves the game in fixed steps of 1/60 s, carrying what is left over to the next frame, and cuts a stalled frame to 0.25 s. The game feels the same at 60 frames a second. Tested on three organs at every speed, at 30, 60 and 144 frames a second and with jittery frames: the same end, the same health, energy, kills and leaks, to the step. The same test fails on the old `advance`. The balance lab steps the simulation directly and is unchanged |
+| Graphics quality | ✅ | Settings → Graphics: High (as the game always was), Medium, Low. Lower levels draw the canvas at 1.5× or 1× the screen's pixels rather than 2×, and draw fewer passing effects at once (rings, words, node strikes, tethers and engulfing, the newest kept): High 160/48/60/80, Medium 80/24/36/40, Low 40/12/20/20. The simulation is the same at every level. Takes effect at once |
+| Save migration | ✅ | Tests: a run saved before targeting priorities and damage dealt loads with neither; bad values in the newer fields (a priority a node can't take, damage dealt of Infinity, unknown research, offers and challenges, a challenge twice) are dropped. Damage dealt of Infinity was let through before: fixed. Research and challenges chosen while switched on stay with the run when switched off. A save from a newer version is kept aside. The earlier migration tests (dth-unlocked, the old organ order with the brain, unreadable saves) still pass |
+| Local play data | ✅ | `src/telemetry.ts`, saved under `dth-telemetry-v1` in this browser only. The module has no way to send anything, and a test checks its source for fetch, XMLHttpRequest, sendBeacon, WebSocket or a URL. It records each organ's plays, wins, the wave each loss came in, health left on wins and game time; research cards chosen; and frames drawn and the slow ones (over 50 ms) while a game is on screen and running. Not in the tutorial. Settings → Play data: Record (the default) or Off, and See it, a page with a table, research chosen, how smoothly the game draws (suggesting a lower graphics level if many frames are slow), the whole as text with Copy as text, and Clear, which asks once more |
 
 ## Tests run
 - 2026-12-13, Phase 1:
@@ -164,5 +167,19 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
   - The scripted players never react to an event's warning; a player can (send cells before a surge, build for a blockage).
   - The save was restored to its baseline after.
 
+- 2026-12-13, Phase 5:
+  - `tsc --noUnusedLocals` clean; `vitest run` 340 passed, 8 skipped (new: tests/phase5.test.ts, 14 tests: speed and frame rate on three organs, stalled and short frames, four on old saves, three on graphics quality, three on play data); tests/feedback.test.ts updated for the new graphics field; `npm run build` ok.
+  - The speed test was also run against the previous `advance`: all three organs ended differently at some speed or frame rate (the first at ×1 on a 144 Hz screen), and the stalled-frame test failed.
+  - In the browser (dev server, a fresh career on Normal, heart, 800×600):
+    - Settings shows Graphics and Play data. Low and Medium set the canvas to 690 and 1035 pixels across (1380 at High, on a 2× screen), and the choice is saved
+    - wave 1 ran on the fixed step (time left over: under one step)
+    - a forced loss in wave 1 was recorded (heart: 1 played, lost in wave 1), and so were frames
+    - the Play data page: the table, the drawing line, the text to copy. Clear asked again ("Clear: press again to confirm"), then emptied it. With Off, the page says recording is off and nothing more is saved
+    - the preview pane drew at about 16 frames a second, so the slow-frame share there (13%) says nothing about the game on a real screen
+  - The save was restored to its baseline after, and the play data written during the check removed.
+
 ## Outstanding issues
 - The difficulty ladder (shipped earlier, a75bde8): mid first-try wins are knee 67% (target 50) and eye 37% (target 45). Both organs are cliffs for the scripted players. After Phase 2's run the eye read 31%.
+- Phase 2's "tutorial positioning away from the action" was not reviewed and is still open.
+- With events switched on (Phase 4), the knee's mid first-try wins are 56% against 71% with them off; the others are within about 10 points. Events are experimental and off by default.
+- Phase 4's browser check had one coordinate click on a research card that did nothing (the same card clicked by its element worked). Not reproduced.

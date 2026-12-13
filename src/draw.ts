@@ -681,7 +681,7 @@ function drawFxUnder(ctx: CanvasRenderingContext2D, s: State) {
     if (b.n > 1) { const q = pointAt(v, from); inkText(ctx, `×${b.n}`, q.x, q.y - 22, INK_RED, 18); }
     ctx.restore();
   }
-  for (const x of s.fx.tethers) {
+  for (const x of capped(s.fx.tethers, cap().fx)) {
     const p = s.pathogens.find((q) => q.id === x.pid && q.hp > 0);
     if (p) { const q = pathogenPos(p); x.tx = q.x; x.ty = q.y; }
     const k = x.t / x.dur, dx = x.tx - x.x, dy = x.ty - x.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
@@ -852,7 +852,7 @@ const LEVEL_SCALE = [1, 1.25, 1.5];
  *  to the nodes it strengthens (both left out with reduced motion: the field's wash and the threads still show). */
 function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
   if (motion.reduced) return;
-  for (const x of s.fx.strikes) {
+  for (const x of capped(s.fx.strikes, cap().strikes)) {
     const k = x.t / x.dur;
     if (x.kind === 'ripple') {
       const r = (x.r ?? 150) * (0.15 + 0.85 * k);
@@ -873,7 +873,7 @@ function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
  *  With reduced motion each is a still mark that fades. */
 function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
   const still = motion.reduced;
-  for (const x of s.fx.strikes) {
+  for (const x of capped(s.fx.strikes, cap().strikes)) {
     if (x.kind === 'ripple' || x.kind === 'spark') continue;
     const p = x.pid ? s.pathogens.find((q) => q.id === x.pid && q.hp > 0) : undefined;
     if (p) { const q = pathogenPos(p); x.tx = q.x; x.ty = q.y; }
@@ -961,7 +961,7 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
 }
 
 function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  for (const e of s.fx.engulfs) {
+  for (const e of capped(s.fx.engulfs, cap().fx)) {
     const k = e.t / e.dur, live = e.boss ? s.pathogens.find((q) => q.id === e.pid && q.hp > 0) : undefined;
     const q = live ? pathogenPos(live) : { x: e.x, y: e.y, angle: e.angle };
     const r0 = e.boss ? 66 : 24;
@@ -1481,7 +1481,19 @@ export function drawBasophil(ctx: CanvasRenderingContext2D, x: number, y: number
 export function drawMastCell(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'mast', mastCellArt, x, y, r, t, motion.reduced ? 0 : Math.sin(t * 3) * 0.25); }
 
 /** The player's display choices (from Settings): damage numbers shown, and the map shaking at blasts and blows. */
-export const display = { damageNumbers: true, shake: true };
+export type Quality = 'high' | 'medium' | 'low';
+/** Graphics quality (Settings): the canvas's sharpness (pixels for each screen point, at most) and how many of each
+ *  passing effect are drawn at once, the newest first kept. High is the game as it always was; the simulation is the
+ *  same at every level, only the drawing is lighter. */
+export const QUALITY: Record<Quality, { dpr: number; rings: number; floaters: number; strikes: number; fx: number }> = {
+  high: { dpr: 2, rings: 160, floaters: 48, strikes: 60, fx: 80 },
+  medium: { dpr: 1.5, rings: 80, floaters: 24, strikes: 36, fx: 40 },
+  low: { dpr: 1, rings: 40, floaters: 12, strikes: 20, fx: 20 },
+};
+export const display = { damageNumbers: true, shake: true, quality: 'high' as Quality };
+/** The newest `n` of a list of passing effects (all of them if fewer): what this quality draws. */
+export function capped<T>(list: T[], n: number): T[] { return list.length > n ? list.slice(list.length - n) : list; }
+const cap = () => QUALITY[display.quality] ?? QUALITY.high;
 
 // ── Shake: a short, small tremor of the whole map when a mast cell bursts or the organ is struck; never with reduced
 // motion or with shake turned off. Each burst or blow is felt once.
@@ -1672,7 +1684,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.save(); ctx.strokeStyle = `rgba(232,160,40,${0.55 + 0.45 * k})`; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(q.x, q.y, 40 + 8 * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
-  for (const r of s.rings) {
+  for (const r of capped(s.rings, cap().rings)) {
     const k = r.t / r.dur;
     ctx.save();
     if (r.kind === 'baso') {
@@ -1830,7 +1842,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   // floating words: in ink, nudged up until they clear each other
   ctx.font = 'italic 700 24px Palatino, Georgia, serif';
   const avoid: { x: number; y: number; w: number; h: number }[] = [];
-  for (const f of s.floaters) {
+  for (const f of capped(s.floaters, cap().floaters)) {
     if (f.dmg && !display.damageNumbers) continue;
     const size = Math.round((f.size ?? 24) * 0.8);
     ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`;

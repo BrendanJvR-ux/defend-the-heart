@@ -294,6 +294,8 @@ export interface State {
   stats: RunStats;
   /** The wave being fought, tallied for its summary; and the last cleared wave's summary. */
   wt?: WaveTally; lastSummary?: WaveSummary | null;
+  /** Time carried to the next frame, short of a whole step (see `advance`). */
+  acc?: number;
   /** Experimental (experiments.ts): research cards chosen on this organ, in order, and the three on offer now; the
    *  challenges taken on; and the wave's event. */
   research?: string[]; offer?: string[] | null; challenges?: ChallengeId[]; event?: LiveEvent | null;
@@ -429,7 +431,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
     if (typeof n.boostDealt === 'number' && n.boostDealt > 0) node.boostDealt = n.boostDealt;
-    if (typeof n.dealt === 'number' && n.dealt > 0) node.dealt = n.dealt;
+    if (Number.isFinite(n.dealt) && n.dealt! > 0) node.dealt = n.dealt;
     if (n.priority && prioritiesFor(n.type).includes(n.priority) && n.priority !== 'first') node.priority = n.priority;
     if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelPaid = Math.max(0, (n.levelPaid ?? 0) | 0); }
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
@@ -1398,9 +1400,17 @@ function stepFx(s: State, dt: number) {
 }
 
 /** Move the game on by one frame of real time at the game's speed, in equal sub-steps no longer than a real frame. */
+/** The simulation's one step: every frame, at every speed, it moves on in steps of exactly this, so a game plays out
+ *  the same whatever the speed or the screen's frame rate (time left over waits for the next frame). */
+export const STEP = 1 / 60;
+/** A frame longer than this (a tab in the background, a stall) is cut to it: the game skips nothing, it just waits. */
+export const MAX_FRAME = 0.25;
+/** Move the game on by a frame of `dt` real seconds at its speed, in fixed steps. */
 export function advance(s: State, dt: number) {
-  const n = Math.max(1, Math.ceil(s.speed));
-  for (let i = 0; i < n; i++) step(s, (dt * s.speed) / n);
+  s.acc = (s.acc ?? 0) + Math.min(Math.max(0, dt), MAX_FRAME) * s.speed;
+  // (a hair's tolerance, so a frame of exactly two steps is two steps, not one and a remainder)
+  while (s.acc >= STEP - 1e-9) { step(s, STEP); s.acc -= STEP; }
+  if (s.acc < 0) s.acc = 0;
 }
 
 export function step(s: State, dtRaw: number) {

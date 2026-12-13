@@ -25,7 +25,8 @@ import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
-import { draw, vesselWidth, prepareOrgan, setLook, motion, type View } from './draw';
+import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, type Telemetry } from './telemetry';
+import { draw, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, type View } from './draw';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
@@ -46,6 +47,10 @@ let unlocked = unlockedCount(career);
 const saveNow = () => saveCareer(store, career);
 // permanent progress (seals, Field Guide, Stewardship), kept apart from the career; old careers get their first-clear seals
 let progress: Progress = loadProgress(store, career);
+// play data (telemetry.ts): this browser only, never sent; recorded unless turned off in Settings
+let telemetry: Telemetry = loadTelemetry(store);
+const recording = () => settings.telemetry !== 'off';
+const saveTelemetryNow = () => { if (recording()) saveTelemetry(store, telemetry); };
 const saveProgressNow = () => saveProgress(store, progress);
 saveProgressNow();
 const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? map.LEVEL.map.vessels.find((x) => x.id === v)?.name ?? v; // (an entry of a forked vessel by its own name)
@@ -99,7 +104,8 @@ document.addEventListener('pointerup', (e) => {
 // ── Canvas sizing and input ─────────────────────────────────────────────────
 function resize() {
   const r = canvas.getBoundingClientRect();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // as sharp as the screen, up to what the graphics quality allows
+  const dpr = Math.min(QUALITY[display.quality].dpr, window.devicePixelRatio || 1);
   canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
 }
 new ResizeObserver(resize).observe(canvas);
@@ -611,10 +617,11 @@ function autosave() {
   const key = `${s.level}:${s.wave}:${s.phase}`;
   if (!gameShown || key === lastPhase) return;
   lastPhase = key;
-  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); showWaveSummary(); showBossIntro(); }
+  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); saveTelemetryNow(); showWaveSummary(); showBossIntro(); }
   else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); $('waveSummary').hidden = true; $('bossIntro').hidden = true; } // the build phase just left: where Retry this wave goes back to
   else if (s.phase === 'victory' || s.phase === 'defeat') {
     lastFirstClear = s.phase === 'victory' && !s.endless && !career.cleared[s.level]; lastPaid = onOrganEnd(career, s); unlocked = unlockedCount(career); saveNow(); lastSig = '';
+    if (recording() && !tut) { recordOrganEnd(telemetry, s); saveTelemetryNow(); }
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
     lastSeals = s.phase === 'victory' ? grant(progress, levelDef(s).id, sealsEarned(s)) : [];
     if (s.phase === 'victory' && stewardshipOpen(s) && STEWARDSHIP.met(s) && !progress.stewardship) { progress.stewardship = true; lastSeals.push('stewardship'); }
@@ -623,11 +630,14 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' };
+type MenuPage = { page: 'main' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
 let settings: Settings = loadSettings();
+if (recording()) { telemetry.visits++; saveTelemetryNow(); }
+/** The Clear button on the Play data page asks once more before it clears. */
+let clearAsked = false;
 applySettings(settings); watchSystemMotion(() => settings);
 let pausedBeforeMenu = false;
 function openMenu(p: MenuPage = { page: 'main' }) {
@@ -722,6 +732,9 @@ function renderMenu() {
       <div class="menuButtons"><button data-menu="playDaily" class="primary">Play the ${esc(organTitle(d.level).toLowerCase())}</button><button data-menu="back">Back</button></div>`;
   } else if (menuPage.page === 'stats') {
     h = careerStatsHtml(career);
+  } else if (menuPage.page === 'telemetry') {
+    h = telemetryHtml(telemetry, recording(), (id) => cardById(id)?.name ?? id);
+    if (clearAsked) h = h.replace('data-menu="clearTelemetry">Clear', 'data-menu="clearTelemetry" class="danger">Clear: press again to confirm');
   } else if (menuPage.page === 'settings') {
     h = settingsHtml(settings, keyWaiting);
   } else if (menuPage.page === 'backup') {
@@ -829,7 +842,10 @@ function onAct(e: MouseEvent) {
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
   if (a === 'card') {
     const id = el.dataset.card || null;
-    if (chooseCard(s, id)) { const c = id ? cardById(id) : null; toast(c ? `Research: ${c.name}. ${c.text}` : 'No research this time.'); if (c) sfx.levelUp(); career.run = snapshot(s); saveNow(); lastSig = ''; }
+    if (chooseCard(s, id)) {
+      const c = id ? cardById(id) : null; toast(c ? `Research: ${c.name}. ${c.text}` : 'No research this time.'); if (c) sfx.levelUp(); career.run = snapshot(s); saveNow(); lastSig = '';
+      if (c && recording()) { recordCard(telemetry, c.id); saveTelemetryNow(); }
+    }
   }
   if (a === 'chall') {
     if (toggleChallenge(s, el.dataset.c as ChallengeId)) { career.run = snapshot(s); saveNow(); lastSig = ''; }
@@ -1049,12 +1065,23 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'set') {
     const k = el.dataset.key as keyof Settings, v = el.dataset.value!;
     settings = { ...settings, [k]: v }; saveSettings(settings); applySettings(settings); renderMenu();
+    if (k === 'graphics') resize();
   }
   else if (a === 'eventKind') {
     const k = el.dataset.kind as EventKind, off = settings.eventsOff.includes(k);
     settings = { ...settings, eventsOff: off ? settings.eventsOff.filter((x) => x !== k) : [...settings.eventsOff, k] }; saveSettings(settings); applySettings(settings); renderMenu();
   }
   else if (a === 'backup') openMenu({ page: 'backup' });
+  else if (a === 'telemetry') { clearAsked = false; openMenu({ page: 'telemetry' }); }
+  else if (a === 'copyTelemetry') {
+    const t = menuEl.querySelector<HTMLTextAreaElement>('#telemetryText')!;
+    t.select();
+    navigator.clipboard?.writeText(t.value).then(() => toast('Play data copied.'), () => toast('Select the text and copy it.')) ?? toast('Select the text and copy it.');
+  }
+  else if (a === 'clearTelemetry') {
+    if (!clearAsked) { clearAsked = true; renderMenu(); }
+    else { clearAsked = false; telemetry = freshTelemetry(); saveTelemetry(store, telemetry); toast('Play data cleared.'); renderMenu(); }
+  }
   else if (a === 'copyCode') {
     const t = menuEl.querySelector<HTMLTextAreaElement>('#exportCode')!;
     t.select();
@@ -1552,6 +1579,8 @@ const SLOW = { dur: 0.9, rate: 0.25 };
 let slowT = 0, slowSeen: { s: State | null; n: number } = { s: null, n: 0 };
 function frame(now: number) {
   const realDt = Math.min(0.1, (now - last) / 1000);
+  // how smoothly the game draws, while a game is on screen and running
+  if (recording() && gameShown && !menuPage && !s.paused && !document.hidden) recordFrame(telemetry, now - last);
   last = now;
   if (slowSeen.s !== s) slowSeen = { s, n: s.fx.bossKills };
   if (s.fx.bossKills > slowSeen.n) { slowSeen.n = s.fx.bossKills; if (!motion.reduced) slowT = SLOW.dur; }
