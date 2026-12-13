@@ -12,6 +12,7 @@ import { acidOn,
   newGame, sendUnit, sendUnitCheck, buyUnit, covers, infect, surging, activeBoss, filtered, totalWaves, canStartWave, startWave, step, aliveCells, pathogenPos,
   placeNode, buildCheck, endlessWave, waveSpawns, resumeGame, nodeAt, hurt, hidden, iggMultiplier, retargetNode, advance, nextSpeed, SPEEDS, leakSummary, type State, type Pathogen,
   cancelNode, cancelCheck, stageLevel, stageMap, BOSSES, nodeCost, igeLife,
+  bossName,
 } from '../src/sim';
 
 import {
@@ -882,7 +883,7 @@ describe('Defend the Heart: endless mode', () => {
     expect(JSON.stringify(endlessWave(3, 2, 7))).toBe(JSON.stringify(endlessWave(3, 2, 7)));
     const withBoss = L.waves.slice(0, -1).map((_, i) => endlessWave(0, i + 1, 1)).find((w, i) => w.groups.length > L.waves[i].groups.length)!;
     const boss = CONFIG.pathogens[withBoss.groups.at(-1)!.type];
-    expect(withBoss.hint).toContain(`the ${boss.name.toLowerCase()}, up the`); expect(withBoss.hint).toContain(boss.blurb!);
+    expect(withBoss.hint).toContain(`the ${bossName(withBoss.groups.at(-1)!.type)}, up the`); expect(withBoss.hint).toContain(boss.blurb!);
     // no boss is described as if it were in one organ only
     for (const t of BOSSES) expect(CONFIG.pathogens[t].blurb, t).not.toMatch(/stomach|portal vein/);
   });

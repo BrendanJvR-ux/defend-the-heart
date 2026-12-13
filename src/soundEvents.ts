@@ -24,6 +24,8 @@ export function playSounds(s: State, dt: number) {
     else if (r.kind === 'cancel') sfx.cancel();
     else if (r.kind === 'burst') sfx.burst();
     else if (r.kind === 'levelUp') sfx.levelUp();
+    else if (r.kind === 'phase') { sfx.bossPhase(); buzz(BUZZ.boss); }
+    else if (r.kind === 'bossDown') sfx.bossDown();
   }
   // lymph nodes firing (each kind its own voice, kept sparse)
   for (const sh of s.shots) if (!heardRings.has(sh)) { heardRings.add(sh); sfx.fire(sh.type); }

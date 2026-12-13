@@ -138,6 +138,10 @@ export const sfx = {
   },
   /** A mast cell bursts: a deep, muffled boom with a spray. */
   mastBoom() { tone(64, 0.45, { vol: 0.28, slide: 0.5 }); noise(0.3, 400, 0.7, 0.3); noise(0.18, 1600, 1.4, 0.1); },
+  /** A boss turns to its second phase: a low growl rising, with a rasp. */
+  bossPhase() { tone(70, 0.6, { type: 'sawtooth', vol: 0.09, slide: 1.6 }); noise(0.4, 500, 0.6, 0.12); },
+  /** A boss destroyed: a deep crack, then a falling rumble and a scatter of pieces (a bright hiss). */
+  bossDown() { noise(0.08, 3000, 1, 0.22); tone(90, 0.9, { vol: 0.3, slide: 0.4, delay: 0.04 }); noise(0.7, 350, 0.5, 0.25); noise(0.12, 1800, 2, 0.1); },
   /** A lymph node placed: a pen set down on paper, and a soft knock. */
   place() { noise(0.05, 2200, 2, 0.18); tone(300, 0.1, { type: 'triangle', vol: 0.07, slide: 0.8, delay: 0.02 }); },
   /** A wave cleared: a short rising phrase, gentler than the win. */

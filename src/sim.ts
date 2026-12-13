@@ -23,6 +23,8 @@ export interface Pathogen {
   frenzy?: number;
   /** A boss that goes dormant: seconds of dormancy left, and how many times it has gone dormant. */
   dormantT?: number; dormantUsed?: number;
+  /** A later boss in its second phase (CONFIG.pathogens[type].phase2). */
+  phased?: boolean;
   /** Bosses that shed: seconds until the next one. */
   shedT?: number;
   /** A jumping virus that has made its one jump. */
@@ -201,7 +203,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile';
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile' | 'phase' | 'bossDown';
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -459,6 +461,9 @@ export function mixText(text: string, level: number, vary: number): string {
   return out;
 }
 
+/** A pathogen's name inside a sentence: lower case, but an abbreviation keeps its capitals (TB nodule, HIV,
+ *  H. pylori swarm). */
+export const bossName = (t: PathogenType) => { const n = CONFIG.pathogens[t].name; return /^([A-Z]{2}|[A-Z]\.)/.test(n) ? n : n[0].toLowerCase() + n.slice(1); };
 /** Every boss there is (endless stages send them at random). */
 export const BOSSES = (Object.keys(CONFIG.pathogens) as PathogenType[]).filter((t) => CONFIG.pathogens[t].boss) as BossType[];
 /** A fixed pseudo-random number in [0, 1) from a few integers: the same stage always plays the same way. */
@@ -476,8 +481,8 @@ export function endlessWave(level: number, n: number, stage: number): WaveDef {
   if (ordinary.slice(0, bosses).includes(n)) {
     const can = BOSSES.filter((b) => foundIn(b, L.id)), type = can[Math.floor(hash(stage, n, 7) * can.length)], vessel = L.map.vessels[Math.floor(hash(stage, n, 11) * L.map.vessels.length)].id;
     groups.push({ type, vessel, count: 1, start: 6, interval: 1 });
-    extra = ` + ${CONFIG.pathogens[type].name.toLowerCase()}`;
-    hint = `${base.hint} A boss joins this wave at random: the ${CONFIG.pathogens[type].name.toLowerCase()}, up the ${L.map.vessels.find((x) => x.id === vessel)!.name.toLowerCase()}. ${CONFIG.pathogens[type].blurb ?? ''}`.trim();
+    extra = ` + ${bossName(type)}`;
+    hint = `${base.hint} A boss joins this wave at random: the ${bossName(type)}, up the ${L.map.vessels.find((x) => x.id === vessel)!.name.toLowerCase()}. ${CONFIG.pathogens[type].blurb ?? ''}`.trim();
   }
   return { title: `Stage ${stage}: ${base.title.replace(/^Boss: /, 'boss, ')}${extra}`, hint, groups };
 }
@@ -1130,6 +1135,8 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     const q = pathogenPos(p);
     s.floaters.push({ x: q.x, y: q.y - 60, text: 'Dormant!', t: 0, color: '#5a2878' });
   }
+  const ph = CONFIG.pathogens[p.type].phase2;
+  if (ph && !p.phased && p.hp > 0 && p.hp <= p.maxHp * CONFIG.bossPhase.at) enterPhase(s, p);
   if (p.hp <= 0) {
     const st = CONFIG.pathogens[p.type];
     s.killed++;
@@ -1145,17 +1152,34 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     s.energy += Math.round(st.bounty * income(s));
     const q = pathogenPos(p);
     s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.55, kind: 'pop', ptype: p.type });
-    if (st.boss) { s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' }); s.fx.bossKills++; }
-    if (st.splitInto) {
-      // the colony bursts: its bacteria spill out around where it died
-      for (let i = 0; i < st.splitInto.count; i++) {
-        const b = newPathogen(s, st.splitInto.type, p.vessel, Math.max(0, p.s - 10 + i * 8));
-        if (p.committed) b.committed = true; // spilled just behind a parent past the fork: same branch
-        b.side = (i % 2 ? 1 : -1) * (4 + i * 2);
-        b.hp = b.maxHp = Math.round(b.maxHp * (st.splitInto.hpFactor ?? 1));
-      }
+    if (st.boss) {
+      s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' }); s.fx.bossKills++;
+      s.rings.push({ x: q.x, y: q.y, r: 60, t: 0, dur: 1.5, kind: 'bossDown', ptype: p.type });
     }
+    // the colony bursts: its bacteria spill out around where it died
+    if (st.splitInto) spill(s, p, st.splitInto.type, st.splitInto.count, st.splitInto.hpFactor ?? 1);
   }
+}
+
+/** Pathogens breaking off `p`, just behind it on its vessel. */
+function spill(s: State, p: Pathogen, type: PathogenType, count: number, hpFactor: number) {
+  for (let i = 0; i < count; i++) {
+    const b = newPathogen(s, type, p.vessel, Math.max(0, p.s - 10 + i * 8));
+    if (p.committed) b.committed = true; // spilled just behind a parent past the fork: same branch
+    b.side = (i % 2 ? 1 : -1) * (4 + i * 2);
+    b.hp = b.maxHp = Math.round(b.maxHp * hpFactor);
+  }
+}
+
+/** A later boss turns to its second phase: told on the map and in the notices, with what changes. */
+function enterPhase(s: State, p: Pathogen) {
+  const st = CONFIG.pathogens[p.type], ph = st.phase2!, q = pathogenPos(p);
+  p.phased = true;
+  if (ph.spill) spill(s, p, ph.spill.type, ph.spill.count, ph.spill.hpFactor);
+  s.rings.push({ x: q.x, y: q.y, r: 64, t: 0, dur: 1.1, kind: 'phase', ptype: p.type });
+  s.floaters.push({ x: q.x, y: q.y - 64, text: 'Second phase!', t: 0, color: '#9a2a1e', size: 26 });
+  // told once: the boss wave sends one up every vessel, and the rest turn the same way
+  if (!s.pathogens.some((o) => o !== p && o.type === p.type && o.phased)) s.notices.push(`The ${bossName(p.type)} turns at half health: ${ph.text}.`);
 }
 
 /** How a node with a priority rates a pathogen in its reach (the highest is fired at). */
@@ -1367,7 +1391,7 @@ export function step(s: State, dtRaw: number) {
     if (sp.warned || !CONFIG.pathogens[sp.type].boss || sp.at - s.waveTime > CONFIG.bossWarning) continue;
     sp.warned = true;
     s.warnings.push({ vessel: sp.vessel, at: sp.at });
-    if (s.warnings.filter((w) => w.at > s.waveTime).length === 1) s.notices.push(`Boss incoming: the ${CONFIG.pathogens[sp.type].name.toLowerCase()}, up the ${(entryDef(entryOf(sp.vessel))?.name ?? 'vessel').toLowerCase()} in ${Math.max(1, Math.round(sp.at - s.waveTime))} s!`);
+    if (s.warnings.filter((w) => w.at > s.waveTime).length === 1) s.notices.push(`Boss incoming: the ${bossName(sp.type)}, up the ${(entryDef(entryOf(sp.vessel))?.name ?? 'vessel').toLowerCase()} in ${Math.max(1, Math.round(sp.at - s.waveTime))} s!`);
   }
   s.warnings = s.warnings.filter((w) => w.at > s.waveTime - 1.5);
   if (s.wt) for (const p of s.pathogens) if (p.hp > 0 && p.s > 0) { const f = ownShare(p.vessel, p.s); if (f > s.wt.furthest) s.wt.furthest = f; }
@@ -1387,7 +1411,7 @@ export function step(s: State, dtRaw: number) {
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
     const sprint = (p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1;
-    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave

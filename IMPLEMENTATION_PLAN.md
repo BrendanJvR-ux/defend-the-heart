@@ -91,9 +91,14 @@ Audited against the brief. The code is the source of truth; parts of README.md d
 | Early wave call | ➖ not applicable | the build phase has no timer: a wave starts when the player presses Start, so there is nothing to call early |
 | Tutorial positioning away from the action | ⬜ not done | not yet reviewed: the callouts sit by the panel or site they point at |
 
-## Phase 3: campaign quality (⬜)
-- Boss intros (a card on first meeting), phases for later bosses, and defeat animations.
-- A pacing audit with the balance lab.
+## Phase 3: campaign quality (✅, branch polish-phase3)
+| Item | Status | Notes |
+|---|---|---|
+| Boss intro card | ✅ | before the wave of a boss never met (not yet in the Field Guide): a card over the map with the boss's own inked picture, what it does, its second phase if it has one, and when it comes; Ready (focused) or Escape closes it, and starting the wave does too. Once met, it isn't shown again |
+| Second phases for later bosses | ✅ | `phase2` in the boss's stats, once, when its health first falls to half (`CONFIG.bossPhase.at`): TB nodule (marrow) spills 2 TB (at half their health); H. pylori swarm (stomach) a quarter faster; HIV (lymph node) buds 2 viruses; flesh-eating strep (skin) tears loose 2 strep chains (at 60% of their health); meningococcus (knee) a fifth faster. Told by a toast (once a wave, though a boss comes up every vessel), "Second phase!" on the map, red shock rings and a crown of spikes, a growl, and a ring of red spikes round it while it lasts. Shown in the boss warning, the Field Guide and the boss's card. The heart to the spleen keep one phase; herpes (the eye) already has its own (dormant twice) |
+| Boss defeat animation | ✅ | the boss's body swells and pales as cracks run across it, then breaks into inked shards with a pale ring; a deep crack and rumble, and a larger screen shake (Settings: Screen shake; never with reduced motion, which also keeps the shards still). The ink splat, the slow-motion beat and "destroyed!" it already had stay |
+| Pacing audit | ✅ | see Tests run: the phases cost the lymph node 30 points of mid first-try wins at first; the four organs' boss toughness was lowered to pay for them (stomach 0.88, lymph node 0.8, skin 0.88, knee 0.92) and HIV buds 2, not 3 |
+| Boss names in sentences | ✅ (found in testing) | "the tb nodule", "the hiv", "the h. pylori swarm" in the boss notices and endless hints; abbreviations now keep their capitals |
 
 ## Phase 4: strategic expansion (⬜, behind flags)
 - Roguelite research cards: a pool of 30 or more, deterministic seeds, saved with the run.
@@ -125,6 +130,18 @@ Audited against the brief. The code is the source of truth; parts of README.md d
     - "1/6 · 7 left" in the wave
     - after the wave: the summary (7 destroyed, 0 damage, IgM by the left vessel (4), +71 and +10 for Flawless defence and No cells required), and IgA tagged NEW
   - The balance lab (200 careers): mid first-try wins heart 99, lungs 90, liver 93, kidney 80, spleen 80, marrow 74, stomach 61, lymph node 58, skin 59, knee 68, eye 31. Before: 97, 90, 86, 81, 74, 72, 61, 61, 63, 67, 37. Every organ moved 7 points or less, both ways, which I read as mostly noise (roughly ±6 points for a third of 200 careers, an estimate); the eye's fall to 31 is worth watching.
+  - The save was restored to its baseline after.
+
+- 2026-12-13, Phase 3:
+  - `tsc --noUnusedLocals` clean; `vitest run` 314 passed, 8 skipped (new: tests/phase3.test.ts, 6 tests: which bosses have a phase, once only at half with the spill behind it and one notice across vessels, the phased speed, no phase for the others, the defeat animation's ring, boss names in sentences; tests/game.test.ts's endless hint test now expects the corrected name).
+  - In the browser (dev server, a fresh career on Normal, heart, 1600×1000), seen:
+    - the intro card before wave 6 (the staph colony's picture, blurb, "It comes in wave 6, up every vessel, one after another"), Ready focused, closed by it
+    - a TB nodule brought to half: two TB behind it, the toast, the ring of red spikes round it
+    - its defeat at 0.3, 0.8 and 1.3 s: the cracked, fading body over the ink splat; shards and the pale ring; the last shards
+  - The sounds and the shake were not judged by ear or eye.
+  - The balance lab, mid first-try wins (Phase 2 → phases as first written → after the toughness change):
+    - stomach 61 → 55 → 58; lymph node 58 → 28 → 63; skin 59 → 49 → 59; knee 68 → 62 → 71; eye 31 → 17 → 37; marrow 74 → 72 → 72
+    - the heart to the spleen are unchanged, as expected (no phase, and the same runs up to them)
   - The save was restored to its baseline after.
 
 ## Outstanding issues

@@ -138,6 +138,8 @@ function updateInspect() {
   inspectEl.style.top = `${Math.max(6, Math.min(fh - h - 6, y - h / 2))}px`;
 }
 $('waveSummary').addEventListener('click', () => { $('waveSummary').hidden = true; });
+$('bossIntro').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act="bossIntroClose"]')) $('bossIntro').hidden = true; });
+$('bossIntro').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $('bossIntro').hidden = true; } });
 inspectEl.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act=closeInspect]')) closeInspect(); });
 
 /** Is a map point on the organ's picture? */
@@ -585,6 +587,22 @@ function showWaveSummary() {
   clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { el.hidden = true; }, 3000 + 900 * w.distinctions.length);
 }
 let summaryTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bosses introduced this visit (a boss is introduced until it has been met: then the Field Guide has it). */
+const bossesIntroduced = new Set<PathogenType>();
+/** Before a wave with a boss never met, a card introduces it: its picture, what it does and how to fight it. */
+function showBossIntro() {
+  const el = $('bossIntro');
+  const t = s.phase === 'prep' ? [...new Set(wave(s).groups.map((g) => g.type))].find((x) => CONFIG.pathogens[x].boss && !progress.seen.includes(x) && !bossesIntroduced.has(x)) : undefined;
+  if (!t) { el.hidden = true; return; }
+  bossesIntroduced.add(t);
+  const st = CONFIG.pathogens[t], ph = st.phase2;
+  el.innerHTML = `<div class="pic">${icon(t, 132)}</div><div><small>A new boss</small><h4>${esc(st.name)}</h4>
+    <p>${esc(st.blurb ?? '')}</p>${ph ? `<p class="phase"><b>Second phase.</b> At half health ${esc(ph.text)}.</p>` : ''}
+    <p class="when">It comes in wave ${s.wave}${s.wave === totalWaves(s) ? ', up every vessel, one after another' : ''}.</p>
+    <button type="button" data-act="bossIntroClose">Ready</button></div>`;
+  el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  el.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+}
 /** Bosses already greeted with a lean of the view, and the lean under way. */
 const bossesSeen = new Set<number>();
 let nudge: { dx: number; dy: number; at: number } | null = null;
@@ -592,8 +610,8 @@ function autosave() {
   const key = `${s.level}:${s.wave}:${s.phase}`;
   if (!gameShown || key === lastPhase) return;
   lastPhase = key;
-  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); showWaveSummary(); }
-  else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); $('waveSummary').hidden = true; } // the build phase just left: where Retry this wave goes back to
+  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); showWaveSummary(); showBossIntro(); }
+  else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); $('waveSummary').hidden = true; $('bossIntro').hidden = true; } // the build phase just left: where Retry this wave goes back to
   else if (s.phase === 'victory' || s.phase === 'defeat') {
     lastFirstClear = s.phase === 'victory' && !s.endless && !career.cleared[s.level]; lastPaid = onOrganEnd(career, s); unlocked = unlockedCount(career); saveNow(); lastSig = '';
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
@@ -1185,7 +1203,7 @@ function bossWarningHtml(): string {
   const bosses = [...new Set(wave(s).groups.map((g) => g.type).filter((t) => CONFIG.pathogens[t].boss))];
   if (!bosses.length) return '';
   const every = s.wave === totalWaves(s) ? ' It comes up every vessel, one after another.' : '';
-  return `<section class="card bossWarn"><h3>⚠ Boss next wave</h3>${bosses.map((t) => `<p class="hint small"><b>${esc(CONFIG.pathogens[t].name)}.</b> ${esc(CONFIG.pathogens[t].blurb ?? '')}${every}</p>`).join('')}</section>`;
+  return `<section class="card bossWarn"><h3>⚠ Boss next wave</h3>${bosses.map((t) => `<p class="hint small"><b>${esc(CONFIG.pathogens[t].name)}.</b> ${esc(CONFIG.pathogens[t].blurb ?? '')}${every}${CONFIG.pathogens[t].phase2 ? ` At half health, ${esc(CONFIG.pathogens[t].phase2!.text)}.` : ''}</p>`).join('')}</section>`;
 }
 
 /** Infections lodged in the organ, and what they cost at every wave's end. */

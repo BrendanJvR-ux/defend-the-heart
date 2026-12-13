@@ -53,6 +53,7 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.frenzy) traits.push(`Every antibody strike makes it faster: now ×${(q.frenzy ?? 1).toFixed(2)}, up to ×${st.frenzy.max}.`);
   if (st.dormant) traits.push((q.dormantT ?? 0) > 0 ? '<b>Dormant now</b>: nothing can touch it, and it wakes a quarter healed.' : `Goes dormant at half health (${st.dormant.times - (q.dormantUsed ?? 0)} more time${st.dormant.times - (q.dormantUsed ?? 0) === 1 ? '' : 's'}).`);
   if (st.ignoresCells && st.boss) traits.push('White cells can\'t touch it.');
+  if (st.phase2) traits.push(q.phased ? `<b>In its second phase</b>: ${esc(st.phase2.text)}.` : `At half health it turns to a second phase: ${esc(st.phase2.text)}.`);
   if (st.switchesOffNodes) traits.push('Switches off every lymph node it passes, for the rest of the wave.');
   if (st.jumps && !st.ability) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
   const rs = resistanceOf(s, q.type);

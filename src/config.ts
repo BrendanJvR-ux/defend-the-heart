@@ -72,6 +72,9 @@ export interface PathogenStats {
   /** Goes dormant the first `times` times its health falls to half: out of reach for `for` seconds, regaining `heal`
    *  of its full health. */
   dormant?: { times: number; for: number; heal: number };
+  /** A later boss's second phase, once, when its health first falls to `CONFIG.bossPhase.at`: it moves `speed` times
+   *  as fast, and/or `spill` pathogens break off it (at `hpFactor` of their health). `text` is what the player is told. */
+  phase2?: { text: string; speed?: number; spill?: { type: PathogenType; count: number; hpFactor: number } };
   /** Jumps once to another vessel (one not of its own fork) when it is `at` of the way along its route, landing as far
    *  along the new one. */
   jumps?: { at: number };
@@ -208,6 +211,8 @@ export const CONFIG = {
   levelHpGrowth: 0.015,
   /** Seconds of warning before a boss comes onto the map. */
   bossWarning: 5,
+  /** A later boss turns to its second phase when its health first falls to this share. */
+  bossPhase: { at: 0.5 },
   /** Gold for every wave cleared in a campaign organ, won or lost: this + `perOrgan` × the organ's number (0 for the
    *  heart). A win adds the organ's bonus on top. */
   goldPerWave: { base: 8, perOrgan: 2 },
@@ -284,7 +289,7 @@ export const CONFIG = {
     flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 485, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       sheds: { type: 'virus', every: 2.4 }, blurb: 'Releases a new virus every few seconds as it travels. Kill it fast: IgM and IgE do it best.' },
     meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 460, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
-      slowImmune: true, blurb: 'A giant meningococcus. IgA cannot slow it; IgG aimed at meningococci hits it three times as hard.' },
+      slowImmune: true, phase2: { text: 'septic shock: it races on, a fifth faster', speed: 1.2 }, blurb: 'A giant meningococcus. IgA cannot slow it; IgG aimed at meningococci hits it three times as hard.' },
     hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 600, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       regen: 9, blurb: 'Heals itself as it travels. Damage must outpace its regrowth: IgM and IgE, not IgG.' },
     sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
@@ -292,13 +297,13 @@ export const CONFIG = {
     mtb: { name: 'Mycobacterium tuberculosis', common: 'TB', plural: 'TB', short: 'waxy wall, slow and very tough', hp: 220, speed: 24, heartDamage: 1, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       lodges: { perWave: 1 }, ability: 'Lodges: every one that reaches the organ stays, and takes 1 health at the end of every wave after.' },
     granuloma: { name: 'TB nodule', plural: 'TB nodules', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
-      walled: { hits: 40, factor: 0.25 }, blurb: 'A granuloma: TB walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
+      walled: { hits: 40, factor: 0.25 }, phase2: { text: 'the nodule cracks open and TB spills out', spill: { type: 'mtb', count: 2, hpFactor: 0.5 } }, blurb: 'A granuloma: TB walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
     hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'curved, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it, and in the stomach it lodges and starts a cancer.' },
     salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
       sprint: { factor: 2, for: 2 }, ability: 'Bolts: the first hit it takes sends it racing at double speed for 2 s.' },
     burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
-      burrows: { every: 5, for: 1.6, speed: 3 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
+      burrows: { every: 5, for: 1.6, speed: 3 }, phase2: { text: 'the swarm surges, a quarter faster', speed: 1.25 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', common: 'Strep', plural: 'Strep', short: 'in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
     paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'one whip-like tail', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
@@ -306,10 +311,10 @@ export const CONFIG = {
     chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'hides inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
       hides: { every: 5, for: 1.2 }, ability: 'Lives inside cells: every 5 s it ducks out of reach for a moment.' },
     necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 600, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
-      frenzy: { per: 0.02, max: 2.2 }, blurb: 'Necrotising fasciitis: strep tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or kill it fast with IgE.' },
+      frenzy: { per: 0.02, max: 2.2 }, phase2: { text: 'it tears loose two chains of strep', spill: { type: 'spyogenes', count: 2, hpFactor: 0.6 } }, blurb: 'Necrotising fasciitis: strep tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or kill it fast with IgE.' },
     herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 550, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       dormant: { times: 2, for: 3, heal: 0.25 }, blurb: 'Herpes simplex, which hides in nerves. Twice, when its health falls to half, it goes dormant for 3 s, out of reach, and comes back with a quarter of its health restored. IgM and IgE.' },
-    hiv: { name: 'HIV', plural: 'HIV', hp: 530, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, switchesOffNodes: true,
+    hiv: { name: 'HIV', plural: 'HIV', hp: 530, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, switchesOffNodes: true, phase2: { text: 'it buds off new viruses', spill: { type: 'virus', count: 2, hpFactor: 1 } },
       blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave. Kill it before it gets far: IgM and IgE.' },
     plasmodium: { name: 'Malaria parasite', plural: 'Malaria parasites', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       hides: { every: 6, for: 2 }, blurb: 'The malaria parasite. Every few seconds it hides inside a red blood cell, where nothing can touch it. Not a bacterium: IgM and IgE, not IgG.' },
@@ -754,7 +759,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    toughness: 0.963,
+    toughness: 0.963, bossToughness: 0.88,
     hp: 28, startEnergy: 180, cells: 1, income: 2.2,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
@@ -809,7 +814,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    toughness: 1.065,
+    toughness: 1.065, bossToughness: 0.8,
     hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
@@ -862,7 +867,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 1.025,
+    toughness: 1.025, bossToughness: 0.88,
     hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -910,7 +915,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'A septic joint: every bacterium that reaches the knee settles in the joint fluid and costs 1 health at the end of every wave after. Your white cells crawl here: the joint has little blood supply.',
     feature: 'Bacteria settle in the joint',
     handicap: { text: 'Poor blood supply: white cells move 30% slower.', cellSpeed: 0.7 },
-    toughness: 0.88,
+    toughness: 0.88, bossToughness: 0.92,
     hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     septic: { perWave: 1 },
     map: {

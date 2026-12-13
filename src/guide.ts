@@ -45,6 +45,7 @@ export function guideEntry(t: PathogenType): GuideEntry {
     if (st.sheds) traits.push(`Releases a ${CONFIG.pathogens[st.sheds.type].name.toLowerCase()} every ${st.sheds.every} s.`);
     if (st.splitInto) traits.push(`Bursts into ${st.splitInto.count} ${CONFIG.pathogens[st.splitInto.type].plural}.`);
     if (st.walled) traits.push('Walled: takes a quarter damage until enough antibodies have struck.');
+    if (st.phase2) traits.push(`Second phase at half health: ${st.phase2.text}.`);
     if (st.hides || st.burrows) traits.push(st.burrows ? 'Burrows out of reach every few seconds.' : 'Hides in a red blood cell every few seconds.');
     if (st.frenzy) traits.push('Every antibody strike makes it faster.');
     if (st.dormant) traits.push('Goes dormant at half health, then wakes partly healed.');

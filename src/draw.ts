@@ -1464,13 +1464,14 @@ export const display = { damageNumbers: true, shake: true };
 // motion or with shake turned off. Each burst or blow is felt once.
 const felt = new WeakSet<object>();
 let shakeAmp = 0, shakeT = 0;
-export const SHAKE = { mast: 4, heart: 3, decay: 0.28 };
+export const SHAKE = { mast: 4, heart: 3, bossDown: 6, decay: 0.28 };
 function shakeOffset(s: State, dt: number): [number, number] {
   for (const r of s.rings) {
     if (felt.has(r)) continue;
     felt.add(r);
     if (r.kind === 'mast') shakeAmp = Math.max(shakeAmp, SHAKE.mast);
     else if (r.kind === 'heart') shakeAmp = Math.max(shakeAmp, SHAKE.heart);
+    else if (r.kind === 'bossDown') shakeAmp = Math.max(shakeAmp, SHAKE.bossDown);
   }
   if (motion.reduced || !display.shake || shakeAmp <= 0.05 || s.paused) { if (s.paused) return [0, 0]; shakeAmp = 0; return [0, 0]; }
   shakeT += dt; shakeAmp *= Math.exp(-dt / SHAKE.decay * 3);
@@ -1567,6 +1568,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     if (live && frac < 0.25) dy += Math.cos(t * 19 + p.id * 3) * 1.2;
     drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id);
     if (!hide) wear(ctx, q.x + dx, q.y + dy, st.boss ? 46 : p.type === 'infected' ? 22 : 15, frac, p.id);
+    if (p.phased && !hide) phaseMark(ctx, q.x, q.y, motion.reduced ? 0 : t + p.id);
     if (st.regen && !hide && p.hp < p.maxHp) regenMark(ctx, q.x + (st.boss ? -48 : -17), q.y - (st.boss ? 40 : 15), t + p.id);
     if (hide) {
       // a thick dashed ring that slowly turns, and a HIDING tag: nothing can hit it until it shows again
@@ -1751,6 +1753,45 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       }
       if (big) { ctx.globalAlpha = fade * 0.6; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (r.ptype && !big) deathOf(ctx, r.ptype, r.x, r.y, k, R, still);
+    } else if (r.kind === 'phase') {
+      // a boss turns to its second phase: two red shock rings and a crown of spikes thrust out from it
+      for (const [d, w] of [[0, 4], [0.2, 2.4]] as const) {
+        const q = Math.max(0, Math.min(1, (k - d) / (1 - d)));
+        ctx.strokeStyle = `rgba(170,40,30,${0.9 * (1 - q)})`; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.9 * q), 0, Math.PI * 2); ctx.stroke();
+      }
+      const e = motion.reduced ? 1 : Math.min(1, k * 3); ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(170,40,30,0.85)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, r0 = r.r * 0.75, r1 = r0 + 22 * e, w = 0.11;
+        ctx.beginPath(); ctx.moveTo(r.x + Math.cos(a - w) * r0, r.y + Math.sin(a - w) * r0); ctx.lineTo(r.x + Math.cos(a) * r1, r.y + Math.sin(a) * r1); ctx.lineTo(r.x + Math.cos(a + w) * r0, r.y + Math.sin(a + w) * r0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (r.kind === 'bossDown' && r.ptype) {
+      // a boss destroyed: its body swells and pales, cracks run across it, then it breaks into inked shards flung out
+      // (with reduced motion it just fades where it was)
+      const R = seeded(Math.round(r.x * 5 + r.y * 13)), still = motion.reduced, swell = Math.min(1, k / 0.35);
+      if (k < 0.45) {
+        ctx.globalAlpha = 1 - k / 0.45;
+        drawPathogen(ctx, r.ptype, r.x, r.y, 0, 0.15 * (1 - swell), 1.35 * (1 + (still ? 0 : 0.18 * swell)), 0);
+        ctx.globalAlpha = Math.min(1, swell * 1.4) * (1 - k / 0.45); ctx.strokeStyle = INKC; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+          let a = R() * Math.PI * 2, x = r.x, y = r.y; ctx.beginPath(); ctx.moveTo(x, y);
+          for (let j = 0; j < 4; j++) { a += (R() - 0.5) * 0.9; const d = 12 * swell; x += Math.cos(a) * d; y += Math.sin(a) * d; ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+      }
+      if (k > 0.3) {
+        const q = (k - 0.3) / 0.7, out = still ? 0 : 1 - Math.pow(1 - q, 2);
+        ctx.globalAlpha = 1 - q;
+        // a pale flash ring as it breaks
+        ctx.strokeStyle = `rgba(255,246,220,${0.9 * (1 - q)})`; ctx.lineWidth = 10 * (1 - q); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.8 + 1.6 * q), 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(200,110,100,0.7)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.4;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2 + R() * 0.3, d = r.r * (0.3 + 1.8 * out * (0.6 + R() * 0.6)), sz = 6 + R() * 7, spin = a + q * (R() * 6 - 3);
+          const sx = r.x + Math.cos(a) * d, sy = r.y + Math.sin(a) * d + (still ? 0 : 30 * q * q);
+          ctx.beginPath(); for (let j = 0; j < 3; j++) { const b = spin + (j / 3) * Math.PI * 2, rr = sz * (0.6 + R() * 0.5); j ? ctx.lineTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr) : ctx.moveTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr); }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+      }
     } else if (r.kind === 'nick') {
       // an antibody strikes home: a tiny burst of ink ticks on the side it came from
       const a = r.a ?? 0, z = r.r * (0.6 + 0.6 * k);
@@ -1786,6 +1827,17 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
 
 
 /** A small gold up-arrow in a ring, bobbing gently: this node can be levelled up with the energy to hand. */
+/** A boss in its second phase: a ring of short red spikes round it, pulsing slowly (still with reduced motion). */
+function phaseMark(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const k = 1 + Math.sin(t * 5) * 0.06;
+  ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = 'rgba(170,40,30,0.8)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + t * 0.4, r0 = 50 * k, r1 = 61 * k, w = 0.09;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a - w) * r0, y + Math.sin(a - w) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.lineTo(x + Math.cos(a + w) * r0, y + Math.sin(a + w) * r0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** The gold tag on a node an IgD strengthens: "+20%" and so on. */
 function boostTag(ctx: CanvasRenderingContext2D, x: number, y: number, boost: number) {
   const txt = `+${Math.round(boost * 100)}%`;
