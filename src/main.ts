@@ -4,7 +4,7 @@ import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
   type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed, lymphoLevelCheck, lymphoLevelUp, lymphoPrice,
-  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
+  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
   lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverUp, feverCost,
   abxAvailable, abxCheck, abxCost, deployAntibiotic, play,
@@ -282,12 +282,12 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${boostLine}${level}${aim}${life}${cancel}`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
-    if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined).ok); if (first) view.ghost = { site: id, type: first }; }
+    if (view.touch && !view.ghost) { const first = NODE_TYPES.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) view.ghost = { site: id, type: first }; }
     popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
       <div class="types">${NODE_TYPES.map((t) => {
         const st = CONFIG.nodes[t];
-        // IgG still needs a target: judge it with any unlocked target, the next step picks one
-        const c = buildCheck(s, id, t, t === 'igg' ? [s.perks.targets[0]] : undefined);
+        // IgG still needs a target, picked (or borrowed) in the next step: open while any target can take it
+        const c = t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
         return `<button data-act="build" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}"><img alt="" src="${nodeIcon(t)}" width="44" height="34"><span><b>${esc(st.short)}</b> <i class="role">${esc(st.role)}</i> · ${nodeCost(s, t)} energy<small>${esc(t === 'ige' ? st.blurb.replace('three waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb)}</small></span></button>`;
       }).join('')}</div>`;
   }

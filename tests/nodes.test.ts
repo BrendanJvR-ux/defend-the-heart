@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, buildCheck, placeNode, nodeAt, boostOf, boostersOf, IGD, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, nodeDamage, type State } from '../src/sim';
+import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IGD, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, nodeDamage, type State } from '../src/sim';
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -130,5 +130,22 @@ describe('Bigger attacks from higher levels; IgD\'s wider reach', () => {
     let lv = 0; for (let k = 0; k < 30 * 3 && !lv; k++) { step(s, 1 / 30); lv = s.fx.strikes.find((x) => x.kind === 'clamp')?.lv ?? 0; }
     expect(lv).toBe(3);
     expect(CONFIG.nodes.igd.range).toBe(300);
+  });
+});
+
+describe('IgG past two on S. aureus', () => {
+  it('once S. aureus has its two IgG, a third can still be started: borrow another target in the next step (if you can pay for both)', () => {
+    const s = newGame(LEVELS.findIndex((L) => L.id === 'knee')); s.energy = 999;
+    const free = () => M.SITES.find((x) => x.index >= 0 && !nodeAt(s, x.id))!.id;
+    expect(placeNode(s, free(), 'igg', ['saureus'])).toBe(true);
+    expect(placeNode(s, free(), 'igg', ['saureus'])).toBe(true);
+    const site = free();
+    expect(buildCheck(s, site, 'igg', ['saureus']).ok).toBe(false); // S. aureus is full
+    expect(iggBuildCheck(s, site).ok).toBe(true); // but the IgG button stays open
+    s.energy = CONFIG.nodes.igg.cost + CONFIG.borrowTargetEnergy - 1;
+    expect(iggBuildCheck(s, site).reason).toMatch(/borrow another/);
+    s.energy = 999;
+    expect(borrowTarget(s, 'spyogenes')).toBe(true);
+    expect(placeNode(s, site, 'igg', ['spyogenes'])).toBe(true);
   });
 });

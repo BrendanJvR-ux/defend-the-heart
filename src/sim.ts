@@ -645,6 +645,22 @@ export function buildCheck(s: State, siteId: string, type: NodeType, targets?: B
   return { ok: true, reason: '' };
 }
 
+/** Can an IgG node be started on this site, its target to be picked next? Yes if any target you have can take
+ *  another IgG, or, once every one has its two, if another can be borrowed in that next step and you can pay for both. */
+export function iggBuildCheck(s: State, siteId: string): { ok: boolean; reason: string } {
+  const mine = selectableTargets(s);
+  const checks = mine.map((b) => buildCheck(s, siteId, 'igg', [b]));
+  const first = checks.find((c) => c.ok) ?? checks[0];
+  if (first.ok || !mine.every((b) => aimedAt(s, b) >= CONFIG.iggPerTarget)) return first;
+  // every target you have is full: only that stops it (the phase, site and unlock are checked before the target)?
+  if (first.reason !== targetsCheck(s, [mine[0]])) return first;
+  const more = (Object.keys(CONFIG.pathogens) as PathogenType[]).filter((b) => CONFIG.pathogens[b].taxon && !hasTarget(s, b as BacteriumType));
+  if (!more.length) return first;
+  const fee = CONFIG.borrowTargetEnergy, need = nodeCost(s, 'igg') + fee;
+  if (s.energy < need) return { ok: false, reason: `Every IgG target you have has ${CONFIG.iggPerTarget} IgG aimed at it: borrow another (${fee} energy) for more. Needs ${need} energy in all (you have ${s.energy}).` };
+  return { ok: true, reason: '' };
+}
+
 /** Why these IgG targets can't be used ('' if they can). */
 /** Can IgG be aimed at this bacterium here: S. aureus always, any other once borrowed for this organ. */
 export const hasTarget = (s: State, b: BacteriumType) => s.perks.targets.includes(b) || s.borrowed.includes(b);
