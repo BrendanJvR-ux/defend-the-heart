@@ -2,9 +2,12 @@
 import { it } from 'vitest';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { playCareer } from './population';
+import { experiments } from '../../src/experiments';
 
 export function shard(k: number, n = 8, total = Number(process.env.BALANCE_N ?? 200)) {
   const on = !!process.env.BALANCE_LAB;
+  // BALANCE_EXP=research,events: play with those experimental systems switched on
+  for (const x of (process.env.BALANCE_EXP ?? '').split(',')) if (x === 'research' || x === 'events') experiments[x] = true;
   it.skipIf(!on)(`balance lab shard ${k}`, async () => {
     const out = process.env.BALANCE_OUT ?? 'balance-out';
     mkdirSync(out, { recursive: true });

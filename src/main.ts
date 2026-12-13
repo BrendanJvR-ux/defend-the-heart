@@ -1,5 +1,6 @@
 import './style.css';
 import { revealed } from './reveal';
+import { cardById, chooseCard, CHALLENGES, CHALLENGE_IDS, challengeCheck, toggleChallenge, challengeGold, EVENTS, eventOn, type EventKind, type ChallengeId } from './experiments';
 import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
@@ -826,6 +827,14 @@ function onAct(e: MouseEvent) {
   if (a === 'shop') openMenu({ page: 'shop' });
   if (a === 'mastery') openMenu({ page: 'mastery' });
   if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
+  if (a === 'card') {
+    const id = el.dataset.card || null;
+    if (chooseCard(s, id)) { const c = id ? cardById(id) : null; toast(c ? `Research: ${c.name}. ${c.text}` : 'No research this time.'); if (c) sfx.levelUp(); career.run = snapshot(s); saveNow(); lastSig = ''; }
+  }
+  if (a === 'chall') {
+    if (toggleChallenge(s, el.dataset.c as ChallengeId)) { career.run = snapshot(s); saveNow(); lastSig = ''; }
+    else toast(challengeCheck(s).reason);
+  }
   if (a === 'buy') buyWithEnergy(el.dataset.u as Unit);
   if (a === 'lymphoUp') { if (lymphoLevelUp(s)) { sfx.coin(); if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); } toast(`Lymphocytes now kill ${s.lymphoLevel} viruses each, for the rest of this organ.`); lastSig = ''; } else toast(lymphoLevelCheck(s).reason); }
   if (a === 'nextStage') nextStage();
@@ -1041,6 +1050,10 @@ menuEl.addEventListener('click', (e) => {
     const k = el.dataset.key as keyof Settings, v = el.dataset.value!;
     settings = { ...settings, [k]: v }; saveSettings(settings); applySettings(settings); renderMenu();
   }
+  else if (a === 'eventKind') {
+    const k = el.dataset.kind as EventKind, off = settings.eventsOff.includes(k);
+    settings = { ...settings, eventsOff: off ? settings.eventsOff.filter((x) => x !== k) : [...settings.eventsOff, k] }; saveSettings(settings); applySettings(settings); renderMenu();
+  }
   else if (a === 'backup') openMenu({ page: 'backup' });
   else if (a === 'copyCode') {
     const t = menuEl.querySelector<HTMLTextAreaElement>('#exportCode')!;
@@ -1173,7 +1186,7 @@ window.addEventListener('keydown', (e) => {
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections]);
+  return JSON.stringify([view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
 }
 
 
@@ -1199,6 +1212,32 @@ function lastWaveHtml(): string {
 }
 
 /** Between waves, when the coming wave brings a boss: what it is, and what it does. */
+/** Experimental: the three research cards on offer after a cleared wave, and what has been chosen on this organ. */
+function researchHtml(): string {
+  const chosen = s.research ?? [];
+  const list = chosen.length ? `<p class="hint small">Research on this ${esc(levelDef(s).organ.toLowerCase())}: ${chosen.map((id) => `<b title="${esc(cardById(id)?.text ?? '')}">${esc(cardById(id)?.name ?? id)}</b>`).join(', ')}.</p>` : '';
+  if (!s.offer?.length) return list ? `<section class="card research">${list}</section>` : '';
+  return `<section class="card research"><h3>Research · choose one</h3><p class="hint small">Lasts for the rest of this organ. Choose before the next wave starts, or it is gone.</p>
+    <div class="cards">${s.offer.map((id) => { const c = cardById(id)!; return `<button data-act="card" data-card="${id}" class="${c.rare ? 'rare' : ''}"><b>${esc(c.name)}</b>${c.rare ? '<em>rare</em>' : ''}<small>${esc(c.text)}</small></button>`; }).join('')}</div>
+    <button data-act="card" data-card="" class="skip">None this time</button>${list}</section>`;
+}
+/** Experimental: challenges to take on before the first wave, each for a share more of the win's gold. */
+function challengesHtml(): string {
+  if (!challengeCheck(s).ok) return s.challenges?.length ? `<p class="hint small">Challenges taken on: ${s.challenges.map((c) => `<b>${esc(CHALLENGES[c].name)}</b>`).join(', ')} (+${Math.round(challengeGold(s.challenges) * 100)}% gold on a win).</p>` : '';
+  const on = s.challenges ?? [];
+  return `<section class="card challenges"><h3>Optional challenges <span class="count">${on.length ? `+${Math.round(challengeGold(on) * 100)}% gold` : 'none'}</span></h3><p class="hint small">Harder rules for this organ, for more of its win gold. Chosen now, before the first wave; they hold until the organ ends.</p>
+    <div class="flist">${CHALLENGE_IDS.map((id) => `<button data-act="chall" data-c="${id}" aria-pressed="${on.includes(id)}" class="${on.includes(id) ? 'on' : ''}"><b>${esc(CHALLENGES[id].name)}</b> +${Math.round(CHALLENGES[id].gold * 100)}%<small>${esc(CHALLENGES[id].text)}</small></button>`).join('')}</div></section>`;
+}
+/** Experimental: the wave's event, once announced: what, where, and how long. */
+function eventHtml(): string {
+  const ev = s.event;
+  if (!ev || !ev.told) return '';
+  const E = EVENTS[ev.kind], where = ev.vessel ? ` · ${esc(vesselName(ev.vessel))}` : '';
+  const live = eventOn(s, ev.kind), left = ev.begun ? Math.ceil(ev.at + E.dur - s.waveTime) : Math.ceil(ev.at - s.waveTime);
+  if (ev.begun && !live) return '';
+  return `<p class="notice ${E.good ? 'good' : 'danger'} event"><b>${esc(E.name)}${where}</b> ${ev.begun ? `now, ${left} s left` : `in ${left} s`}: ${esc(E.text)}.</p>`;
+}
+
 function bossWarningHtml(): string {
   const bosses = [...new Set(wave(s).groups.map((g) => g.type).filter((t) => CONFIG.pathogens[t].boss))];
   if (!bosses.length) return '';
@@ -1242,6 +1281,8 @@ function renderPanel() {
     // the column keeps what you act on: start the wave, what you can afford, last wave's report; the rest is in Info
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${esc(def.title.replace(/^Stage \d+: /, ''))}${triesCount() ? ` · <b>${triesText()}</b>` : ''}</span></div>
       ${lodgedHtml()}
+      ${challengesHtml()}
+      ${researchHtml()}
       ${bossWarningHtml()}
       ${adaptHtml()}
       ${(() => { const sp = !s.endless && !s.daily ? s.perks.sepsis?.[levelDef(s).id] ?? 0 : 0; return sp ? `<p class="notice danger">Infection has spread here from neighbouring organs: its pathogens are <b>${Math.round(sp * 100)}% tougher</b>. Clearing it cures it.</p>` : ''; })()}
@@ -1271,6 +1312,7 @@ function renderPanel() {
         <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b> (${unitPrice(s, u)}): ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>`;
   } else if (s.phase === 'combat') {
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
+      ${eventHtml()}
       ${lungsLine()}
       ${cellsHtml()}
       ${feverHtml()}

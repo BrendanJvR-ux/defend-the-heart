@@ -100,10 +100,14 @@ Audited against the brief. The code is the source of truth; parts of README.md d
 | Pacing audit | ✅ | see Tests run: the phases cost the lymph node 30 points of mid first-try wins at first; the four organs' boss toughness was lowered to pay for them (stomach 0.88, lymph node 0.8, skin 0.88, knee 0.92) and HIV buds 2, not 3 |
 | Boss names in sentences | ✅ (found in testing) | "the tb nodule", "the hiv", "the h. pylori swarm" in the boss notices and endless hints; abbreviations now keep their capitals |
 
-## Phase 4: strategic expansion (⬜, behind flags)
-- Roguelite research cards: a pool of 30 or more, deterministic seeds, saved with the run.
-- A dynamic event system, telegraphed, with each event toggleable.
-- Optional challenges.
+## Phase 4: strategic expansion (✅ behind flags, branch polish-phase4)
+All three systems are in `src/experiments.ts` and are **off unless switched on** in Settings → Experimental. With them off, the balance lab's results are identical, line for line, to Phase 3's.
+| Item | Status | Notes |
+|---|---|---|
+| Flags | ✅ | Settings → Experimental: Research cards, Events (and each of the six kinds on its own), Optional challenges; saved with the other settings (`research`, `events`, `challenges`, `eventsOff`) |
+| Research cards | ✅ | 34 cards (`CARDS`): damage for each node kind (offered only where it can be built), all nodes, reach, fire rate, income, IgA slow, level-up price, cell speed, white cells, mast bursts, neutrophils, IgM splash, IgE life, cheaper basophils and cells, antibiotics (only with them), and once-off energy, healing and cells (only where those cells come). Five are rare (a third as likely). After each cleared wave but the last, three are offered, seeded by the organ, the wave, the stage, the game's shuffle and the picks so far (never the game's own random source). Choose one, or None this time; an offer not taken is gone when the wave starts. Lasting effects compose onto the run's perks; the choice, and the offer still open, are saved with the run and put back on resume (once-off gifts are not given twice). Research lasts for the organ, not the career. Not in the daily |
+| Events | ✅ | One in most waves from the second (60%), seeded like research: Blood surge (one vessel 20% faster for 8 s), Clotting (pathogens on one vessel take 30% more damage for 6 s; a first version that slowed them made them bunch and arrive together, which hurt more than it helped), Cytokine rush (nodes fire 30% more often for 8 s), Mutation (what enters in 10 s has 15% more health), Reinforcements (two white cells), Lymph blockage (one vessel's nodes stop for 3 s). Announced 5 s ahead by a toast, a countdown in the panel, and on the map a tag on the vessel, washed green or red while it lasts. Never a hindrance in the boss wave; never in the daily |
+| Optional challenges | ✅ | Six, chosen in the panel before an organ's first wave (career organs only, not endless or the daily): Quickened (pathogens +15% speed, +20% gold), Hardy strains (+15% health, +20%), Scarce antibodies (nodes +15 energy, +15%), Sluggish nodes (+15% between shots, +20%), Lean times (−15% income, +15%), Costly cells (+30% price, +10%). They merge into the organ's handicap (`hc`), so every rule that reads it obeys them; saved with the run; a win pays the sum as a share more of its gold (shown as "challenges: +N") |
 
 ## Phase 5: validation (⬜)
 - Graphics quality levels and particle caps.
@@ -142,6 +146,22 @@ Audited against the brief. The code is the source of truth; parts of README.md d
   - The balance lab, mid first-try wins (Phase 2 → phases as first written → after the toughness change):
     - stomach 61 → 55 → 58; lymph node 58 → 28 → 63; skin 59 → 49 → 59; knee 68 → 62 → 71; eye 31 → 17 → 37; marrow 74 → 72 → 72
     - the heart to the spleen are unchanged, as expected (no phase, and the same runs up to them)
+  - The save was restored to its baseline after.
+
+- 2026-12-13, Phase 4:
+  - `tsc --noUnusedLocals` clean; `vitest run` 326 passed, 8 skipped (new: tests/phase4.test.ts, 12 tests: everything off by default; the pool's size and unique ids; offers seeded, three different, fit for the organ; a card's lasting and once-off effects, not offered again, kept through a save without paying twice; None this time and the offer lost at the wave's start; events seeded, among the kinds left on, never in wave 1 or the daily, never a hindrance in the boss wave; announced 5 s ahead then begun; surge, clot, reinforcements and mutation each do what they say; challenges only before wave 1 of a career organ, merged into the handicap, saved, and paid on a win); `npm run build` ok.
+  - In the browser (dev server, a fresh career on Normal, heart, 1600×1000):
+    - Settings → Experimental: the three switches and the six event kinds; Clotting left out was saved
+    - the challenges card before wave 1: Quickened taken, the head reading +20% gold, saved with the run
+    - after wave 1: three cards (Left shift, Class switching, Cytokine storm marked rare); Cytokine storm chosen, its toast, the fire rate perk at 0.85, saved; the card list became "Research on this heart: Cytokine storm"
+    - wave 2's Reinforcements announced in the toast and counted down in the panel; a Blood surge put on the left vessel: its tag counting down, then the vessel washed red with 8 s left
+    - one click by coordinates on a card did nothing; the same card clicked by its element worked. Not reproduced, so not known to be a bug: noted here in case it is.
+  - The balance lab (200 careers), careers finished / mid first-try wins:
+    - all off: identical to Phase 3's run, every line
+    - research only (the scripted player takes the first card): 71% finished (50% off); mid first-try up on nearly every organ (lymph node 67, skin 64, eye 89). Research makes the game easier; it is opt-in
+    - events only, as first written: 26% finished, the lymph node 6% (clots and a boss-wave surge). After the changes above (gentler numbers, no hindrance in the boss wave, the clot made a damage trap): 51% finished; organs within about 10 points of off, the knee lowest (56 against 71)
+    - research and events: 73% finished
+  - The scripted players never react to an event's warning; a player can (send cells before a surge, build for a blockage).
   - The save was restored to its baseline after.
 
 ## Outstanding issues

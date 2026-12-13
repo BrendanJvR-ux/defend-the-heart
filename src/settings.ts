@@ -3,6 +3,7 @@ import { motion, display } from './draw';
 import { setMusicLevel, setFxLevels, type FxLevel } from './sound';
 import type { MusicLevel } from './music';
 import { haptics, canVibrate } from './haptics';
+import { experiments, EVENTS, type EventKind } from './experiments';
 
 export type TextSize = 'normal' | 'large' | 'larger';
 export type Motion = 'system' | 'reduced' | 'full';
@@ -37,13 +38,15 @@ export type Vibrate = 'on' | 'off';
 export type OnOff = 'on' | 'off';
 export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; vibrate: Vibrate; keys: Record<KeyAction, string>;
   /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's shake, On or Off. */
-  sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff }
+  sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
+  /** Experimental systems (experiments.ts), all off at first; and the event kinds left out. */
+  research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[] }
 
 const KEY = 'dth-settings';
 const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: MusicLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', numbers: 'on', shake: 'on' };
+  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
@@ -54,6 +57,8 @@ export function loadSettings(): Settings {
     if (MUSIC.includes(raw?.heartbeat)) out.heartbeat = raw.heartbeat;
     if (raw?.numbers === 'on' || raw?.numbers === 'off') out.numbers = raw.numbers;
     if (raw?.shake === 'on' || raw?.shake === 'off') out.shake = raw.shake;
+    for (const k of ['research', 'events', 'challenges'] as const) if (raw?.[k] === 'on' || raw?.[k] === 'off') out[k] = raw[k];
+    if (Array.isArray(raw?.eventsOff)) out.eventsOff = [...new Set(raw.eventsOff as string[])].filter((k): k is EventKind => k in EVENTS);
     // keys: each a string that can be assigned, and no key twice (a clash keeps the defaults)
     if (raw?.keys && typeof raw.keys === 'object' && raw.keysVersion === KEYS_VERSION) {
       const k = { ...DEFAULT_KEYS };
@@ -79,6 +84,8 @@ export function applySettings(x: Settings) {
   display.damageNumbers = x.numbers !== 'off';
   display.shake = x.shake !== 'off';
   haptics.on = x.vibrate !== 'off';
+  experiments.research = x.research === 'on'; experiments.events = x.events === 'on'; experiments.challenges = x.challenges === 'on';
+  for (const k of Object.keys(EVENTS) as EventKind[]) experiments.eventKinds[k] = !x.eventsOff.includes(k);
 }
 /** Follow the system's reduced-motion setting while the player leaves it to the system. */
 export function watchSystemMotion(get: () => Settings) { systemReduced.addEventListener('change', () => applySettings(get())); }
@@ -99,6 +106,11 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'IgG hits, bursts, bosses')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
       <h3>Screen shake</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'small: mast cells, organ hits')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never shakes with reduced motion.</p>
       ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}
+      <h3>Experimental</h3><p class="sub">New systems still being tuned, all off at first. Each takes effect from the next build phase or organ; what you have already chosen is kept.</p>
+      <h4>Research cards</h4><div class="choice3">${choice('research', 'on', x.research, 'On', 'choose one of three after each cleared wave')}${choice('research', 'off', x.research, 'Off')}</div>
+      <h4>Events</h4><div class="choice3">${choice('events', 'on', x.events, 'On', 'surges, clots and more, announced 5 s ahead')}${choice('events', 'off', x.events, 'Off')}</div>
+      ${x.events === 'on' ? `<div class="keyList">${(Object.keys(EVENTS) as EventKind[]).map((k) => `<button data-menu="eventKind" data-kind="${k}" aria-pressed="${!x.eventsOff.includes(k)}" class="${x.eventsOff.includes(k) ? '' : 'on'}">${EVENTS[k].name}<small>${EVENTS[k].good ? 'helps' : 'hinders'}: ${EVENTS[k].text}</small></button>`).join('')}</div>` : ''}
+      <h4>Optional challenges</h4><div class="choice3">${choice('challenges', 'on', x.challenges, 'On', 'harder rules before an organ, for more gold')}${choice('challenges', 'off', x.challenges, 'Off')}</div>
       <h3>Keys</h3><p class="sub">Click an action, then press the key you want for it (Escape to keep the old one). The vessels keep the letter row, Q to ], in their order: picking a cell lists them with their keys.</p>
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>

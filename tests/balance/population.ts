@@ -1,6 +1,7 @@
 // The balance lab: a population of simulated players of different skill, each playing a whole career the way people
 // do — organs in order, upgrades between them, retries after a loss, and replays of an earlier organ for gold when
 // stuck. Used by the lab tests in this folder (run with BALANCE_LAB=1); not part of the normal test run.
+import { chooseCard } from '../../src/experiments';
 import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from '../../src/config';
 import * as M from '../../src/level';
 import {
@@ -133,6 +134,8 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
 export function playGame(s: State, k: Skill, seed: number) {
   const r = rng(seed * 31 + 7), memo = { next: 0 };
   while (s.phase === 'prep') {
+    // (with research cards switched on, BALANCE_EXP: the player takes the first card offered)
+    if (s.offer?.length) chooseCard(s, s.offer[0]);
     build(s, k, r);
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
     // (an IgD boosting two or more nodes first: it kills nothing, so it never tops the kills)

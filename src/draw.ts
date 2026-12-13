@@ -1,6 +1,7 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
+import { EVENTS, eventOn } from './experiments';
 import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
@@ -1448,6 +1449,28 @@ function drawBossWarnings(ctx: CanvasRenderingContext2D, s: State, t: number) {
     ctx.restore();
   }
 }
+/** Experimental: the wave's event, once announced, on the vessel it falls on: a tag counting down to it, then the
+ *  vessel washed green (it helps) or red (it hinders) while it lasts. */
+function drawEvent(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  const ev = s.event;
+  if (s.phase !== 'combat' || !ev?.told || !ev.vessel) return;
+  const E = EVENTS[ev.kind], live = eventOn(s, ev.kind);
+  if (ev.begun && !live) return;
+  const route = routesOf(ev.vessel)[0], V = VESSELS[route];
+  if (!V) return;
+  const col = E.good ? '#3e6a1e' : INK_RED;
+  if (live) {
+    ctx.save(); ctx.strokeStyle = E.good ? 'rgba(90,150,50,0.35)' : 'rgba(180,50,40,0.3)'; ctx.lineWidth = 26; ctx.lineCap = 'round';
+    ctx.setLineDash([22, 14]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 30;
+    ctx.beginPath(); for (let d = 0; d <= V.length; d += 12) { const q = pointAt(V, d); d ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); ctx.restore();
+  }
+  const q = pointAt(V, 150), x = Math.max(110, Math.min(W - 110, q.x)), y = Math.max(40, Math.min(H - 40, q.y));
+  const left = Math.ceil((ev.begun ? ev.at + E.dur : ev.at) - s.waveTime), label = `${E.name.toUpperCase()} · ${left} s`;
+  ctx.save(); ctx.font = '900 19px Palatino, Georgia, serif'; ctx.textAlign = 'center';
+  const w = ctx.measureText(label).width + 28;
+  ctx.translate(x, y); inkTag(ctx, -w / 2, -22, w, 38, E.good ? WASH.green : WASH.red, 8);
+  ctx.fillStyle = col; ctx.fillText(label, 0, 5); ctx.restore();
+}
 /** A neutrophil: pale and finely granular, its nucleus in four lobes on threads. */
 export function drawNeutrophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'neut', neutrophilArt, x, y, r, t); }
 /** A lymphocyte: a dense round nucleus in a thin sky-blue rim, with short microvilli. */
@@ -1524,6 +1547,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   drawOrgan(ctx, s, t);
   if (LEVEL.intoOrgan) for (const v of VESSEL_IDS) drawVesselTip(ctx, s, v);
   drawBossWarnings(ctx, s, t);
+  drawEvent(ctx, s, t);
 
   for (const sh of s.shots) {
     const a = Math.atan2(sh.y - sh.sy, sh.x - sh.sx), back = Math.min(26, Math.hypot(sh.x - sh.sx, sh.y - sh.sy));

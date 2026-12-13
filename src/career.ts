@@ -1,6 +1,7 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
+import { challengeGold } from './experiments';
 import { adaptAfter, type State, type RunStats, type Unit, type Priority } from './sim';
 
 /** Things gold can buy (Stage 3 prices them). */
@@ -103,6 +104,8 @@ export interface Perks {
   pathogenHp?: number;
   /** Lymph nodes' reach ×. */
   range?: number;
+  /** Time between a lymph node's shots × (research cards). */
+  cooldown?: number;
   /** No free white cell each wave. */
   noFreeWhite?: boolean;
   /** Infection spread into each organ (by id) from its neighbours: its pathogens are this share tougher. */
@@ -425,6 +428,8 @@ export interface RunSave {
   feverUsed?: boolean;
   /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
+  /** Experimental: research cards chosen on this organ (in order), the three on offer, and the challenges taken on. */
+  research?: string[]; offer?: string[]; challenges?: string[];
 }
 
 export interface Career {
@@ -763,6 +768,9 @@ export function snapshot(s: State): RunSave {
     ...(s.daily ? { daily: s.daily } : {}),
     ...(s.feverUsed ? { feverUsed: true } : {}),
     ...(s.adapt && Object.keys(s.adapt).length ? { adapt: { ...s.adapt } } : {}),
+    ...(s.research?.length ? { research: [...s.research] } : {}),
+    ...(s.offer?.length ? { offer: [...s.offer] } : {}),
+    ...(s.challenges?.length ? { challenges: [...s.challenges] } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }
@@ -846,6 +854,8 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     if (won && !won[s.level]) { bonus = Math.round(goldFor(s.level, s.heartHp, true, 'normal') * CHALLENGE_GOLD[mode]!); won[s.level] = true; lastExtras.push(`${CONFIG.difficulty[mode].name} first win: +${bonus}`); }
     else bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], mode);
     if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold); bonus += f; lastExtras.push(`flawless: +${f}`); }
+    // challenges taken on before the first wave (experimental): a share more of the win's gold
+    if (s.challenges?.length) { const g = Math.round(bonus * challengeGold(s.challenges)); bonus += g; lastExtras.push(`challenges: +${g}`); }
     const starsBefore = starsOf(c);
     for (const k of [...(c.contracts?.list ?? [])]) if (contractMet(k, s)) {
       bonus += k.gold; lastExtras.push(`contract: +${k.gold}`);

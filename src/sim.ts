@@ -1,6 +1,7 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
+import { experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, type Vec } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
@@ -293,6 +294,9 @@ export interface State {
   stats: RunStats;
   /** The wave being fought, tallied for its summary; and the last cleared wave's summary. */
   wt?: WaveTally; lastSummary?: WaveSummary | null;
+  /** Experimental (experiments.ts): research cards chosen on this organ, in order, and the three on offer now; the
+   *  challenges taken on; and the wave's event. */
+  research?: string[]; offer?: string[] | null; challenges?: ChallengeId[]; event?: LiveEvent | null;
   /** Pathogens defeated, and kinds seen for the first time in this game, for the page to record (it empties them). */
   kills: { type: PathogenType; method: KillMethod }[];
   seen: PathogenType[];
@@ -307,7 +311,7 @@ export interface State {
 /** The difficulty mode's multipliers for this game. */
 export const diffOf = (p: Perks) => CONFIG.difficulty[p.mode ?? 'normal'];
 /** The organ's slight disadvantage. */
-export const hc = (s: State): Handicap => LEVELS[s.level].handicap;
+export const hc = (s: State): Handicap => withChallenges(LEVELS[s.level].handicap, s.challenges, s);
 /** Endless: which organ stage n is (the heart first, round again after the eye), and how its map grows. */
 export const stageLevel = (stage: number) => (stage - 1) % LEVELS.length;
 export const stageMap = (stage: number) => ({
@@ -404,6 +408,11 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
   if (run.feverUsed) s.feverUsed = true;
+  // experimental: research chosen (its lasting part goes back on the perks; what it gave at once is in the save
+  // already), the offer still open, and the challenges taken on. Unknown ids (a save from elsewhere) are dropped.
+  if (Array.isArray(run.research)) { s.research = run.research.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 20); s.perks = withResearch(s.perks, s.research); }
+  if (Array.isArray(run.offer)) { const o = run.offer.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 3); if (o.length) s.offer = o; }
+  if (Array.isArray(run.challenges)) { const c = [...new Set(run.challenges)].filter((id): id is ChallengeId => (CHALLENGE_IDS as string[]).includes(id)); if (c.length) s.challenges = c; }
   if (run.adapt && typeof run.adapt === 'object' && s.endless) { const a: Partial<Record<Adapter, number>> = {}; for (const [k, n] of Object.entries(run.adapt)) if ((k === 'cell' || (CONFIG.nodes as Record<string, unknown>)[k]) && Number.isFinite(n) && (n as number) > 0) a[k as Adapter] = Math.floor(n as number); s.adapt = a; }
   s.wounds = woundsFor(s);
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
@@ -1071,6 +1080,8 @@ export function startWave(s: State): boolean {
   s.warnings = [];
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
   s.wt = freshTally(s.heartHp); s.lastSummary = null;
+  s.offer = null; // a research offer not taken is gone
+  s.event = scheduleEvent(s);
   // what this wave brings, by vessel and kind: shown once it is over
   const came: { entry: VesselId; type: PathogenType; n: number }[] = [];
   for (const sp of s.spawns) {
@@ -1122,6 +1133,8 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   // H. pylori in the stomach's acid: strengthened by it, it shrugs off part of every hit
   const acid = LEVELS[s.level].acid;
   if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
+  // a clot on its vessel (an experimental event) holds it for the nodes: it takes more
+  if (s.event?.vessel && entryOf(p.vessel) === s.event.vessel && eventOn(s, 'clot')) dmg *= EVENT_POWER.clot;
   p.hp -= dmg;
   p.hit = 0.15;
   if (CONFIG.pathogens[p.type].boss) p.dmgAcc = (p.dmgAcc ?? 0) + Math.max(0, dmg);
@@ -1171,6 +1184,24 @@ function spill(s: State, p: Pathogen, type: PathogenType, count: number, hpFacto
   }
 }
 
+/** The wave's event, if any: announced `EVENT_WARNING` seconds before, then begun (experiments.ts). */
+function tickEvent(s: State) {
+  const ev = s.event;
+  if (!ev) return;
+  const E = EVENTS[ev.kind], where = ev.vessel ? ` up the ${(entryDef(ev.vessel)?.name ?? 'vessel').toLowerCase()}` : '';
+  if (!ev.told && s.waveTime >= ev.at - EVENT_WARNING) { ev.told = true; s.notices.push(`In ${EVENT_WARNING} s, ${E.name.toLowerCase()}${where}: ${E.text}.`); }
+  if (!ev.begun && s.waveTime >= ev.at) {
+    ev.begun = true;
+    s.notices.push(`${E.name}${where}!`);
+    if (ev.kind === 'reinforce') s.stock.white = Math.min(CONFIG.cells.white.max, s.stock.white + 2);
+  }
+}
+/** An event's hold on a pathogen's speed: a blood surge on its vessel hurries it. */
+function eventPace(s: State, p: Pathogen): number {
+  if (!s.event?.vessel || entryOf(p.vessel) !== s.event.vessel) return 1;
+  return eventOn(s, 'surge') ? EVENT_POWER.surge : 1;
+}
+
 /** A later boss turns to its second phase: told on the map and in the notices, with what changes. */
 function enterPhase(s: State, p: Pathogen) {
   const st = CONFIG.pathogens[p.type], ph = st.phase2!, q = pathogenPos(p);
@@ -1218,7 +1249,7 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   if (st.boss) hp *= CONFIG.bossEveryVessel.hpShare; // one comes up every vessel (an endless stage's random boss is one of them)
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1); // the organ's place in the curve
+  hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
@@ -1394,6 +1425,7 @@ export function step(s: State, dtRaw: number) {
     if (s.warnings.filter((w) => w.at > s.waveTime).length === 1) s.notices.push(`Boss incoming: the ${bossName(sp.type)}, up the ${(entryDef(entryOf(sp.vessel))?.name ?? 'vessel').toLowerCase()} in ${Math.max(1, Math.round(sp.at - s.waveTime))} s!`);
   }
   s.warnings = s.warnings.filter((w) => w.at > s.waveTime - 1.5);
+  tickEvent(s);
   if (s.wt) for (const p of s.pathogens) if (p.hp > 0 && p.s > 0) { const f = ownShare(p.vessel, p.s); if (f > s.wt.furthest) s.wt.furthest = f; }
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
     const sp = s.spawns.shift()!, at = sp.pos ? woundAt(sp.vessel, sp.pos) : 0;
@@ -1411,7 +1443,7 @@ export function step(s: State, dtRaw: number) {
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
     const sprint = (p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1;
-    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave
@@ -1494,6 +1526,7 @@ export function step(s: State, dtRaw: number) {
     if (CONFIG.nodes[n.type].kind) continue; // (interferon and IgD fire nothing; interferon keeps its own clock)
     n.cd -= dt;
     if (n.cd > 0 || n.off) continue;
+    if (eventOn(s, 'blockage') && entryOf(n.vessel) === s.event!.vessel) continue; // its lymph is blocked for now
     const st = CONFIG.nodes[n.type];
     const site = siteById(n.site);
     // the pathogen in reach its priority picks (the one furthest in, unless set otherwise)
@@ -1507,7 +1540,7 @@ export function step(s: State, dtRaw: number) {
       for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach) { const v = score(p); if (v > top) { top = v; best = p; } }
     }
     if (!best) continue;
-    n.cd = st.cooldown * (hc(s).cooldown ?? 1);
+    n.cd = st.cooldown * (hc(s).cooldown ?? 1) * (s.perks.cooldown ?? 1) / (eventOn(s, 'rush') ? EVENT_POWER.rush : 1);
     n.flash = 0.4;
     for (const d of boostersOf(s, n)) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y, { lv: nodeLevel(d) }); }
     const tp = pathogenPos(best);
@@ -1794,6 +1827,8 @@ function endWave(s: State) {
   s.phase = 'prep'; s.masts = [];
   s.wounds = woundsFor(s);
   s.message = `Wave cleared: +${bonus} energy${regen > 0 ? `, the ${L.organ.toLowerCase()} regrows +${regen} health` : ''}. Send cells up the vessels during the next wave.`;
+  s.event = null;
+  if (experiments.research && !s.daily) s.offer = offerFor(s);
 
 }
 
