@@ -316,11 +316,13 @@ export const CONFIG = {
 
 // ── Levels ──────────────────────────────────────────────────────────────────
 
-export type OrganKind = 'heart' | 'lungs' | 'liver' | 'kidney' | 'spleen' | 'marrow' | 'stomach' | 'lymphnode' | 'skin' | 'eye';
+export type OrganKind = 'heart' | 'lungs' | 'liver' | 'kidney' | 'spleen' | 'marrow' | 'stomach' | 'lymphnode' | 'skin' | 'knee' | 'eye';
 type P = { x: number; y: number };
 
 export interface BranchDef { id: VesselId; name: string; label: string; pts: P[] }
-export interface VesselDef { id: VesselId; name: string; label: string; pts: P[]; fork?: { branches: [BranchDef, BranchDef] } }
+export interface VesselDef { id: VesselId; name: string; label: string; pts: P[]; fork?: { branches: [BranchDef, BranchDef] };
+  /** The zoomed-out map's added outer stretch: how long it is along the corner points (set by `zoomMap`). */
+  ext?: number }
 
 /** An organ's slight disadvantage: `text` says it; the rest change the rules (multipliers default to 1, additions to 0). */
 export interface Handicap {
@@ -391,6 +393,9 @@ export interface LevelDef {
   /** Skin: pathogens enter through wounds, partway along their vessels: each group starts between `from` and `to`
    *  (shares of the route's length). */
   wounds?: { from: number; to: number };
+  /** Knee: a septic joint. Every bacterium that reaches it settles in the joint fluid and costs `perWave` health at the
+   *  end of every wave after (bosses only do their harm). */
+  septic?: { perWave: number };
   /** Antibiotic doses cost this × the usual energy here. */
   abxCost?: number;
   /** Every group of every wave is this many times its listed size (longer waves). */
@@ -422,6 +427,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
+    toughness: 1.1,
     hp: 20, startEnergy: 180, cells: 1, income: 1.15,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -493,7 +499,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward.',
     feature: 'Breathing surges',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    toughness: 0.95, bossToughness: 0.72,
+    toughness: 0.905, bossToughness: 0.61,
     hp: 20, startEnergy: 180, cells: 1, income: 1.45,
     surge: { every: 6, length: 1.4, factor: 2.2 }, intoOrgan: true,
     map: {
@@ -544,7 +550,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The portal vein brings a long column of gut bacteria, but the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
-    toughness: 1.12,
+    toughness: 1.08,
     hp: 24, startEnergy: 180, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
     map: {
       center: { x: 900, y: 360 }, rx: 300, ry: 150, siteFractions: [0.18, 0.36, 0.54, 0.72, 0.88],
@@ -594,7 +600,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 14% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    toughness: 0.9,
+    toughness: 1.15,
     hp: 20, startEnergy: 180, cells: 1, income: 1.8, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
@@ -645,7 +651,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It remakes white cells: a lost white cell returns 8 seconds later, but each one costs the spleen 1 health.',
     feature: 'Remakes lost white cells',
     handicap: { text: 'Enlarged: white cells move 15% slower.', cellSpeed: 0.85 },
-    toughness: 0.96,
+    toughness: 1.08,
     hp: 22, startEnergy: 180, cells: 1, income: 1.1,
     respawn: { after: 8, cost: 1 },
     map: {
@@ -697,7 +703,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: your white cell comes out stronger every wave, with 25% more health and damage for each wave cleared.',
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    toughness: 0.99,
+    toughness: 1.015,
     hp: 24, startEnergy: 180, cells: 1, income: 1.4,
     cellBoost: { perWave: 0.25 },
     map: {
@@ -746,7 +752,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    toughness: 0.97,
+    toughness: 0.963,
     hp: 28, startEnergy: 180, cells: 1, income: 2.2,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
@@ -801,7 +807,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    toughness: 1.04,
+    toughness: 1.065,
     hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
@@ -854,7 +860,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 0.94,
+    toughness: 1.025,
     hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -898,11 +904,62 @@ export const LEVELS: LevelDef[] = [
     ],
   },
   {
+    id: 'knee', seed: 12, title: 'The Knee', organ: 'Knee', tagline: 'A joint with little blood to spare.',
+    twist: 'A septic joint: every bacterium that reaches the knee settles in the joint fluid and costs 1 health at the end of every wave after. Your white cells crawl here: the joint has little blood supply.',
+    feature: 'Bacteria settle in the joint',
+    handicap: { text: 'Poor blood supply: white cells move 30% slower.', cellSpeed: 0.7 },
+    toughness: 0.88,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.6,
+    septic: { perWave: 1 },
+    map: {
+      center: { x: 800, y: 500 }, rx: 150, ry: 200, siteFractions: [0.2, 0.4, 0.6, 0.8],
+      vessels: [
+        { id: 'left', name: 'Left genicular artery', label: 'Left', pts: [{ x: -40, y: 500 }, { x: 220, y: 480 }, { x: 460, y: 500 }],
+          fork: { branches: [
+            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 560, y: 430 }, { x: 657, y: 438 }] },
+            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 560, y: 570 }, { x: 657, y: 562 }] },
+          ] } },
+        { id: 'upperLeft', name: 'Upper-left genicular artery', label: 'Upper left', pts: [{ x: 430, y: -40 }, { x: 470, y: 120 }, { x: 600, y: 200 }],
+          fork: { branches: [
+            { id: 'upperLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 650, y: 270 }, { x: 712, y: 338 }] },
+            { id: 'upperLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 760, y: 220 }, { x: 800, y: 300 }] },
+          ] } },
+        { id: 'upperRight', name: 'Upper-right genicular artery', label: 'Upper right', pts: [{ x: 1640, y: 120 }, { x: 1380, y: 190 }, { x: 1080, y: 240 }],
+          fork: { branches: [
+            { id: 'upperRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 960, y: 270 }, { x: 888, y: 338 }] },
+            { id: 'upperRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1060, y: 380 }, { x: 943, y: 438 }] },
+          ] } },
+        { id: 'lowerRight', name: 'Lower-right genicular artery', label: 'Lower right', pts: [{ x: 1640, y: 880 }, { x: 1360, y: 800 }, { x: 1100, y: 660 }],
+          fork: { branches: [
+            { id: 'lowerRightUpper', name: 'Lower-right upper branch', label: 'Upper', pts: [{ x: 1030, y: 570 }, { x: 943, y: 562 }] },
+            { id: 'lowerRightLower', name: 'Lower-right lower branch', label: 'Lower', pts: [{ x: 1000, y: 720 }, { x: 888, y: 662 }] },
+          ] } },
+        { id: 'lowerLeft', name: 'Recurrent tibial artery', label: 'Lower', pts: [{ x: 560, y: 1040 }, { x: 620, y: 880 }, { x: 760, y: 820 }],
+          fork: { branches: [
+            { id: 'lowerLeftInner', name: 'Recurrent tibial inner branch', label: 'Inner', pts: [{ x: 830, y: 770 }, { x: 800, y: 700 }] },
+            { id: 'lowerLeftOuter', name: 'Recurrent tibial outer branch', label: 'Outer', pts: [{ x: 690, y: 750 }, { x: 712, y: 662 }] },
+          ] } },
+      ],
+    },
+    waves: [
+      { title: 'A sore knee', hint: 'Every bacterium that reaches the joint settles there and goes on costing health, wave after wave: stop them early.',
+        groups: [g('saureus', 'upperLeft', 4, 1, 2.8), g('spyogenes', 'lowerRight', 4, 4, 2.8), g('saureus', 'left', 3, 8, 3)] },
+      { title: 'Swollen joint', hint: 'Your white cells crawl here: send them early, and let the nodes do most of the work.',
+        groups: [g('saureus', 'upperRight', 7, 1, 2.6), g('spyogenes', 'lowerLeft', 6, 3, 2.8), g('paeruginosa', 'upperLeft', 5, 6, 3), g('virus', 'left', 8, 10, 0.35)] },
+      { title: 'After surgery', hint: 'Pseudomonas, from the operating theatre: tough and thin-walled, the work for complement and gentamicin.',
+        groups: [g('paeruginosa', 'upperLeft', 6, 1, 2.8), g('paeruginosa', 'lowerRight', 5, 4, 3), g('saureus', 'upperRight', 6, 3, 2.8), g('salmonella', 'left', 5, 8, 3), g('spyogenes', 'lowerLeft', 5, 10, 2.8)] },
+      { title: 'Septic arthritis', hint: 'Every vessel at once, and hijackers among them: keep your white cells clear of those.',
+        groups: [g('saureus', 'upperLeft', 6, 1, 2.6), g('saureus', 'lowerRight', 5, 4, 2.6), g('spyogenes', 'upperRight', 5, 2, 2.6), g('paeruginosa', 'lowerLeft', 5, 6, 2.8), g('paeruginosa', 'left', 4, 9, 2.8), g('salmonella', 'upperRight', 4, 13, 2.8), g('hijacker', 'lowerLeft', 2, 16, 1.2), g('virus', 'upperLeft', 8, 14, 0.3)] },
+      { title: 'Boss: meningococcus', hint: 'A giant meningococcus, which can seed a joint from the blood: IgA cannot slow it, but it is thin-walled, so complement bursts hit it hard. Staph and strep come behind it, and whatever reaches the joint stays.',
+        groups: [g('meningo', 'upperLeft', 1, 2, 1), g('saureus', 'upperRight', 12, 4, 1.8), g('saureus', 'left', 10, 7, 2), g('spyogenes', 'lowerLeft', 11, 3, 1.9), g('spyogenes', 'lowerRight', 11, 9, 1.9), g('paeruginosa', 'upperLeft', 9, 10, 2), g('hijacker', 'upperRight', 3, 16, 1.2), g('virus', 'left', 10, 12, 0.3)] },
+    ],
+  },
+  {
     id: 'eye', seed: 11, title: 'The Eye', organ: 'Eye', tagline: 'Immune-privileged: you defend it alone.',
     twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 1.03,
+    toughness: 1.118,
     hp: 22, startEnergy: 180, cells: 0, income: 1.5, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
@@ -948,6 +1005,32 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 ];
+
+/** The battlefield is zoomed out: the world is this many times the 1600 × 1000 it was drawn for, every organ sits at
+ *  its centre, and each vessel runs on out to the new edge, so routes are longer and have room for more nodes. */
+export const MAP_ZOOM = 1.25;
+export const WORLD = { w: Math.round(1600 * MAP_ZOOM), h: Math.round(1000 * MAP_ZOOM) };
+/** Build sites on the added outer stretch of every vessel, as shares of that stretch (the organ's own sites stay
+ *  where they were, measured back from the organ). */
+export const OUTER_SITES = [0.5, 0.9];
+/** Move one organ's map into the zoomed-out world: shift it to the middle, carry each vessel's first point on out
+ *  across the edge it came from. Done once, as the organs load. */
+export function zoomMap(L: LevelDef) {
+  const m = L.map as LevelDef['map'] & { zoomed?: boolean };
+  if (m.zoomed) return; m.zoomed = true;
+  const dx = (WORLD.w - 1600) / 2, dy = (WORLD.h - 1000) / 2, sh = (q: P): P => ({ x: q.x + dx, y: q.y + dy });
+  m.center = sh(m.center);
+  for (const v of m.vessels) {
+    const p0 = v.pts[0];
+    // the edge it came in from, and the point just across the new edge, straight out from the old one
+    const out: P = p0.x < 0 ? { x: -40, y: p0.y + dy } : p0.x > 1600 ? { x: WORLD.w + 40, y: p0.y + dy } : p0.y < 0 ? { x: p0.x + dx, y: -40 } : { x: p0.x + dx, y: WORLD.h + 40 };
+    v.pts = [out, ...v.pts.map(sh)];
+    v.ext = Math.hypot(v.pts[1].x - out.x, v.pts[1].y - out.y);
+    if (v.fork) for (const b of v.fork.branches) b.pts = b.pts.map(sh);
+  }
+  // (each added only where none stands within 0.06 of it already)
+}
+LEVELS.forEach(zoomMap);
 
 export const NODE_TYPES: NodeType[] = ['igm', 'igg', 'iga', 'ige', 'ifn', 'cmp', 'igd'];
 

@@ -2,7 +2,7 @@
 // mechanic), plus the late-game Stewardship challenge. Each seal's words and its check live together, so what the
 // player is told is what the game measures. Pure functions of the game state; awarded only when an organ is won.
 import { CONFIG, LEVELS } from './config';
-import { type State, totalWaves, levelDef } from './sim';
+import { type State, totalWaves, levelDef, lodgeCost } from './sim';
 
 export interface Seal {
   id: string;
@@ -84,6 +84,13 @@ export const SEALS: Record<string, Seal[]> = {
       met: (s) => (s.stats.kills.cell ?? 0) + (s.stats.kills.pulse ?? 0) >= 25, progress: (s) => count((s.stats.kills.cell ?? 0) + (s.stats.kills.pulse ?? 0), 25, 'finished by white cells') },
     { id: 'fieldRations', title: 'Field Rations', goal: 'Clear the skin without buying any cells.',
       met: (s) => s.stats.unitsBought === 0, progress: (s) => (s.stats.unitsBought ? 'A cell was bought this run: not this time.' : 'No cell bought so far.') },
+  ],
+  knee: [
+    clearSeal('Sound Joint', 'Clear all five waves of the knee.'),
+    { id: 'dryJoint', title: 'Dry Joint', goal: 'Clear the knee with no bacterium settled in the joint.',
+      met: (s) => lodgeCost(s) === 0, progress: (s) => (lodgeCost(s) ? `Settled in the joint: −${lodgeCost(s)} a wave. Not this time.` : 'Nothing settled in the joint so far.') },
+    { id: 'noFever', title: 'Cool Knee', goal: 'Clear the knee without raising a fever.',
+      met: (s) => !s.feverUsed, progress: (s) => (s.feverUsed ? 'A fever was raised this run: not this time.' : 'No fever so far.') },
   ],
   eye: [
     clearSeal('Clear Sight', 'Clear all five waves of the eye.'),

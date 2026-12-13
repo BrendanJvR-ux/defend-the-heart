@@ -6,7 +6,7 @@ import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { type State, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus } from './sim';
-import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye } from './organs';
+import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
@@ -54,7 +54,7 @@ function tissue(ctx: CanvasRenderingContext2D, L: LevelDef) {
   const ink = (rgb: string, a: number) => `rgba(${rgb},${Math.min(1, a * 1.9)})`;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // each organ's own colour, washed over the paper
-  const TINT: Record<string, string> = { heart: '200,90,80', lungs: '230,150,160', liver: '170,100,60', kidney: '180,100,100', spleen: '150,60,110', marrow: '210,180,120', stomach: '220,120,100', lymphnode: '110,120,180', skin: '220,160,120', eye: '200,150,80' };
+  const TINT: Record<string, string> = { heart: '200,90,80', lungs: '230,150,160', liver: '170,100,60', kidney: '180,100,100', spleen: '150,60,110', marrow: '210,180,120', stomach: '220,120,100', lymphnode: '110,120,180', skin: '220,160,120', knee: '190,170,140', eye: '200,150,80' };
   ctx.fillStyle = `rgba(${TINT[L.id] ?? '200,150,120'},0.11)`; ctx.fillRect(0, 0, W, H);
   const fill = (rgb: string, a: number) => { ctx.fillStyle = ink(rgb, a); };
   const stroke = (rgb: string, a: number, w: number) => { ctx.strokeStyle = ink(rgb, a); ctx.lineWidth = w; };
@@ -123,6 +123,11 @@ function tissue(ctx: CanvasRenderingContext2D, L: LevelDef) {
         for (let x = R() * 20; x < W; x += 22 + R() * 6) { stroke('150,100,80', 0.1, 1); ctx.beginPath(); ctx.ellipse(x, row + 20 + Math.sin(x * 0.03 + row) * 10, 9, 6, 0, 0, Math.PI * 2); ctx.stroke(); }
       }
       for (let i = 0; i < 10; i++) { const x = R() * W, y = R() * H; stroke('120,80,60', 0.16, 3); ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 20, y + 40, x + 6, y + 90); ctx.stroke(); }
+      break;
+    }
+    case 'knee': { // connective tissue: long collagen fibres running along the leg, with a few fat cells between
+      for (let i = 0; i < 120; i++) { const x = R() * W, y = R() * H, l = 60 + R() * 140, a = Math.PI / 2 + (R() - 0.5) * 0.4; stroke('170,140,110', 0.16, 1 + R() * 2); ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (R() - 0.5) * 20, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke(); }
+      for (let i = 0; i < 40; i++) { const x = R() * W, y = R() * H, r = 14 + R() * 14; fill('250,236,200', 0.18); stroke('180,150,110', 0.14, 1); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       break;
     }
     case 'eye': { // the retina: vessels branching out from the optic disc, over a field of photoreceptors
@@ -409,7 +414,7 @@ function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: 
   if (acid && acidK > 0.02) {
     // the acid stretch: a yellow-green wash in the lumen, with bubbles ringed in ink drifting along it, as strong as the
     // acid lying there now (it sloshes from vessel to vessel)
-    const from = ves.length * (1 - acid.fraction);
+    const from = ves.ext + (ves.length - ves.ext) * (1 - acid.fraction);
     ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = acidK;
     ctx.strokeStyle = 'rgba(200,210,90,0.5)'; ctx.lineWidth = w * 0.8; ctx.beginPath();
     for (let d = from; d <= ves.length; d += 8) { const p = pointAt(ves, d); d === from ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
@@ -425,7 +430,7 @@ function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: 
   if (filt) {
     // the filtered stretch: a pale sieve across the vessel
     ctx.strokeStyle = 'rgba(255,236,170,0.75)'; ctx.lineWidth = 2.2;
-    for (let d = ves.length * (1 - filt.fraction); d < ves.length; d += 11) {
+    for (let d = ves.ext + (ves.length - ves.ext) * (1 - filt.fraction); d < ves.length; d += 11) {
       const p = pointAt(ves, d), nx = -Math.sin(p.angle) * (w / 2 + 2), ny = Math.cos(p.angle) * (w / 2 + 2);
       ctx.beginPath(); ctx.moveTo(p.x - nx, p.y - ny); ctx.lineTo(p.x + nx, p.y + ny); ctx.stroke();
     }
@@ -580,6 +585,7 @@ function organImages(px: number, L: LevelDef = LEVEL) {
   else if (L.id === 'lymphnode') drawLymphNode(x, c, m.rx, m.ry, 1, 0);
   else if (L.id === 'skin') drawSkin(x, c, m.rx, m.ry, 1, 0);
   else if (L.id === 'eye') drawEye(x, c, m.rx, m.ry, 1, 0);
+  else if (L.id === 'knee') drawKnee(x, c, m.rx, m.ry, 1, 0);
   else drawKidney(x, c, m.rx, m.ry, 1, 0);
   // darker organs are lifted to a common lightness, so none is solid cross-hatching
   inkify(img, { px, form: 44, level: 0.3, wash: ORGAN_WASH });
@@ -1612,7 +1618,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   for (const f of s.floaters) {
     const size = Math.round((f.size ?? 24) * 0.8);
     ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`;
-    const tw = ctx.measureText(f.text).width, x = Math.max(tw / 2 + 24, Math.min(1600 - tw / 2 - 24, f.x));
+    const tw = ctx.measureText(f.text).width, x = Math.max(tw / 2 + 24, Math.min(W - tw / 2 - 24, f.x));
     let y = f.y - f.t * 30;
     for (let tries = 0; tries < 8; tries++) {
       const hit = avoid.find((b) => x + tw / 2 > b.x && x - tw / 2 < b.x + b.w && y > b.y && y - 24 < b.y + b.h);

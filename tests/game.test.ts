@@ -354,8 +354,8 @@ describe('Defend the Heart: balance', () => {
 
 
 describe('Defend the Heart: organ levels', () => {
-  it('there are ten organs, each with its own map, waves and a full set of build sites', () => {
-    expect(LEVELS.map((l) => l.id)).toEqual(['heart', 'lungs', 'liver', 'kidney', 'spleen', 'marrow', 'stomach', 'lymphnode', 'skin', 'eye']);
+  it('there are eleven organs, each with its own map, waves and a full set of build sites', () => {
+    expect(LEVELS.map((l) => l.id)).toEqual(['heart', 'lungs', 'liver', 'kidney', 'spleen', 'marrow', 'stomach', 'lymphnode', 'skin', 'knee', 'eye']);
     for (let i = 0; i < LEVELS.length; i++) {
       const s = newGame(i);
       expect(s.level).toBe(i);
@@ -364,7 +364,7 @@ describe('Defend the Heart: organ levels', () => {
       expect(M.ENTRY_IDS).toEqual(LEVELS[i].map.vessels.map((v) => v.id));
       // one free IgM on every vessel, on its shared stem if it forks (one on each branch where the stem has no site:
       // the marrow's lower-right fork starts under the small map, which no site sits beneath)
-      const stemless = (e: string) => M.routesOf(e).length > 1 && !M.SITES.some((x) => x.stem && M.entryOf(x.vessel) === e);
+      const stemless = (e: string) => M.routesOf(e).length > 1 && !M.SITES.some((x) => x.stem && x.index >= 0 && M.entryOf(x.vessel) === e);
       expect(s.nodes.length).toBe(M.ENTRY_IDS.reduce((a, e) => a + (stemless(e) ? M.routesOf(e).length : 1), 0));
       expect(s.nodes.every((n) => n.type === 'igm')).toBe(true);
       expect(new Set(s.nodes.map((n) => M.entryOf(n.vessel))).size).toBe(M.ENTRY_IDS.length);
@@ -375,7 +375,7 @@ describe('Defend the Heart: organ levels', () => {
       for (const w of LEVELS[i].waves) for (const g of w.groups) { expect(M.ENTRY_IDS).toContain(g.vessel); used.add(g.vessel); }
       expect([...used].sort()).toEqual([...M.ENTRY_IDS].sort());
       // sites stay on the map and off the organ
-      for (const x of M.SITES) { expect(map.organClearance(x)).toBeGreaterThan(60); expect(x.x).toBeGreaterThan(40); expect(x.y).toBeLessThan(960); }
+      for (const x of M.SITES) { expect(map.organClearance(x)).toBeGreaterThan(60); expect(x.x).toBeGreaterThan(40); expect(x.y).toBeLessThan(M.H - 40); expect(x.x).toBeLessThan(M.W - 40); expect(x.y).toBeGreaterThan(40); }
     }
   });
 
@@ -387,7 +387,7 @@ describe('Defend the Heart: organ levels', () => {
   });
 
   it('build sites: at least four guarding each heart route, and two to four on the branches of the networks', () => {
-    const atLeast = [4, 2, 2, 2, 2, 2, 3, 2, 2, 2]; // a branch shares its stem's sites with its sibling
+    const atLeast = [4, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2]; // a branch shares its stem's sites with its sibling
     LEVELS.forEach((_, i) => {
       newGame(i);
       for (const r of M.VESSEL_IDS) {
@@ -398,7 +398,7 @@ describe('Defend the Heart: organ levels', () => {
   });
 
   it('S. aureus comes in every organ; each organ uses only its own species', () => {
-    const own: BacteriumType[][] = [['saureus'], ['saureus', 'spneumo', 'kpneumo'], ['saureus', 'ecoli', 'kpneumo'], ['saureus', 'ecoli'], ['saureus', 'spneumo', 'nmening', 'kpneumo'], ['saureus', 'mtb', 'ecoli'], ['saureus', 'hpylori', 'salmonella'], ['saureus', 'spyogenes', 'ecoli'], ['saureus', 'spyogenes', 'paeruginosa'], ['saureus', 'chlamydia', 'paeruginosa']];
+    const own: BacteriumType[][] = [['saureus'], ['saureus', 'spneumo', 'kpneumo'], ['saureus', 'ecoli', 'kpneumo'], ['saureus', 'ecoli'], ['saureus', 'spneumo', 'nmening', 'kpneumo'], ['saureus', 'mtb', 'ecoli'], ['saureus', 'hpylori', 'salmonella'], ['saureus', 'spyogenes', 'ecoli'], ['saureus', 'spyogenes', 'paeruginosa'], ['saureus', 'spyogenes', 'paeruginosa', 'salmonella'], ['saureus', 'chlamydia', 'paeruginosa']];
     LEVELS.forEach((l, i) => {
       const kinds = new Set(l.waves.flatMap((w) => w.groups.map((g) => g.type)).filter((x) => CONFIG.pathogens[x].taxon && !CONFIG.pathogens[x].boss));
       expect([...kinds].sort()).toEqual([...own[i]].sort());
@@ -406,7 +406,7 @@ describe('Defend the Heart: organ levels', () => {
   });
 
   it('every organ but the heart (the gentle first one) is a network of forking vessels, up to 12 routes', () => {
-    const expected = [[4, 4, 0], [5, 10, 5], [5, 10, 5], [5, 10, 5], [6, 11, 5], [6, 10, 4], [7, 12, 5], [7, 12, 5], [6, 10, 4], [5, 10, 5]]; // entries, routes, forks
+    const expected = [[4, 4, 0], [5, 10, 5], [5, 10, 5], [5, 10, 5], [6, 11, 5], [6, 10, 4], [7, 12, 5], [7, 12, 5], [6, 10, 4], [5, 10, 5], [5, 10, 5]]; // entries, routes, forks
     LEVELS.forEach((_, i) => {
       newGame(i);
       const forks = M.ENTRY_IDS.filter((e) => M.routesOf(e).length === 2).length;
@@ -865,7 +865,7 @@ describe('Defend the Heart: the bone marrow', () => {
 
 describe('Defend the Heart: endless mode', () => {
   it('stage n is organ after organ from the heart, round again after the eye; each stage winds longer and adds sites', () => {
-    expect([1, 2, 10, 11, 12].map(stageLevel)).toEqual([0, 1, 9, 0, 1]);
+    expect([1, 2, 11, 12, 13].map(stageLevel)).toEqual([0, 1, 10, 0, 1]);
     // (timed lengths: a route's drawn length over the pace along it)
     const lens = [1, 3, 6].map((k) => { newGame(stageLevel(1), NO_PERKS, undefined, k); return [M.VESSELS.left.length / M.pace('left'), M.SITES.length]; });
     expect(lens[1][0]).toBeGreaterThan(lens[0][0] * 1.08); expect(lens[2][0]).toBeGreaterThan(lens[1][0] * 1.1);
@@ -891,7 +891,7 @@ describe('Defend the Heart: endless mode', () => {
     for (let w = 1; w <= LEVELS[0].waves.length; w++) { startWave(s); quiet(s); finishWave(s); }
     expect(s.phase).toBe('victory');
     const t = newGame(0, NO_PERKS, undefined, 3); startWave(t); tick(t, 4);
-    const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp));
+    const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp * (LEVELS[0].toughness ?? 1)));
   });
   it('with the career\'s upgrades, endless runs on three seeds clear at least eight stages (the middle one), and end', { timeout: 120000 }, () => {
     const perks = careerRun().at(-1)!.perks, cleared: number[] = [];
@@ -953,10 +953,10 @@ describe('Defend the Heart: the new rules', () => {
   });
   it('a jumping virus jumps once, a third of the way in, to a route of another vessel, as far along it', () => {
     const s = newGame(6); quiet(s); s.phase = 'combat';
-    const p = mk(s, 'jumper', M.VESSEL_IDS[0], M.VESSELS[M.VESSEL_IDS[0]].length * 0.34), from = p.vessel;
+    const p = mk(s, 'jumper', M.VESSEL_IDS[0], M.alongOwn(M.VESSEL_IDS[0], 0.34)), from = p.vessel;
     p.hp = p.maxHp = 1e6; tick(s, 1);
     expect(p.jumped).toBe(true); expect(M.entryOf(p.vessel)).not.toBe(M.entryOf(from));
-    expect(p.s / M.VESSELS[p.vessel].length).toBeGreaterThan(0.33); expect(p.s / M.VESSELS[p.vessel].length).toBeLessThan(0.5);
+    expect(M.ownShare(p.vessel, p.s)).toBeGreaterThan(0.33); expect(M.ownShare(p.vessel, p.s)).toBeLessThan(0.5); // (along the organ's own stretch)
     const v = p.vessel; tick(s, 3); expect(p.vessel).toBe(v); // once only
   });
   it('M. tuberculosis that reaches the organ lodges: 1 health at every wave\'s end until the organ ends', () => {
@@ -1082,7 +1082,7 @@ describe('Defend the Heart: the lymph node', () => {
   it('every pathogen reaching the node weakens the lymph nodes on its vessel by 10%, down to half; a new wave restores them', () => {
     const s = newGame(NODE); go(s, 'top'); quiet(s); s.cells = [];
     const n = s.nodes.find((x) => M.entryOf(x.vessel) === 'bottomRight')!;
-    const keep = mk(s, 'saureus', 'top', 0); keep.slow = 0.0001; keep.slowT = 999; // keeps the wave going
+    const keep = mk(s, 'saureus', 'top', M.VESSELS.top.ext); keep.slow = 0.0001; keep.slowT = 999; // keeps the wave going (where the organ's own map begins, in reach of its node)
     expect(n.power).toBe(1);
     for (let i = 0; i < 7; i++) { const p = mk(s, 'virus', 'bottomRight', M.VESSELS.bottomRight.length - 1); tick(s, 0.1); expect(p.hp).toBeLessThanOrEqual(0); }
     expect(n.power).toBe(LEVELS[NODE].weakens!.min);
@@ -1120,7 +1120,7 @@ describe('Defend the Heart: the stomach', () => {
   it('acid on the last third of the vessel it lies in costs pathogens its health a second; nothing before it', () => {
     const s = acidLeft(), r = M.routesOf('left')[0], L = M.VESSELS[r].length, acid = LEVELS[STOMACH].acid!;
     expect(acidOn(s, 'left')).toBe(1);
-    const out = mk(s, 'saureus', r, L * 0.3), inside = mk(s, 'saureus', r, L * (1 - acid.fraction) + 10);
+    const out = mk(s, 'saureus', r, M.alongOwn(r, 0.3)), inside = mk(s, 'saureus', r, M.alongOwn(r, 1 - acid.fraction) + 10); void L;
     out.slow = inside.slow = 0.0001; out.slowT = inside.slowT = 99; // keep them where they are
     tick(s, 1);
     expect(out.hp).toBe(out.maxHp);

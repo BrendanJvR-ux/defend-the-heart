@@ -706,3 +706,79 @@ export function drawEye(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: n
   ball(); ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.stroke();
   ctx.restore();
 }
+
+// ── Knee ───────────────────────────────────────────────────────────────────
+/** The knee from the front: the femur's two rounded condyles above, the tibia's flat plateau and the slim fibula
+ *  below, the kneecap over the joint, and the pale synovial capsule wrapped round it all, holding the joint fluid. */
+export function drawKnee(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, swell: number, kick: number) {
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell, swell);
+  const T = seeded(83);
+  // the capsule: a soft, swollen bag round the joint line
+  const capsule = () => { ctx.beginPath(); ctx.ellipse(0, ry * 0.02, rx * 1.0, ry * 0.42, 0, 0, Math.PI * 2); };
+  const cg = ctx.createRadialGradient(-rx * 0.2, -ry * 0.1, 10, 0, 0, rx * 1.1);
+  cg.addColorStop(0, 'rgba(236,214,196,0.95)'); cg.addColorStop(1, 'rgba(198,160,150,0.95)');
+  capsule(); ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+  const bone = (path: () => void, a: string, b: string) => {
+    const g = ctx.createLinearGradient(-rx, -ry, rx, ry); g.addColorStop(0, a); g.addColorStop(1, b);
+    path(); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); path(); ctx.clip();
+    // spongy bone: a fine stipple
+    ctx.fillStyle = 'rgba(150,120,80,0.22)';
+    for (let i = 0; i < 160; i++) { ctx.beginPath(); ctx.arc((T() - 0.5) * rx * 2, (T() - 0.5) * ry * 2, 0.8 + T() * 1.4, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    path(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  };
+  // the femur: a shaft from above, flaring into two condyles
+  const femur = () => {
+    ctx.beginPath();
+    ctx.moveTo(-rx * 0.36, -ry * 1.02); ctx.lineTo(rx * 0.36, -ry * 1.02);
+    ctx.bezierCurveTo(rx * 0.4, -ry * 0.6, rx * 0.82, -ry * 0.42, rx * 0.84, -ry * 0.18);
+    ctx.bezierCurveTo(rx * 0.86, -ry * 0.02, rx * 0.6, ry * 0.02, rx * 0.4, -ry * 0.04);
+    ctx.quadraticCurveTo(rx * 0.12, -ry * 0.12, 0, -ry * 0.06); // the notch between the condyles
+    ctx.quadraticCurveTo(-rx * 0.12, -ry * 0.12, -rx * 0.4, -ry * 0.04);
+    ctx.bezierCurveTo(-rx * 0.6, ry * 0.02, -rx * 0.86, -ry * 0.02, -rx * 0.84, -ry * 0.18);
+    ctx.bezierCurveTo(-rx * 0.82, -ry * 0.42, -rx * 0.4, -ry * 0.6, -rx * 0.36, -ry * 1.02);
+    ctx.closePath();
+  };
+  // the tibia: a broad plateau narrowing into its shaft
+  const tibia = () => {
+    ctx.beginPath();
+    ctx.moveTo(-rx * 0.78, ry * 0.1); ctx.quadraticCurveTo(0, ry * 0.05, rx * 0.74, ry * 0.1);
+    ctx.bezierCurveTo(rx * 0.8, ry * 0.26, rx * 0.4, ry * 0.4, rx * 0.3, ry * 0.6);
+    ctx.lineTo(rx * 0.26, ry * 1.02); ctx.lineTo(-rx * 0.3, ry * 1.02); ctx.lineTo(-rx * 0.34, ry * 0.6);
+    ctx.bezierCurveTo(-rx * 0.44, ry * 0.4, -rx * 0.84, ry * 0.26, -rx * 0.78, ry * 0.1);
+    ctx.closePath();
+  };
+  const fibula = () => {
+    ctx.beginPath();
+    ctx.ellipse(rx * 0.68, ry * 0.32, rx * 0.12, ry * 0.08, 0, 0, Math.PI * 2);
+    ctx.moveTo(rx * 0.6, ry * 0.36); ctx.lineTo(rx * 0.56, ry * 1.02); ctx.lineTo(rx * 0.68, ry * 1.02); ctx.lineTo(rx * 0.76, ry * 0.36);
+  };
+  bone(fibula, '#efe2c4', '#c8b08a');
+  bone(tibia, '#f3e8cc', '#cdb58e');
+  bone(femur, '#f5ebd0', '#cfb890');
+  // the joint fluid between the bones: a pale blue line of synovial fluid, cartilage caps either side
+  ctx.strokeStyle = 'rgba(120,170,210,0.75)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-rx * 0.72, ry * 0.05); ctx.quadraticCurveTo(0, ry * 0.0, rx * 0.7, ry * 0.05); ctx.stroke();
+  ctx.strokeStyle = 'rgba(240,246,250,0.9)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-rx * 0.7, ry * 0.0); ctx.quadraticCurveTo(-rx * 0.4, ry * 0.05, -rx * 0.12, -ry * 0.02); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rx * 0.12, -ry * 0.02); ctx.quadraticCurveTo(rx * 0.4, ry * 0.05, rx * 0.7, ry * 0.0); ctx.stroke();
+  // the menisci: two pale crescents on the plateau
+  ctx.fillStyle = 'rgba(250,246,236,0.9)'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * rx * 0.42, ry * 0.11, rx * 0.3, ry * 0.035, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  // the kneecap, over the front of the joint
+  const pg = ctx.createRadialGradient(-rx * 0.08, -ry * 0.2, 4, 0, -ry * 0.14, rx * 0.34);
+  pg.addColorStop(0, '#fbf3dc'); pg.addColorStop(1, '#cdb48a');
+  ctx.beginPath(); ctx.ellipse(0, -ry * 0.16, rx * 0.3, ry * 0.17, 0, 0, Math.PI * 2); ctx.fillStyle = pg; ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
+  // the ligaments: the patellar tendon down to the tibia, and the collateral ligaments either side
+  ctx.strokeStyle = 'rgba(236,228,210,0.95)'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(0, ry * 0.0); ctx.lineTo(0, ry * 0.34); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-5, ry * 0.0); ctx.lineTo(-5, ry * 0.34); ctx.moveTo(5, ry * 0.0); ctx.lineTo(5, ry * 0.34); ctx.stroke();
+  for (const sx of [-1, 1]) {
+    ctx.strokeStyle = 'rgba(232,222,200,0.95)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(sx * rx * 0.82, -ry * 0.2); ctx.lineTo(sx * rx * 0.8, ry * 0.28); ctx.stroke();
+  }
+  if (kick > 0) { capsule(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.35})`; ctx.fill(); }
+  ctx.restore();
+}

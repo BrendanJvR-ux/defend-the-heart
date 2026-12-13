@@ -5,8 +5,8 @@ import { newGame, startWave, step, buildCheck, placeNode, nodeAt, boostOf, boost
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
-/** The first free site on vessel v, nearest the edge (or the n-th). */
-const siteOn = (s: State, v: string, n = 0) => M.SITES.filter((x) => x.vessel === v && !nodeAt(s, x.id)).sort((a, b) => a.at - b.at)[n];
+/** The first free site of the organ's own on vessel v, nearest the edge (or the n-th); not the zoomed-out map's outer ones. */
+const siteOn = (s: State, v: string, n = 0) => M.SITES.filter((x) => x.vessel === v && x.index >= 0 && !nodeAt(s, x.id)).sort((a, b) => a.at - b.at)[n];
 
 describe('The newer nodes unlock one an organ', () => {
   it('interferon from the lungs, complement from the liver, IgD from the kidney; endless has them all', () => {

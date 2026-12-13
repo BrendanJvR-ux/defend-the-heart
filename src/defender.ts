@@ -19,13 +19,13 @@ export const bossHelp = (min: number) => (s: State) => {
     if (s.stock.basophil) sendUnit(s, 'basophil', boss.vessel);
   }
   if (s.stock.neutrophil) {
-    const tough = s.pathogens.find((p) => p.hp >= 40 && p.s > 0.85 * M.VESSELS[p.vessel].length && CONFIG.pathogens[p.type].taxon);
+    const tough = s.pathogens.find((p) => p.hp >= 40 && p.s > M.alongOwn(p.vessel, 0.85) && CONFIG.pathogens[p.type].taxon);
     if (tough) sendUnit(s, 'neutrophil', tough.vessel);
   }
 };
 
 /** Summed health of the pathogens on a route that are past 65% of the way in (where the cells meet them). */
-export const danger = (s: State, v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p) && p.s > 0.65 * M.VESSELS[v].length).reduce((a, p) => a + p.hp, 0);
+export const danger = (s: State, v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p) && p.s > M.alongOwn(v, 0.65)).reduce((a, p) => a + p.hp, 0);
 /** Is a hijacker (it infects a white cell it touches) on route v? The careful player keeps its white cells away. */
 const hijacked = (s: State, v: VesselId) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && CONFIG.pathogens[p.type].infects);
 
@@ -74,9 +74,9 @@ export const guardsOn = (s: State, v: VesselId) => s.nodes.filter((x) => guardin
 /** One node on route v, as the scripted player chooses it: its outermost free site; an IgA as every third node, else
  *  IgG aimed at the next of the organ's bacteria that has room, else IgM. */
 export function buildOn(s: State, v: VesselId, bugs: BacteriumType[] = organBacteria(s.level)): boolean {
-  // the site guarding the most routes first (a fork's stem guards both branches), then the one furthest in
+  // the organ's own sites before the far outer ones; the site guarding the most routes first (a fork's stem guards both branches), then the one furthest in
   const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
-  const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => covers(b) - covers(a) || b.index - a.index)[0];
+  const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
   if (!site) return false;
   const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
   const want: NodeType = guardsOn(s, v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';

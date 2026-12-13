@@ -1,7 +1,7 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
-import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, type Vec } from './level';
+import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, type Vec } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
@@ -286,8 +286,9 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
     const hp = new Map<VesselId, number>();
     for (const sp of waveSpawns(1, level)) hp.set(sp.vessel, (hp.get(sp.vessel) ?? 0) + CONFIG.pathogens[sp.type].hp);
     const busiest = [...hp].sort((a, b) => b[1] - a[1])[0]?.[0] ?? VESSEL_IDS[0];
-    const site = SITES.find((x) => (x.vessel === busiest || (x.stem && entryOf(x.vessel) === entryOf(busiest))) && !s.nodes.some((n) => n.site === x.id))
-      ?? SITES.find((x) => !s.nodes.some((n) => n.site === x.id));
+    // (on the organ's own sites, not the zoomed-out map's far outer ones)
+    const site = SITES.find((x) => x.index >= 0 && (x.vessel === busiest || (x.stem && entryOf(x.vessel) === entryOf(busiest))) && !s.nodes.some((n) => n.site === x.id))
+      ?? SITES.find((x) => x.index >= 0 && !s.nodes.some((n) => n.site === x.id)) ?? SITES.find((x) => !s.nodes.some((n) => n.site === x.id));
     if (site) s.nodes.push({ id: s.nextId++, site: site.id, vessel: site.vessel, type: 'igm', cd: 0, flash: 0, targets: [], wavesFought: 0 });
   }
   s.wounds = woundsFor(s);
@@ -295,12 +296,15 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
 }
 
 /** Skin: where the coming wave's pathogens come in (they move every wave). */
+/** Where on a route a wound a share `pos` of the way in opens: measured along the organ's own stretch (past the
+ *  zoomed-out map's added outer one), so the wounds lie where they always did. */
+const woundAt = (v: VesselId, pos: number) => alongOwn(v, pos);
 export function woundsFor(s: State): { vessel: VesselId; at: number }[] {
   if (!LEVELS[s.level].wounds || s.wave > totalWaves(s)) return [];
   const out: { vessel: VesselId; at: number }[] = [];
   for (const sp of waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)) {
     if (!sp.pos) continue;
-    const at = sp.pos * VESSELS[sp.vessel].length;
+    const at = woundAt(sp.vessel, sp.pos);
     if (!out.some((w) => w.vessel === sp.vessel && Math.abs(w.at - at) < 20)) out.push({ vessel: sp.vessel, at });
   }
   return out;
@@ -311,7 +315,8 @@ export function woundsFor(s: State): { vessel: VesselId; at: number }[] {
 function giveFreeNodes(s: State) {
   for (const e of ENTRY_IDS) {
     if (s.nodes.some((n) => entryOf(n.vessel) === e)) continue;
-    const all = SITES.filter((x) => entryOf(x.vessel) === e), stem = all.filter((x) => x.stem);
+    // (the organ's own sites: never the zoomed-out map's far outer ones)
+    const all = SITES.filter((x) => entryOf(x.vessel) === e && x.index >= 0), stem = all.filter((x) => x.stem);
     const groups = stem.length ? [stem] : routesOf(e).map((r) => all.filter((x) => x.vessel === r));
     for (const g of groups) {
       const mine = g.sort((a, b) => a.index - b.index);
@@ -333,7 +338,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     if (unitAllowed(s, u)) s.stock[u] = Math.max(0, Math.min(unitConf(u).max, Math.floor(n ?? 0)));
   }
   s.lymphoLevel = Math.max(1, Math.min(CONFIG.lymphocyteLevels.max, Math.floor(run.lymphoLevel ?? 1)));
-  for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType]?.lodges && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
+  for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType] && lodgePer(s.level, k as PathogenType) > 0 && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
   s.energy = Math.max(0, Math.floor(run.energy));
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
@@ -434,7 +439,7 @@ export function surging(s: State): boolean {
 /** Kidney: true when a pathogen is in the filtered last stretch of its vessel. */
 export function filtered(s: State, p: { vessel: VesselId; s: number }): boolean {
   const f = LEVELS[s.level].filtration;
-  return !!f && p.s >= VESSELS[p.vessel].length * (1 - f.fraction);
+  return !!f && p.s >= alongOwn(p.vessel, 1 - f.fraction);
 }
 /** Speed multiplier from the organ itself (surges, filtration). */
 /** Stomach: how much acid lies on an entry vessel's last stretch now, 0 to 1. It sloshes round the vessels in turn,
@@ -449,7 +454,7 @@ export function acidOn(s: State, entry: VesselId): number {
 /** Stomach: how strong the acid is where a pathogen is (0 when it is not on an acid stretch). */
 export function acidAt(s: State, p: { vessel: VesselId; s: number }): number {
   const a = LEVELS[s.level].acid;
-  return a && p.s >= VESSELS[p.vessel].length * (1 - a.fraction) ? acidOn(s, entryOf(p.vessel)) : 0;
+  return a && p.s >= alongOwn(p.vessel, 1 - a.fraction) ? acidOn(s, entryOf(p.vessel)) : 0;
 }
 /** Stomach: true when a pathogen is in the acid. */
 export const inAcid = (s: State, p: { vessel: VesselId; s: number }) => acidAt(s, p) > 0.3;
@@ -1265,7 +1270,7 @@ export function step(s: State, dtRaw: number) {
   }
   s.warnings = s.warnings.filter((w) => w.at > s.waveTime - 1.5);
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
-    const sp = s.spawns.shift()!, at = sp.pos ? sp.pos * VESSELS[sp.vessel].length : 0;
+    const sp = s.spawns.shift()!, at = sp.pos ? woundAt(sp.vessel, sp.pos) : 0;
     newPathogen(s, sp.type, sp.vessel, at);
     // a wound opening for the first time stays marked for the rest of the organ
     if (sp.pos && !s.wounds.some((w) => w.vessel === sp.vessel && Math.abs(w.at - at) < 20)) s.wounds.push({ vessel: sp.vessel, at });
@@ -1299,7 +1304,7 @@ export function step(s: State, dtRaw: number) {
     } else p.s += v;
     // a jumping virus leaps, once, to another vessel, landing as far along it
     const jp = CONFIG.pathogens[p.type].jumps;
-    if (jp && !p.jumped && p.hp > 0 && p.s >= VESSELS[p.vessel].length * jp.at) jump(s, p);
+    if (jp && !p.jumped && p.hp > 0 && p.s >= alongOwn(p.vessel, jp.at)) jump(s, p);
     // a burrowing boss tunnels under the tissue between vessels: it comes up in another one
     if (CONFIG.pathogens[p.type].burrows && p.hp > 0 && p.s > 0) { const h = hidden(s, p); if (p.burrowed && !h) burrowAcross(s, p); p.burrowed = h; }
     // a dormant boss wakes when its time is up, a quarter healed
@@ -1453,10 +1458,11 @@ export function step(s: State, dtRaw: number) {
       const st = CONFIG.pathogens[p.type], L = LEVELS[s.level], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
       const dmg = Math.round(st.heartDamage * share * (L.damageMul?.[p.type] ?? 1));
       // some lodge in the organ, and go on costing health at every wave's end
-      if (st.lodges && (!st.lodges.only || st.lodges.only === L.id)) {
+      const per = lodgePer(s.level, p.type);
+      if (per > 0) {
         s.lodged[p.type] = (s.lodged[p.type] ?? 0) + 1;
         s.rings.push({ x: HEART.x, y: HEART.y, r: Math.min(L.map.rx, L.map.ry) * 0.7, t: 0, dur: 0.9, kind: 'lodge' });
-        s.notices.push(`${st.plural} lodged: −${st.lodges.perWave} every wave`);
+        s.notices.push(`${st.plural} ${L.septic && !st.lodges ? 'settled in the joint' : 'lodged'}: −${per} every wave`);
       }
       s.heartHp = Math.max(0, s.heartHp - dmg);
       s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + dmg;
@@ -1578,8 +1584,8 @@ function jump(s: State, p: Pathogen) {
   p.jumped = true;
   const others = VESSEL_IDS.filter((r) => entryOf(r) !== entryOf(p.vessel));
   if (!others.length) return;
-  const from = pathogenPos(p), share = p.s / VESSELS[p.vessel].length, r = others[Math.floor(rand(s) * others.length)];
-  p.vessel = r; p.s = share * VESSELS[r].length; p.committed = p.s >= forkAt(r);
+  const from = pathogenPos(p), share = ownShare(p.vessel, p.s), r = others[Math.floor(rand(s) * others.length)];
+  p.vessel = r; p.s = Math.max(0, alongOwn(r, share)); p.committed = p.s >= forkAt(r);
   const to = pathogenPos(p);
   s.rings.push({ x: from.x, y: from.y, r: 22, t: 0, dur: 0.4, kind: 'cancel' }, { x: to.x, y: to.y, r: 28, t: 0, dur: 0.5, kind: 'jump' });
   s.floaters.push({ x: to.x, y: to.y - 26, text: 'Jumped!', t: 0, color: '#8a2ab8', size: 16 });
@@ -1590,8 +1596,8 @@ function burrowAcross(s: State, p: Pathogen) {
   const e = entryOf(p.vessel), i = ENTRY_IDS.indexOf(e);
   if (ENTRY_IDS.length < 2) return;
   const next = ENTRY_IDS[(i + (rand(s) < 0.5 ? 1 : ENTRY_IDS.length - 1)) % ENTRY_IDS.length];
-  const from = pathogenPos(p), share = p.s / VESSELS[p.vessel].length, r = routesOf(next)[Math.floor(rand(s) * routesOf(next).length)];
-  p.vessel = r; p.s = share * VESSELS[r].length; p.committed = p.s >= forkAt(r);
+  const from = pathogenPos(p), share = ownShare(p.vessel, p.s), r = routesOf(next)[Math.floor(rand(s) * routesOf(next).length)];
+  p.vessel = r; p.s = Math.max(0, alongOwn(r, share)); p.committed = p.s >= forkAt(r);
   const to = pathogenPos(p);
   s.rings.push({ x: from.x, y: from.y, r: 30, t: 0, dur: 0.5, kind: 'cancel' }, { x: to.x, y: to.y, r: 40, t: 0, dur: 0.6, kind: 'jump' });
   s.floaters.push({ x: to.x, y: to.y - 40, text: 'Burrowed across!', t: 0, color: '#6a2a1a', size: 18 });
@@ -1624,7 +1630,7 @@ function endWave(s: State) {
   if (lodgedCost) {
     s.heartHp = Math.max(0, s.heartHp - lodgedCost);
     s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + lodgedCost;
-    for (const [t, n] of Object.entries(s.lodged) as [PathogenType, number][]) s.leaks.byType[t] = (s.leaks.byType[t] ?? 0) + n * CONFIG.pathogens[t].lodges!.perWave;
+    for (const [t, n] of Object.entries(s.lodged) as [PathogenType, number][]) s.leaks.byType[t] = (s.leaks.byType[t] ?? 0) + n * lodgePer(s.level, t);
     s.notices.push(`−${lodgedCost}: infection lodged in the ${LEVELS[s.level].organ.toLowerCase()}`);
     s.heartKick = 1;
     if (s.heartHp <= 0) { s.phase = 'defeat'; return; }
@@ -1649,7 +1655,14 @@ function endWave(s: State) {
 export const waveGold = (s: State) => Math.round((s.endless ? CONFIG.endless.goldPerWave : CONFIG.goldPerWave.base + CONFIG.goldPerWave.perOrgan * s.level) * diffOf(s.perks).gold);
 
 /** Health the lodged infections take at each wave's end. */
-export const lodgeCost = (s: State) => (Object.entries(s.lodged) as [PathogenType, number][]).reduce((a, [t, n]) => a + n * (CONFIG.pathogens[t].lodges?.perWave ?? 0), 0);
+/** What one lodged pathogen of a kind costs at every wave's end here: its own lodging, or the knee's septic joint (any
+ *  bacterium but a boss). 0 if it doesn't lodge here. */
+export function lodgePer(level: number, t: PathogenType): number {
+  const st = CONFIG.pathogens[t], L = LEVELS[level];
+  if (st.lodges && (!st.lodges.only || st.lodges.only === L.id)) return st.lodges.perWave;
+  return L.septic && st.taxon && !st.boss ? L.septic.perWave : 0;
+}
+export const lodgeCost = (s: State) => (Object.entries(s.lodged) as [PathogenType, number][]).reduce((a, [t, n]) => a + n * lodgePer(s.level, t), 0);
 
 export function whenLabel(start: number): string { return start < 4 ? 'at once' : start < 12 ? 'soon' : start < 20 ? 'later' : 'late'; }
 

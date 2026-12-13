@@ -122,8 +122,9 @@ export const BODY: Record<string, { x: number; y: number; near: string[] }> = {
   stomach: { x: 110, y: 146, near: ['liver', 'spleen', 'lymphnode'] },
   spleen: { x: 138, y: 124, near: ['heart', 'liver', 'stomach', 'kidney', 'marrow'] },
   kidney: { x: 92, y: 190, near: ['heart', 'liver', 'spleen'] },
-  marrow: { x: 72, y: 250, near: ['spleen', 'lymphnode', 'skin'] },
-  skin: { x: 164, y: 168, near: ['marrow', 'lymphnode', 'eye'] },
+  marrow: { x: 72, y: 250, near: ['spleen', 'lymphnode', 'skin', 'knee'] },
+  skin: { x: 164, y: 168, near: ['marrow', 'lymphnode', 'eye', 'knee'] },
+  knee: { x: 124, y: 232, near: ['marrow', 'skin'] },
 };
 /** An organ (or attempt at one) has ended in the career: a loss spreads infection to each uncleared neighbour; a
  *  flawless win calms them; a cleared organ is cured. `lastSpread` keeps what changed. */
@@ -181,7 +182,7 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
   const mastered = (id: string) => masteredOrgan(seals, id), stars = starsOf(c), star = (n: number) => stars >= n;
   const allDmg = star(STAR_REWARDS[2].stars) ? 0.03 : 0;
-  const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId) + allDmg + (t === 'igg' && mastered('stomach') ? 0.05 : 0)) * 100) / 100;
+  const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId) + allDmg + (t === 'igg' && mastered('stomach') ? 0.05 : 0) + (t === 'cmp' && mastered('knee') ? 0.05 : 0)) * 100) / 100;
   const stock: Partial<Record<Unit, number>> = {};
   if (lvl('headStart') >= 1) stock.mast = 1;
   if (lvl('headStart') >= 2) stock.neutrophil = 1;
@@ -240,6 +241,7 @@ export const MASTERY_PERKS: Record<string, string> = {
   stomach: '+5% IgG damage.',
   lymphnode: 'Node level-ups cost 10% less energy.',
   skin: 'Cells you send walk 15% faster.',
+  knee: '+5% complement damage.',
   eye: 'IgE nodes last one more wave.',
 };
 
@@ -715,7 +717,7 @@ export function useTry(c: Career, level: number): boolean {
   return true;
 }
 /** Checkpoints: the heart and every third organ after it. A run that ends goes back to the last one reached. */
-export const CHECKPOINTS = ['heart', 'kidney', 'stomach', 'eye'];
+export const CHECKPOINTS = ['heart', 'kidney', 'stomach', 'knee', 'eye'];
 /** The checkpoint at or before an organ (by its place): where a run that ends on it goes back to. */
 export function checkpointFor(level: number): number {
   for (let i = Math.min(level, LEVELS.length - 1); i > 0; i--) if (CHECKPOINTS.includes(LEVELS[i].id)) return i;

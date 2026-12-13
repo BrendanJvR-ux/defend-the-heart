@@ -4,14 +4,16 @@
 // loadLevel() swaps the whole map; the exports are live bindings, so importers always see
 // the current organ.
 import { pointAt as pathPointAt, projectOnSegment, dist, type Vec } from './geometry';
-import { LEVELS, type LevelDef, type VesselId } from './config';
+import { LEVELS, WORLD, OUTER_SITES, type LevelDef, type VesselId } from './config';
 
-export const W = 1600;
-export const H = 1000;
+export const W = WORLD.w;
+export const H = WORLD.h;
 
 /** A route: its corner points (`pts`, `cum`, `length` measure distance along it), and the winding course
  *  everything actually follows, sampled every `STEP` units (`cx`, `cy`, `ca`). */
-export interface Vessel { id: VesselId; name: string; label: string; pts: Vec[]; cum: number[]; length: number; cx: Float32Array; cy: Float32Array; ca: Float32Array; fork: number; forkPt: Vec }
+export interface Vessel { id: VesselId; name: string; label: string; pts: Vec[]; cum: number[]; length: number; cx: Float32Array; cy: Float32Array; ca: Float32Array; fork: number; forkPt: Vec;
+  /** How far along it the zoomed-out map's added outer stretch ends (where the organ's own map began). */
+  ext: number }
 
 // The vessels wind: corners are rounded off, and a meander (two waves of different length) runs along each one,
 // the same along both branches' shared stem, fading out where the vessel meets the organ. The meander is real
@@ -85,7 +87,8 @@ export const routeAtStem = (entry: VesselId, dilated: VesselId | null): VesselId
   dilated && entryOf(dilated) === entry ? dilated : routesOf(entry)[0];
 export let SITES: Site[] = [];
 
-function build(def: { id: VesselId; name: string; label: string; pts: Vec[] }, entry: VesselId = def.id, fork = Infinity): Vessel {
+function build(def: { id: VesselId; name: string; label: string; pts: Vec[]; ext?: number }, entry: VesselId = def.id, fork = Infinity): Vessel {
+  const ext0 = def.ext ?? 0;
   const cum0 = [0];
   for (let i = 1; i < def.pts.length; i++) cum0.push(cum0[i - 1] + dist(def.pts[i - 1], def.pts[i]));
   const path = { pts: def.pts, cum: cum0, length: cum0[cum0.length - 1] };
@@ -105,7 +108,8 @@ function build(def: { id: VesselId; name: string; label: string; pts: Vec[] }, e
     const a = centre(d - 6, lim), b = centre(Math.min(lim, d + 6), lim), m = centre(d, lim);
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
     // (where the vessels run on into the organ's picture, the lungs', they straighten out sooner, so they enter cleanly)
-    const k = isFinite(q) ? MEANDER * Math.min(1, (path.length - d) / (LEVEL.intoOrgan ? FADE * 2.5 : FADE)) * wave(d, q, phase) : 0;
+    // (measured from where the organ's own map began, so the added outer stretch leaves the rest winding as it did)
+    const k = isFinite(q) ? MEANDER * Math.min(1, (path.length - d) / (LEVEL.intoOrgan ? FADE * 2.5 : FADE)) * wave(d - ext0, q, phase) : 0;
     return { x: m.x - Math.sin(ang) * k, y: m.y + Math.cos(ang) * k };
   };
   // walk the winding course finely, measuring it: that measure is how far along the route anything is
@@ -114,13 +118,15 @@ function build(def: { id: VesselId; name: string; label: string; pts: Vec[] }, e
   for (let d = 0; d < path.length; d++) ds.push(d);
   ds.push(path.length);
   if (isFinite(fork) && !ds.includes(fork)) { ds.push(fork); ds.sort((x, y) => x - y); }
+  if (ext0 > 0 && !ds.includes(ext0)) { ds.push(ext0); ds.sort((x, y) => x - y); }
   const fine: Vec[] = [], arc: number[] = [];
-  let len = 0, forkS = Infinity;
+  let len = 0, forkS = Infinity, extS = 0;
   for (const d of ds) {
     const p = at(d);
     if (fine.length) len += dist(fine[fine.length - 1], p);
     fine.push(p); arc.push(len);
     if (d === fork) forkS = len;
+    if (d === ext0) extS = len;
   }
   const length = arc[arc.length - 1];
   const n = Math.floor(length / STEP) + 2;
@@ -136,7 +142,7 @@ function build(def: { id: VesselId; name: string; label: string; pts: Vec[] }, e
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); ca[i] = Math.atan2(cy[b] - cy[a], cx[b] - cx[a]); }
   // the corner points keep their own cumulative lengths, scaled to the course's, for placing things roughly along them
   const k = length / (path.length || 1);
-  return { ...def, cum: cum0.map((c) => c * k), length, cx, cy, ca, fork: forkS, forkPt };
+  return { ...def, cum: cum0.map((c) => c * k), length, cx, cy, ca, fork: forkS, forkPt, ext: extS };
 }
 
 /** Where on a route's winding course a point `s` along it lies, and which way the vessel runs there. */
@@ -182,8 +188,13 @@ function makeSites(): Site[] {
   for (const v of VESSEL_IDS) {
     const ves = VESSELS[v];
     const first = routesOf(entryOf(v))[0] === v;
-    FRACTIONS.forEach((f, index) => {
-      const want = ves.length * f, stemWanted = isFinite(forkAt(v)) && want < forkAt(v);
+    // the organ's own sites, measured along the stretch it always had (from the end of the added outer stretch), and
+    // the outer stretch's own few before them (indexed below 0, so the organ's keep their names)
+    const own = ves.length - ves.ext;
+    const wants = [...OUTER_SITES.map((g, k) => ({ want: ves.ext * g, index: k - OUTER_SITES.length, f: (ves.ext * g) / ves.length, id: `${v}-o${k}` })),
+      ...FRACTIONS.map((f, index) => ({ want: ves.ext + own * f, index, f, id: `${v}-${index}` }))];
+    wants.forEach(({ want, index, f, id }) => {
+      const stemWanted = isFinite(forkAt(v)) && want < forkAt(v);
       // a stem site is shared by both branches: only the first branch makes it
       if (stemWanted && !first) return;
       // just past a fork the two branches' sites crowd each other: where there is no room, a little further along
@@ -204,7 +215,7 @@ function makeSites(): Site[] {
             for (const o of VESSEL_IDS) clear = Math.min(clear, nearestOnVessel(VESSELS[o], p).d - (entryOf(o) === entryOf(v) ? 50 : 70));
             for (const s of out) clear = Math.min(clear, dist(p, s) - 64);
             const score = clear - Math.abs(extra) * 0.5;
-            if (clear > 0 && score > bestScore) { bestScore = score; best = { id: `${v}-${index}`, vessel: v, index, x: p.x, y: p.y, anchor: { x: on.x, y: on.y }, stem, at: d, frac: f }; }
+            if (clear > 0 && score > bestScore) { bestScore = score; best = { id, vessel: v, index, x: p.x, y: p.y, anchor: { x: on.x, y: on.y }, stem, at: d, frac: f }; }
           }
         }
         if (best) { out.push(best); break; }
@@ -248,7 +259,7 @@ function buildVessels() {
     let stemCorners = 0; for (let i = 1; i < v.pts.length; i++) stemCorners += dist(v.pts[i - 1], v.pts[i]);
     ROUTES_OF[v.id] = v.fork.branches.map((b) => b.id);
     for (const b of v.fork.branches) {
-      VESSELS[b.id] = build({ id: b.id, name: b.name, label: b.label, pts: [...v.pts, ...b.pts] }, v.id, stemCorners);
+      VESSELS[b.id] = build({ id: b.id, name: b.name, label: b.label, pts: [...v.pts, ...b.pts], ext: v.ext }, v.id, stemCorners);
       VESSEL_IDS.push(b.id); ENTRY_OF[b.id] = v.id; FORK_AT[b.id] = VESSELS[b.id].fork;
     }
   }
@@ -256,6 +267,13 @@ function buildVessels() {
 loadLevel(0);
 
 export const siteById = (id: string) => SITES.find((s) => s.id === id)!;
+
+/** The zoomed-out map adds an outer stretch to every route: the organ's rules (its acid, its filtration, jumps and
+ *  wounds) keep to the stretch the organ always had. Its length, the point a share `f` of the way along it, and how
+ *  far along it a point `s` of the route lies (a share; negative out on the added stretch). */
+export const ownLength = (v: VesselId) => VESSELS[v].length - VESSELS[v].ext;
+export const alongOwn = (v: VesselId, f: number) => VESSELS[v].ext + f * ownLength(v);
+export const ownShare = (v: VesselId, s: number) => (s - VESSELS[v].ext) / (ownLength(v) || 1);
 
 /** How long the route up an organ's vessel is (its first branch, for a fork), at the campaign's winding, without
  *  loading that organ's map. Kept once measured. */
@@ -268,7 +286,7 @@ export function entryLength(level: number, entry: VesselId): number {
     const saved = WIND; WIND = BASE_WIND;
     const b = v.fork?.branches[0];
     let corners = 0; for (let i = 1; i < v.pts.length; i++) corners += dist(v.pts[i - 1], v.pts[i]);
-    lengths.set(key, b ? build({ id: b.id, name: b.name, label: b.label, pts: [...v.pts, ...b.pts] }, v.id, corners).length : build(v).length);
+    lengths.set(key, b ? build({ id: b.id, name: b.name, label: b.label, pts: [...v.pts, ...b.pts], ext: v.ext }, v.id, corners).length : build(v).length);
     WIND = saved;
   }
   return lengths.get(key)!;
@@ -276,7 +294,7 @@ export function entryLength(level: number, entry: VesselId): number {
 
 /** A site's place along its route, for lists: "site 2 of 5, far out". */
 export function siteLabel(site: Site): string {
-  const sorted = [...FRACTIONS].sort((a, b) => a - b), n = sorted.length, pos = sorted.indexOf(site.frac) + 1;
+  const mine = SITES.filter((x) => x.vessel === site.vessel).sort((a, b) => a.at - b.at), n = mine.length, pos = mine.indexOf(site) + 1;
   const where = site.frac <= 0.34 ? 'far out' : site.frac <= 0.67 ? 'midway' : 'near the organ';
   return `site ${pos} of ${n}, ${where}`;
 }

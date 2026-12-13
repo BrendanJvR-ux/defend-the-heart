@@ -7,10 +7,10 @@ const lose = (c: ReturnType<typeof freshCareer>, level: number) => { const s = n
 const win = (c: ReturnType<typeof freshCareer>, level: number) => { const s = newGame(level, perksOf(c)); s.phase = 'victory'; onOrganEnd(c, s); return s; };
 
 describe('Checkpoints: a run that ends goes back to the last one, not the heart', () => {
-  it('the heart, the kidney, the stomach and the eye are checkpoints; organs before the one reached stay cleared', async () => {
+  it('the heart, the kidney, the stomach, the knee and the eye are checkpoints; organs before the one reached stay cleared', async () => {
     const { checkpointFor, CHECKPOINTS, lastCheckpoint: _ } = await import('../src/career');
-    expect(CHECKPOINTS.map((id) => LEVELS.findIndex((l) => l.id === id))).toEqual([0, 3, 6, 9]);
-    expect(LEVELS.map((_, i) => checkpointFor(i))).toEqual([0, 0, 0, 3, 3, 3, 6, 6, 6, 9]);
+    expect(CHECKPOINTS.map((id) => LEVELS.findIndex((l) => l.id === id))).toEqual([0, 3, 6, 9, 10]);
+    expect(LEVELS.map((_, i) => checkpointFor(i))).toEqual([0, 0, 0, 3, 3, 3, 6, 6, 6, 9, 10]);
     const c = freshCareer(); c.gold = 500;
     for (let i = 0; i < 5; i++) win(c, i); // the heart to the spleen cleared: the marrow is next
     expect(frontier(c)).toBe(5);

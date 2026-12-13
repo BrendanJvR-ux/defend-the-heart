@@ -42,9 +42,9 @@ export function sensibleBuild(s: State) {
       const types = new Set(spawnsFor(n, v, s).map((x) => x.type));
       const aim = bestAim(s, n, v);
       const want: NodeType = aim && !nodeOn(s, v, 'igg') ? 'igg' : (types.has('virus') || types.has('hijacker')) && !nodeOn(s, v, 'iga') ? 'iga' : 'igm';
-      // a fork's stem sites first (they guard both branches), then the one furthest in
+      // the organ's own sites before the far outer ones; a fork's stem sites first (they guard both branches), then the one furthest in
       const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
-      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => covers(b) - covers(a) || b.index - a.index)[0];
+      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
       // an IgG it may not aim (two already aim at that bacterium) becomes an IgM
       if (site && (placeNode(s, site.id, want, want === 'igg' ? aim! : undefined) || (want === 'igg' && placeNode(s, site.id, 'igm')))) placed = true;
     }

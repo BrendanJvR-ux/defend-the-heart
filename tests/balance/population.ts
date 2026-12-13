@@ -70,9 +70,9 @@ function build(s: State, k: Skill, r: () => number) {
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
-      // a fork's stem sites first (they guard both branches), then the one furthest in
+      // the organ's own sites before the far outer ones; a fork's stem sites first (they guard both branches), then the one furthest in
       const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
-      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => covers(b) - covers(a) || b.index - a.index)[0];
+      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
       if (!site) continue;
       const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
       let want: NodeType = guards(v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
@@ -100,7 +100,7 @@ function build(s: State, k: Skill, r: () => number) {
 }
 
 /** Danger on a route: summed health of pathogens past the share `watch` of the way in. */
-const danger = (s: State, v: VesselId, watch: number) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p) && p.s > watch * M.VESSELS[v].length).reduce((a, p) => a + p.hp, 0);
+const danger = (s: State, v: VesselId, watch: number) => s.pathogens.filter((p) => p.hp > 0 && covers(v, p) && p.s > M.alongOwn(v, watch)).reduce((a, p) => a + p.hp, 0);
 
 /** During a wave, every `react` seconds: send a waiting white cell up the vessel in most danger that has none of its
  *  own out, mark a boss with a basophil, and (with extras) use the antibiotic. */

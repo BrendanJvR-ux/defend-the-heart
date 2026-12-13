@@ -57,6 +57,7 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.jumps && !st.ability) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
   const rs = resistanceOf(s, q.type);
   if (rs > 0) traits.push(`<b>Resistant to antibiotics:</b> they do ${Math.round(rs * 100)}% less to it, bred by doses on earlier organs. It fades while you leave it untreated.`);
+  if (L.septic && st.taxon && !st.boss && !st.lodges) traits.push(`<b>Settles in the joint</b> if it reaches the knee: −${L.septic.perWave} at the end of every wave until the organ ends.`);
   if (st.lodges && (!st.lodges.only || st.lodges.only === L.id)) traits.push(`<b>Lodges</b> if it reaches the ${esc(L.organ.toLowerCase())}: −${st.lodges.perWave} at the end of every wave until the organ ends.`);
   if (q.goalSite) { const site = siteById(q.goalSite); traits.push(`<b>Going for the lymph node</b> beside the ${esc((VESSELS[site.vessel]?.name ?? 'vessel').toLowerCase())}: it knocks it out for the wave if it gets there.`); }
   if (traits.filter(Boolean).length) rows.push(`<p class="sub">${traits.filter(Boolean).join(' ')}</p>`);
