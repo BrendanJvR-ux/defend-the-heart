@@ -1185,12 +1185,14 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
       // a node that can still be cancelled wears a small dashed ring
       if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-      // its health, once a pathogen has damaged it (for good, until repaired): a ring round it, green to red
+      // its health, once a pathogen has damaged it (for good, until repaired): a bar below it, green to red
       if (node.wear) {
         const k = Math.max(0, nodeHp(node) / CONFIG.nodeHealth.max), col = k > 0.6 ? '#4a8a3a' : k > 0.3 ? '#c8902a' : '#b8321e';
-        ctx.save(); ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(42,30,24,0.25)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(site.x, site.y, 33, 0, Math.PI * 2); ctx.stroke();
-        if (k > 0) { ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(site.x, site.y, 33, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); }
+        const w = 54, h = 8, bx = site.x - w / 2, by = site.y + 27;
+        ctx.save();
+        ctx.fillStyle = 'rgba(42,30,24,0.55)'; ctx.fillRect(bx - 1.5, by - 1.5, w + 3, h + 3);
+        ctx.fillStyle = 'rgba(240,230,210,0.9)'; ctx.fillRect(bx, by, w, h);
+        if (k > 0) { ctx.fillStyle = col; ctx.fillRect(bx, by, w * k, h); }
         ctx.restore();
       }
       const seizer = node.heldBy != null ? s.pathogens.find((p) => p.id === node.heldBy && p.hp > 0) : undefined;
@@ -1205,7 +1207,7 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         const brk = broken(node), ink = brk ? '#8a2a1a' : '#5a2878';
         ctx.save(); ctx.strokeStyle = brk ? 'rgba(138,42,26,0.9)' : 'rgba(90,40,120,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
-        inkText(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + 46, ink, 15);
+        inkText(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + (node.wear ? 53 : 42), ink, 15);
       } else if ((node.power ?? 1) < 1) inkText(ctx, `${Math.round((node.power ?? 1) * 100)}%`, site.x, site.y + 42, INK_RED, 15);
     } else if (s.phase === 'prep' && view.ghost?.site === site.id) {
       // a preview of the node about to be placed: its reach, dashed, and the node itself, faint

@@ -219,3 +219,9 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - Field guide, inspect card, wave hints, the lymph node's twist and How to play describe it. The lab and scripted players repair nodes below 60% health between waves.
 - Balance: lymph node toughness 1.02, skin 0.995, eye 1.13. Mid-skill first-try wins (before → after): lymph node 64 → 60, skin 61 → 63, knee 58 → 52, eye 38 → 50, the rest unchanged; careers finished 72% → 79%.
 - `vitest run` 362 passed, 8 skipped (new tests/nodeDamage.test.ts); `npm run build` ok. Seen in the browser: a node seized by HIV, a broken node, and repairing it from its popover.
+
+### Longer waves; node health bar (2026-12-14)
+- A damaged lymph node shows a health bar below it (green, amber, red) in place of the ring. HIV's seize note says the node is silent till it moves on.
+- Waves are longer and more staggered: every group but a boss sends 1.5× as many pathogens, 1.3× further apart, starting 1.4× later (`CONFIG.waveLength`). Each has 86% of its old health and pays 70% of its old energy. On average a wave now has 48 pathogens (32 before) and its last arrives about 37 s in (20 s before); the first waves' group cap is 7 (was 5). Nodes alone fall behind the stream more, so cells matter more.
+- In the lab, 80% health left careers 95% finished and full health 1%; 86% with toughness retuned: spleen 1.16, marrow 1.05, stomach 0.958, lymph node 1.05, skin 0.98, knee 0.885, eye 1.11. Mid-skill first-try wins (before → after): heart 100 → 100, lungs 99 → 100, liver 93 → 94, kidney 77 → 80, spleen 83 → 86, marrow 77 → 83, stomach 37 → 55, lymph node 60 → 78, skin 63 → 71, knee 52 → 67, eye 50 → 56; careers finished 79% → 77%.
+- `vitest run` 362 passed, 8 skipped; `npm run build` ok. Seen in the browser: the health bars on the skin.

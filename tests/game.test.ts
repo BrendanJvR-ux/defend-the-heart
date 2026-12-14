@@ -895,7 +895,7 @@ describe('Defend the Heart: endless mode', () => {
     for (let w = 1; w <= LEVELS[0].waves.length; w++) { startWave(s); quiet(s); finishWave(s); }
     expect(s.phase).toBe('victory');
     const t = newGame(0, NO_PERKS, undefined, 3); startWave(t); tick(t, 4);
-    const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp * (LEVELS[0].toughness ?? 1)));
+    const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp * (LEVELS[0].toughness ?? 1) * CONFIG.waveLength.hp));
   });
   it('with the career\'s upgrades, endless runs on three seeds clear at least eight stages (the middle one), and end', { timeout: 120000 }, () => {
     const perks = careerRun().at(-1)!.perks, cleared: number[] = [];
@@ -945,7 +945,7 @@ describe('Defend the Heart: the new rules', () => {
     expect(newGame(1, hard).energy).toBe(Math.round(LEVELS[1].startEnergy * D.energy));
     const n = waveSpawns(4, 1).length, m = waveSpawns(4, 1, 0, 'brutal').length; expect(m).toBeGreaterThan(n); // (past the first waves' cap)
     const s = newGame(1, hard); startWave(s); tick(s, 4);
-    const p = s.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.levelHpGrowth) * D.hp * (LEVELS[1].handicap.hp ?? 1) * (LEVELS[1].toughness ?? 1)));
+    const p = s.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.levelHpGrowth) * D.hp * (LEVELS[1].handicap.hp ?? 1) * (LEVELS[1].toughness ?? 1) * CONFIG.waveLength.hp));
   });
   it('one white cell a wave on every organ but the eye (none), back each wave; the marrow\'s grows 25% stronger a wave cleared', () => {
     for (let i = 0; i < LEVELS.length; i++) { const s = newGame(i); startWave(s); expect(s.stock.white, LEVELS[i].id).toBe(LEVELS[i].id === 'eye' ? 0 : 1); }
@@ -1022,7 +1022,7 @@ describe('Defend the Heart: the kidney', () => {
     for (const w of [1, 3, 5]) {
       const s = newGame(K); s.wave = w; startWave(s); tick(s, 4);
       const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; // as the wave spawns it
-      expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K) * CONFIG.difficulty.normal.hp * (LEVELS[K].toughness ?? 1)));
+      expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K) * CONFIG.difficulty.normal.hp * (LEVELS[K].toughness ?? 1) * CONFIG.waveLength.hp));
     }
   });  it('pathogens multiply the longer they live: every 20 s one splits off a copy at half health, twice at most; not bosses or copies', () => {
     const K = LEVELS.findIndex((l) => l.id === 'kidney');
@@ -1053,7 +1053,7 @@ describe('Defend the Heart: the skin and the eye', () => {
     const sp = waveSpawns(1, SKIN), w = LEVELS[SKIN].wounds!;
     expect(sp.every((x) => x.pos !== undefined && x.pos >= w.from && x.pos <= w.to)).toBe(true);
     expect(waveSpawns(LEVELS[SKIN].waves.length, SKIN).filter((x) => CONFIG.pathogens[x.type].boss).every((x) => x.pos === undefined)).toBe(true);
-    const s = newGame(SKIN); startWave(s); tick(s, 1.2);
+    const s = newGame(SKIN); startWave(s); tick(s, 1.2 * CONFIG.waveLength.start);
     const p = s.pathogens[0]; expect(p.s).toBeGreaterThan(w.from * M.VESSELS[p.vessel].length * 0.9);
   });
   it('the flesh-eating strep speeds up with every antibody strike, up to its limit', () => {

@@ -237,7 +237,11 @@ export const CONFIG = {
    *  replay), × the difficulty's gold. */
   goldPerOrgan: 88,
   /** The first waves of an organ never bring a big swarm: in waves up to `waves`, a group has at most `max` pathogens. */
-  earlyGroupCap: { waves: 3, max: 5 },
+  earlyGroupCap: { waves: 3, max: 7 },
+  /** Longer waves: every group (not a boss) sends `count` times as many pathogens, `interval` times further apart, and
+   *  starts `start` times later, so a wave comes as a long, staggered stream that nodes alone fall behind on (send cells).
+   *  Each of them has `hp` of its health and pays `bounty` of its energy, so a wave's total is not far from before. */
+  waveLength: { count: 1.5, interval: 1.3, start: 1.4, hp: 0.86, bounty: 0.7 },
   /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid, but
    *  never more than `defeatGoldCap`, so saving up for a dear upgrade isn't punished. */
   defeatGoldLoss: 0.1,
@@ -701,7 +705,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It fights back: the spleen is a reservoir of immune cells, so each pathogen that gets through makes it send a fresh white cell straight back out along that vessel, free (up to 3 a wave).',
     feature: 'Strikes back when breached',
     handicap: { text: 'Enlarged: white cells move 15% slower.', cellSpeed: 0.85 },
-    toughness: 1.07,
+    toughness: 1.16,
     hp: 22, startEnergy: 180, cells: 1, income: 1.1,
     counter: { perWave: 3 },
     map: {
@@ -755,7 +759,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: your white cell comes out stronger every wave, with 25% more health and damage for each wave cleared.',
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    toughness: 0.96,
+    toughness: 1.05,
     hp: 24, startEnergy: 180, cells: 1, income: 1.4,
     cellBoost: { perWave: 0.25 },
     map: {
@@ -806,7 +810,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    toughness: 0.943, bossToughness: 0.88,
+    toughness: 0.958, bossToughness: 0.88,
     hp: 28, startEnergy: 180, cells: 1, income: 2.2,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
@@ -863,7 +867,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, seizes the nearest lymph node every 7 s, damaging it for good.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    toughness: 1.02, bossToughness: 0.8,
+    toughness: 1.05, bossToughness: 0.8,
     hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
@@ -918,7 +922,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 0.995, bossToughness: 0.88,
+    toughness: 0.98, bossToughness: 0.88,
     hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -968,7 +972,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'A septic joint: every bacterium that reaches the knee settles in the joint fluid and costs 1 health at the end of every wave after. Your white cells crawl here: the joint has little blood supply.',
     feature: 'Bacteria settle in the joint',
     handicap: { text: 'Poor blood supply: white cells move 30% slower.', cellSpeed: 0.7 },
-    toughness: 0.8, bossToughness: 0.92,
+    toughness: 0.885, bossToughness: 0.92,
     hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     septic: { perWave: 1 },
     map: {
@@ -1021,7 +1025,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 1.13,
+    toughness: 1.11,
     hp: 22, startEnergy: 180, cells: 0, income: 1.5, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,

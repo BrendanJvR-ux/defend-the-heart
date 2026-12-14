@@ -1059,8 +1059,11 @@ export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perk
   const wound = (gi: number) => { const w = L.wounds; if (!w) return undefined; const x = Math.sin(n * 12.9898 + gi * 78.233 + (vary % 997) * 3.17) * 43758.5453; return w.from + (w.to - w.from) * (x - Math.floor(x)); };
   def.groups.forEach((g, gi) => {
     // bosses and jumping viruses come in from the edge, not through wounds (a jumper would leap on arrival)
-    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.min(n <= CONFIG.earlyGroupCap.waves ? CONFIG.earlyGroupCap.max : Infinity, Math.max(1, Math.round(g.count * dc)));
-    for (let i = 0; i < count; i++) out.push({ type: g.type, vessel: routesOf(mix[g.vessel] ?? g.vessel)[0], at: g.start + i * g.interval, pos });
+    const WL = CONFIG.waveLength;
+    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.min(n <= CONFIG.earlyGroupCap.waves ? CONFIG.earlyGroupCap.max : Infinity, Math.max(1, Math.round(g.count * dc * WL.count)));
+    // longer waves: everything but a boss comes as a longer, more spread-out stream
+    const start = boss ? g.start : g.start * WL.start, gap = boss ? g.interval : g.interval * WL.interval;
+    for (let i = 0; i < count; i++) out.push({ type: g.type, vessel: routesOf(mix[g.vessel] ?? g.vessel)[0], at: start + i * gap, pos });
   });
   // a boss wave sends its boss up every vessel, one after another
   if (bossWave(level, n)) {
@@ -1228,7 +1231,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     s.stats.kills[by] = (s.stats.kills[by] ?? 0) + 1;
     if (nodeType === 'igg') s.stats.iggKills++;
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
-    s.energy += Math.round(st.bounty * income(s));
+    s.energy += Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s));
     const q = pathogenPos(p);
     s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.55, kind: 'pop', ptype: p.type });
     if (st.boss) {
@@ -1314,6 +1317,7 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   const grow = LEVELS[s.level].waveHpGrowth;
   let hp = st.hp * (1 + CONFIG.waveHpGrowth * (s.wave - 1)) * (grow ? 1 + grow * (s.wave - 1) : 1);
   if (st.boss) hp *= CONFIG.bossEveryVessel.hpShare; // one comes up every vessel (an endless stage's random boss is one of them)
+  else hp *= CONFIG.waveLength.hp; // longer waves bring more of them, each a little weaker
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
   hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
@@ -1790,7 +1794,7 @@ function hurtNodes(s: State, dt: number) {
           const site = siteById(best.site);
           best.heldBy = p.id; wearNode(s, best, st.latches.hit);
           s.rings.push({ x: site.x, y: site.y, r: 36, t: 0, dur: 0.7, kind: 'infect' });
-          s.floaters.push({ x: site.x, y: site.y - 34, text: `Seized by ${st.name}: silent while it lives`, t: 0, color: '#5a2878', size: 17 });
+          s.floaters.push({ x: site.x, y: site.y - 34, text: `Seized by ${st.name}: silent till it moves on`, t: 0, color: '#5a2878', size: 17 });
         }
       }
     }

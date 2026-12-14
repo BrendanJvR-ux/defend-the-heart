@@ -27,7 +27,7 @@ export function inspectHtml(s: State, q: Pathogen): string {
   const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * 10) / 10;
   // a boss-wave boss does its share of the boss's harm
   const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * mul);
-  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed by IgA to ×${q.slow})</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * income(s))}</p>`);
+  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed by IgA to ×${q.slow})</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}</p>`);
   if (st.contactDps) rows.push(`<p><b>Harms a white cell</b> ${Math.round(st.contactDps * mul * 10) / 10} a second on contact</p>`);
   // how hard your IgG hits it: the best match among the targets you can aim at
   if (tx) {
