@@ -872,9 +872,9 @@ function drawStrikesUnder(ctx: CanvasRenderingContext2D, s: State) {
 }
 /** Over the pathogens: where each node struck. IgM's five arms clamp shut on its target (its antibody has five); IgG's
  *  sight locks on, blue and bright for a strong match, grey for a poor one, with a thin sight-line from the node; IgE
- *  strikes with a jagged bolt and a shock ring; complement's marks ring what it has hit, closing into a punched pore.
+ *  strikes with a jagged bolt and a shock ring; complement's marks stud what it has hit with protein tags, and the fourth punches a pore.
  *  With reduced motion each is a still mark that fades. */
-function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
+function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
   const still = motion.reduced;
   for (const x of capped(s.fx.strikes, cap().strikes)) {
     if (x.kind === 'ripple' || x.kind === 'spark') continue;
@@ -946,18 +946,32 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, _t: number) {
     }
     ctx.restore();
   }
-  // complement's marks: a ring of proteins assembling round what it has hit, a segment for each mark (the most close
-  // it), thinning away in their last second; everything hurts what wears it more
+  // complement's marks: the pathogen coated in complement proteins (opsonised). Each mark pins a cluster of three
+  // protein tags (a stalk driven into the surface, a bead standing off it) on a quarter of its rim, turning with it;
+  // a warm glow round it deepens with each mark. In their last second the tags shrink back into the surface
   for (const p of s.pathogens) {
     if (!p.cmp || p.hp <= 0) continue;
-    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 58 : 24, n = Math.min(CMP.max, p.cmp), col = NODE_COLORS.cmp;
-    const settle = Math.min(1, Math.max(0.15, p.cmpT ?? 0)), start = -Math.PI / 2;
+    const q = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, r = boss ? 52 : 20, z = boss ? 2 : 1;
+    const n = Math.min(CMP.max, p.cmp), col = NODE_COLORS.cmp, settle = Math.min(1, Math.max(0.15, p.cmpT ?? 0));
+    const turn = q.angle + p.id * 0.9;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(122,42,18,0.25)'; ctx.lineWidth = boss ? 3 : 2; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    // the glow: a halo just outside the body, stronger with every mark
+    const g = ctx.createRadialGradient(q.x, q.y, r * 0.7, q.x, q.y, r * 1.75);
+    g.addColorStop(0, `rgba(255,196,120,${(0.1 + 0.07 * n) * settle})`); g.addColorStop(1, 'rgba(255,160,90,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, r * 1.75, 0, Math.PI * 2); ctx.fill();
     for (let i = 0; i < n; i++) {
-      const a0 = start + (i / CMP.max) * Math.PI * 2 + 0.08, a1 = start + ((i + 1) / CMP.max) * Math.PI * 2 - 0.08;
-      ctx.strokeStyle = col.dark; ctx.lineWidth = (boss ? 9 : 7) * settle + 2; ctx.beginPath(); ctx.arc(q.x, q.y, r, a0, a1); ctx.stroke();
-      ctx.strokeStyle = i % 2 ? col.light : col.base; ctx.lineWidth = (boss ? 6 : 4.5) * settle; ctx.beginPath(); ctx.arc(q.x, q.y, r, a0, a1); ctx.stroke();
+      const mid = turn + ((i + 0.5) / CMP.max) * Math.PI * 2;
+      for (let j = -1; j <= 1; j++) {
+        const a = mid + j * 0.36, bob = motion.reduced ? 0 : Math.sin(t * 5 + i * 2.1 + j * 1.3) * 1.2;
+        const c = Math.cos(a), sn = Math.sin(a), out = r + (7 * z + bob) * settle, br = (j ? 2.9 : 3.6) * z * (0.5 + 0.5 * settle);
+        // the stalk, from inside the rim out to the bead, on a paper halo so it reads on any body
+        for (const [style, w] of [['rgba(242,233,212,0.85)', 3.4 * z], [col.dark, 1.5 * z]] as const) {
+          ctx.strokeStyle = style; ctx.lineWidth = w;
+          ctx.beginPath(); ctx.moveTo(q.x + c * r * 0.72, q.y + sn * r * 0.72); ctx.lineTo(q.x + c * out, q.y + sn * out); ctx.stroke();
+        }
+        ctx.fillStyle = j ? col.light : col.base; ctx.strokeStyle = col.dark; ctx.lineWidth = 1.2 * z;
+        ctx.beginPath(); ctx.arc(q.x + c * out, q.y + sn * out, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     }
     ctx.restore();
   }

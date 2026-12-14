@@ -190,3 +190,5 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - The jumping virus is drawn anew: a lime capsid crowned with knobbed spikes on a coiled spring, hopping as it goes (still with reduced motion).
 - Balance lab, mid first-try wins before → after: liver 93 → 91, kidney 80 → 77, spleen 80 → 80, marrow 72 → 81, stomach 58 → 53, lymph node 63 → 64, skin 59 → 61, knee 71 → 66, eye 37 → 42; careers finished 50% → 56%.
 - `vitest run` 342 passed, 8 skipped; `npm run build` ok. Seen in the browser: the liver's map with the duct, Complement listed as "amplifier", the new jumper on the heart's vessels.
+
+- Complement's marks are drawn as protein tags, not a ring: each mark pins a cluster of three tags (a stalk into the surface, a bead standing off it) on a quarter of the pathogen's rim, turning with it, under a warm glow that deepens with each mark; in their last second the tags shrink back. The fourth mark still punches a pore. How to play describes it. Seen in the browser with one to four marks; tests 342 passed.
