@@ -193,10 +193,15 @@ function makeSites(): Site[] {
     const own = ves.length - ves.ext;
     const wants = [...OUTER_SITES.map((g, k) => ({ want: ves.ext * g, index: k - OUTER_SITES.length, f: (ves.ext * g) / ves.length, id: `${v}-o${k}` })),
       ...FRACTIONS.map((f, index) => ({ want: ves.ext + own * f, index, f, id: `${v}-${index}` }))];
-    wants.forEach(({ want, index, f, id }) => {
+    // and one spot more on every vessel: the first of these places along it with room (the middle of its widest gap
+    // first), indexed after the rest so the usual sites keep their names
+    const sorted = [...FRACTIONS].sort((a, b) => a - b), gaps = sorted.slice(1).map((f, i) => ({ mid: (f + sorted[i]) / 2, w: f - sorted[i] })).sort((a, b) => b.w - a.w);
+    const spare = [...gaps.map((g) => g.mid), 0.1, 0.9, 0.3, 0.7, 0.5, 0.25, 0.75, 0.15, 0.85, 0.45, 0.55, 0.65, 0.35, ...Array.from({ length: 19 }, (_, i) => 0.05 + i * 0.05)];
+    const extra = FRACTIONS.length;
+    const tryPlace = ({ want, index, f, id }: { want: number; index: number; f: number; id: string }): boolean => {
       const stemWanted = isFinite(forkAt(v)) && want < forkAt(v);
       // a stem site is shared by both branches: only the first branch makes it
-      if (stemWanted && !first) return;
+      if (stemWanted && !first) return false;
       // just past a fork the two branches' sites crowd each other: where there is no room, a little further along
       const shifts = isFinite(forkAt(v)) && !stemWanted && want - forkAt(v) < 160 ? [0, 50, 100] : [0];
       for (let k = 0; k < shifts.length; k++) {
@@ -218,9 +223,12 @@ function makeSites(): Site[] {
             if (clear > 0 && score > bestScore) { bestScore = score; best = { id, vessel: v, index, x: p.x, y: p.y, anchor: { x: on.x, y: on.y }, stem, at: d, frac: f }; }
           }
         }
-        if (best) { out.push(best); break; }
+        if (best) { out.push(best); return true; }
       }
-    });
+      return false;
+    };
+    wants.forEach((w) => tryPlace(w));
+    for (const f of spare) if (tryPlace({ want: ves.ext + own * f, index: extra, f, id: `${v}-${extra}` })) break;
   }
   // list order (the panel's "Place by list"): each vessel's outermost site, then each vessel's next, and so on
   return out.sort((a, b) => a.index - b.index || VESSEL_IDS.indexOf(a.vessel) - VESSEL_IDS.indexOf(b.vessel));
@@ -257,7 +265,7 @@ export let GUT: { courses: Vec[][]; spots: { vessel: VesselId; s: number }[] } |
 /** How far from a vessel's middle the gut must pass to count as passing under it. */
 const GUT_NEAR = 14;
 /** Crossings no nearer the edge, nor the organ, than these shares of a route. */
-export const GUT_SPAN = [0.12, 0.8] as const;
+export const GUT_SPAN = [0.12, 0.55] as const;
 /** The gut's courses as drawn, from its corner points: walked in 4-pixel steps, smoothed, then looped from side to
  *  side like the small bowel. */
 export function gutCourses(defs: Vec[][]): Vec[][] {

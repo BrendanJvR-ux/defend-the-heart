@@ -72,7 +72,6 @@ export const CARDS: Card[] = [
   { id: 'neutros', name: 'Left shift', text: 'Two neutrophils join those waiting.', now: stockUp('neutrophil', 2), ok: (s) => unitAllowed(s, 'neutrophil') },
   { id: 'basos', name: 'Basophilia', text: 'A basophil joins those waiting.', now: stockUp('basophil', 1), ok: (s) => unitAllowed(s, 'basophil') },
   { id: 'masts', name: 'Mast cell stores', text: 'A mast cell joins those waiting.', now: stockUp('mast', 1), ok: (s) => unitAllowed(s, 'mast') },
-  { id: 'lympho', name: 'Clonal expansion', text: 'Lymphocytes go up a level (each kills one more virus).', now: (s) => { s.lymphoLevel = Math.min(5, s.lymphoLevel + 1); }, ok: (s) => s.lymphoLevel < 5 },
   { id: 'army', name: 'Bone marrow surge', text: 'Three white cells and a neutrophil join those waiting.', now: (s) => { stockUp('white', 3)(s); stockUp('neutrophil', 1)(s); }, ok: (s) => unitAllowed(s, 'white') && unitAllowed(s, 'neutrophil'), rare: true },
 ];
 export const cardById = (id: string) => CARDS.find((c) => c.id === id);

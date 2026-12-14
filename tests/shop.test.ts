@@ -20,11 +20,7 @@ describe('Shop: a stronger start', () => {
     expect(newGame(0, perksOf(bought({ headStart: 1 }))).stock).toMatchObject({ mast: 1, neutrophil: 0 });
     expect(newGame(0, perksOf(bought({ headStart: 2 }))).stock).toMatchObject({ mast: 1, neutrophil: 1 });
   });
-  it('lymphocyte memory: lymphocytes start a level higher, per level', () => {
-    expect(newGame(0, perksOf(bought({ lymphoMemory: 2 }))).lymphoLevel).toBe(3);
-  });
-  it('lymphocyte training goes to level 5 at most; white cell training makes every white cell 10% stronger and tougher per level', () => {
-    expect(newGame(0, perksOf(bought({ lymphoMemory: 4 }))).lymphoLevel).toBe(CONFIG.lymphocyteLevels.max);
+  it('white cell training makes every white cell 10% stronger and tougher per level', () => {
     const plain = newGame(0), trained = newGame(0, perksOf(bought({ whiteLevel: 3 })));
     startWave(plain); startWave(trained);
     const v = M.VESSEL_IDS[0]; sendUnit(plain, 'white', v); sendUnit(trained, 'white', v);
@@ -82,7 +78,7 @@ describe('Shop: cells, antibiotics, node variants', () => {
       return ps.reduce((a, p) => a + p.maxHp - p.hp, 0);
     };
     expect(harm(true)).toBeGreaterThan(harm(false) * 1.4);
-    expect(igeLife(newGame(0, perksOf(bought({ igeLong: 2 }))))).toBe(igeLife(newGame(0)) + 2);
+    expect(igeLife(newGame(0, perksOf(bought({ igeLong: 1 }))))).toBe(igeLife(newGame(0)) + 1);
   });
 });
 

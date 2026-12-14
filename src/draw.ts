@@ -206,9 +206,17 @@ function background(L: LevelDef = LEVEL): HTMLCanvasElement {
   if (L.gut) {
     // the small bowel looping behind the map, inked on its own image (at the map's own scale) so the paper stays
     const tube = document.createElement('canvas'); tube.width = W; tube.height = H;
-    drawIntestine(tube.getContext('2d', { willReadFrequently: true })!, gutCourses(L.gut.courses));
+    const courses = gutCourses(L.gut.courses);
+    drawIntestine(tube.getContext('2d', { willReadFrequently: true })!, courses);
     inkify(tube, { px: 1 });
-    ctx.save(); ctx.globalAlpha = 0.6; ctx.drawImage(tube, 0, 0, W, H); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.9; ctx.drawImage(tube, 0, 0, W, H); ctx.restore();
+    // named along each long stretch, written the way the tube runs (never upside down)
+    for (const c of courses) {
+      if (c.length < 300) continue;
+      const i = Math.round(c.length * 0.42), a0 = Math.atan2(c[i + 8].y - c[i - 8].y, c[i + 8].x - c[i - 8].x);
+      const a = Math.abs(a0) > Math.PI / 2 ? a0 + Math.PI : a0;
+      ctx.save(); ctx.translate(c[i].x, c[i].y); ctx.rotate(a); inkText(ctx, 'small intestine', 0, 8, '#5e3a1c', 25); ctx.restore();
+    }
   }
   // the plate's frame: a heavy rule, a fine one inside it, and a small ornament at each corner
   ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(10, 10, W - 20, H - 20);
@@ -311,8 +319,8 @@ function inkText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 }
 
 /** A vessel's body: its outline, wash, hatched walls and lumen, at width w (and the hover glow, if hovered). */
-/** The shop's cosmetics, as worn: a vessel colouring and a glow round the organ. */
-export interface Look { vessel?: string; aura?: string }
+/** The shop's cosmetics, as worn: a vessel colouring, a glow round the organ and the map's paper. */
+export interface Look { vessel?: string; aura?: string; paper?: string }
 let look: Look = {};
 /** The vessel colourings: wall wash, lumen, lumen centre. */
 const VESSEL_LOOKS: Record<string, [string, string, string]> = {
@@ -320,8 +328,13 @@ const VESSEL_LOOKS: Record<string, [string, string, string]> = {
   vesselCrimson: ['#c8665a', '#e09a8c', '#eebcb0'],
   vesselBlue: ['#9fb4cf', '#c6d4e6', '#dae4f0'],
   vesselInk: ['#b9b0a4', '#d9d2c6', '#e8e2d8'],
+  vesselSea: ['#8fc2b8', '#bfe0d8', '#d8eee8'],
+  vesselViolet: ['#a98cc4', '#cdb8de', '#e2d6ec'],
+  vesselGold: ['#d2a648', '#ebcf86', '#f6e4b4'],
 };
-const AURAS: Record<string, string> = { auraGold: '232,180,60', auraBlue: '80,150,220', auraGreen: '90,180,110' };
+const AURAS: Record<string, string> = { auraGold: '232,180,60', auraBlue: '80,150,220', auraGreen: '90,180,110', auraRose: '226,120,150', auraViolet: '150,100,210', auraEmber: '230,110,50' };
+/** The map's paper: a colour laid over it (multiplied, so the ink and the drawing stay) and how strongly. */
+const PAPERS: Record<string, [string, number]> = { paperSepia: ['#b88a52', 0.32], paperMoss: ['#9cb48a', 0.32], paperSlate: ['#8ea4bc', 0.38], paperNight: ['#c89058', 0.5] };
 export function setLook(l: Look) { look = { ...l }; restLayer = null; }
 
 /** A line along the vessel, `off` units to one side of its centre (positive: to its left as it runs in). */
@@ -407,6 +420,9 @@ function restingMap(ctx: CanvasRenderingContext2D): HTMLCanvasElement {
   const x = c.getContext('2d')!;
   x.setTransform(w / W, 0, 0, h / H, 0, 0);
   x.drawImage(background(), 0, 0, W, H);
+  // the worn paper, tinting the map beneath the vessels
+  const paperTint = look.paper ? PAPERS[look.paper] : undefined;
+  if (paperTint) { x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = paperTint[1]; x.fillStyle = paperTint[0]; x.fillRect(0, 0, W, H); x.restore(); }
   VESSEL_IDS.forEach((v, i) => vesselTwigs(x, VESSELS[v], CONFIG.vesselRestWidth, 17 + i * 31));
   for (const v of VESSEL_IDS) drawVesselBody(x, VESSELS[v], CONFIG.vesselRestWidth, false, true);
   restLayer = { key: VESSELS, w, h, canvas: c };
@@ -986,28 +1002,29 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
 
 function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
   for (const e of capped(s.fx.engulfs, cap().fx)) {
-    const k = e.t / e.dur, live = e.boss ? s.pathogens.find((q) => q.id === e.pid && q.hp > 0) : undefined;
+    // (a boss, or TB through its waxy wall, is gripped and pulls free: the grip follows it)
+    const grip = e.boss || !!e.slips, k = e.t / e.dur, live = grip ? s.pathogens.find((q) => q.id === e.pid && q.hp > 0) : undefined;
     const q = live ? pathogenPos(live) : { x: e.x, y: e.y, angle: e.angle };
-    const r0 = e.boss ? 66 : 24;
+    const r0 = e.boss ? 66 : grip ? 28 : 24;
     ctx.save();
-    if (!e.boss) {
+    if (!grip) {
       // the bacterium, held and shrinking inside the wrap
       ctx.globalAlpha = Math.max(0, 1 - k * 1.1);
       drawPathogen(ctx, e.type, q.x, q.y, q.angle, 0, 1.4 * (1 - 0.45 * k), t);
       ctx.globalAlpha = 1;
     }
-    const close = Math.min(1, k * (e.boss ? 1.4 : 1.9)), arm = Math.PI * close * (e.boss ? 0.78 : 1);
-    const slip = e.boss ? Math.max(0, (k - 0.55) / 0.45) : 0;
-    const rr = e.boss ? r0 + slip * 18 : r0 * (1.25 - 0.55 * Math.max(0, (k - 0.5) / 0.5));
+    const close = Math.min(1, k * (grip ? 1.4 : 1.9)), arm = Math.PI * close * (grip ? 0.78 : 1);
+    const slip = grip ? Math.max(0, (k - 0.55) / 0.45) : 0;
+    const rr = grip ? r0 + slip * (e.boss ? 18 : 10) : r0 * (1.25 - 0.55 * Math.max(0, (k - 0.5) / 0.5));
     const from = q.angle + Math.PI; // round from behind it
-    ctx.globalAlpha = e.boss ? 1 - slip : Math.min(1, (1 - k) * 2.2);
-    if (close >= 1 && !e.boss) { ctx.fillStyle = 'rgba(168,212,230,0.4)'; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = grip ? 1 - slip : Math.min(1, (1 - k) * 2.2);
+    if (close >= 1 && !grip) { ctx.fillStyle = 'rgba(168,212,230,0.4)'; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, Math.PI * 2); ctx.fill(); }
     ctx.strokeStyle = '#1e4a68'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
     if (slip > 0) ctx.setLineDash([10 * (1 - slip) + 2, 8 + 14 * slip]); // the grip tears as the boss pulls free
     ctx.beginPath(); ctx.arc(q.x, q.y, rr, from - arm, from + arm); ctx.stroke(); ctx.setLineDash([]);
     // the reaching ends of the cell's two arms
     ctx.fillStyle = '#1e4a68';
-    if (close < 1 || e.boss) for (const a of [from - arm, from + arm]) { ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr, 3.4, 0, Math.PI * 2); ctx.fill(); }
+    if (close < 1 || grip) for (const a of [from - arm, from + arm]) { ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr, 3.4, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
 }
@@ -1768,6 +1785,16 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.strokeStyle = 'rgba(106,42,120,0.9)'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#6a2a78';
       for (let i = 0; i < 18; i++) { const a = R() * Math.PI * 2, d = r.r * e * (0.3 + R() * 0.8); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + R() * 2.5, 0, Math.PI * 2); ctx.fill(); }
+    } else if (r.kind === 'strikeBack') {
+      // the spleen strikes back: two pale rings spreading where the cell sets out, and a burst of small cells
+      const R = seeded(Math.round(r.x * 3 + r.y * 5));
+      for (const [d, a] of [[0, 1], [0.25, 0.7]] as const) {
+        const kk = Math.max(0, k - d) / (1 - d); if (kk <= 0) continue;
+        ctx.globalAlpha = a * (1 - kk); ctx.strokeStyle = '#4a7ab0'; ctx.lineWidth = 3.5 * (1 - kk) + 1;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.25 + kk), 0, Math.PI * 2); ctx.stroke();
+      }
+      if (!motion.reduced) { ctx.globalAlpha = 1 - k; ctx.fillStyle = 'rgba(236,240,250,0.95)'; ctx.strokeStyle = '#4a6a90'; ctx.lineWidth = 1.2;
+        for (let i = 0; i < 8; i++) { const a = R() * Math.PI * 2, dd = r.r * (0.3 + k * (0.6 + R() * 0.5)); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * dd, r.y + Math.sin(a) * dd, 3 + R() * 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } }
     } else if (r.kind === 'gut') {
       // the gut gives way under a vessel: a ragged brown tear opening, gut contents spattering out, and a ring
       const R = seeded(Math.round(r.x * 7 + r.y * 13)), e = 1 - Math.pow(1 - Math.min(1, k * 2.5), 3);

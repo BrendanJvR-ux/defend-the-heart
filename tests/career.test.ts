@@ -163,9 +163,9 @@ describe('Career: gold and the shop', () => {
 
   it('perks: damage +5% per level, S. aureus the only target, cheaper cells, the difficulty', () => {
     const c = freshCareer(); expect(perksOf(c)).toEqual(NO_PERKS);
-    c.bought = { 'dmg-iga': 7, cells: 2, extraNode: 1, cheapFirst: 1 }; c.difficulty = 'hard';
+    c.bought = { 'dmg-ige': 7, cells: 2, extraNode: 1, cheapFirst: 1 }; c.difficulty = 'hard';
     const p = perksOf(c);
-    expect(p.dmg.iga).toBeCloseTo(1.35); expect(p.dmg.igm).toBe(1);
+    expect(p.dmg.ige).toBeCloseTo(1.35); expect(p.dmg.igm).toBe(1);
     expect(p.targets).toEqual(['saureus']);
     expect([p.cheapCells, p.extraNode, p.cheapFirst, p.mode]).toEqual([2, true, true, 'hard']);
   });

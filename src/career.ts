@@ -6,32 +6,36 @@ import { adaptAfter, type State, type RunStats, type Unit, type Priority } from 
 
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
-  | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige' | 'dmg-ifn' | 'dmg-cmp'
+  | 'dmg-igm' | 'dmg-igg' | 'dmg-iga' | 'dmg-ige' | 'dmg-ifn' | 'dmg-cmp' | 'dmg-igd'
   | 'cells' | 'extraNode' | 'cheapFirst' | 'antibiotic'
-  | 'startEnergy' | 'headStart' | 'lymphoMemory' | 'veteran' | 'whiteLevel'
+  | 'startEnergy' | 'headStart' | 'veteran' | 'whiteLevel'
   | 'neutroEats' | 'mastBurst' | 'abxDoses' | 'broadSpectrum'
   | 'igmSplash' | 'igeLong';
 
-/** Node damage: +5% per level, over 15 levels (the last five a long-term goal). Permanent, and apart from levelling a node up during an organ. */
+/** Node training: each kind's own ability, 15 levels (the last five a long-term goal). Permanent, and apart from
+ *  levelling a node up during an organ. (The ids keep their old "dmg-" names, so saves keep what was bought.) */
 export const DMG_STEP = 0.05;
+/** Per level of training: IgM fires faster, IgG hits what it is aimed at harder, IgA slows harder and longer, IgE,
+ *  interferon and complement grow stronger, IgD boosts more. */
+export const TRAIN = { igmRate: 0.05, iggAimed: 0.06, igaSlow: 0.025, igaTime: 0.04, igdBoost: 0.01 };
 const DMG_PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 1000, 1500, 2000, 3000, 4000];
 
 /** The shop: what each upgrade is called, does and costs per level. IgG targets are not sold: S. aureus is always
  *  there, and any other is borrowed for one organ with energy. */
 export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: number[] }> = {
-  'dmg-igm': { name: 'IgM damage', blurb: '+5% damage for every IgM node, per level.', prices: DMG_PRICES },
-  'dmg-igg': { name: 'IgG damage', blurb: '+5% damage for every IgG node, per level.', prices: DMG_PRICES },
-  'dmg-iga': { name: 'IgA damage', blurb: '+5% damage for every IgA node, per level.', prices: DMG_PRICES },
-  'dmg-ige': { name: 'IgE damage', blurb: '+5% damage for every IgE node, per level.', prices: DMG_PRICES },
-  'dmg-ifn': { name: 'Interferon damage', blurb: '+5% burn in every interferon field, per level.', prices: DMG_PRICES },
-  'dmg-cmp': { name: 'Complement damage', blurb: '+5% strength for every complement node, its hits and its marks, per level.', prices: DMG_PRICES },
+  'dmg-igm': { name: 'IgM rapid fire', blurb: 'The all-rounder fires 5% faster, every IgM node, per level.', prices: DMG_PRICES },
+  'dmg-igg': { name: 'IgG precision', blurb: 'The sniper hits what it is aimed at 6% harder (its target, its shape or its wall), per level.', prices: DMG_PRICES },
+  'dmg-iga': { name: 'IgA grip', blurb: 'The slower slows harder and for 4% longer, every IgA node, per level.', prices: DMG_PRICES },
+  'dmg-ige': { name: 'IgE charge', blurb: 'The heavy hitter strikes 5% harder, every IgE node, per level.', prices: DMG_PRICES },
+  'dmg-ifn': { name: 'Interferon burn', blurb: 'Every interferon field burns viruses 5% harder, per level.', prices: DMG_PRICES },
+  'dmg-cmp': { name: 'Complement marks', blurb: 'Complement\'s marks make everything hit 5% harder still (and its own hits too), per level.', prices: DMG_PRICES },
+  'dmg-igd': { name: 'IgD boost', blurb: 'Every IgD boosts the nodes near it one more point (+20% becomes +21%), per level.', prices: DMG_PRICES },
   cells: { name: 'Cheaper cells', blurb: 'White cells, neutrophils, basophils and mast cells cost 10% less energy, per level.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
   antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (for thick-walled, Gram-positive bacteria) or gentamicin (for thin-walled, Gram-negative ones). Pick the one that matches what is coming.', prices: [300] },
   startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [100, 300, 800, 1600, 3000] },
   headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [400, 2000] },
-  lymphoMemory: { name: 'Lymphocyte training', blurb: 'Lymphocytes start every organ a level higher, per level, so each kills one more virus (up to level 5).', prices: [300, 1500, 3000, 5000] },
   whiteLevel: { name: 'White cell training', blurb: 'Every white cell fights 10% harder and lasts 10% longer, per level.', prices: [150, 450, 1000, 2000, 3500] },
   veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts at level 2.', prices: [4000] },
   neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [1800] },
@@ -39,13 +43,18 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   abxDoses: { name: 'Second dose', blurb: 'The antibiotics can be used twice a wave. Needs the local antibiotics.', prices: [2500] },
   broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other kind of wall. Needs the local antibiotics.', prices: [1500] },
   igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [4500] },
-  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last one more wave before they burn out, per level.', prices: [500, 2000] },
+  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last three waves before they burn out, not two.', prices: [500] },
 };
 /** Every price in the shop (upgrades and cosmetics) above `SPARED` gold is half again its base, rounded to a tidy
  *  number; the cheap early levels a first career leans on (up to `SPARED`) keep their price. */
 export const PRICE_RISE = 1.5, SPARED = 150;
 export const dearer = (p: number) => { if (p <= SPARED) return p; const x = p * PRICE_RISE, step = x < 1000 ? 10 : 50; return Math.round(x / step) * step; };
 for (const u of Object.values(UPGRADES)) u.prices = u.prices.map(dearer);
+
+/** What Long-lived IgE's old second level cost, given back to a save that had it. */
+export const IGE_SECOND_REFUND = 3000;
+/** Lymphocyte training's prices (each lymphocyte kills two viruses now, without it): its gold comes back. */
+export const LYMPHO_PRICES = [300, 1500, 3000, 5000];
 
 /** Upgrades that need another bought first. */
 export const NEEDS: Partial<Record<UpgradeId, UpgradeId>> = { abxDoses: 'antibiotic', broadSpectrum: 'antibiotic' };
@@ -69,8 +78,6 @@ export interface Perks {
   startEnergy?: number;
   /** Cells waiting at the start of every organ. */
   startStock?: Partial<Record<Unit, number>>;
-  /** The lymphocytes' starting level. */
-  lymphoStart?: number;
   /** The free IgM nodes start at level 2. */
   veteran?: boolean;
   /** Bacteria a neutrophil engulfs before it dies. */
@@ -85,6 +92,14 @@ export interface Perks {
   igmSplash?: number;
   /** Waves added to an IgE node's life. */
   igeLife?: number;
+  /** Fire rate × by node type (IgM's training). */
+  rate?: Partial<Record<NodeType, number>>;
+  /** IgG's damage × on what it is aimed at (any match better than unrelated). */
+  iggAimed?: number;
+  /** IgA's slow: the speed it leaves × this (lower: a harder slow), and its time ×. */
+  igaSlow?: number; igaTime?: number;
+  /** Added to every IgD's boost. */
+  igdBoost?: number;
   /** Energy from kills and cleared waves ×. */
   income?: number;
   /** IgA slows last ×. */
@@ -185,7 +200,9 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
   const mastered = (id: string) => masteredOrgan(seals, id), stars = starsOf(c), star = (n: number) => stars >= n;
   const allDmg = star(STAR_REWARDS[2].stars) ? 0.03 : 0;
-  const dmg = (t: NodeType) => Math.round((1 + DMG_STEP * lvl(`dmg-${t}` as UpgradeId) + allDmg + (t === 'igg' && mastered('stomach') ? 0.05 : 0) + (t === 'cmp' && mastered('knee') ? 0.05 : 0)) * 100) / 100;
+  // (IgM, IgG, IgA and IgD train their own abilities, below; the rest grow stronger)
+  const trainsDmg = (t: NodeType) => t === 'ige' || t === 'ifn' || t === 'cmp';
+  const dmg = (t: NodeType) => Math.round((1 + (trainsDmg(t) ? DMG_STEP * lvl(`dmg-${t}` as UpgradeId) : 0) + allDmg + (t === 'igg' && mastered('stomach') ? 0.05 : 0) + (t === 'cmp' && mastered('knee') ? 0.05 : 0)) * 100) / 100;
   const stock: Partial<Record<Unit, number>> = {};
   if (lvl('headStart') >= 1) stock.mast = 1;
   if (lvl('headStart') >= 2) stock.neutrophil = 1;
@@ -198,7 +215,6 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   const energy = 10 * lvl('startEnergy') + (mastered('heart') ? 10 : 0) + (star(STAR_REWARDS[1].stars) ? 10 : 0);
   if (energy) p.startEnergy = energy;
   if (Object.keys(stock).length) p.startStock = stock;
-  if (lvl('lymphoMemory')) p.lymphoStart = 1 + lvl('lymphoMemory');
   if (lvl('veteran')) p.veteran = true;
   if (c.resistance && Object.keys(c.resistance).length) p.resistance = { ...c.resistance };
   if (lvl('whiteLevel')) p.whiteBoost = Math.round((1 + 0.1 * lvl('whiteLevel')) * 100) / 100;
@@ -208,6 +224,11 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   if (p.antibiotic && lvl('abxDoses')) p.abxExtra = 1;
   if (p.antibiotic && lvl('broadSpectrum')) p.abxOther = 2;
   if (lvl('igmSplash')) p.igmSplash = 0.3;
+  const r2 = (x: number) => Math.round(x * 1000) / 1000;
+  if (lvl('dmg-igm')) p.rate = { igm: r2(1 + TRAIN.igmRate * lvl('dmg-igm')) };
+  if (lvl('dmg-igg')) p.iggAimed = r2(1 + TRAIN.iggAimed * lvl('dmg-igg'));
+  if (lvl('dmg-iga')) { p.igaSlow = r2(1 - TRAIN.igaSlow * lvl('dmg-iga')); p.igaTime = r2(1 + TRAIN.igaTime * lvl('dmg-iga')); }
+  if (lvl('dmg-igd')) p.igdBoost = r2(TRAIN.igdBoost * lvl('dmg-igd'));
   const ige = lvl('igeLong') + (mastered('eye') ? 1 : 0);
   if (ige) p.igeLife = ige;
   const income = 1 + (mastered('liver') ? 0.05 : 0) + (star(STAR_REWARDS[3].stars) ? 0.05 : 0);
@@ -323,14 +344,29 @@ export const CHALLENGE_GOLD: Partial<Record<Difficulty, number>> = { hard: 1.25,
 export const flawlessGold = (level: number) => 25 + 5 * level;
 
 // ── Cosmetics: bought with gold, chosen in the shop ──
-export type Cosmetic = 'vesselCrimson' | 'vesselBlue' | 'vesselInk' | 'auraGold' | 'auraBlue' | 'auraGreen';
-export const COSMETICS: Record<Cosmetic, { name: string; slot: 'vessel' | 'aura'; price: number; stars?: number }> = {
+export type Cosmetic = 'vesselCrimson' | 'vesselBlue' | 'vesselInk' | 'vesselGold' | 'vesselViolet' | 'vesselSea'
+  | 'auraGold' | 'auraBlue' | 'auraGreen' | 'auraViolet' | 'auraRose' | 'auraEmber'
+  | 'paperSepia' | 'paperSlate' | 'paperMoss' | 'paperNight';
+/** The slots a cosmetic is worn in: the vessels' colouring, a glow round the organ, and the map's paper. */
+export type CosmeticSlot = 'vessel' | 'aura' | 'paper';
+export const COSMETIC_SLOTS: CosmeticSlot[] = ['vessel', 'aura', 'paper'];
+export const COSMETICS: Record<Cosmetic, { name: string; slot: CosmeticSlot; price: number; stars?: number }> = {
   vesselCrimson: { name: 'Crimson vessels', slot: 'vessel', price: 1500 },
   vesselBlue: { name: 'Venous blue vessels', slot: 'vessel', price: 1500 },
   vesselInk: { name: 'Ink-wash vessels', slot: 'vessel', price: 2000 },
+  vesselSea: { name: 'Sea-glass vessels', slot: 'vessel', price: 2000 },
+  vesselViolet: { name: 'Violet vessels', slot: 'vessel', price: 2500 },
+  vesselGold: { name: 'Gilded vessels', slot: 'vessel', price: 4000 },
   auraBlue: { name: 'Blue aura', slot: 'aura', price: 2500 },
   auraGreen: { name: 'Green aura', slot: 'aura', price: 2500 },
+  auraRose: { name: 'Rose aura', slot: 'aura', price: 2500 },
+  auraViolet: { name: 'Violet aura', slot: 'aura', price: 3000 },
+  auraEmber: { name: 'Ember aura', slot: 'aura', price: 3500 },
   auraGold: { name: 'Golden heart aura', slot: 'aura', price: 0, stars: 30 },
+  paperSepia: { name: 'Old sepia paper', slot: 'paper', price: 1500 },
+  paperMoss: { name: 'Herbarium paper', slot: 'paper', price: 2000 },
+  paperSlate: { name: 'Blueprint slate paper', slot: 'paper', price: 2500 },
+  paperNight: { name: 'Lamplight paper', slot: 'paper', price: 3500 },
 };
 for (const k of Object.values(COSMETICS)) k.price = dearer(k.price);
 export const COSMETIC_IDS = Object.keys(COSMETICS) as Cosmetic[];
@@ -345,7 +381,7 @@ export function buyCosmetic(c: Career, id: Cosmetic): { ok: boolean; reason: str
   return { ok: true, reason: '' };
 }
 /** Wear a cosmetic (or take its slot off, with null). */
-export function wearCosmetic(c: Career, slot: 'vessel' | 'aura', id: Cosmetic | null) {
+export function wearCosmetic(c: Career, slot: CosmeticSlot, id: Cosmetic | null) {
   const k = (c.cosmetics ??= { owned: [] });
   if (id && (!ownsCosmetic(c, id) || COSMETICS[id].slot !== slot)) return;
   k[slot] = id ?? undefined;
@@ -411,6 +447,7 @@ export interface RunSave {
   /** Cells bought (or given) and not yet sent, by kind. */
   stock?: Partial<Record<Unit, number>>;
   /** The lymphocyte's level for the organ (1 when absent). */
+  /** (Old saves: the lymphocytes' level for the organ; ignored now.) */
   lymphoLevel?: number;
   /** (Old saves: mast cells bought and not yet sent.) */
   mastStock?: number;
@@ -460,7 +497,7 @@ export interface Career {
   /** The contracts on offer, and the seed for the next. */
   contracts?: { next: number; list: Contract[] };
   /** Cosmetics bought, and the ones worn. */
-  cosmetics?: { owned: Cosmetic[]; vessel?: Cosmetic; aura?: Cosmetic };
+  cosmetics?: { owned: Cosmetic[]; vessel?: Cosmetic; aura?: Cosmetic; paper?: Cosmetic };
   /** Per organ: the fewest pathogens that got through on a win (absent or −1: no record yet). */
   fewest?: number[];
   /** The career's totals, added up as each organ (or endless stage) ends. */
@@ -602,9 +639,13 @@ function parse(raw: string): Career | null {
     // and their gold comes back; its damage levels were +15% each, now three of +5%
     if (oldShop && (k.startsWith('target-') || k === 'broad' || k === 'dual')) { if (k !== 'dual' || !(o.bought as Record<string, unknown>).broad) c.gold += k.startsWith('target-') ? 120 : 400; continue; }
     if (k === 'no') { c.bought.cells = Math.min(n as number, UPGRADES.cells.prices.length); continue; } // More NO became Cheaper cells
+    if (k === 'lymphoMemory') { c.gold += LYMPHO_PRICES.slice(0, n as number).reduce((a, b) => a + b, 0); continue; }
     if (!Object.prototype.hasOwnProperty.call(UPGRADES, k)) continue;
     // (the old shop's damage converts into the first ten levels; the five dearer ones came later)
     const lv = oldShop && k.startsWith('dmg-') ? Math.min(10, (n as number) * 3) : (n as number);
+    // Long-lived IgE had a second level (3000 gold, a fifth wave); now one level takes IgE from two waves to three,
+    // and the second level's gold comes back
+    if (k === 'igeLong' && lv > 1) c.gold += IGE_SECOND_REFUND;
     c.bought[k as UpgradeId] = Math.min(lv, UPGRADES[k as UpgradeId].prices.length);
   }
   c.run = null;
@@ -659,7 +700,7 @@ function parse(raw: string): Career | null {
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
     c.cosmetics = { owned };
-    for (const slot of ['vessel', 'aura'] as const) { const w = o.cosmetics[slot]; if (w && (COSMETIC_IDS as string[]).includes(w) && COSMETICS[w].slot === slot) c.cosmetics[slot] = w; }
+    for (const slot of COSMETIC_SLOTS) { const w = o.cosmetics[slot]; if (w && (COSMETIC_IDS as string[]).includes(w) && COSMETICS[w].slot === slot) c.cosmetics[slot] = w; }
   }
   c.tips = Array.isArray(o.tips) ? o.tips.filter((x): x is string => typeof x === 'string').slice(0, 50) : [];
   c.difficulty = DIFFICULTIES.includes(o.difficulty as Difficulty) ? o.difficulty as Difficulty : 'normal';
@@ -760,7 +801,6 @@ export function snapshot(s: State): RunSave {
     freeNodes: true,
     ...(s.stage ? { stage: s.stage } : {}),
     ...(Object.values(s.stock).some(Boolean) ? { stock: { ...s.stock } } : {}),
-    ...(s.lymphoLevel > 1 ? { lymphoLevel: s.lymphoLevel } : {}),
     ...(Object.keys(s.lodged).length ? { lodged: { ...s.lodged } } : {}),
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),

@@ -336,7 +336,7 @@ describe('Mast cells', () => {
     for (const p of [near, close, far]) { p.hp = p.maxHp = 500; }
     const hp = near.hp;
     expect(sendMast(s, v)).toBe(true); expect(s.stock.mast).toBe(0); expect(s.masts.length).toBe(1);
-    expect(sendMast(s, v)).toBe(false); // none left
+    s.energy = 0; expect(sendMast(s, v)).toBe(false); // none left, and no energy to pay for one
     let t = 0; while (s.masts.length && t < 20) { step(s, 0.05); t += 0.05; }
     expect(s.masts.length).toBe(0); // it burst, and is gone
     expect(near.hp).toBeLessThanOrEqual(hp - CONFIG.mastCell.damage + 1);
@@ -398,6 +398,19 @@ describe('Cells sent up the vessels', () => {
     b.energy = 100; buyUnit(b, 'neutrophil'); sendUnit(b, 'neutrophil', v); tick(b, 8);
     expect(boss.hp).toBeCloseTo(1000 * (1 - CONFIG.cells.neutrophil.bossShare), 0);
   });
+  it('TB takes half harm from a neutrophil: half its full health, and it pulls free; a TB nodule loses half a boss share', () => {
+    const v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
+    const s = ready(), tb = mk(s, 'mtb', v, L * 0.5); tb.hp = tb.maxHp = 300; tb.slow = 1e-6; tb.slowT = 1e9;
+    s.energy = 100; buyUnit(s, 'neutrophil'); sendUnit(s, 'neutrophil', v); tick(s, 8);
+    expect(s.pathogens.includes(tb)).toBe(true); expect(tb.hp).toBeCloseTo(150, 0);
+    expect(s.cells.length).toBe(0);
+    // a second neutrophil finishes it
+    s.energy = 100; buyUnit(s, 'neutrophil'); sendUnit(s, 'neutrophil', v); tick(s, 8);
+    expect(s.pathogens.includes(tb)).toBe(false);
+    const b = ready(), nod = mk(b, 'granuloma', v, L * 0.5); nod.hp = nod.maxHp = 1000; nod.slow = 1e-6; nod.slowT = 1e9;
+    b.energy = 100; buyUnit(b, 'neutrophil'); sendUnit(b, 'neutrophil', v); tick(b, 8);
+    expect(nod.hp).toBeCloseTo(1000 * (1 - CONFIG.cells.neutrophil.bossShare / 2), 0);
+  });
   it('a basophil clings to the first pathogen it meets, which then takes twice the damage from everything', () => {
     const s = ready(), v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
     const boss = mk(s, 'colony', v, L * 0.5); boss.hp = boss.maxHp = 1000; boss.slow = 1e-6; boss.slowT = 1e9;
@@ -409,24 +422,16 @@ describe('Cells sent up the vessels', () => {
 
 describe('Lymphocytes', () => {
   const ready = () => { const s = newGame(0); s.nodes = []; startWave(s); quiet(s); keepAlive(s); return s; };
-  it('a level-1 lymphocyte passes bacteria by and kills one virus, then dies; level 3 kills three', async () => {
-    const { lymphoLevelUp, lymphoPrice } = await import('../src/sim');
+  it('a lymphocyte passes bacteria by and kills two viruses, then dies', () => {
     const s = ready(), v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
     const bug = mk(s, 'saureus', v, L * 0.8), viruses = [0.6, 0.5, 0.4].map((f) => mk(s, 'virus', v, L * f));
     for (const p of [bug, ...viruses]) { p.hp = p.maxHp = 300; p.slow = 1e-6; p.slowT = 1e9; }
-    s.energy = 500; expect(buyUnit(s, 'lymphocyte')).toBe(true); expect(sendUnit(s, 'lymphocyte', v)).toBe(true);
+    s.energy = 500; expect(sendUnit(s, 'lymphocyte', v)).toBe(true); expect(s.energy).toBe(500 - unitPrice(s, 'lymphocyte'));
     tick(s, 10);
-    expect(bug.hp).toBe(300); expect(viruses.filter((p) => s.pathogens.includes(p)).length).toBe(2); expect(s.cells.length).toBe(0);
-    const t = ready(), ps = [0.6, 0.5, 0.4, 0.3].map((f) => mk(t, 'virus', v, L * f)); for (const p of ps) { p.hp = 300; p.slow = 1e-6; p.slowT = 1e9; }
-    t.energy = 500; const price = lymphoPrice(t);
-    expect(lymphoLevelUp(t)).toBe(true); expect(t.energy).toBe(500 - price); expect(lymphoLevelUp(t)).toBe(true); expect(t.lymphoLevel).toBe(3);
-    buyUnit(t, 'lymphocyte'); sendUnit(t, 'lymphocyte', v); tick(t, 12);
-    expect(ps.filter((p) => t.pathogens.includes(p)).length).toBe(1);
-    expect(resumeGame(snapshot(t)).lymphoLevel).toBe(3); // kept for the organ
+    expect(bug.hp).toBe(300); expect(viruses.filter((p) => s.pathogens.includes(p)).length).toBe(1); expect(s.cells.length).toBe(0);
+    expect(resumeGame(snapshot(s)).lymphoLevel).toBe(2);
   });
-  it('levels go no higher than five; a boss virus loses a quarter of its health and counts as one', async () => {
-    const { lymphoLevelUp, lymphoLevelCheck } = await import('../src/sim');
-    const s = newGame(0); s.energy = 9999; while (lymphoLevelUp(s)); expect(s.lymphoLevel).toBe(5); expect(lymphoLevelCheck(s).reason).toMatch(/top level/);
+  it('a boss virus loses a quarter of its health and counts as one', () => {
     const b = ready(), v = M.VESSEL_IDS[0], boss = mk(b, 'herpes', v, M.VESSELS[v].length * 0.5); boss.hp = boss.maxHp = 1000; boss.slow = 1e-6; boss.slowT = 1e9;
     b.energy = 100; buyUnit(b, 'lymphocyte'); sendUnit(b, 'lymphocyte', v); tick(b, 8);
     expect(boss.hp).toBeCloseTo(750, 0); expect(b.cells.length).toBe(0);

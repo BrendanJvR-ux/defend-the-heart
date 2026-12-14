@@ -52,6 +52,8 @@ export type Unit = CellKind | 'mast';
 export const UNITS: Unit[] = ['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'];
 /** A cell sent up a vessel, walking out from the organ (its `s` falling) until it is used up, dies or leaves the map. */
 export interface WhiteCell { id: number; kind: CellKind; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; infected: boolean;
+  /** Spleen: sent back out when it was breached. */
+  back?: boolean;
   /** A lymphocyte: viruses it may still kill. */
   left?: number }
 /** The viruses (what a lymphocyte kills): not bacteria, an infected cell or a parasite. */
@@ -65,6 +67,7 @@ export interface RunStats {
   /** Vessels where any white cell met a pathogen. */
   cellHits: VesselId[];
   mastsBought: number; unitsBought: number; pulses: number; infections: number; doses: number; remade: number;
+  /** Spleen: white cells it sent back out when breached, and the pathogens they finished. */ struckBack?: number; backKills?: number;
   /** Waves with an antibiotic dose used. */
   doseWaves: number[];
   /** Organ health lost in each wave (index = wave number). */
@@ -169,7 +172,8 @@ export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'cascade' | 'pore' 
 export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
 /** A neutrophil wrapping round what it engulfs: the target as it was (a bacterium vanishes at once; the drawing keeps
  *  its ghost inside the closing outline), or a boss that shrugs it off and moves on (followed by `pid`). */
-export interface Engulf { pid: number; type: PathogenType; x: number; y: number; angle: number; boss: boolean; t: number; dur: number }
+export interface Engulf { pid: number; type: PathogenType; x: number; y: number; angle: number; boss: boolean; t: number; dur: number;
+  /** Not a boss but it pulls free all the same (TB, whose waxy wall halves a neutrophil's harm). */ slips?: boolean }
 /** A leak into the organ along a route: a red ripple down its last stretch, then a trace that fades slowly. Leaks on
  *  the same route while it shows are combined: the ripple runs again and `n` counts them. */
 export interface Breach { vessel: VesselId; t: number; dur: number; ripple: number; n: number }
@@ -205,7 +209,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'bile' | 'phase' | 'bossDown';
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown';
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -267,6 +271,8 @@ export interface State {
   rng: number;
   /** Spleen: wave times at which lost white cells come back (to wait at the organ). */
   respawns: number[];
+  /** Spleen: white cells it has sent back out this wave. */
+  counterUsed?: number;
   /** Organ health lost, by the vessel it came up (as it enters the map) and by pathogen. */
   leaks: { byVessel: Record<VesselId, number>; byType: Partial<Record<PathogenType, number>>; remade?: number };
   nodes: LymphNode[];
@@ -335,7 +341,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   const L = LEVELS[level];
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)),
-    perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: 1, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
+    perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: CONFIG.cells.lymphocyte.kills, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     waveTime: 0, time: 0, heartKick: 0, fx: freshFx(), nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
     abx: null, abxUsed: 0, feverT: 0, feverUsed: false, stats: freshStats(), kills: [], seen: [], seenTypes: [],
@@ -349,7 +355,6 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   if (perks.veteran) for (const n of s.nodes) if (n.type === 'igm' && !n.level) { n.level = 2; n.levelPaid = 0; }
   if (perks.startEnergy) s.energy += perks.startEnergy;
   for (const [u, k] of Object.entries(perks.startStock ?? {}) as [Unit, number][]) if (unitAllowed(s, u)) s.stock[u] = Math.min(unitConf(u).max, k);
-  if (perks.lymphoStart) s.lymphoLevel = Math.min(CONFIG.lymphocyteLevels.max, perks.lymphoStart);
   if (perks.extraNode) {
     // one more IgM, on the first free site guarding the vessel bringing the most into wave 1
     const hp = new Map<VesselId, number>();
@@ -406,7 +411,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     const n = u === 'mast' ? run.stock?.mast ?? run.mastStock : run.stock?.[u];
     if (unitAllowed(s, u)) s.stock[u] = Math.max(0, Math.min(unitConf(u).max, Math.floor(n ?? 0)));
   }
-  s.lymphoLevel = Math.max(1, Math.min(CONFIG.lymphocyteLevels.max, Math.floor(run.lymphoLevel ?? 1)));
+  s.lymphoLevel = CONFIG.cells.lymphocyte.kills; // (every lymphocyte kills the same few now; a saved level is ignored)
   for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType] && lodgePer(s.level, k as PathogenType) > 0 && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
   s.energy = Math.max(0, Math.floor(run.energy));
@@ -594,6 +599,8 @@ export function cmpAmp(p: Pathogen): number {
 }
 /** IgD: its boost at each level, and the most that several IgDs together can add to one node. */
 export const IGD = { boost: [0.2, 0.25, 0.3], cap: 0.6 };
+/** One IgD's boost: by its level, and the shop's training. */
+export const igdBoost = (s: State, d: LymphNode) => IGD.boost[nodeLevel(d) - 1] + (s.perks.igdBoost ?? 0);
 /** Every IgD whose reach takes in this node (on any vessel), and switched on. */
 export function boostersOf(s: State, n: LymphNode): LymphNode[] {
   if (n.type === 'igd') return [];
@@ -602,15 +609,15 @@ export function boostersOf(s: State, n: LymphNode): LymphNode[] {
 }
 /** How much harder the IgDs near it make a node hit (0 if none): their boosts add up, to `IGD.cap` at most. */
 export function boostOf(s: State, n: LymphNode): number {
-  const sum = boostersOf(s, n).reduce((a, d) => a + IGD.boost[nodeLevel(d) - 1], 0);
+  const sum = boostersOf(s, n).reduce((a, d) => a + igdBoost(s, d), 0);
   return Math.min(IGD.cap, Math.round(sum * 100) / 100);
 }
 /** Health a boosted node has just taken off: the part its boost added goes to the IgDs behind it, each by its share. */
 function creditBoost(s: State, n: LymphNode | undefined, dealt: number) {
   if (!n || !(dealt > 0)) return;
   const ds = boostersOf(s, n); if (!ds.length) return;
-  const b = boostOf(s, n), extra = (dealt * b) / (1 + b), whole = ds.reduce((a, d) => a + IGD.boost[nodeLevel(d) - 1], 0);
-  for (const d of ds) d.boostDealt = (d.boostDealt ?? 0) + (extra * IGD.boost[nodeLevel(d) - 1]) / whole;
+  const b = boostOf(s, n), extra = (dealt * b) / (1 + b), whole = ds.reduce((a, d) => a + igdBoost(s, d), 0);
+  for (const d of ds) d.boostDealt = (d.boostDealt ?? 0) + (extra * igdBoost(s, d)) / whole;
 }
 /** Is this white cell inside an interferon field (and so can't be hijacked)? */
 export function shielded(s: State, c: WhiteCell): boolean {
@@ -700,7 +707,10 @@ export function iggMultiplier(targets: BacteriumType[], type: PathogenType): num
 export function antibodyDamage(type: NodeType, targets: BacteriumType[], ptype: PathogenType): number {
   return CONFIG.nodes[type].damage * (type === 'igg' ? iggMultiplier(targets, ptype) : 1);
 }
-export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype) * s.perks.dmg[n.type] * (1 + boostOf(s, n)); }
+export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype) * s.perks.dmg[n.type] * aimed(s, n.type, n.targets, ptype) * (1 + boostOf(s, n)); }
+/** IgG's training: × on what it is aimed at (its target's species, shape or wall), 1 on anything else. */
+export const aimed = (s: State, type: NodeType, targets: BacteriumType[], ptype: PathogenType) =>
+  type === 'igg' && s.perks.iggAimed && iggMultiplier(targets, ptype) > CONFIG.iggMatch.unrelated ? s.perks.iggAimed : 1;
 
 export function pathogenPos(p: Pathogen): Vec & { angle: number } {
   const q = pointAt(VESSELS[p.vessel], p.s);
@@ -836,7 +846,7 @@ export function sellNode(s: State, siteId: string): number {
 }
 
 /** How many waves an IgE node lasts on this organ. */
-export const igeLife = (s: State) => (CONFIG.nodes.ige.burnsOutAfter ?? 3) + (hc(s).igeLife ?? 0) + (s.perks.igeLife ?? 0);
+export const igeLife = (s: State) => (CONFIG.nodes.ige.burnsOutAfter ?? 2) + (hc(s).igeLife ?? 0) + (s.perks.igeLife ?? 0);
 
 /** The IgG targets this player can choose: S. aureus and the ones borrowed for this organ. */
 export const selectableTargets = (s: State): BacteriumType[] => [...new Set([...s.perks.targets, ...s.borrowed])];
@@ -861,7 +871,7 @@ export function retargetNode(s: State, siteId: string, targets: BacteriumType[])
   return true;
 }
 
-// ── Cells, bought with energy and sent up a vessel during a wave ───────────
+// ── Cells, sent up a vessel during a wave and paid for with energy as they go ───────────
 
 /** A unit's settings (its price, how many may wait). */
 export const unitConf = (u: Unit) => (u === 'mast' ? CONFIG.mastCell : CONFIG.cells[u]);
@@ -888,28 +898,46 @@ export function buyUnit(s: State, u: Unit): boolean {
   if (u === 'mast') s.stats.mastsBought++;
   return true;
 }
-/** Can a waiting one be sent (up vessel v) now? */
+/** Can one be sent (up vessel v) now: one waiting, or else one paid for with energy as it goes? */
 export function sendUnitCheck(s: State, u: Unit, v?: VesselId): { ok: boolean; reason: string } {
   const name = unitName(u).toLowerCase();
   if (s.phase !== 'combat') return { ok: false, reason: `Send a ${name} during a wave.` };
   if (s.paused) return { ok: false, reason: 'Paused.' };
-  if (s.stock[u] <= 0) return { ok: false, reason: `No ${name} waiting: buy one first.` };
+  if (s.stock[u] <= 0) { const pay = buyUnitCheck(s, u); if (!pay.ok) return pay; }
   if (v && !VESSELS[v]) return { ok: false, reason: 'Not a vessel of this organ.' };
   return { ok: true, reason: '' };
 }
-/** Send a waiting one out from the organ along vessel v. */
+/** Send one out from the organ along vessel v: a free one waiting goes first, or one is paid for as it goes. */
 export function sendUnit(s: State, u: Unit, v: VesselId): boolean {
   if (!sendUnitCheck(s, u, v).ok) return false;
+  if (s.stock[u] <= 0 && !buyUnit(s, u)) return false;
   s.stock[u]--;
   if (s.wt) s.wt.sent++;
   if (u === 'mast') { s.masts.push({ id: s.nextId++, vessel: v, s: VESSELS[v].length - 8 }); const m = (s.stats.sent ??= {}); m.mast = (m.mast ?? 0) + 1; return true; }
-  const hp = u === 'white' ? Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1) * cellBoost(s)) : 1;
-  const out = s.cells.filter((c) => c.vessel === v).length;
-  s.cells.push({ id: s.nextId++, kind: u, vessel: v, s: VESSELS[v].length - 8, hp, maxHp: hp, hit: 0, side: (out % 2 ? 1 : -1) * 9, infected: false, ...(u === 'lymphocyte' ? { left: s.lymphoLevel } : {}) });
+  launchCell(s, u, v);
   const sent = (s.stats.sent ??= {}); sent[u] = (sent[u] ?? 0) + 1;
   if (u === 'neutrophil' && !s.neutroWave) { s.neutroWave = true; s.stats.pulses++; }
   s.stats.maxOut = Math.max(s.stats.maxOut, aliveCells(s).length);
   return true;
+}
+/** A cell setting out from the organ along vessel v. */
+function launchCell(s: State, u: Exclude<Unit, 'mast'>, v: VesselId, back = false) {
+  const hp = u === 'white' ? Math.round(CONFIG.whiteCell.hp * (hc(s).cellHp ?? 1) * cellBoost(s)) : 1;
+  const out = s.cells.filter((c) => c.vessel === v).length;
+  s.cells.push({ id: s.nextId++, kind: u, vessel: v, s: VESSELS[v].length - 8, hp, maxHp: hp, hit: 0, side: (out % 2 ? 1 : -1) * 9, infected: false, ...(u === 'lymphocyte' ? { left: s.lymphoLevel } : {}), ...(back ? { back } : {}) });
+}
+/** Spleen: a pathogen got through along route v, and the spleen sends a fresh white cell straight back out along it
+ *  (free, up to its few a wave). */
+function strikeBack(s: State, v: VesselId) {
+  const ct = LEVELS[s.level].counter;
+  if (!ct || (s.counterUsed ?? 0) >= ct.perWave || !VESSELS[v]) return;
+  s.counterUsed = (s.counterUsed ?? 0) + 1;
+  launchCell(s, 'white', v, true);
+  s.stats.struckBack = (s.stats.struckBack ?? 0) + 1;
+  const at = pointAt(VESSELS[v], VESSELS[v].length - 40);
+  s.rings.push({ x: at.x, y: at.y, r: 60, t: 0, dur: 0.8, kind: 'strikeBack' });
+  const left = ct.perWave - s.counterUsed;
+  s.notices.push(`The spleen strikes back: a white cell goes out along the ${(entryDef(entryOf(v))?.name ?? 'vessel').toLowerCase()}${left ? ` (${left} more this wave)` : ' (its last this wave)'}`);
 }
 // ── Fever: once an organ, the body runs hot ──
 /** The organ health a fever costs here. */
@@ -930,23 +958,6 @@ export function feverUp(s: State): boolean {
   return true;
 }
 
-/** Energy to raise the lymphocyte a level (0 at the top). */
-export const lymphoPrice = (s: State) => (s.lymphoLevel < CONFIG.lymphocyteLevels.max ? CONFIG.lymphocyteLevels.energy[s.lymphoLevel - 1] : 0);
-export function lymphoLevelCheck(s: State): { ok: boolean; reason: string } {
-  if (s.phase !== 'prep' && s.phase !== 'combat') return { ok: false, reason: 'Level up lymphocytes during an organ.' };
-  if (!unitAllowed(s, 'lymphocyte')) return { ok: false, reason: `No lymphocytes come to the ${LEVELS[s.level].organ.toLowerCase()}.` };
-  if (s.lymphoLevel >= CONFIG.lymphocyteLevels.max) return { ok: false, reason: 'Lymphocytes are at their top level.' };
-  const price = lymphoPrice(s);
-  if (s.energy < price) return { ok: false, reason: `Needs ${price} energy (you have ${s.energy}).` };
-  return { ok: true, reason: '' };
-}
-/** Raise the lymphocyte's level for the rest of the organ: each one sent from now kills one more virus. */
-export function lymphoLevelUp(s: State): boolean {
-  if (!lymphoLevelCheck(s).ok) return false;
-  s.energy -= lymphoPrice(s);
-  s.lymphoLevel++;
-  return true;
-}
 // (mast cells, as they were first written)
 export const buyMastCheck = (s: State) => buyUnitCheck(s, 'mast');
 export const buyMast = (s: State) => buyUnit(s, 'mast');
@@ -1083,16 +1094,18 @@ export function unguarded(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level
 }
 
 /** Liver: the bacteria breaking out of the gut this wave, onto the vessels it passes under, each at a random one
- *  of those crossings and a random time (seeded by the organ, wave and game, so a retry brings the same). They are
- *  not shown before the wave: they come where the gut gives way. */
+ *  of those crossings on a vessel the wave comes up, and a random time (seeded by the organ, wave and game, so a
+ *  retry brings the same). They are not shown before the wave: they come where the gut gives way. */
 export function gutSpawns(s: State, rest: Spawn[]): Spawn[] {
   const g = LEVELS[s.level].gut;
   if (!g || !GUT?.spots.length || s.wave > totalWaves(s)) return [];
   const R = seeded(s.level, s.wave, s.stage, s.vary ?? 0, 41);
   const n = Math.max(1, Math.round(g.perWave[Math.min(g.perWave.length, s.wave) - 1] * CONFIG.difficulty[s.perks.mode ?? 'normal'].count));
   const until = Math.max(g.from + 4, ...rest.map((x) => x.at));
-  // a vessel first, each as likely (however often the gut crosses it), then one of its crossings
-  const entries = [...new Set(GUT.spots.map((x) => entryOf(x.vessel)))];
+  // a vessel first, each as likely (however often the gut crosses it), then one of its crossings: one of the vessels
+  // this wave comes up (so the defence built for the wave counts), or any the gut crosses if it comes up none of them
+  const crossed = [...new Set(GUT.spots.map((x) => entryOf(x.vessel)))], attacked = new Set(rest.map((x) => entryOf(x.vessel)));
+  const entries = crossed.some((e) => attacked.has(e)) ? crossed.filter((e) => attacked.has(e)) : crossed;
   return Array.from({ length: n }, () => {
     const e = entries[Math.floor(R() * entries.length)], mine = GUT!.spots.filter((x) => entryOf(x.vessel) === e);
     const spot = mine[Math.floor(R() * mine.length)];
@@ -1122,6 +1135,7 @@ export function startWave(s: State): boolean {
   }
   s.waveLog = { came, cost: {} };
   s.respawns = [];
+  s.counterUsed = 0;
   s.spent = [];
   // worn-down and switched-off nodes recover; what was placed before the wave can no longer be cancelled
   for (const n of s.nodes) { n.cd = 0.3; n.power = 1; n.off = false; delete n.paid; delete n.discounted; }
@@ -1594,7 +1608,7 @@ export function step(s: State, dtRaw: number) {
       for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach) { const v = score(p); if (v > top) { top = v; best = p; } }
     }
     if (!best) continue;
-    n.cd = st.cooldown * (hc(s).cooldown ?? 1) * (s.perks.cooldown ?? 1) / (eventOn(s, 'rush') ? EVENT_POWER.rush : 1);
+    n.cd = st.cooldown * (hc(s).cooldown ?? 1) * (s.perks.cooldown ?? 1) / (s.perks.rate?.[n.type] ?? 1) / (eventOn(s, 'rush') ? EVENT_POWER.rush : 1);
     n.flash = 0.4;
     for (const d of boostersOf(s, n)) { const a = siteById(d.site); strike(s, 'spark', d.id, 0, a.x, a.y, site.x, site.y, { lv: nodeLevel(d) }); }
     const tp = pathogenPos(best);
@@ -1609,7 +1623,7 @@ export function step(s: State, dtRaw: number) {
     // a shot that arrives while its boss is hiding in a red cell misses
     if (k >= 1 && p && !hidden(s, p)) {
       const st = CONFIG.nodes[sh.type];
-      const dmg = antibodyDamage(sh.type, sh.targets, p.type) * s.perks.dmg[sh.type] * sh.power;
+      const dmg = antibodyDamage(sh.type, sh.targets, p.type) * s.perks.dmg[sh.type] * aimed(s, sh.type, sh.targets, p.type) * sh.power;
       if (sh.type === 'igg') {
         // show how well the IgG matched: big and bright for a good match, small and grey for a poor one
         const m = iggMultiplier(sh.targets, p.type), q = pathogenPos(p);
@@ -1636,7 +1650,7 @@ export function step(s: State, dtRaw: number) {
       }
       // IgA slows what it hits; its levels slow harder and for longer
       if (st.slow && !CONFIG.pathogens[p.type].slowImmune && p.hp > 0) { // (one the hit killed needs no slowing)
-        const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1]); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1] * (s.perks.slowTime ?? 1);
+        const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1] * (s.perks.igaSlow ?? 1)); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1] * (s.perks.slowTime ?? 1) * (s.perks.igaTime ?? 1);
         // the slowing tether: one per node and pathogen (a fresh hit renews it), and never too many at once
         const q = pathogenPos(p), T = s.fx.tethers, old = T.find((x) => x.nodeId === sh.nodeId && x.pid === p.id);
         if (old) { old.t = 0; old.tx = q.x; old.ty = q.y; }
@@ -1697,6 +1711,7 @@ export function step(s: State, dtRaw: number) {
       s.leaked++;
       s.heartKick = 1;
       breach(s, p.vessel);
+      strikeBack(s, p.vessel);
       s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 30, t: 0, dur: 0.6, kind: 'heart' });
       s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8202a' });
     }
@@ -1738,7 +1753,11 @@ function moveCells(s: State, dt: number) {
       if (hijacker) { infect(s, c, hijacker); continue; }
       if (near.length) {
         // a white cell fights everything it touches at once, and stands its ground while it does
-        for (const p of near) hurt(s, p, WC.dps * cellBoost(s) * (1 - adaptation(s, 'cell')) * dt, false, 'cell');
+        for (const p of near) {
+          const was = p.hp > 0;
+          hurt(s, p, WC.dps * cellBoost(s) * (1 - adaptation(s, 'cell')) * dt, false, 'cell');
+          if (c.back && was && p.hp <= 0) s.stats.backKills = (s.stats.backKills ?? 0) + 1; // (one the spleen sent back)
+        }
         const e = entryOf(c.vessel);
         if (!s.stats.cellHits.includes(e)) s.stats.cellHits.push(e);
         for (const p of near) { c.hp -= CONFIG.pathogens[p.type].contactDps * (LEVELS[s.level].damageMul?.[p.type] ?? 1) * dt; c.hit = 0.12; }
@@ -1764,19 +1783,23 @@ function moveCells(s: State, dt: number) {
 /** A neutrophil engulfs a bacterium: it is destroyed (a boss loses a share of its full health, and a walled one's wall
  *  breaks), and the neutrophil dies doing it. */
 function engulf(s: State, c: WhiteCell, p: Pathogen) {
-  const q = cellPos(c), tq = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss;
+  const q = cellPos(c), tq = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss, N = CONFIG.cells.neutrophil;
+  // (TB's waxy wall halves the harm: one takes half its full health, and survives it if it had more)
+  const waxy = CONFIG.pathogens[p.type].taxon?.species === 'mtb', harm = boss ? p.maxHp * N.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1);
+  const slips = waxy && !boss && p.hp > p.maxHp * N.tbFactor;
   // the neutrophil's outline wraps round its target (the drawing shows it); its chime still sounds
-  s.fx.engulfs.push({ pid: p.id, type: p.type, x: tq.x, y: tq.y, angle: tq.angle, boss, t: 0, dur: boss ? FX.engulfBoss : FX.engulf });
+  s.fx.engulfs.push({ pid: p.id, type: p.type, x: tq.x, y: tq.y, angle: tq.angle, boss, t: 0, dur: boss || slips ? FX.engulfBoss : FX.engulf, ...(slips ? { slips } : {}) });
   s.rings.push({ x: q.x, y: q.y, r: 0, t: 0, dur: 0.5, kind: 'engulf' }); // (heard, not drawn: the wrap is the picture)
   if (boss) s.rings.push({ x: tq.x, y: tq.y, r: 46, t: 0, dur: 0.9, kind: 'struck' });
   const wall = CONFIG.pathogens[p.type].walled;
   if (wall && (p.wallHits ?? 0) < wall.hits) { p.wallHits = wall.hits; wallBroken(s, p); }
-  hurt(s, p, boss ? p.maxHp * CONFIG.cells.neutrophil.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1), false, 'pulse');
-  if (p.hp > 0 && !boss) p.hp = 0; // (whatever shrugs off part of a hit is still engulfed whole)
+  if (waxy) hurt(s, p, (boss ? harm : p.maxHp) * N.tbFactor, false, 'pulse');
+  else hurt(s, p, harm, false, 'pulse');
+  if (p.hp > 0 && !boss && !waxy) p.hp = 0; // (whatever shrugs off part of a hit is still engulfed whole)
   // (the shop's hungry neutrophils engulf more than one before they die)
   c.left = (c.left ?? s.perks.neutroEats ?? 1) - 1;
   if (c.left <= 0) c.hp = 0;
-  s.floaters.push({ x: q.x, y: q.y - 30, text: boss ? 'Gripped: it pulls free' : 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
+  s.floaters.push({ x: q.x, y: q.y - 30, text: boss ? 'Gripped: it pulls free' : p.hp > 0 ? 'Waxy wall: half harm, it pulls free' : 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
 }
 
 /** A lymphocyte kills a virus (a boss virus loses a share of its full health): one of its kills, and when it has none
