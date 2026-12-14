@@ -209,3 +209,13 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - The cells moved out of the side panel to a bar of small squares above the map's top-left (outside the battlefield, so it never covers it), each with its hotkey number, its price or "free", and a badge for free ones waiting.
 - Balance: the lab's players now buy Long-lived IgE early. Organ toughness retuned (heart 1, liver 1.09, kidney 1.04, spleen 1.07, marrow 0.96, stomach 0.943, lymph node 1.007, skin 1.023, knee 0.8, eye 1.15; heart and kidney start with 200 energy). Mid-skill first-try wins before → after: heart ~99 → 100, lungs → 99, liver 91 → 93, kidney 77 → 77, spleen 80 → 83, marrow 81 → 77, stomach 53 → 37, lymph node 64 → 64, skin 61 → 61, knee 66 → 58, eye 42 → 38; careers finished 56% → 72%. (Toughness here is steep: the stomach went from 86% to 26% between 0.91 and 0.97.)
 - `vitest run` 357 passed, 8 skipped; `npm run build` ok. Seen in the browser: the shop's node training and new cosmetics, the spleen striking back, the cells bar (desktop and a phone held sideways) with its hover info, a vessel click sending a paid neutrophil.
+
+### Pathogens that damage lymph nodes (2026-12-14)
+- Lymph nodes have health (100). Damage from pathogens is permanent: it never heals between waves, and is saved with the run. A node at 0 is broken and silent; between waves it can be repaired to full for energy (up to 60% of the node's price, in proportion to the damage). A damaged node wears a health ring (green to red); a silent one is struck through and labelled broken, seized or "out N s".
+- Pseudomonas: its toxin wears down every node within 130 of it, 1.5 health a second.
+- HIV (boss): every 7 s it seizes the nearest node guarding its vessel (−20 health), which is silent until it seizes the next or dies (it holds one at a time). Replaces switching off every node it passed. Its health is 400 (was 530).
+- Flesh-eating strep (boss): tramples each node it passes, −30 health and out for 8 s.
+- New node priority, Threats: pathogens that damage nodes first, then the one furthest in.
+- Field guide, inspect card, wave hints, the lymph node's twist and How to play describe it. The lab and scripted players repair nodes below 60% health between waves.
+- Balance: lymph node toughness 1.02, skin 0.995, eye 1.13. Mid-skill first-try wins (before → after): lymph node 64 → 60, skin 61 → 63, knee 58 → 52, eye 38 → 50, the rest unchanged; careers finished 72% → 79%.
+- `vitest run` 362 passed, 8 skipped (new tests/nodeDamage.test.ts); `npm run build` ok. Seen in the browser: a node seized by HIV, a broken node, and repairing it from its popover.

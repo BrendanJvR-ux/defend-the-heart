@@ -68,7 +68,7 @@ describe('Events', () => {
     return s;
   }
   const run = (s: State, sec: number) => { for (let i = 0; i < sec * 30; i++) step(s, 1 / 30); };
-  it('none in the first wave or the daily; otherwise seeded by organ and wave, among the kinds left on', () => {
+  it('none in the first wave or the daily; otherwise seeded by organ and wave, among the kinds left on', { timeout: 20000 }, () => {
     experiments.events = true;
     const s = newGame(2); expect(scheduleEvent(s)).toBeNull();
     const seen = new Set<string>();

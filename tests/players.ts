@@ -8,7 +8,7 @@ import {
   newGame, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, aliveCells,
   type State, type Pathogen,
 } from '../src/sim';
-import { guarding, bossHelp, danger, sensibleSend, blindBuild, levelUp } from '../src/defender';
+import { guarding, bossHelp, danger, sensibleSend, blindBuild, levelUp, repairWorn } from '../src/defender';
 export { guarding, bossHelp, danger, sensibleSend, blindBuild };
 
 export function tick(s: State, seconds: number, each?: (s: State) => void) { for (let t = 0; t < seconds; t += 1 / 30) { step(s, 1 / 30); each?.(s); } }
@@ -80,7 +80,7 @@ export function clumsySend(s: State) {
 export function play(prep: (s: State) => void, dilate: (s: State) => void = sensibleSend, pulseMin = 3, level = 0, perks: Perks = NO_PERKS, seed?: number, each?: (s: State) => void) {
   const s = newGame(level, perks, seed); const hp: number[] = [];
   const pulse = bossHelp(pulseMin);
-  while (s.phase === 'prep') { prep(s); startWave(s); finishWave(s, (st) => { dilate(st); pulse(st); each?.(st); }); hp.push(s.heartHp); }
+  while (s.phase === 'prep') { repairWorn(s); prep(s); startWave(s); finishWave(s, (st) => { dilate(st); pulse(st); each?.(st); }); hp.push(s.heartHp); }
   return { s, hp };
 }
 

@@ -3,7 +3,7 @@
 import { CONFIG, type BacteriumType, type NodeType, type VesselId } from './config';
 import * as M from './level';
 import { organBacteria } from './career';
-import { covers, placeNode, hasTarget, aimedAt, borrowTarget, nodeAt, levelUpNode, nodeLevel, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, type State } from './sim';
+import { covers, placeNode, hasTarget, aimedAt, borrowTarget, nodeAt, levelUpNode, nodeLevel, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, nodeHp, repairCheck, repairNode, type State } from './sim';
 
 /** The sites that guard route r: its own, and its fork's shared stem sites. */
 export const guarding = (r: VesselId) => M.SITES.filter((x) => x.vessel === r || (x.stem && M.entryOf(x.vessel) === M.entryOf(r)));
@@ -82,4 +82,12 @@ export function buildOn(s: State, v: VesselId, bugs: BacteriumType[] = organBact
   const want: NodeType = guardsOn(s, v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
   return placeNode(s, site.id, want, want === 'igg' ? [aims[0]] : undefined) || placeNode(s, site.id, 'igm')
     || (want !== 'igg' && placeNode(s, site.id, 'iga')); // an IgA in place of an IgM it can't afford (but it saves up for an IgG)
+}
+
+/** Between waves, repair what pathogens have damaged: broken nodes first, then those below `below` of their health,
+ *  the most damaged first, while the energy lasts. */
+export function repairWorn(s: State, below = 0.6) {
+  if (s.phase !== 'prep') return;
+  const worn = s.nodes.filter((n) => n.wear && nodeHp(n) < CONFIG.nodeHealth.max * below).sort((a, b) => nodeHp(a) - nodeHp(b));
+  for (const n of worn) if (repairCheck(s, n.site).ok) repairNode(s, n.site);
 }

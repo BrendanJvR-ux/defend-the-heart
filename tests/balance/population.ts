@@ -10,7 +10,7 @@ import {
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
-import { borrowTargets, bossHelp } from '../../src/defender';
+import { borrowTargets, bossHelp, repairWorn } from '../../src/defender';
 
 /** How a simulated player plays. `u` is its skill, 0 (new) to 1 (strong); the rest follow from it, with some noise. */
 export interface Skill {
@@ -136,6 +136,7 @@ export function playGame(s: State, k: Skill, seed: number) {
   while (s.phase === 'prep') {
     // (with research cards switched on, BALANCE_EXP: the player takes the first card offered)
     if (s.offer?.length) chooseCard(s, s.offer[0]);
+    repairWorn(s);
     build(s, k, r);
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
     // (an IgD boosting two or more nodes first: it kills nothing, so it never tops the kills)

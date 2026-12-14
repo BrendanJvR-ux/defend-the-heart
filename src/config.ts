@@ -65,8 +65,13 @@ export interface PathogenStats {
   acidProof?: boolean;
   /** White cells can't touch it (nor it them): neither white cells, neutrophils nor basophils touch it. */
   ignoresCells?: boolean;
-  /** Every lymph node guarding its route is switched off, for the rest of the wave, as it passes. */
-  switchesOffNodes?: boolean;
+  /** Damages lymph nodes (for good: a node's health only comes back with a paid repair between waves). `toxin`: wears
+   *  down every node within `reach` of it, `dps` a second. `latches`: every `every` s it seizes the nearest node guarding
+   *  its vessel within `reach` (taking `hit` of its health), which stays silent while it lives. `tramples`: each node it passes on its
+   *  route takes `hit` and is knocked out for `stun` s. */
+  toxin?: { dps: number; reach: number };
+  latches?: { every: number; hit: number; reach: number };
+  tramples?: { hit: number; stun: number };
   /** Frenzy: every antibody strike makes it this much faster (a share of its speed), up to `max` times its speed. */
   frenzy?: { per: number; max: number };
   /** Goes dormant the first `times` times its health falls to half: out of reach for `for` seconds, regaining `heal`
@@ -176,6 +181,10 @@ export const CONFIG = {
     lymphocyte: { name: 'Lymphocyte', role: 'virus killer', energy: 30, max: 5, speed: 150, trigger: 30, bossShare: 1 / 4,
       /** Viruses each one kills before it dies. */ kills: 2 },
   },
+  /** Lymph node health: a node damaged by a pathogen (Pseudomonas, HIV, flesh-eating strep) keeps the damage from wave
+   *  to wave; at 0 it is broken and silent. Between waves it can be repaired, to full, for `repair` × its price × the
+   *  share of health it has lost. */
+  nodeHealth: { max: 100, repair: 0.6 },
   /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
    *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,
    *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's
@@ -306,16 +315,16 @@ export const CONFIG = {
       burrows: { every: 5, for: 1.6, speed: 3 }, phase2: { text: 'the swarm surges, a quarter faster', speed: 1.25 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', common: 'Strep', plural: 'Strep', short: 'in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
-    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'one whip-like tail', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
+    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'one whip-like tail', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, toxin: { dps: 1.5, reach: 130 }, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
       resists: { abx: 0.25 }, ability: 'Biofilm: antibiotics do only a quarter of their harm to it.' },
     chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'hides inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
       hides: { every: 5, for: 1.2 }, ability: 'Lives inside cells: every 5 s it ducks out of reach for a moment.' },
-    necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 600, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
-      frenzy: { per: 0.02, max: 2.2 }, phase2: { text: 'it tears loose two chains of strep', spill: { type: 'spyogenes', count: 2, hpFactor: 0.6 } }, blurb: 'Necrotising fasciitis: strep tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or kill it fast with IgE.' },
+    necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 600, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, tramples: { hit: 30, stun: 8 }, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
+      frenzy: { per: 0.02, max: 2.2 }, phase2: { text: 'it tears loose two chains of strep', spill: { type: 'spyogenes', count: 2, hpFactor: 0.6 } }, blurb: 'Necrotising fasciitis: strep tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed, and it tramples each lymph node it passes (damage for good, and out for 8 s): slow it with IgA, or kill it fast with IgE.' },
     herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 550, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       dormant: { times: 2, for: 3, heal: 0.25 }, blurb: 'Herpes simplex, which hides in nerves. Twice, when its health falls to half, it goes dormant for 3 s, out of reach, and comes back with a quarter of its health restored. IgM and IgE.' },
-    hiv: { name: 'HIV', plural: 'HIV', hp: 530, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, switchesOffNodes: true, phase2: { text: 'it buds off new viruses', spill: { type: 'virus', count: 2, hpFactor: 1 } },
-      blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave. Kill it before it gets far: IgM and IgE.' },
+    hiv: { name: 'HIV', plural: 'HIV', hp: 400, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, latches: { every: 7, hit: 20, reach: 170 }, phase2: { text: 'it buds off new viruses', spill: { type: 'virus', count: 2, hpFactor: 1 } },
+      blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every 7 s it seizes the nearest lymph node on its vessel, damaging it for good and silencing it until it seizes the next (or dies). Kill it before it gets far: IgM and IgE.' },
     plasmodium: { name: 'Malaria parasite', plural: 'Malaria parasites', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       hides: { every: 6, for: 2 }, blurb: 'The malaria parasite. Every few seconds it hides inside a red blood cell, where nothing can touch it. Not a bacterium: IgM and IgE, not IgG.' },
   } as Record<PathogenType, PathogenStats>,
@@ -851,10 +860,10 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'lymphnode', seed: 9, title: 'The Lymph Node', organ: 'Node', tagline: 'The finale: your own defences are the target.',
-    twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, switches off every lymph node it passes.',
+    twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, seizes the nearest lymph node every 7 s, damaging it for good.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    toughness: 1.007, bossToughness: 0.8,
+    toughness: 1.02, bossToughness: 0.8,
     hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
@@ -900,7 +909,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('spyogenes', 'bottomLeft', 10, 1, 2.2), g('saureus', 'topRight', 8, 2, 2.6), g('ecoli', 'topLeft', 8, 4, 2.8), g('spyogenes', 'right', 6, 6, 2.6), g('hijacker', 'bottomRight', 5, 10, 1), g('jumper', 'top', 9, 14, 0.4)] },
       { title: 'Lymphadenitis', hint: 'The node swells: strep on the top left and top, staph below, E. coli on the right, hijackers on the left and jumpers on the bottom right.',
         groups: [g('spyogenes', 'topLeft', 9, 1, 2.4), g('saureus', 'bottomLeft', 8, 2, 2.6), g('ecoli', 'right', 7, 4, 2.8), g('spyogenes', 'top', 6, 6, 2.6), g('hijacker', 'left', 5, 10, 1), g('jumper', 'bottomRight', 10, 14, 0.4)] },
-      { title: 'Boss: HIV', hint: 'HIV attacks the immune system itself: white cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave. Kill it early, with IgM and IgE.',
+      { title: 'Boss: HIV', hint: 'HIV attacks the immune system itself: white cells can\'t touch it, and every 7 s it seizes the nearest lymph node guarding its vessel, which falls silent until it seizes the next (or dies) and keeps the damage. Kill it early, with IgM and IgE.',
         groups: [g('hiv', 'topLeft', 1, 2, 1), g('spyogenes', 'bottomRight', 8, 6, 2.6), g('virus', 'left', 10, 12, 0.3)] },
     ],
   },
@@ -909,7 +918,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 1.023, bossToughness: 0.88,
+    toughness: 0.995, bossToughness: 0.88,
     hp: 20, startEnergy: 180, cells: 1, income: 1.6,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -1012,7 +1021,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 1.15,
+    toughness: 1.13,
     hp: 22, startEnergy: 180, cells: 0, income: 1.5, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,

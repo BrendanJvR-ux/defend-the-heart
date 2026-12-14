@@ -4,7 +4,7 @@ import { drawBoss } from './bosses';
 import { EVENTS, eventOn } from './experiments';
 import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, gutCourses, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
-import { hidden, wallLeft } from './sim';
+import { hidden, wallLeft, nodeHp, broken } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { type State, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
@@ -1185,11 +1185,27 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
       // a node that can still be cancelled wears a small dashed ring
       if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      // its health, once a pathogen has damaged it (for good, until repaired): a ring round it, green to red
+      if (node.wear) {
+        const k = Math.max(0, nodeHp(node) / CONFIG.nodeHealth.max), col = k > 0.6 ? '#4a8a3a' : k > 0.3 ? '#c8902a' : '#b8321e';
+        ctx.save(); ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(42,30,24,0.25)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(site.x, site.y, 33, 0, Math.PI * 2); ctx.stroke();
+        if (k > 0) { ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(site.x, site.y, 33, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+      }
+      const seizer = node.heldBy != null ? s.pathogens.find((p) => p.id === node.heldBy && p.hp > 0) : undefined;
+      if (seizer) {
+        // seized by HIV: a violet thread from it to the node
+        const q = pathogenPos(seizer);
+        ctx.save(); ctx.strokeStyle = 'rgba(90,40,120,0.7)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 30;
+        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(site.x, site.y); ctx.stroke(); ctx.restore();
+      }
       if (node.off) {
-        // switched off by HIV: struck through in violet ink
-        ctx.save(); ctx.strokeStyle = 'rgba(90,40,120,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        // silent: struck through, in red ink if broken, else violet
+        const brk = broken(node), ink = brk ? '#8a2a1a' : '#5a2878';
+        ctx.save(); ctx.strokeStyle = brk ? 'rgba(138,42,26,0.9)' : 'rgba(90,40,120,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
-        inkText(ctx, 'off', site.x, site.y + 42, '#5a2878', 15);
+        inkText(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + 46, ink, 15);
       } else if ((node.power ?? 1) < 1) inkText(ctx, `${Math.round((node.power ?? 1) * 100)}%`, site.x, site.y + 42, INK_RED, 15);
     } else if (s.phase === 'prep' && view.ghost?.site === site.id) {
       // a preview of the node about to be placed: its reach, dashed, and the node itself, faint

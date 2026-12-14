@@ -7,6 +7,8 @@ import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BA
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
 export interface Pathogen {
+  /** A node-seizing boss: seconds to its next seizure. A trampling boss: the nodes it has passed. */
+  latchT?: number; trampled?: number[];
   /** Complement marks on it (it takes more damage from everything while they last), the seconds they last, the node
    *  that made them, and that node's strength. */
   cmp?: number; cmpT?: number; cmpNode?: number; cmpPow?: number;
@@ -68,6 +70,7 @@ export interface RunStats {
   cellHits: VesselId[];
   mastsBought: number; unitsBought: number; pulses: number; infections: number; doses: number; remade: number;
   /** Spleen: white cells it sent back out when breached, and the pathogens they finished. */ struckBack?: number; backKills?: number;
+  /** Lymph nodes broken by pathogens, repaired, and whether the first break was explained. */ nodesBroken?: number; repairs?: number; toldBroken?: boolean;
   /** Waves with an antibiotic dose used. */
   doseWaves: number[];
   /** Organ health lost in each wave (index = wave number). */
@@ -92,13 +95,14 @@ export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, units
  *  `wavesFought`: cleared waves since it was placed (IgE burns out). */
 /** Which pathogen in reach a node fires at: the one furthest in (as every node did), the one furthest back, the one
  *  with most health or least, the fastest, or (IgG) its own target first. */
-export type Priority = 'first' | 'last' | 'strong' | 'weak' | 'fast' | 'aimed';
+export type Priority = 'first' | 'last' | 'strong' | 'weak' | 'fast' | 'threat' | 'aimed';
 export const PRIORITIES: { id: Priority; label: string; blurb: string }[] = [
   { id: 'first', label: 'First', blurb: 'the one furthest in' },
   { id: 'last', label: 'Last', blurb: 'the one furthest back' },
   { id: 'strong', label: 'Strongest', blurb: 'the most health' },
   { id: 'weak', label: 'Weakest', blurb: 'the least health: finishes them off' },
   { id: 'fast', label: 'Fastest', blurb: 'the quickest mover' },
+  { id: 'threat', label: 'Threats', blurb: 'whatever damages lymph nodes first (Pseudomonas, HIV, flesh-eating strep), then the one furthest in' },
   { id: 'aimed', label: 'Its target', blurb: 'what it is aimed at first, then the one furthest in' },
 ];
 /** The priorities a node of this kind can take (interferon and IgD fire nothing; only IgG has a target). */
@@ -148,8 +152,16 @@ export interface LymphNode {
   dealt?: number;
   /** Lymph node organ: its damage this wave (1 = full), worn down by pathogens reaching the organ on its vessel. */
   power?: number;
-  /** Switched off by HIV for the rest of the wave. */
+  /** Silent now (it fires and boosts nothing): knocked out, broken, seized by HIV or trampled (set each step from those). */
   off?: boolean;
+  /** Knocked out by an infected cell, for the rest of the wave. */
+  knocked?: boolean;
+  /** Health it has lost to pathogens, for good (until repaired between waves); at `CONFIG.nodeHealth.max` it is broken. */
+  wear?: number;
+  /** Seized by this HIV (silent while it lives). */
+  heldBy?: number;
+  /** Knocked out by the flesh-eating strep for this many more seconds. */
+  stunT?: number;
   /** Energy paid for it in this build phase (placing and re-aiming): it can be cancelled for all of it back until the
    *  wave starts. `discounted`: it took the cheaper-first-node discount. */
   paid?: number; discounted?: boolean;
@@ -446,6 +458,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     if (n.level === 2 || n.level === 3) { node.level = n.level; node.levelPaid = Math.max(0, (n.levelPaid ?? 0) | 0); }
     if (typeof n.paid === 'number' && n.paid > 0) { node.paid = n.paid; node.discounted = !!n.discounted; }
     if (Number.isInteger(n.cost) && n.cost! > 0) node.cost = n.cost;
+    if (Number.isFinite(n.wear) && n.wear! > 0) { node.wear = Math.min(CONFIG.nodeHealth.max, Math.round(n.wear!)); node.off = broken(node); }
     s.nodes.push(node);
   }
   // a save from before every vessel started with a free IgM gets the ones it is missing
@@ -1138,7 +1151,7 @@ export function startWave(s: State): boolean {
   s.counterUsed = 0;
   s.spent = [];
   // worn-down and switched-off nodes recover; what was placed before the wave can no longer be cancelled
-  for (const n of s.nodes) { n.cd = 0.3; n.power = 1; n.off = false; delete n.paid; delete n.discounted; }
+  for (const n of s.nodes) { n.cd = 0.3; n.power = 1; n.knocked = false; delete n.heldBy; n.stunT = 0; n.off = broken(n); delete n.paid; delete n.discounted; }
   // the organ's free white cell for this wave waits to be sent
   s.cells = [];
   if (unitAllowed(s, 'white') && !s.perks.noFreeWhite) s.stock.white = Math.min(CONFIG.cells.white.max, s.stock.white + cellCount(s));
@@ -1274,6 +1287,7 @@ function priorityScore(n: LymphNode): (p: Pathogen) => number {
     case 'weak': return (p) => -p.hp + p.s * 1e-6;
     case 'fast': return (p) => CONFIG.pathogens[p.type].speed * (p.slowT > 0 ? p.slow : 1) + p.s * 1e-6;
     case 'aimed': return (p) => (n.targets.includes(p.type as BacteriumType) ? 1e6 : 0) + p.s;
+    case 'threat': return (p) => (hurtsNodes(p.type) ? 1e6 : 0) + p.s;
     default: return (p) => p.s;
   }
 }
@@ -1521,7 +1535,7 @@ export function step(s: State, dtRaw: number) {
         const site = siteById(p.goalSite), gap = site.at - p.s;
         p.s += Math.sign(gap) * Math.min(Math.abs(gap), v);
         if (Math.abs(site.at - p.s) < 1) {
-          n.off = true;
+          n.knocked = true; n.off = true;
           p.hp = 0;
           s.rings.push({ x: site.x, y: site.y, r: 46, t: 0, dur: 0.8, kind: 'knock' });
           s.floaters.push({ x: site.x, y: site.y - 34, text: 'Knocked out by an infected cell', t: 0, color: '#8a2ab8', size: 18 });
@@ -1560,18 +1574,8 @@ export function step(s: State, dtRaw: number) {
       if (p.shedT <= 0) { p.shedT += st.sheds.every; shed.push([st.sheds.type, p.vessel, Math.max(0, p.s - 6), p.committed]); }
     }
   }
-  // HIV switches off every lymph node guarding its route as it passes
-  for (const p of s.pathogens) {
-    if (p.hp <= 0 || !CONFIG.pathogens[p.type].switchesOffNodes) continue;
-    for (const n of s.nodes) {
-      if (n.off) continue;
-      const site = siteById(n.site);
-      if (!covers(n.vessel, p, site.stem) || p.s < site.at) continue;
-      n.off = true;
-      s.rings.push({ x: site.x, y: site.y, r: 36, t: 0, dur: 0.7, kind: 'infect' });
-      s.floaters.push({ x: site.x, y: site.y - 34, text: 'Switched off by HIV', t: 0, color: '#5a2878', size: 18 });
-    }
-  }
+  // pathogens that damage lymph nodes, for good
+  hurtNodes(s, dt);
   for (const [type, v, at, committed] of shed) { const q = newPathogen(s, type, v, at); if (committed) q.committed = true; }
   for (const p of bred) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
@@ -1725,6 +1729,85 @@ export function step(s: State, dtRaw: number) {
 
 /** How near (px) another pathogen must be to take an IgM hit's splash. */
 export const SPLASH_RADIUS = 45;
+
+// ── Lymph node health ──
+/** Does this kind of pathogen damage lymph nodes? */
+export const hurtsNodes = (t: PathogenType) => { const st = CONFIG.pathogens[t]; return !!(st.toxin || st.latches || st.tramples); };
+/** A node's health left (out of `CONFIG.nodeHealth.max`). */
+export const nodeHp = (n: LymphNode) => CONFIG.nodeHealth.max - (n.wear ?? 0);
+/** Broken: no health left, silent until repaired. */
+export const broken = (n: LymphNode) => nodeHp(n) <= 0;
+/** Energy to repair a node to full between waves (0 if it is unharmed). */
+export const repairPrice = (s: State, n: LymphNode) => (n.wear ? Math.max(1, Math.ceil(((n.wear ?? 0) / CONFIG.nodeHealth.max) * CONFIG.nodeHealth.repair * (CONFIG.nodes[n.type].cost + (LEVELS[s.level].handicap.nodeCost ?? 0)))) : 0);
+export function repairCheck(s: State, site: string): { ok: boolean; reason: string } {
+  const n = nodeAt(s, site);
+  if (!n) return { ok: false, reason: 'No node here.' };
+  if (s.phase !== 'prep') return { ok: false, reason: 'Repair nodes between waves.' };
+  if (!n.wear) return { ok: false, reason: 'It is unharmed.' };
+  const price = repairPrice(s, n);
+  if (s.energy < price) return { ok: false, reason: `Needs ${price} energy (you have ${s.energy}).` };
+  return { ok: true, reason: '' };
+}
+/** Repair a node to full health (between waves): returns the energy paid, or 0. */
+export function repairNode(s: State, site: string): number {
+  if (!repairCheck(s, site).ok) return 0;
+  const n = nodeAt(s, site)!, price = repairPrice(s, n);
+  s.energy -= price; delete n.wear; n.off = false;
+  s.stats.repairs = (s.stats.repairs ?? 0) + 1;
+  return price;
+}
+/** A pathogen takes `amount` of a node's health, for good; at none left the node breaks. */
+function wearNode(s: State, n: LymphNode, amount: number) {
+  if (broken(n) || amount <= 0) return;
+  n.wear = Math.min(CONFIG.nodeHealth.max, (n.wear ?? 0) + amount);
+  if (broken(n)) {
+    const site = siteById(n.site);
+    n.off = true;
+    s.stats.nodesBroken = (s.stats.nodesBroken ?? 0) + 1;
+    s.rings.push({ x: site.x, y: site.y, r: 46, t: 0, dur: 0.8, kind: 'knock' });
+    s.floaters.push({ x: site.x, y: site.y - 34, text: 'Broken: repair it between waves', t: 0, color: INK_BROKEN, size: 17 });
+    if (!s.stats.toldBroken) { s.stats.toldBroken = true; s.notices.push('A lymph node is broken: it stays silent until you repair it between waves (click it).'); }
+  }
+}
+const INK_BROKEN = '#8a2a1a';
+/** Pseudomonas' toxin wears down the nodes near it; HIV seizes the nearest node every few seconds; the flesh-eating
+ *  strep tramples each node it passes. Then every node's silence is brought up to date. */
+function hurtNodes(s: State, dt: number) {
+  for (const p of s.pathogens) {
+    const st = CONFIG.pathogens[p.type];
+    if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(st.toxin || st.latches || st.tramples)) continue;
+    const q = pathogenPos(p);
+    if (st.toxin) for (const n of s.nodes) { const site = siteById(n.site); if (Math.hypot(site.x - q.x, site.y - q.y) <= st.toxin.reach) wearNode(s, n, st.toxin.dps * dt); }
+    if (st.latches) {
+      p.latchT = (p.latchT ?? 1) - dt;
+      if (p.latchT <= 0) {
+        p.latchT += st.latches.every;
+        let best: LymphNode | null = null, bd = st.latches.reach;
+        for (const n of s.nodes) { if (n.heldBy != null || broken(n)) continue; const site = siteById(n.site), d = Math.hypot(site.x - q.x, site.y - q.y); if (d <= bd && covers(n.vessel, p, site.stem)) { bd = d; best = n; } }
+        if (best) {
+          // it holds one node at a time: the last one it seized fires again (its damage stays)
+          for (const n of s.nodes) if (n.heldBy === p.id) delete n.heldBy;
+          const site = siteById(best.site);
+          best.heldBy = p.id; wearNode(s, best, st.latches.hit);
+          s.rings.push({ x: site.x, y: site.y, r: 36, t: 0, dur: 0.7, kind: 'infect' });
+          s.floaters.push({ x: site.x, y: site.y - 34, text: `Seized by ${st.name}: silent while it lives`, t: 0, color: '#5a2878', size: 17 });
+        }
+      }
+    }
+    if (st.tramples) for (const n of s.nodes) {
+      const site = siteById(n.site);
+      if ((p.trampled ??= []).includes(n.id) || !covers(n.vessel, p, site.stem) || p.s < site.at) continue;
+      p.trampled.push(n.id); wearNode(s, n, st.tramples.hit); n.stunT = Math.max(n.stunT ?? 0, st.tramples.stun);
+      s.rings.push({ x: site.x, y: site.y, r: 46, t: 0, dur: 0.8, kind: 'knock' });
+      s.floaters.push({ x: site.x, y: site.y - 34, text: `Trampled: out for ${st.tramples.stun} s`, t: 0, color: INK_BROKEN, size: 17 });
+    }
+  }
+  for (const n of s.nodes) {
+    if ((n.stunT ?? 0) > 0) n.stunT = Math.max(0, n.stunT! - dt);
+    if (n.heldBy != null && !s.pathogens.some((p) => p.id === n.heldBy && p.hp > 0)) delete n.heldBy;
+    n.off = !!n.knocked || broken(n) || n.heldBy != null || (n.stunT ?? 0) > 0;
+  }
+}
 
 /** A pathogen got through along route v: a ripple down its last stretch and a fading trace there (several on the
  *  same route combine into one, its ripple running again), and the organ recoils away from where it came in. */

@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, t
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist } from './level';
 import {
-  type State, type Unit, UNITS, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed,
+  type State, type Unit, UNITS, repairNode, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, startWave, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice, unitName, unitAllowed,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, placeNode, retargetNode, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpNode, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, cancelNode, sellCheck, sellNode, sellValue, igeLife,
   lodgeCost, stageLevel, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverUp, feverCost,
@@ -313,7 +313,10 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     // which pathogen in reach it fires at (set between waves)
     const prio = fires && prioritiesFor(node.type).length ? `<div class="prio"><span class="sub">Fires at:</span> ${PRIORITIES.filter((p) => prioritiesFor(node.type).includes(p.id)).map((p) => `<button data-act="prio" data-prio="${p.id}" class="${(node.priority ?? 'first') === p.id ? 'on' : ''}" aria-pressed="${(node.priority ?? 'first') === p.id}" title="${esc(p.blurb)}">${p.label}</button>`).join('')}</div>` : '';
     const levelBtn = lv < 3 ? `<p><button data-act="levelUp" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Level up to ${lv + 1} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : '';
-    const level = `<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${node.type === 'igd' ? `its boost has added ${added} damage` : `${kills} kill${kills === 1 ? '' : 's'}`} on this organ.</p>${levelBtn}`;
+    // damage pathogens have done it, for good: repaired between waves for energy
+    const rp = repairPrice(s, node), rpChk = repairCheck(s, id), hpNow = Math.round(nodeHp(node));
+    const health = node.wear ? `<p class="sub nodeHealth"><b>Health ${hpNow} of ${CONFIG.nodeHealth.max}</b>${broken(node) ? ': broken, silent until repaired' : ''}. Damage from pathogens stays until it is repaired.</p>${s.phase === 'prep' ? `<p><button data-act="repair" ${rpChk.ok ? '' : 'disabled'} title="${esc(rpChk.reason)}">Repair to full · ${rp} energy${rpChk.ok ? '' : `<small>${esc(rpChk.reason)}</small>`}</button></p>` : ''}` : '';
+    const level = `${health}<p class="sub"><b>Level ${lv}</b>${lv === 3 ? ' (its top level)' : ''} · ${node.type === 'igd' ? `its boost has added ${added} damage` : `${kills} kill${kills === 1 ? '' : 's'}`} on this organ.</p>${levelBtn}`;
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
@@ -372,6 +375,10 @@ popover.addEventListener('click', (e) => {
   else if (act === 'levelUp') {
     const paid = levelUpNode(s, id);
     if (paid) { sfx.coin(); career.run = snapshot(s); saveNow(); toast(`Lymph node raised to level ${nodeLevel(nodeAt(s, id)!)} (−${paid} energy).`); lastSig = ''; openSite(id, 'main'); }
+  }
+  else if (act === 'repair') {
+    const paid = repairNode(s, id);
+    if (paid) { sfx.coin(); career.run = snapshot(s); saveNow(); toast(`Lymph node repaired to full (−${paid} energy).`); lastSig = ''; openSite(id, 'main'); }
   }
   else if (act === 'sell') {
     const type = nodeAt(s, id)?.type, back = sellNode(s, id);

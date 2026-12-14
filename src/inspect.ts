@@ -54,7 +54,9 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.dormant) traits.push((q.dormantT ?? 0) > 0 ? '<b>Dormant now</b>: nothing can touch it, and it wakes a quarter healed.' : `Goes dormant at half health (${st.dormant.times - (q.dormantUsed ?? 0)} more time${st.dormant.times - (q.dormantUsed ?? 0) === 1 ? '' : 's'}).`);
   if (st.ignoresCells && st.boss) traits.push('White cells can\'t touch it.');
   if (st.phase2) traits.push(q.phased ? `<b>In its second phase</b>: ${esc(st.phase2.text)}.` : `At half health it turns to a second phase: ${esc(st.phase2.text)}.`);
-  if (st.switchesOffNodes) traits.push('Switches off every lymph node it passes, for the rest of the wave.');
+  if (st.toxin) traits.push(`Its toxin wears down every lymph node within reach (${st.toxin.dps} health a second), for good: repair them between waves.`);
+  if (st.latches) traits.push(`Every ${st.latches.every} s it seizes the nearest lymph node (−${st.latches.hit} health, for good): silent until it seizes the next, or dies.`);
+  if (st.tramples) traits.push(`Tramples each lymph node it passes: −${st.tramples.hit} health for good, and out for ${st.tramples.stun} s.`);
   if (st.jumps && !st.ability) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
   const rs = resistanceOf(s, q.type);
   if (rs > 0) traits.push(`<b>Resistant to antibiotics:</b> they do ${Math.round(rs * 100)}% less to it, bred by doses on earlier organs. It fades while you leave it untreated.`);

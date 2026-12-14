@@ -6,6 +6,7 @@ import { layoutLabels, ROUTE_KEYS, type Box } from '../src/labels';
 import { organCacheKey, organImageScale } from '../src/organCache';
 import { inspectHtml } from '../src/inspect';
 import { NO_PERKS, perksOf, freshCareer, snapshot, onOrganEnd, buy, type Perks, type UpgradeId } from '../src/career';
+import { repairWorn } from '../src/defender';
 // live bindings: always the currently loaded organ
 const M = map;
 import { acidOn,
@@ -901,7 +902,7 @@ describe('Defend the Heart: endless mode', () => {
     for (const seed of [undefined, 104729, 209458]) {
       let stage = 1, s = newGame(stageLevel(1), perks, seed, 1);
       while (stage <= 40) {
-        while (s.phase === 'prep') { blindBuild(s); startWave(s); finishWave(s, (st) => { sensibleSend(st); bossHelp(3)(st); }); }
+        while (s.phase === 'prep') { repairWorn(s); blindBuild(s); startWave(s); finishWave(s, (st) => { sensibleSend(st); bossHelp(3)(st); }); }
         if (s.phase !== 'victory') break;
         stage++; s = newGame(stageLevel(stage), perks, seed === undefined ? undefined : seed + stage, stage);
       }
@@ -1100,16 +1101,18 @@ describe('Defend the Heart: the lymph node', () => {
     expect(p.maxHp - p.hp).toBeGreaterThan(0);
     expect((p.maxHp - p.hp) % (CONFIG.nodes.igm.damage * 0.5)).toBeCloseTo(0, 5);
   });
-  it('HIV switches off each lymph node on its route as it passes, for the rest of the wave; white cells can\'t touch it', () => {
+  it('HIV seizes the nearest lymph node every few seconds: silent while it lives, damaged for good; white cells can\'t touch it', () => {
     const s = newGame(NODE); go(s, 'bottomRight'); quiet(s);
     const n = s.nodes.find((x) => M.entryOf(x.vessel) === 'bottomRight')!, at = M.nearestOnVessel(M.VESSELS.bottomRight, siteById(n.site).anchor).s;
-    const hiv = mk(s, 'hiv', 'bottomRight', at - 5); hiv.hp = hiv.maxHp = 1e6;
+    const hiv = mk(s, 'hiv', 'bottomRight', at - 5); hiv.hp = hiv.maxHp = 1e6; hiv.slow = 1e-6; hiv.slowT = 1e9;
     expect(n.off).toBeFalsy();
-    tick(s, 1); expect(n.off).toBe(true);
+    tick(s, 1.1); expect(n.heldBy).toBe(hiv.id); expect(n.off).toBe(true); expect(n.wear).toBe(CONFIG.pathogens.hiv.latches!.hit);
     // a white cell on its vessel can't fight it
     for (const c of s.cells) { c.vessel = 'bottomRight'; c.s = hiv.s; }
     const hp = hiv.hp; tick(s, 0.5); expect(hiv.hp).toBe(hp);
-    finishWave(s); startWave(s); expect(n.off).toBe(false);
+    // once it dies the node fires again, but the damage stays, into the next wave
+    hiv.hp = 0; tick(s, 0.1); expect(n.heldBy).toBeUndefined(); expect(n.off).toBe(false);
+    finishWave(s); startWave(s); expect(n.off).toBe(false); expect(n.wear).toBe(CONFIG.pathogens.hiv.latches!.hit);
   });
 });
 
