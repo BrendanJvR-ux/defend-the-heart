@@ -400,6 +400,11 @@ export interface LevelDef {
   /** Skin: pathogens enter through wounds, partway along their vessels: each group starts between `from` and `to`
    *  (shares of the route's length). */
   wounds?: { from: number; to: number };
+  /** Liver: the gut runs behind the map along these courses (map points, as the vessels' are), and in a wave
+   *  `perWave[wave - 1]` (the last for later waves, times the difficulty's count) of `type` break out of it onto the
+   *  vessels it passes under, each at a random one of those crossings and a random time from `from` seconds until
+   *  the wave's last pathogen is due. */
+  gut?: { courses: P[][]; perWave: number[]; type: PathogenType; from: number };
   /** Knee: a septic joint. Every bacterium that reaches it settles in the joint fluid and costs `perWave` health at the
    *  end of every wave after (bosses only do their harm). */
   septic?: { perWave: number };
@@ -554,11 +559,20 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'liver', seed: 4, title: 'The Liver', organ: 'Liver', tagline: 'Everything from the gut comes here first.',
-    twist: 'The portal vein brings a long column of gut bacteria, but the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
+    twist: 'The portal vein brings a long column of gut bacteria, and during a wave E. coli breaks out of the gut behind the map, at random times, onto the vessels it runs under. But the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
     toughness: 1,
     hp: 24, startEnergy: 240, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
+    // the small bowel, looping behind the map: under the portal vein, the lower vessel and the artery along the
+    // bottom, and down the left past the bile duct; E. coli leaks out of it (bacterial translocation)
+    gut: {
+      courses: [
+        [{ x: 104, y: 825 }, { x: 220, y: 985 }, { x: 400, y: 1055 }, { x: 620, y: 965 }, { x: 800, y: 1045 }, { x: 980, y: 985 }, { x: 1150, y: 1055 }, { x: 1320, y: 965 }, { x: 1440, y: 835 }, { x: 1600, y: 735 }, { x: 1750, y: 705 }, { x: 1840, y: 655 }],
+        [{ x: -20, y: -165 }, { x: 50, y: -5 }, { x: -80, y: 125 }, { x: 10, y: 295 }, { x: 180, y: 415 }, { x: 30, y: 575 }, { x: -90, y: 675 }, { x: -160, y: 805 }],
+      ],
+      perWave: [3, 4, 6, 7, 6], type: 'ecoli', from: 4,
+    },
     map: {
       center: { x: 900, y: 360 }, rx: 300, ry: 150, siteFractions: [0.18, 0.36, 0.54, 0.72, 0.88],
       vessels: [
@@ -1041,6 +1055,7 @@ export function zoomMap(L: LevelDef) {
     v.ext = Math.hypot(v.pts[1].x - out.x, v.pts[1].y - out.y);
     if (v.fork) for (const b of v.fork.branches) b.pts = b.pts.map(sh);
   }
+  if (L.gut) L.gut.courses = L.gut.courses.map((c) => c.map(sh));
   // (each added only where none stands within 0.06 of it already)
 }
 LEVELS.forEach(zoomMap);

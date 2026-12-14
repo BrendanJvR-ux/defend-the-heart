@@ -142,6 +142,26 @@ export function drawGut(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
+/** The liver's small bowel, looping behind the map along its courses: a wide tan tube, unlike any vessel, with
+ *  the folds of its lining across it. */
+export function drawIntestine(ctx: CanvasRenderingContext2D, courses: Vec[][]) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const path = (c: Vec[]) => { ctx.beginPath(); c.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); };
+  for (const c of courses) {
+    // wider and more yellow-tan than any vessel, with a soft brown edge rather than an inked one
+    ctx.strokeStyle = 'rgba(120,80,44,0.75)'; ctx.lineWidth = 44; path(c); ctx.stroke();
+    ctx.strokeStyle = '#e6c493'; ctx.lineWidth = 38; path(c); ctx.stroke();
+    ctx.strokeStyle = 'rgba(248,226,190,0.75)'; ctx.lineWidth = 12; ctx.save(); ctx.translate(-4, -5); path(c); ctx.stroke(); ctx.restore();
+    // the folds of its lining: close-set curved strokes right across the tube, so it reads as bowel at a glance
+    ctx.strokeStyle = 'rgba(140,86,44,0.6)'; ctx.lineWidth = 2.2;
+    for (let i = 4; i < c.length - 4; i += 3) {
+      const a = Math.atan2(c[i + 1].y - c[i - 1].y, c[i + 1].x - c[i - 1].x), nx = -Math.sin(a), ny = Math.cos(a);
+      ctx.beginPath(); ctx.moveTo(c[i].x - nx * 17, c[i].y - ny * 17); ctx.quadraticCurveTo(c[i].x + Math.cos(a) * 5, c[i].y + Math.sin(a) * 5, c[i].x + nx * 17, c[i].y + ny * 17); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 // ── Kidney ──────────────────────────────────────────────────────────────────
 export function drawKidney(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, swell: number, kick: number) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell, swell);

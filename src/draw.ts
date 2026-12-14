@@ -2,12 +2,12 @@
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
 import { EVENTS, eventOn } from './experiments';
-import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, type Vec, type Vessel } from './level';
+import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, gutCourses, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { type State, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
-import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
+import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
@@ -202,6 +202,13 @@ function background(L: LevelDef = LEVEL): HTMLCanvasElement {
     const x = F() * W, y = F() * H, r = 3 + F() * 10, fx = ctx.createRadialGradient(x, y, 0, x, y, r);
     fx.addColorStop(0, `rgba(150,100,50,${0.08 + F() * 0.1})`); fx.addColorStop(1, 'rgba(150,100,50,0)');
     ctx.fillStyle = fx; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  if (L.gut) {
+    // the small bowel looping behind the map, inked on its own image (at the map's own scale) so the paper stays
+    const tube = document.createElement('canvas'); tube.width = W; tube.height = H;
+    drawIntestine(tube.getContext('2d', { willReadFrequently: true })!, gutCourses(L.gut.courses));
+    inkify(tube, { px: 1 });
+    ctx.save(); ctx.globalAlpha = 0.6; ctx.drawImage(tube, 0, 0, W, H); ctx.restore();
   }
   // the plate's frame: a heavy rule, a fine one inside it, and a small ornament at each corner
   ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(10, 10, W - 20, H - 20);
@@ -1761,6 +1768,16 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.strokeStyle = 'rgba(106,42,120,0.9)'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#6a2a78';
       for (let i = 0; i < 18; i++) { const a = R() * Math.PI * 2, d = r.r * e * (0.3 + R() * 0.8); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + R() * 2.5, 0, Math.PI * 2); ctx.fill(); }
+    } else if (r.kind === 'gut') {
+      // the gut gives way under a vessel: a ragged brown tear opening, gut contents spattering out, and a ring
+      const R = seeded(Math.round(r.x * 7 + r.y * 13)), e = 1 - Math.pow(1 - Math.min(1, k * 2.5), 3);
+      ctx.globalAlpha = Math.max(0, 1 - k * k);
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI * 2, rr = r.r * 0.5 * e * (0.5 + R() * 0.6); i ? ctx.lineTo(r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr) : ctx.moveTo(r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fillStyle = 'rgba(120,80,40,0.6)'; ctx.fill(); ctx.strokeStyle = 'rgba(70,36,20,0.9)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(150,104,52,0.9)';
+      if (!motion.reduced) for (let i = 0; i < 12; i++) { const a = R() * Math.PI * 2, d = r.r * (0.4 + R() * 0.9) * e; ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + R() * 3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = `rgba(110,60,30,${1 - k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.3 + k), 0, Math.PI * 2); ctx.stroke();
     } else if (r.kind === 'burst') {
       // the gallbladder bursts: a green flash over the whole organ, then a splash of bile with drops flying out
       const R = seeded(Math.round(r.x * 5 + r.y * 11)), e = 1 - Math.pow(1 - Math.min(1, k * 2), 3);

@@ -1,8 +1,8 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
-import { experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
-import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, type Vec } from './level';
+import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
+import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
@@ -205,7 +205,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'bile' | 'phase' | 'bossDown';
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'bile' | 'phase' | 'bossDown';
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -213,6 +213,8 @@ export interface Floater { x: number; y: number; text: string; t: number; color:
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
+  /** Liver: breaking out of the gut where it passes under this route, this far along it. */
+  gut?: number;
   /** A boss whose coming has been announced. */
   warned?: boolean;
 }
@@ -243,6 +245,8 @@ export interface State {
   warnings: { vessel: VesselId; at: number }[];
   /** Liver: where the gallbladder's bile destroyed lymph nodes (empty until it bursts; it bursts once). */
   bile: Vec[];
+  /** Liver: the player has been told bacteria break out of the gut (once an organ). */
+  gutTold?: boolean;
   /** The wave just fought (or being fought): what came up each vessel, and the organ health it cost; shown afterwards. */
   waveLog: { came: { entry: VesselId; type: PathogenType; n: number }[]; cost: Record<VesselId, number> } | null;
   phase: Phase;
@@ -1078,6 +1082,24 @@ export function unguarded(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level
   return out;
 }
 
+/** Liver: the bacteria breaking out of the gut this wave, onto the vessels it passes under, each at a random one
+ *  of those crossings and a random time (seeded by the organ, wave and game, so a retry brings the same). They are
+ *  not shown before the wave: they come where the gut gives way. */
+export function gutSpawns(s: State, rest: Spawn[]): Spawn[] {
+  const g = LEVELS[s.level].gut;
+  if (!g || !GUT?.spots.length || s.wave > totalWaves(s)) return [];
+  const R = seeded(s.level, s.wave, s.stage, s.vary ?? 0, 41);
+  const n = Math.max(1, Math.round(g.perWave[Math.min(g.perWave.length, s.wave) - 1] * CONFIG.difficulty[s.perks.mode ?? 'normal'].count));
+  const until = Math.max(g.from + 4, ...rest.map((x) => x.at));
+  // a vessel first, each as likely (however often the gut crosses it), then one of its crossings
+  const entries = [...new Set(GUT.spots.map((x) => entryOf(x.vessel)))];
+  return Array.from({ length: n }, () => {
+    const e = entries[Math.floor(R() * entries.length)], mine = GUT!.spots.filter((x) => entryOf(x.vessel) === e);
+    const spot = mine[Math.floor(R() * mine.length)];
+    return { type: g.type, vessel: spot.vessel, at: g.from + R() * (until - g.from), gut: spot.s };
+  });
+}
+
 export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;
   s.phase = 'combat';
@@ -1085,6 +1107,7 @@ export function startWave(s: State): boolean {
   s.waveTime = 0;
   s.neutroWave = false;
   s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
+  s.spawns = [...s.spawns, ...gutSpawns(s, s.spawns)].sort((a, b) => a.at - b.at);
   s.wounds = woundsFor(s);
   s.warnings = [];
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
@@ -1452,8 +1475,15 @@ export function step(s: State, dtRaw: number) {
   tickEvent(s);
   if (s.wt) for (const p of s.pathogens) if (p.hp > 0 && p.s > 0) { const f = ownShare(p.vessel, p.s); if (f > s.wt.furthest) s.wt.furthest = f; }
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
-    const sp = s.spawns.shift()!, at = sp.pos ? woundAt(sp.vessel, sp.pos) : 0;
+    const sp = s.spawns.shift()!, at = sp.gut ?? (sp.pos ? woundAt(sp.vessel, sp.pos) : 0);
     newPathogen(s, sp.type, sp.vessel, at);
+    if (sp.gut != null) {
+      // the gut gives way under the vessel: a tear, and the bacterium spills out onto it
+      const q = pointAt(VESSELS[sp.vessel], at);
+      s.rings.push({ x: q.x, y: q.y, r: 46, t: 0, dur: 0.9, kind: 'gut' });
+      if (!s.gutTold) { s.gutTold = true; s.notices.push(`${CONFIG.pathogens[sp.type].plural ?? CONFIG.pathogens[sp.type].name} is breaking out of the gut, onto the vessels it runs under!`); }
+      continue;
+    }
     // a wound opening for the first time stays marked for the rest of the organ
     if (sp.pos && !s.wounds.some((w) => w.vessel === sp.vessel && Math.abs(w.at - at) < 20)) s.wounds.push({ vessel: sp.vessel, at });
   }

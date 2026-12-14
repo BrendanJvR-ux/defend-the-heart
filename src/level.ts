@@ -248,6 +248,49 @@ export function loadLevel(index: number, opts: { wind?: number; extraSites?: num
     const ves = VESSELS[x.vessel], near = nearestOnVessel(ves, x), q = pointAt(ves, near.s);
     return { ...x, anchor: { x: q.x, y: q.y }, at: near.s, frac: near.s / ves.length };
   });
+  GUT = LEVEL.gut ? makeGut(LEVEL.gut.courses) : null;
+}
+
+/** The liver's gut, behind the map: its looping courses as drawn, and the places it passes under a vessel, where
+ *  bacteria can break out onto it (a point on a shared stem is given once, on the first branch). */
+export let GUT: { courses: Vec[][]; spots: { vessel: VesselId; s: number }[] } | null = null;
+/** How far from a vessel's middle the gut must pass to count as passing under it. */
+const GUT_NEAR = 14;
+/** Crossings no nearer the edge, nor the organ, than these shares of a route. */
+export const GUT_SPAN = [0.12, 0.8] as const;
+/** The gut's courses as drawn, from its corner points: walked in 4-pixel steps, smoothed, then looped from side to
+ *  side like the small bowel. */
+export function gutCourses(defs: Vec[][]): Vec[][] {
+  return defs.map((c) => {
+    const pts: Vec[] = [];
+    for (let i = 0; i < c.length - 1; i++) { const n = Math.ceil(dist(c[i], c[i + 1]) / 4); for (let j = 0; j < n; j++) pts.push({ x: c[i].x + ((c[i + 1].x - c[i].x) * j) / n, y: c[i].y + ((c[i + 1].y - c[i].y) * j) / n }); }
+    pts.push(c[c.length - 1]);
+    const at = (i: number) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+    const sm = pts.map((_, i) => { let x = 0, y = 0; for (let k = -15; k <= 15; k++) { x += at(i + k).x; y += at(i + k).y; } return { x: x / 31, y: y / 31 }; });
+    let len = 0;
+    return sm.map((p, i) => {
+      if (i) len += dist(sm[i - 1], p);
+      const a = sm[Math.min(sm.length - 1, i + 1)], b = sm[Math.max(0, i - 1)], ang = Math.atan2(a.y - b.y, a.x - b.x), w = Math.sin(len / 38) * 22;
+      return { x: p.x - Math.sin(ang) * w, y: p.y + Math.cos(ang) * w };
+    });
+  });
+}
+function makeGut(defs: Vec[][]) {
+  const courses = gutCourses(defs);
+  const spots: { vessel: VesselId; s: number; d: number }[] = [];
+  for (const v of VESSEL_IDS) {
+    const ves = VESSELS[v], first = routesOf(entryOf(v))[0] === v;
+    for (const c of courses) for (const p of c) {
+      const near = nearestOnVessel(ves, p), f = near.s / ves.length;
+      if (near.d > GUT_NEAR || f < GUT_SPAN[0] || f > GUT_SPAN[1]) continue;
+      // on a shared stem, only the first branch keeps it
+      if (near.s < forkAt(v) && !first) continue;
+      // the closest point of each crossing
+      const same = spots.find((x) => x.vessel === v && Math.abs(x.s - near.s) < 40);
+      if (!same) spots.push({ vessel: v, s: near.s, d: near.d }); else if (near.d < same.d) { same.s = near.s; same.d = near.d; }
+    }
+  }
+  return { courses, spots: spots.map(({ vessel, s }) => ({ vessel, s })) };
 }
 
 function buildVessels() {
