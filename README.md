@@ -68,7 +68,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 
 ## Settings and accessibility
 
-- Text size, reduced motion, music, sound effects and heartbeat volumes, damage numbers, screen shake, and graphics quality (High, Medium, Low; the game plays the same at every level).
+- Text size, reduced motion, music, sound effects, heartbeat and alarm volumes, damage numbers, screen shake, screen effects (the red edge and greying at low health), and graphics quality (High, Medium, Low; the game plays the same at every level).
 - Every key can be rebound.
 - Colour is never the only clue: every node carries its letter and every pathogen its own shape.
 - Speeds of ×1 to ×3, pause, and retrying a wave from its build phase.

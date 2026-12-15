@@ -26,7 +26,9 @@ import { esc, forTouch } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, type Telemetry } from './telemetry';
-import { draw, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, type View } from './draw';
+import { draw, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
+import { drawEcg, ecgRate } from './ecg';
+import { conditionOf, BAND_NAMES } from './vitals';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
@@ -1387,6 +1389,23 @@ function renderPanel() {
 
 /** Sets an element's markup only when it changes (the top bar is redrawn every frame). */
 const setHtml = (el: HTMLElement, html: string) => { if (el.innerHTML !== html) el.innerHTML = html; };
+/** The vitals in the top bar: the ECG strip, the beats a minute, and the organ's condition in a word, which flashes when
+ *  critical. Entering the critical band in a wave also says so, once. */
+let criticalFor: object | null = null;
+function renderVitals() {
+  const L = levelDef(s), cond = conditionOf(s.heartHp / L.hp), now = performance.now() / 1000;
+  drawEcg($('ecg') as HTMLCanvasElement, s, L.hp, failProgress(s, now));
+  const bpm = ecgRate(s);
+  $('bpm').textContent = bpm ? `· ${bpm} a min` : '· flat';
+  const band = $('hpBand'), word = BAND_NAMES[cond.band];
+  if (band.textContent !== word) band.textContent = word;
+  band.className = `band band-${cond.band}`;
+  if (cond.critical && s.phase === 'combat' && criticalFor !== s) {
+    criticalFor = s;
+    notices.toast(`Critical: the ${L.organ.toLowerCase()} is failing. Every pathogen that reaches it now could end the game.`);
+  }
+  if (!cond.critical) criticalFor = null;
+}
 function renderHud() {
   const L = levelDef(s);
   $('title').textContent = `Defend the ${organTitle(s.level)}`;
@@ -1396,6 +1415,7 @@ function renderHud() {
   $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
+  renderVitals();
   $('btnMenu').classList.toggle('badge', canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
     $('wave').textContent = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? ` · ${left} left` : ''); }
@@ -1439,6 +1459,8 @@ function defeatAdvice(): string {
   return `<p>${where}, and ${who} did the most harm.</p><p class="tip"><b>Next time:</b> ${esc(sum.advice)}</p>`;
 }
 function renderOverlay() {
+  // the organ's last moments play out on the map before the defeat screen
+  if (failing(s, performance.now() / 1000)) { overlay.hidden = true; return; }
   const sig = `${s.phase}|${s.paused}`;
   if (sig === overlaySig) return;
   overlaySig = sig;

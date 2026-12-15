@@ -39,6 +39,8 @@ export type OnOff = 'on' | 'off';
 export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; vibrate: Vibrate; keys: Record<KeyAction, string>;
   /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's shake, On or Off. */
   sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
+  /** The critical-condition alarm, On, Quiet or Off; the red edge and greying at low health, On or Off. */
+  alarm: FxLevel; screenFx: OnOff;
   /** Experimental systems (experiments.ts), all off at first; and the event kinds left out. */
   research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[];
   /** Graphics quality: High as the game always was; Medium and Low draw fewer passing effects at a lower resolution. */
@@ -50,7 +52,7 @@ const KEY = 'dth-settings';
 const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: MusicLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', telemetry: 'on' };
+  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', telemetry: 'on' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
@@ -59,6 +61,8 @@ export function loadSettings(): Settings {
     if (raw?.vibrate === 'on' || raw?.vibrate === 'off') out.vibrate = raw.vibrate;
     if (MUSIC.includes(raw?.sfx)) out.sfx = raw.sfx;
     if (MUSIC.includes(raw?.heartbeat)) out.heartbeat = raw.heartbeat;
+    if (MUSIC.includes(raw?.alarm)) out.alarm = raw.alarm;
+    if (raw?.screenFx === 'on' || raw?.screenFx === 'off') out.screenFx = raw.screenFx;
     if (raw?.numbers === 'on' || raw?.numbers === 'off') out.numbers = raw.numbers;
     if (raw?.shake === 'on' || raw?.shake === 'off') out.shake = raw.shake;
     if (raw?.telemetry === 'on' || raw?.telemetry === 'off') out.telemetry = raw.telemetry;
@@ -86,9 +90,10 @@ export function applySettings(x: Settings) {
   motion.reduced = x.motion === 'reduced' || (x.motion === 'system' && systemReduced.matches);
   b.classList.toggle('reduce-motion', motion.reduced);
   setMusicLevel(x.music);
-  setFxLevels(x.sfx, x.heartbeat);
+  setFxLevels(x.sfx, x.heartbeat, x.alarm);
   display.damageNumbers = x.numbers !== 'off';
   display.shake = x.shake !== 'off';
+  display.screenEffects = x.screenFx !== 'off';
   display.quality = x.graphics;
   haptics.on = x.vibrate !== 'off';
   experiments.research = x.research === 'on'; experiments.events = x.events === 'on'; experiments.challenges = x.challenges === 'on';
@@ -109,9 +114,11 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Music</h3><div class="choice3">${choice('music', 'on', x.music, 'On')}${choice('music', 'quiet', x.music, 'Quiet')}${choice('music', 'off', x.music, 'Off')}</div>
       <h3>Sound effects</h3><div class="choice3">${choice('sfx', 'on', x.sfx, 'On')}${choice('sfx', 'quiet', x.sfx, 'Quiet')}${choice('sfx', 'off', x.sfx, 'Off')}</div>
       <h3>Heartbeat</h3><div class="choice3">${choice('heartbeat', 'on', x.heartbeat, 'On', 'quickens as the organ weakens')}${choice('heartbeat', 'quiet', x.heartbeat, 'Quiet')}${choice('heartbeat', 'off', x.heartbeat, 'Off')}</div>
+      <h3>Alarm</h3><div class="choice3">${choice('alarm', 'on', x.alarm, 'On', 'a soft bell when the organ is critical')}${choice('alarm', 'quiet', x.alarm, 'Quiet')}${choice('alarm', 'off', x.alarm, 'Off')}</div>
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>
       <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'IgG hits, bursts, bosses')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
       <h3>Screen shake</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'small: mast cells, organ hits')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never shakes with reduced motion.</p>
+      <h3>Screen effects</h3><div class="choice3">${choice('screenFx', 'on', x.screenFx, 'On', 'a red edge at low health, greying when critical')}${choice('screenFx', 'off', x.screenFx, 'Off')}</div>
       <h3>Graphics</h3><div class="choice3">${choice('graphics', 'high', x.graphics, 'High')}${choice('graphics', 'medium', x.graphics, 'Medium', 'fewer effects at once')}${choice('graphics', 'low', x.graphics, 'Low', 'for slower devices')}</div><p class="sub">Only the drawing changes: the game plays the same at every level.</p>
       ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}
       <h3>Play data</h3><div class="choice3">${choice('telemetry', 'on', x.telemetry, 'Record', 'organs, research, smoothness')}${choice('telemetry', 'off', x.telemetry, 'Off')}<button data-menu="telemetry">See it<small>copy or clear</small></button></div><p class="sub">Kept in this browser only, never sent anywhere.</p>

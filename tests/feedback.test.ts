@@ -45,7 +45,7 @@ describe('Phase 1 feedback', () => {
   it('the new settings start on, and are put into effect', () => {
     const x = loadSettings();
     expect([x.sfx, x.heartbeat, x.numbers, x.shake]).toEqual(['on', 'on', 'on', 'on']);
-    expect(display).toEqual({ damageNumbers: true, shake: true, quality: 'high' });
+    expect(display).toEqual({ damageNumbers: true, shake: true, quality: 'high', screenEffects: true });
     // with no audio started (as here) the sound calls do nothing, and don't throw
     expect(() => { setFxLevels('quiet', 'off'); sfx.fire('igm'); sfx.mastBoom(); sfx.place(); sfx.waveClear(); }).not.toThrow();
   });

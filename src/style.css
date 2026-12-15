@@ -351,7 +351,7 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
   #mapScroll { width: 100%; }
   /* the top bar, folded into the column: four figures and the buttons, small */
   #hud { grid-column: 2; grid-row: 1; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 3px; padding: 4px 6px; }
-  .brand, .stats .stat:nth-child(5), .stats .stat:nth-child(6) { display: none; }
+  .brand, .stats .stat-vitals, .stats .stat-cells { display: none; }
   .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 4px; }
   .stat dt { font-size: 7.5px; letter-spacing: 0.03em; white-space: nowrap; }
   .stat dd { font-size: 11.5px; gap: 3px; white-space: nowrap; }
@@ -926,3 +926,17 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .swatch.plain-vessel { background: linear-gradient(#e6c2b6, #f2ddd2); }
 .swatch.plain-aura { background: transparent; border-style: dashed; }
 .swatch.plain-paper { background: #efe6d6; border-radius: 4px; }
+
+/* the vitals: the patient's ECG strip and the organ's condition in a word */
+.stat-vitals dd::before { display: none; }
+.stat-vitals dt span { text-transform: none; letter-spacing: 0; }
+#ecg { width: 118px; height: 28px; display: block; border: 1px solid rgba(35, 26, 20, 0.45); border-radius: 3px; background: #fbf3e2; }
+.band { font-size: 13px; font-style: italic; font-weight: 700; min-width: 5.2em; }
+.band-healthy { color: #2f5a2a; }
+.band-stressed { color: #7a5a16; }
+.band-damaged { color: #8a4416; }
+.band-severe { color: #9a2a1e; }
+.band-critical, .band-failed { color: #a3202a; }
+.band-critical { animation: nolow 0.55s ease-in-out infinite alternate; }
+.reduce-motion .band-critical { animation: none; text-decoration: underline; }
+@media (min-width: 981px) and (max-width: 1440px) { #ecg { width: 92px; } .band { font-size: 12px; min-width: 4.6em; } }

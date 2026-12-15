@@ -193,6 +193,11 @@ export const CONFIG = {
   /** Every virus (viral bosses too) drains the lymph nodes it passes close by: `dps` of a node's health a second within
    *  `reach` of it, for good, like Pseudomonas' toxin but slight. A node inside an interferon's field is shielded. */
   virusDrain: { dps: 1, reach: 130 },
+  /** How the organ shows its condition (drawn and heard only: nothing here changes how a game plays). `bands`: the
+   *  shares of health where it turns stressed, damaged, severe and critical. `weakBeat`: how much weaker an irregular
+   *  beat can be; `dropped`: the share of beats dropped at the most irregular. `fail`: seconds the failure takes before
+   *  the defeat screen (`failReduced` with reduced motion). `recover`: seconds the recovery glow lasts. */
+  vitals: { bands: [0.8, 0.6, 0.4, 0.2] as [number, number, number, number], weakBeat: 0.55, dropped: 0.18, fail: 2.2, failReduced: 0.7, recover: 1.6, alarmEvery: 2.6 },
   /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
    *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,
    *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's

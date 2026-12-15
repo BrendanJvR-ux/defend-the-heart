@@ -3,11 +3,12 @@ import { CONFIG } from './config';
 import { type State, levelDef, DUB_AT } from './sim';
 import { sfx } from './sound';
 import { buzz, BUZZ } from './haptics';
+import { conditionOf, beatStrength } from './vitals';
 
 // ── Sound: played for what happened since the last frame ──
 const heardRings = new WeakSet<object>(), heardBosses = new Set<number>();
 const heardUnits: { s: State | null; bought: number } = { s: null, bought: 0 };
-let heardPhase = '', beatT = 0, heardBeat: { s: State; beats: number; phase: number } | null = null;
+let heardPhase = '', beatT = 0, alarmT = 0, heardHp: { s: State | null; hp: number } = { s: null, hp: 0 }, heardBeat: { s: State; beats: number; phase: number } | null = null;
 export function playSounds(s: State, dt: number) {
   for (const r of s.rings) {
     if (heardRings.has(r)) continue;
@@ -42,12 +43,20 @@ export function playSounds(s: State, dt: number) {
     if (s.phase === 'combat' && heardPhase === 'prep') sfx.wave();
     else if (s.phase === 'prep' && heardPhase === 'combat') sfx.waveClear();
     else if (s.phase === 'victory') sfx.win();
-    else if (s.phase === 'defeat') { sfx.lose(); buzz(BUZZ.lost); }
+    else if (s.phase === 'defeat') { sfx.lose(); sfx.flatline(); buzz(BUZZ.lost); }
     heardPhase = s.phase;
   }
-  // the heart's own lub-dub, in time with its drawn beat (which keeps game time, so pause and speed carry through)
+  // the organ's condition: a soft bell while it is critical in a wave (Settings → Alarm), and a shimmer when it regains
+  // health
+  const cond = conditionOf(s.heartHp / levelDef(s).hp);
+  if (s.phase === 'combat' && !s.paused && cond.critical) { alarmT -= dt; if (alarmT <= 0) { alarmT = CONFIG.vitals.alarmEvery; sfx.alarm(); } }
+  else alarmT = 0;
+  if (heardHp.s === s && s.heartHp > heardHp.hp && s.phase !== 'defeat') sfx.recover();
+  heardHp.s = s; heardHp.hp = s.heartHp;
+  // the heart's own lub-dub, in time with its drawn beat (which keeps game time, so pause and speed carry through);
+  // a dropped beat is silent
   if (levelDef(s).id === 'heart' && (s.phase === 'prep' || s.phase === 'combat')) {
-    const F = s.fx, k = 1 - s.heartHp / levelDef(s).hp, vol = 0.6 + 0.8 * k;
+    const F = s.fx, k = 1 - s.heartHp / levelDef(s).hp, vol = (0.6 + 0.8 * k) * beatStrength(F.beats, cond.irregular);
     if (heardBeat && heardBeat.s === s) {
       if (F.beats > heardBeat.beats) sfx.lub(vol);
       if ((F.beats > heardBeat.beats && F.beat >= DUB_AT) || (F.beats === heardBeat.beats && heardBeat.phase < DUB_AT && F.beat >= DUB_AT)) sfx.dub(vol);

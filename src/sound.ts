@@ -13,11 +13,11 @@ let music: Music | null = null, musicMood: Mood = 'off', musicLevel: MusicLevel 
 /** The sound effects and the heartbeat each have their own level (Settings), under the master. */
 export type FxLevel = 'on' | 'quiet' | 'off';
 const FX_GAIN: Record<FxLevel, number> = { on: 1, quiet: 0.45, off: 0 };
-let sfxBus: GainNode | null = null, beatBus: GainNode | null = null, sfxLevel: FxLevel = 'on', beatLevel: FxLevel = 'on';
+let sfxBus: GainNode | null = null, beatBus: GainNode | null = null, alarmBus: GainNode | null = null, sfxLevel: FxLevel = 'on', beatLevel: FxLevel = 'on', alarmLevel: FxLevel = 'on';
 /** How loud the sound effects are, and the heartbeat. */
-export function setFxLevels(fx: FxLevel, beat: FxLevel) {
-  sfxLevel = fx; beatLevel = beat;
-  if (ac && sfxBus && beatBus) { sfxBus.gain.setTargetAtTime(FX_GAIN[fx], ac.currentTime, 0.05); beatBus.gain.setTargetAtTime(FX_GAIN[beat], ac.currentTime, 0.05); }
+export function setFxLevels(fx: FxLevel, beat: FxLevel, alarm: FxLevel = alarmLevel) {
+  sfxLevel = fx; beatLevel = beat; alarmLevel = alarm;
+  if (ac && sfxBus && beatBus && alarmBus) { sfxBus.gain.setTargetAtTime(FX_GAIN[fx], ac.currentTime, 0.05); beatBus.gain.setTargetAtTime(FX_GAIN[beat], ac.currentTime, 0.05); alarmBus.gain.setTargetAtTime(FX_GAIN[alarm], ac.currentTime, 0.05); }
 }
 
 /** Start the audio (call from a user gesture). */
@@ -27,6 +27,7 @@ export function unlockAudio() {
   master = ac.createGain(); master.gain.value = muted ? 0 : 0.4; master.connect(ac.destination);
   sfxBus = ac.createGain(); sfxBus.gain.value = FX_GAIN[sfxLevel]; sfxBus.connect(master);
   beatBus = ac.createGain(); beatBus.gain.value = FX_GAIN[beatLevel]; beatBus.connect(master);
+  alarmBus = ac.createGain(); alarmBus.gain.value = FX_GAIN[alarmLevel]; alarmBus.connect(master);
   music = new Music(ac, master, musicLevel);
   music.setMood(musicLevel === 'off' ? 'off' : musicMood);
 }
@@ -51,9 +52,9 @@ export function setMuted(m: boolean) {
   music?.setMood(musicLevel === 'off' || m ? 'off' : musicMood); // muted, the music stops scheduling notes too
 }
 
-function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; slide?: number; delay?: number; attack?: number; beat?: boolean } = {}) {
+function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; slide?: number; delay?: number; attack?: number; beat?: boolean; alarm?: boolean } = {}) {
   if (!ac || !master || muted) return;
-  const bus = (opts.beat ? beatBus : sfxBus) ?? master;
+  const bus = (opts.alarm ? alarmBus : opts.beat ? beatBus : sfxBus) ?? master;
   const t0 = ac.currentTime + (opts.delay ?? 0), o = ac.createOscillator(), g = ac.createGain();
   o.type = opts.type ?? 'sine'; o.frequency.setValueAtTime(freq, t0);
   if (opts.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opts.slide), t0 + dur);
@@ -106,6 +107,12 @@ export const sfx = {
   },
   /** One heartbeat: lub-dub. */
   beat(vol: number) { tone(60, 0.14, { vol: 0.22 * vol, slide: 0.7, beat: true }); tone(52, 0.12, { vol: 0.16 * vol, slide: 0.7, delay: 0.16, beat: true }); },
+  /** The organ is critical: a soft two-note bell, like a ward monitor heard from the next room (its own volume). */
+  alarm() { tone(988, 0.32, { type: 'sine', vol: 0.06, alarm: true }); tone(784, 0.42, { type: 'sine', vol: 0.05, alarm: true, delay: 0.26 }); },
+  /** The organ has failed: the monitor's long, flat tone, fading into silence. */
+  flatline() { tone(988, 2.2, { type: 'sine', vol: 0.05, alarm: true, attack: 0.02 }); },
+  /** The organ regains health: a soft rising shimmer. */
+  recover() { tone(523, 0.3, { type: 'sine', vol: 0.05 }); tone(784, 0.4, { type: 'sine', vol: 0.045, delay: 0.1 }); tone(1047, 0.5, { type: 'sine', vol: 0.035, delay: 0.2 }); },
   /** The organ won. */
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, { type: 'triangle', vol: 0.12, delay: i * 0.12 })); },
   /** The organ lost. */

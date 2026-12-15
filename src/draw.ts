@@ -10,6 +10,7 @@ import { type State, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, patho
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
+import { conditionOf, beatStrength, type Condition } from './vitals';
 import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
 
 /** Reduced motion (a setting, or the system's): no shaking, throbbing, flashing or breathing of the organ. */
@@ -590,7 +591,8 @@ function castShadow(img: HTMLCanvasElement, px: number) {
 }
 const ORGAN_HALF = ORGAN_SPAN / 2; // map units around the organ's centre that the image covers
 // organ images made so far (the current organ, and one made ahead of time)
-const ORGANS = new Map<string, { img: HTMLCanvasElement; red: HTMLCanvasElement }>();
+interface OrganSet { img: HTMLCanvasElement; red: HTMLCanvasElement; grey?: HTMLCanvasElement; bruise?: HTMLCanvasElement; heal?: HTMLCanvasElement; px: number; L: LevelDef }
+const ORGANS = new Map<string, OrganSet>();
 function organImages(px: number, L: LevelDef = LEVEL) {
   const m = L.map, key = organCacheKey(L.id, m.rx, m.ry, px);
   const have = ORGANS.get(key);
@@ -618,9 +620,44 @@ function organImages(px: number, L: LevelDef = LEVEL) {
   const red = document.createElement('canvas'); red.width = red.height = size;
   const r = red.getContext('2d')!; r.drawImage(img, 0, 0); r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgb(255,60,50)'; r.fillRect(0, 0, size, size);
   castShadow(img, px);
-  const made = { img, red };
+  const made: OrganSet = { img, red, px, L };
   ORGANS.set(key, made);
   return made;
+}
+
+/** The organ's condition layers, each the organ's own shape, made the first time it is needed: drained of colour
+ *  (failing), bruised with seeded dark patches of damaged tissue, and a pale green wash for recovery. */
+function conditionLayer(set: OrganSet, kind: 'grey' | 'bruise' | 'heal'): HTMLCanvasElement {
+  const have = set[kind];
+  if (have) return have;
+  const { img, px, L } = set, size = img.width;
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d')!;
+  x.drawImage(img, 0, 0);
+  if (kind === 'grey') {
+    // the colour drained out and a little darker: the tissue is failing
+    x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, size, size);
+    x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(196,188,180)'; x.fillRect(0, 0, size, size);
+  } else if (kind === 'bruise') {
+    // seeded patches of damaged tissue: dark plum washes with a ragged inked edge, inside the organ's own outline
+    x.globalCompositeOperation = 'source-atop';
+    const R = seeded(L.id.length * 131 + 7), m = L.map;
+    x.scale(px, px);
+    for (let i = 0; i < 9; i++) {
+      const a = R() * Math.PI * 2, d = 0.15 + R() * 0.7, cx = ORGAN_HALF + Math.cos(a) * m.rx * d, cy = ORGAN_HALF + Math.sin(a) * m.ry * d, r = 26 + R() * 34;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, 'rgba(70,18,40,0.62)'); g.addColorStop(0.6, 'rgba(96,30,50,0.4)'); g.addColorStop(1, 'rgba(96,30,50,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = 'rgba(40,14,22,0.45)'; x.lineWidth = 1.2; x.beginPath();
+      for (let k = 0; k <= 14; k++) { const b = (k / 14) * Math.PI * 2, rr = r * (0.55 + R() * 0.2); k ? x.lineTo(cx + Math.cos(b) * rr, cy + Math.sin(b) * rr) : x.moveTo(cx + Math.cos(b) * rr, cy + Math.sin(b) * rr); }
+      x.stroke();
+    }
+  } else {
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgb(170,220,140)'; x.fillRect(0, 0, size, size);
+  }
+  x.globalCompositeOperation = 'destination-in'; x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(img, 0, 0);
+  set[kind] = c;
+  return c;
 }
 
 /** For the 3D view: the organ's inked drawing (transparent around it, covering `half` map units each side of
@@ -641,16 +678,21 @@ export function prepareOrgan(index: number) {
 /** Draw the organ from its image, scaled by its breath, with the hit flash over it. `beat` (0 to 1, the heart's
  *  contraction): drawn row by row so the base, where the great vessels join, stays put while the lower part draws up
  *  and narrows, most at the apex. */
-function drawOrganImage(ctx: CanvasRenderingContext2D, scale: number, kick: number, beat = 0) {
+function drawOrganImage(ctx: CanvasRenderingContext2D, scale: number, kick: number, beat = 0, cond?: Condition, heal = 0) {
   // the image is made at the on-screen scale (rounded to a half, so resizing only rebuilds it at each step),
   // and never more than 4096 pixels across
   const m = ctx.getTransform(), px = organImageScale(Math.hypot(m.a, m.b));
   lastPx = px;
-  const { img, red } = organImages(px), c = LEVEL.map.center;
+  const set = organImages(px), { img, red } = set, c = LEVEL.map.center;
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(scale, scale);
   const put = (im: HTMLCanvasElement) => (beat > 0.002 ? beatRows(ctx, im, beat) : ctx.drawImage(im, -ORGAN_HALF, -ORGAN_HALF, ORGAN_HALF * 2, ORGAN_HALF * 2));
   put(img);
-  if (kick > 0) { ctx.globalAlpha = kick * 0.42; put(red); }
+  // its condition, on the organ itself: damaged tissue, the colour draining out, and an inflamed red flush
+  if (cond && cond.damage > 0.01) { ctx.globalAlpha = Math.min(1, cond.damage * 1.1); put(conditionLayer(set, 'bruise')); }
+  if (cond && cond.grey > 0.01) { ctx.globalAlpha = cond.grey * 0.75; put(conditionLayer(set, 'grey')); }
+  const flush = Math.max(kick * 0.42, (cond?.inflame ?? 0) * 0.2);
+  if (flush > 0.005) { ctx.globalAlpha = flush; put(red); }
+  if (heal > 0.01) { ctx.globalAlpha = heal * 0.45; put(conditionLayer(set, 'heal')); }
   ctx.restore();
 }
 /** Where the heart's base is (organ units from its centre; above it nothing moves), how far it is to the apex, and
@@ -1053,31 +1095,121 @@ function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
 
 }
 
+// The organ failing (Phase 1 of the brief): when the game is lost, the organ's last moments play out before the
+// defeat screen. Its start is kept here, by the game it belongs to, so a retry or a new game starts afresh.
+let failFor: State | null = null, failStart = 0;
+const failSpan = () => (motion.reduced ? CONFIG.vitals.failReduced : CONFIG.vitals.fail);
+/** How far the organ's failure has gone (0 to 1; 0 when the game is not lost). `now` in seconds. */
+export function failProgress(s: State, now: number): number {
+  if (s.phase !== 'defeat') { if (failFor === s) failFor = null; return 0; }
+  if (failFor !== s) { failFor = s; failStart = now; }
+  return Math.min(1, (now - failStart) / failSpan());
+}
+/** Whether the organ is still failing on screen (the defeat screen waits for it). */
+export const failing = (s: State, now: number) => s.phase === 'defeat' && failProgress(s, now) < 1;
+
+// Recovery: when the organ regains health, a pale green wash over it that fades, and how much it regained.
+let healFor: State | null = null, lastHp = 0, healT = -99, healN = 0;
+function healGlow(s: State, t: number): number {
+  if (healFor !== s) { healFor = s; lastHp = s.heartHp; }
+  if (s.heartHp > lastHp && lastHp > 0 && s.phase !== 'defeat') { healT = t; healN = s.heartHp - lastHp; }
+  lastHp = s.heartHp;
+  const k = (t - healT) / CONFIG.vitals.recover;
+  return k >= 0 && k < 1 ? 1 - k : 0;
+}
+
+/** The organ's condition as it is drawn now: from its health, and all the way to failed as it fails. */
+export function organCondition(s: State): Condition { return conditionOf(s.heartHp / Math.max(1, LEVEL.hp)); }
+
 function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  const m = LEVEL.map, still = motion.reduced;
+  const m = LEVEL.map, still = motion.reduced, frac = s.heartHp / Math.max(1, LEVEL.hp);
+  const fk = failProgress(s, t), cond = { ...organCondition(s) };
+  if (fk > 0) { cond.damage = Math.max(cond.damage, fk); cond.grey = Math.max(cond.grey, Math.min(1, fk * 1.3)); cond.inflame *= 1 - fk; }
+  const heal = healGlow(s, t);
   drawAura(ctx, t);
   // a leak's recoil: the organ jolts once along the way the pathogen came in, and settles (with reduced motion it stays
   // put and its outline flushes red instead)
   const rc = s.fx.recoil, rk = rc ? rc.t / FX.recoil : 1, push = rc && !still ? 9 * Math.sin(Math.PI * rk) * (1 - rk * 0.5) : 0;
   ctx.save(); if (push && rc) ctx.translate(rc.dx * push, rc.dy * push);
   if (still && s.heartKick > 0) organOutline(ctx, s.heartKick);
+  // failing, it sinks a little as it gives out (not with reduced motion)
+  const sink = still ? 1 : 1 - 0.045 * fk;
   if (LEVEL.id === 'heart') {
-    drawOrganImage(ctx, 1, s.heartKick, still ? 0 : beatShape(s.fx.beat)); // the red flash on a hit stays (it is not motion)
+    // each beat as strong as its health allows: irregular beats come weak, some are dropped; failing, its last beats
+    // slow and fade
+    let beat = still ? 0 : beatShape(s.fx.beat) * beatStrength(s.fx.beats, cond.irregular);
+    if (fk > 0 && !still) { const ft = (t - failStart); beat = beatShape((ft * (1.4 - fk)) % 1) * Math.pow(1 - fk, 1.5); }
+    drawOrganImage(ctx, sink, s.heartKick, beat, cond, heal); // the red flash on a hit stays (it is not motion)
   } else if (LEVEL.id === 'lungs') {
-    const breath = still ? 1 : surging(s) ? 1.05 : 1 + 0.012 * Math.sin(t * 1.6);
-    drawOrganImage(ctx, breath, s.heartKick); // the red flash on a hit stays (it is not motion)
+    // breathing: deeper and quicker as it weakens, catching when irregular; failing, it collapses
+    const effort = 1 - frac, rate = 1.6 * (1 + 0.9 * effort), amp = 0.012 + 0.02 * cond.damage;
+    const gasp = cond.irregular * 0.006 * Math.sin(t * 7.3) * (Math.sin(t * 0.9) > 0.4 ? 1 : 0);
+    const breath = still ? 1 : surging(s) ? 1.05 : (1 + amp * Math.sin(t * rate) + gasp) * (1 - 0.07 * fk);
+    drawOrganImage(ctx, breath, s.heartKick, 0, cond, heal); // the red flash on a hit stays (it is not motion)
     if (surging(s)) {
       ctx.save(); ctx.font = '900 30px Palatino, Georgia, serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(244,234,216,0.92)'; ctx.fillRect(m.center.x - 90, m.center.y - 395, 180, 44);
       ctx.fillStyle = '#1e6a8a'; ctx.fillText('INHALE', m.center.x, m.center.y - 362); ctx.restore();
     }
   } else {
-    const swell = still ? 1 : 1 + Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 0.5)), 6) * 0.012;
-    drawOrganImage(ctx, swell, s.heartKick); // the red flash on a hit stays (it is not motion)
+    // a slow perfused swell with the pulse, stronger and less even as it weakens
+    const amp = 0.012 * (1 + cond.damage) * (1 - fk), hr = (66 + 50 * (1 - frac)) / 60;
+    const swell = still ? 1 : (1 + Math.pow(Math.max(0, Math.sin(t * Math.PI * hr)), 6) * amp * beatStrength(Math.floor(t * hr), cond.irregular)) * sink;
+    drawOrganImage(ctx, swell, s.heartKick, 0, cond, heal); // the red flash on a hit stays (it is not motion)
   }
+  if (LEVEL.id === 'eye' && cond.damage > 0.01) drawEyeClouding(ctx, cond.damage);
+  if (fk > 0) drawFailureCracks(ctx, fk);
   ctx.restore();
+  if (heal > 0) {
+    const c = m.center, up = (1 - heal) * 40;
+    inkText(ctx, `+${healN} recovered`, c.x, c.y - Math.max(m.ry, 150) - 30 - up, '#2f6a2a', 24);
+  }
   drawLodged(ctx, s);
   drawHealthBeads(ctx, s);
+}
+
+/** The eye clouding as it is damaged: the lens turns milky (a cataract) and a haze spreads through the globe. */
+function drawEyeClouding(ctx: CanvasRenderingContext2D, k: number) {
+  const m = LEVEL.map, r = Math.min(m.rx, m.ry) * 1.05, c = m.center;
+  ctx.save();
+  ctx.fillStyle = `rgba(236,236,228,${0.22 * k})`; ctx.beginPath(); ctx.arc(c.x, c.y, r * 0.95, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createRadialGradient(c.x, c.y + r * 0.62, 2, c.x, c.y + r * 0.62, r * 0.34);
+  g.addColorStop(0, `rgba(248,248,244,${0.95 * k})`); g.addColorStop(1, `rgba(230,230,222,${0.5 * k})`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c.x, c.y + r * 0.62, r * 0.3, r * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/** Failing: inked cracks running out across the organ from its centre, longer as it gives out. */
+function drawFailureCracks(ctx: CanvasRenderingContext2D, k: number) {
+  const m = LEVEL.map, c = m.center, R = seeded(LEVEL.id.length * 53 + 5);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < 7; i++) {
+    let a = (i / 7) * Math.PI * 2 + R() * 0.6, x = c.x + Math.cos(a) * 12, y = c.y + Math.sin(a) * 12;
+    const len = (0.55 + R() * 0.35) * Math.min(1, k * 1.4);
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 1; j <= 8; j++) { a += (R() - 0.5) * 0.7; const step = (j / 8) * len; x = c.x + Math.cos(a) * m.rx * step; y = c.y + Math.sin(a) * m.ry * step; ctx.lineTo(x, y); }
+    ctx.strokeStyle = `rgba(30,18,14,${0.75 * Math.min(1, k * 2)})`; ctx.lineWidth = 2.6; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Low health at the edge of the map: a red wash (from 40% health), pulsing with the beat, and the tissue around the
+ *  organ draining of colour when critical. Drawn over everything but the words; Settings → Screen effects turns it
+ *  off, and reduced motion keeps it still. */
+function drawVitalEdge(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  if (!display.screenEffects) return;
+  const fk = failProgress(s, t), cond = organCondition(s), edge = Math.max(cond.edge, fk);
+  if (edge < 0.01) return;
+  const pulse = motion.reduced ? 0.5 : beatShape(s.fx.beat), a = edge * (0.22 + 0.12 * pulse);
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+  g.addColorStop(0, 'rgba(150,20,24,0)'); g.addColorStop(1, `rgba(150,20,24,${a})`);
+  ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (cond.grey > 0.01 || fk > 0) {
+    // the colour drains from the tissue around it: a grey wash, strongest at the edges
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = `rgba(128,128,128,${0.5 * Math.max(cond.grey, fk)})`; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
 }
 
 /** Infections lodged in the organ: tubercles (pale, caseous nodules) for M. tuberculosis; a small dark cancer for
@@ -1570,7 +1702,7 @@ export const QUALITY: Record<Quality, { dpr: number; rings: number; floaters: nu
   medium: { dpr: 1.5, rings: 80, floaters: 24, strikes: 36, fx: 40 },
   low: { dpr: 1, rings: 40, floaters: 12, strikes: 20, fx: 20 },
 };
-export const display = { damageNumbers: true, shake: true, quality: 'high' as Quality };
+export const display = { damageNumbers: true, shake: true, quality: 'high' as Quality, screenEffects: true };
 /** The newest `n` of a list of passing effects (all of them if fewer): what this quality draws. */
 export function capped<T>(list: T[], n: number): T[] { return list.length > n ? list.slice(list.length - n) : list; }
 const cap = () => QUALITY[display.quality] ?? QUALITY.high;
@@ -1604,7 +1736,10 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
 
 function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
-  flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1);
+  // the blood moves in pulses, surging with each beat and easing between (steady with reduced motion); it stops
+  // when the organ has failed
+  const pulse = motion.reduced ? 1 : 0.45 + 1.6 * beatShape(s.fx.beat);
+  flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1) * pulse * (1 - failProgress(s, t));
   ctx.drawImage(restingMap(ctx), 0, 0, W, H);
   drawDrift(ctx, dt, t);
   for (const v of VESSEL_IDS) drawVessel(ctx, s, v, view, t, flowT);
@@ -1970,6 +2105,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     }
     ctx.restore();
   }
+  drawVitalEdge(ctx, s, t);
   // floating words: in ink, nudged up until they clear each other
   ctx.font = 'italic 700 24px Palatino, Georgia, serif';
   const avoid: { x: number; y: number; w: number; h: number }[] = [];
