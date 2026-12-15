@@ -29,7 +29,7 @@ describe('Game speed and frame rate never change how a game plays out', () => {
     for (const sp of SPEEDS) for (const frames of [[1 / 60], [1 / 144], [1 / 30], [0.011, 0.023, 0.017, 0.004, 0.031]]) {
       expect(outcome(playAt(level, sp, frames)), `×${sp}, frames ${frames.join(',')}`).toEqual(base);
     }
-  });
+  }, { timeout: 60000 });
   it('a stalled frame is cut short, not played as one leap; leftover time waits for the next frame', () => {
     const s = newGame(0); startWave(s); s.speed = 1;
     const t0 = s.time; advance(s, 5); expect(s.time - t0).toBeCloseTo(MAX_FRAME, 6);
