@@ -19,7 +19,8 @@ export function howToPlayHtml(): string {
           <li><b>Wave 3:</b> aim an IgG at staph; it hits three times as hard.</li>
           <li><b>Wave 4:</b> a virus swarm; level up your best nodes.</li>
           <li><b>Wave 5:</b> hijacker viruses; keep your white cells away from them.</li>
-          <li><b>Wave 6:</b> the boss; a basophil makes it far easier to kill.</li>
+          <li><b>Wave 6:</b> everything at once, before the boss; keep your white cells off the hijackers' vessel.</li>
+          <li><b>Wave 7:</b> the boss; a basophil makes it far easier to kill.</li>
         </ol>
         <p class="sub">Losing is part of it: every wave you clear pays gold for the shop, so a second try is stronger, though failing an organ costs ${Math.round(CONFIG.defeatGoldLoss * 100)}% of the gold you hold (${CONFIG.defeatGoldCap} at most). If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. On the next organ to clear, each one uses one of its three tries (see below). The menu's Tutorial button replays the guided wave and the notes.</p></section>
       <section><h3>Build between waves</h3>

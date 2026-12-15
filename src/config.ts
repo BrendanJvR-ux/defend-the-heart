@@ -863,7 +863,7 @@ export const LEVELS: LevelDef[] = [
     ],
   },
   {
-    id: 'lymphnode', seed: 9, title: 'The Lymph Node', organ: 'Node', tagline: 'The finale: your own defences are the target.',
+    id: 'lymphnode', seed: 9, title: 'The Lymph Node', organ: 'Node', tagline: 'Your own defences are the target.',
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, seizes the nearest lymph node every 7 s, damaging it for good.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
