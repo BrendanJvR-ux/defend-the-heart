@@ -357,6 +357,9 @@ export interface State {
   seenTypes: PathogenType[];
   /** The daily challenge's date, when this game is one (it pays only its daily gold). */
   daily?: string;
+  /** An organ of a One Body, One Life run (rogue.ts): no retries, its gold paid when the run ends; `finale`: the run's
+   *  last organ, whose boss is the final boss. */
+  rogue?: boolean; finale?: boolean;
   /** Endless: what has killed pathogens in the stages before this one (each node type, and your cells), for the
    *  infection to adapt to. */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
@@ -460,6 +463,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
+  if (run.rogue) { s.rogue = true; if (run.finale) s.finale = true; }
   if (run.feverUsed) s.feverUsed = true;
   // experimental: research chosen (its lasting part goes back on the perks; what it gave at once is in the save
   // already), the offer still open, and the challenges taken on. Unknown ids (a save from elsewhere) are dropped.
@@ -1177,6 +1181,8 @@ export function startWave(s: State): boolean {
   s.neutroWave = false;
   s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
   s.spawns = [...s.spawns, ...gutSpawns(s, s.spawns)].sort((a, b) => a.at - b.at);
+  // a run's finale: its boss gives way to the final boss
+  if (s.finale) for (const x of s.spawns) if (CONFIG.pathogens[x.type].boss) x.type = CONFIG.finalBoss.type;
   s.wounds = woundsFor(s);
   s.warnings = [];
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
@@ -1379,7 +1385,7 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   else hp *= CONFIG.waveLength.hp; // longer waves bring more of them, each a little weaker
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
+  hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (s.finale && st.final ? CONFIG.rogue.finaleHp : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }

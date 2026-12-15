@@ -1,5 +1,6 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
+import { readRun, type RogueRun, type RogueRecord } from './rogue';
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
 import { challengeGold } from './experiments';
 import { adaptAfter, type State, type RunStats, type Unit, type Priority } from './sim';
@@ -175,6 +176,18 @@ export const PATIENTS: Record<PatientId, { name: string; short: string; text: st
   immuno: { name: 'An immunocompromised patient', short: 'Immunocompromised', text: 'Few white cells to spare: no free white cell comes each wave.', gold: 1.35 },
 };
 export const PATIENT_IDS = Object.keys(PATIENTS) as PatientId[];
+/** A patient's body on the perks (in place): what each changes. The healthy adult changes nothing. */
+export function withPatientPerks(p: Perks, pt: PatientId): Perks {
+  if (pt === 'adult') return p;
+  p.patient = pt;
+  if (pt === 'athlete') p.startEnergy = (p.startEnergy ?? 0) + 20;
+  if (pt === 'child') { p.pathogenHp = 0.9; p.income = Math.round((p.income ?? 1) * 0.9 * 100) / 100; }
+  if (pt === 'smoker') p.range = 0.9;
+  if (pt === 'diabetic') p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.75 * 100) / 100;
+  if (pt === 'elderly') { p.cellSpeed = Math.round((p.cellSpeed ?? 1) * 0.75 * 100) / 100; p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.85 * 100) / 100; }
+  if (pt === 'immuno') p.noFreeWhite = true;
+  return p;
+}
 /** Offer three patients to choose from (the healthy adult among them when `withAdult`), seeded by the career. */
 export function offerPatients(c: Career, withAdult = false) {
   const seed = (c.patientSeed = (c.patientSeed ?? 0) + 1);
@@ -239,15 +252,7 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   if (mastered('skin')) p.cellSpeed = 1.15;
   if (withPatient && c.sepsis && Object.keys(c.sepsis).length) p.sepsis = { ...c.sepsis };
   const pt = withPatient ? c.patient : undefined;
-  if (pt && pt !== 'adult') {
-    p.patient = pt;
-    if (pt === 'athlete') p.startEnergy = (p.startEnergy ?? 0) + 20;
-    if (pt === 'child') { p.pathogenHp = 0.9; p.income = Math.round((p.income ?? 1) * 0.9 * 100) / 100; }
-    if (pt === 'smoker') p.range = 0.9;
-    if (pt === 'diabetic') p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.75 * 100) / 100;
-    if (pt === 'elderly') { p.cellSpeed = Math.round((p.cellSpeed ?? 1) * 0.75 * 100) / 100; p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.85 * 100) / 100; }
-    if (pt === 'immuno') p.noFreeWhite = true;
-  }
+  if (pt) withPatientPerks(p, pt);
   return p;
 }
 
@@ -461,6 +466,8 @@ export interface RunSave {
   mode?: Difficulty;
   /** The daily challenge's date, when the game is one. */
   daily?: string;
+  /** An organ of a One Body, One Life run, and whether it is the finale. */
+  rogue?: boolean; finale?: boolean;
   /** This organ's fever is used. */
   feverUsed?: boolean;
   /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
@@ -506,6 +513,8 @@ export interface Career {
   resistance?: Partial<Record<BacteriumType, number>>;
   /** Infection spread into uncleared organs (by id) from neighbours that lost health. */
   sepsis?: Record<string, number>;
+  /** One Body, One Life: the run under way (null or absent: none), the best runs, and the seed for the next. */
+  rogue?: RogueRun | null; rogueBoard?: RogueRecord[]; rogueSeed?: number;
   /** The run's patient, the three on offer when one is to be chosen, and the seed for the next offer. */
   patient?: PatientId; patientOffer?: PatientId[]; patientSeed?: number;
   /** Tries used on the next organ to clear (the run ends when the last fails). */
@@ -696,6 +705,9 @@ function parse(raw: string): Career | null {
   if (typeof o.patient === 'string' && (PATIENT_IDS as string[]).includes(o.patient)) c.patient = o.patient as PatientId;
   if (Array.isArray(o.patientOffer)) { const off = o.patientOffer.filter((x): x is PatientId => (PATIENT_IDS as string[]).includes(x)); if (off.length) c.patientOffer = off.slice(0, 3); }
   if (Number.isInteger(o.patientSeed)) c.patientSeed = o.patientSeed;
+  { const r = readRun(o.rogue); if (r) c.rogue = r; }
+  if (Array.isArray(o.rogueBoard)) c.rogueBoard = o.rogueBoard.filter((x: RogueRecord) => x && Number.isInteger(x.steps) && typeof x.won === 'boolean' && (PATIENT_IDS as string[]).includes(x.patient)).slice(0, CONFIG.rogue.board);
+  if (Number.isInteger(o.rogueSeed)) c.rogueSeed = o.rogueSeed;
   if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
@@ -806,6 +818,7 @@ export function snapshot(s: State): RunSave {
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
     ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
     ...(s.daily ? { daily: s.daily } : {}),
+    ...(s.rogue ? { rogue: true, ...(s.finale ? { finale: true } : {}) } : {}),
     ...(s.feverUsed ? { feverUsed: true } : {}),
     ...(s.adapt && Object.keys(s.adapt).length ? { adapt: { ...s.adapt } } : {}),
     ...(s.research?.length ? { research: [...s.research] } : {}),
@@ -835,6 +848,13 @@ export let lastPlace = 0;
 export let lastGoldLost = 0;
 export function onOrganEnd(c: Career, s: State, date = new Date().toISOString()): number {
   lastGoldLost = 0;
+  if (s.rogue) {
+    // an organ of a One Body, One Life run: nothing to the career's organs, tries or stars; the run pays when it ends
+    lastExtras = []; lastBests = []; lastStarsGained = 0; lastDaily = null;
+    c.run = null;
+    tally(c, s, 0);
+    return 0;
+  }
   if (s.daily) {
     // the daily: its gold once a day, on a win; nothing lost, no stars or records
     lastExtras = []; lastBests = []; lastStarsGained = 0; lastDaily = null;

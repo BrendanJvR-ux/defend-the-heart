@@ -248,3 +248,8 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Bosses (commercial brief, Phase 3; 2026-12-15)
 
 - Signature attacks with a visible wind-up you can interrupt on every boss; seven new boss archetypes and a final boss, The Pandemic, in endless. `src/bossAi.ts`, art in `src/bosses.ts`. Details and balance: DEVELOPMENT_PROGRESS.md, Phase 3.
+
+## One Body, One Life (commercial brief, Phase 4; 2026-12-15)
+
+- A roguelike run through one patient's body: seven organs chosen two at a time, the body's health carried between them, reward cards with rarities, a finale against The Pandemic, the end-of-run screen and a record of the best runs. `src/rogue.ts`; details and balance: DEVELOPMENT_PROGRESS.md, Phase 4.
+- Tests run: `tsc --noEmit` clean; `vitest run` 419 passed, 8 skipped (new: tests/rogue.test.ts, 11). The career is unchanged (a run's organ never counts as a career organ), so the career lab was not rerun; runs were probed separately (DEVELOPMENT_PROGRESS.md).

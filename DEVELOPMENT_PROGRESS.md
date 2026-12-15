@@ -136,8 +136,42 @@ boss bar with two kinds; no console errors from this build.
 Not done from Phase 3: a boss intro "cinematic" beyond the existing intro card and warning; per-boss rewards beyond
 the interrupt pay and the fluke's refund (rewards belong with Phase 4's run rewards).
 
+## Phase 4: One Body, One Life (done, 2026-12-15)
+
+The run's logic lives in `src/rogue.ts` (pure, seeded, no `Math.random`), its numbers in `CONFIG.rogue`; the screens
+in `src/main.ts`. Opens once the heart is cleared, from the main menu.
+
+| Item | Status | Notes |
+|---|---|---|
+| Patient | ✅ | three patients offered per run (seeded); each changes play as in the career (the athlete's energy, the smoker's reach, …) and scales the run's gold |
+| Difficulty | ✅ | chosen per run (the career's own preselected); unlike a career's replays, a harder run pays more (gold ×0.8 easy to ×1.8 brutal) |
+| Route | ✅ | 7 organs: at each step a choice of two not yet played, from a band that moves deeper into the body (`CONFIG.rogue.tiers`); the 7th is always the heart |
+| One body | ✅ | the body's health (100%) carries between organs: each organ starts with that share of its own health (never under 35%); 60% of the share an organ lost comes off the body, then 10 is recovered |
+| Death ends the run | ✅ | no retries or restarts (the buttons are hidden); leaving an organ mid-fight loses it, after a warning |
+| Reward cards | ✅ | three after every organ won, weighted common 6 : rare 3 : legendary 1: the research cards' perks, plus mending, energy, white cells and three legendaries (all node damage ×1.2; faster, longer-reaching nodes; energy and cheap cells). A card can be skipped. A reward left waiting (the game closed) is offered again from the run's page |
+| Finale | ✅ | the heart, with its boss replaced by The Pandemic (Phase 3's final boss) at 70% health |
+| End-of-run screen | ✅ | result, patient and difficulty, organs cleared, the path with each organ's health left and the card it gave, the body, pathogens destroyed and leaks, gold paid, place on the record |
+| Record | ✅ | the best 10 runs (wins first, then organs, then body) on the mode's page |
+| Saving | ✅ | the run and its organ in play survive a reload (`career.rogue`, the run's `rogue`/`finale` flags in the saved game); malformed saves are dropped |
+
+**Balance** (a probe with the lab's player, 16–24 runs each, cards taken first-offered): with a mid-career's upgrades
+(after 4 organs) half the runs won, 5.9 organs on average; with every upgrade, normal runs are all won (body ~95%),
+hard 14 of 16 (body 85%), brutal 8 of 16 (5.5 organs). Without any upgrades the lab's simple player rarely passes the
+first organ; a player who has cleared the heart once is expected to have some. To check in playtesting.
+
+Full suite: 419 passed, 8 skipped (the lab's shards). Tested: `tests/rogue.test.ts` (11): determinism by seed; two choices a step, no repeats, the heart last (30 seeds);
+only offered organs can be chosen; the body's carry and floor; a loss ends the run; cards, perks (patients included),
+mending and rarity spread; the record and gold; patients; save and load; a run's organ is not a career organ (no
+clear, no tries) and resumes as one; the finale's boss. In the browser: patient choice, the route, an organ won
+(reward cards, the body falling 100 → 98), a reward picked up after a reload, an organ lost (the end-of-run screen and
+gold), the athlete's energy in play, a brutal run chosen and carried into its organ, the pause screen without a restart; no console errors from this build.
+
+Not done from Phase 4: run-specific events between organs (the brief's optional "events" node type); a run's seed
+shared between players (local only, as analytics are).
+
 ## Next step
 
-Phase 4, the One Body, One Life roguelike: start in `src/run.ts` with the run state (seeded patient, route of organs,
-run health carried between organs, death ends the run), then reward picks after each organ (the research cards
-already behind Settings → Experimental become its upgrade cards, with rarities), then the end-of-run screen.
+Phase 5, social and viral features: the daily challenge becomes a Daily Outbreak (one seeded run for everyone that
+day, played as a short One Body, One Life run), then shareable results (a text and image card of a finished run or
+organ, made on the device) and challenge links that carry a seed. Replays, highlights and creator mode after those.
+Nothing is sent anywhere without a server, so links and results stay files and text the player shares themselves.
