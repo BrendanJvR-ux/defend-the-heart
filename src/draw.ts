@@ -1,9 +1,11 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
+import { drawOrganIdle, liverShift } from './organIdle';
+import { freshLook, stepLook, type VesselLook } from './vesselWear';
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
 import { attackOf } from './bossAi';
 import { EVENTS, eventOn } from './experiments';
-import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, gutCourses, type Vec, type Vessel } from './level';
+import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, gutCourses, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft, nodeHp, broken } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
@@ -434,6 +436,88 @@ function restingMap(ctx: CanvasRenderingContext2D): HTMLCanvasElement {
   return c;
 }
 
+// ── Infected vessels: an inflamed glow along the walls of those being invaded now, and lasting deterioration (a
+// stained lumen, dark necrotic patches, pus, cracks in the wall) in those that pathogens have lingered in or leaked up.
+// Read from the game, never written to it (src/vesselWear.ts). ──
+const looks = new WeakMap<State, Map<VesselId, VesselLook>>();
+let frameLooks: Map<VesselId, VesselLook> | null = null;
+/** Every entry vessel's look, a frame on. */
+function updateLooks(s: State, dt: number): Map<VesselId, VesselLook> {
+  let m = looks.get(s);
+  if (!m) { m = new Map(); looks.set(s, m); }
+  const counts = new Map<VesselId, { n: number; boss: boolean }>();
+  for (const p of s.pathogens) {
+    if (hidden(s, p) || !VESSELS[p.vessel]) continue; // what the player can't see doesn't show on the vessel either
+    const e = entryOf(p.vessel), c = counts.get(e) ?? { n: 0, boss: false };
+    c.n++; if (CONFIG.pathogens[p.type].boss) c.boss = true; counts.set(e, c);
+  }
+  for (const e of ENTRY_IDS) { const c = counts.get(e); m.set(e, stepLook(m.get(e) ?? freshLook(), c?.n ?? 0, !!c?.boss, s.stats.leakBy?.[e] ?? 0, dt)); }
+  return m;
+}
+/** Cached strokes along a vessel (its shape never changes in a game): `off` from its centre line, from `from` on. */
+const alongCache = new WeakMap<Vessel, Map<string, Path2D>>();
+function alongPath(ves: Vessel, off: number, from: number): Path2D {
+  let m = alongCache.get(ves);
+  if (!m) { m = new Map(); alongCache.set(ves, m); }
+  const key = `${off}:${from}`, have = m.get(key);
+  if (have) return have;
+  const p = new Path2D();
+  for (let d = from, first = true; d <= ves.length + 0.1; d += 7) {
+    const q = pointAt(ves, Math.min(d, ves.length)), x = q.x - Math.sin(q.angle) * off, y = q.y + Math.cos(q.angle) * off;
+    if (first) { p.moveTo(x, y); first = false; } else p.lineTo(x, y);
+  }
+  m.set(key, p);
+  return p;
+}
+/** Where a vessel's damage can show: seeded patches along it, each appearing once the wear passes its threshold. */
+const spotCache = new WeakMap<Vessel, { x: number; y: number; d: number; th: number; r: number; pus: boolean; a: number }[]>();
+function spotsOf(ves: Vessel, w: number) {
+  const have = spotCache.get(ves);
+  if (have) return have;
+  const R = seeded(Math.round(ves.length * 7 + ves.cx[0] * 3 + ves.cy[0])), out = [];
+  for (let d = 50 + R() * 30; d < ves.length - 30; d += 26 + R() * 30) {
+    const q = pointAt(ves, d), side = (R() - 0.5) * w * 0.7;
+    out.push({ x: q.x - Math.sin(q.angle) * side, y: q.y + Math.cos(q.angle) * side, d, th: 0.05 + R() * 0.9, r: 4 + R() * 5, pus: R() < 0.4, a: q.angle });
+  }
+  spotCache.set(ves, out);
+  return out;
+}
+function drawInfection(ctx: CanvasRenderingContext2D, v: VesselId, w: number, t: number) {
+  const e = entryOf(v), look = frameLooks?.get(e);
+  if (!look || (look.wear < 0.02 && look.load < 0.02)) return;
+  const ves = VESSELS[v], fork = forkAt(v), from = routesOf(e)[0] === v || !isFinite(fork) ? 0 : fork; // a shared trunk once
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (look.wear > 0.02) {
+    const k = look.wear;
+    // the lumen stained a bruised purple-brown
+    ctx.strokeStyle = `rgba(90,34,56,${0.32 * k})`; ctx.lineWidth = w * 0.85; ctx.stroke(alongPath(ves, 0, from));
+    for (const p of spotsOf(ves, w)) {
+      if (p.d < from || p.th >= k) continue;
+      const a = Math.min(1, (k - p.th) * 4);
+      if (p.pus && k > 0.35) {
+        ctx.fillStyle = `rgba(226,204,96,${0.85 * a})`; ctx.strokeStyle = `rgba(35,26,20,${0.6 * a})`; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(64,22,36,${0.5 * a})`; ctx.strokeStyle = `rgba(35,26,20,${0.45 * a})`; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * 0.6, p.a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      // badly worn: the wall cracks beside the patch
+      if (k > 0.6 && p.th < k - 0.5) {
+        const nx = -Math.sin(p.a), ny = Math.cos(p.a), sx = p.x + nx * w * 0.42, sy = p.y + ny * w * 0.42;
+        ctx.strokeStyle = `rgba(35,26,20,${0.7 * a})`; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + nx * 5 + Math.cos(p.a) * 3, sy + ny * 5 + Math.sin(p.a) * 3); ctx.lineTo(sx + nx * 9 - Math.cos(p.a) * 2, sy + ny * 9 - Math.sin(p.a) * 2); ctx.stroke();
+      }
+    }
+  }
+  if (look.load > 0.02) {
+    // under invasion: the walls inflamed, a red glow along both sides, throbbing gently (steady with reduced motion)
+    const pulse = motion.reduced ? 1 : 0.75 + 0.25 * Math.sin(t * 4);
+    ctx.strokeStyle = `rgba(214,48,40,${0.42 * look.load * pulse})`; ctx.lineWidth = 6;
+    for (const side of [-1, 1]) ctx.stroke(alongPath(ves, side * (w / 2 + 8), from));
+  }
+  ctx.restore();
+}
+
 function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: View, t: number, flowT: number) {
   const ves = VESSELS[v], w = vesselWidth(s, v);
   // a resting vessel's body is already on the cached layer; a hovered one is drawn over it
@@ -464,6 +548,7 @@ function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: 
       ctx.beginPath(); ctx.moveTo(p.x - nx, p.y - ny); ctx.lineTo(p.x + nx, p.y + ny); ctx.stroke();
     }
   }
+  drawInfection(ctx, v, w, t);
   // red cells drifting with the blood: a rose wash ringed in fine ink
   ctx.fillStyle = 'rgba(200,90,90,0.35)'; ctx.strokeStyle = 'rgba(35,26,20,0.55)'; ctx.lineWidth = 0.8;
   for (let i = 0; i < 12; i++) {
@@ -1160,7 +1245,12 @@ function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
     // a slow perfused swell with the pulse, stronger and less even as it weakens
     const amp = 0.012 * (1 + cond.damage) * (1 - fk), hr = (66 + 50 * (1 - frac)) / 60;
     const swell = still ? 1 : (1 + Math.pow(Math.max(0, Math.sin(t * Math.PI * hr)), 6) * amp * beatStrength(Math.floor(t * hr), cond.irregular)) * sink;
+    // the liver rides the diaphragm with each breath
+    const ride = LEVEL.id === 'liver' && !still ? liverShift(t, 1 - frac) * (1 - fk) : 0;
+    if (ride) ctx.translate(0, ride);
     drawOrganImage(ctx, swell, s.heartKick, 0, cond, heal); // the red flash on a hit stays (it is not motion)
+    // its own life: perfusion, peristalsis, new blood, lymph, sweat (none with reduced motion)
+    if (!still) drawOrganIdle(ctx, LEVEL.id, m.center, m.rx, m.ry, t, cond, frac, heal, hr / 2, fk);
   }
   if (LEVEL.id === 'eye' && cond.damage > 0.01) drawEyeClouding(ctx, cond.damage);
   if (fk > 0) drawFailureCracks(ctx, fk);
@@ -1830,6 +1920,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1) * pulse * (1 - failProgress(s, t));
   ctx.drawImage(restingMap(ctx), 0, 0, W, H);
   drawDrift(ctx, dt, t);
+  frameLooks = updateLooks(s, dt);
   for (const v of VESSEL_IDS) drawVessel(ctx, s, v, view, t, flowT);
   for (const v of VESSEL_IDS) if (isFinite(forkAt(v)) && routesOf(entryOf(v))[0] === v) drawJunction(ctx, s, v);
   drawTreatment(ctx, s, view, t);

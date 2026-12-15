@@ -1069,3 +1069,35 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 /* a browser the game cannot run in (no JavaScript, no canvas): a plain page saying so */
 .unsupported { max-width: 34rem; margin: 15vh auto; padding: 1.5rem 2rem; background: #f3e9d2; border: 2px solid #231a14; font-family: Georgia, serif; color: #231a14; }
 .unsupported h1 { color: #7a1f22; font-style: italic; margin-top: 0; }
+
+/* The vitals card at the head of the panel: condition with a beating pulse, health, immune activation, the combo, then
+   what is coming and the combinations, each folded (src/vitalsPanel.ts). */
+.vitalsCard { padding: 8px 10px; }
+.vitalsCard h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.vitalsCard .bpm { margin-left: auto; font-size: 12px; font-weight: 400; font-style: italic; color: var(--soft); }
+.vitalsCard .pulse { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--ink); background: #c8433a; animation: vbeat var(--beat, 1s) ease-out infinite; }
+.vitalsCard .pulse.flat { background: #8a8078; animation: none; }
+@keyframes vbeat { 0% { transform: scale(1.35); } 25% { transform: scale(0.9); } 100% { transform: scale(0.9); } }
+.reduce-motion .vitalsCard .pulse { animation: none; }
+.vitalsCard .vrow { display: grid; grid-template-columns: 4.6em 1fr auto; align-items: center; gap: 8px; font-size: 13px; margin: 3px 0; }
+.vitalsCard .vrow > span:first-child { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
+.vitalsCard .vrow b { font-size: 13px; white-space: nowrap; }
+.vitalsCard .vbar { display: block; height: 10px; border: 1.2px solid var(--ink); border-radius: 2px; background: #fbf3e2; overflow: hidden; }
+.vitalsCard .vbar i { display: block; height: 100%; border-right: 1.2px solid var(--ink); transition: width 0.3s; background: repeating-linear-gradient(135deg, #6a8a3a 0 3px, #86a456 3px 6px); }
+.vitalsCard .vbar.vhp.band-stressed i { background: repeating-linear-gradient(135deg, #a07a24 0 3px, #c09a44 3px 6px); }
+.vitalsCard .vbar.vhp.band-damaged i, .vitalsCard .vbar.vhp.band-severe i { background: repeating-linear-gradient(135deg, #a04a24 0 3px, #c06a44 3px 6px); }
+.vitalsCard .vbar.vhp.band-critical i { background: repeating-linear-gradient(135deg, #a3202a 0 3px, #c3404a 3px 6px); }
+.vitalsCard .vbar.act-heightened i { background: repeating-linear-gradient(135deg, #a07a24 0 3px, #c09a44 3px 6px); }
+.vitalsCard .vbar.act-storm i { background: repeating-linear-gradient(135deg, #a3202a 0 3px, #c3404a 3px 6px); }
+.vitalsCard b.combo { grid-column: 2 / 4; color: #6a3a9a; }
+.vitalsCard details { margin-top: 6px; border-top: 1px dashed rgba(35, 26, 20, 0.35); padding-top: 4px; }
+.vitalsCard summary { cursor: pointer; font-size: 13px; font-weight: 700; min-height: 28px; display: flex; align-items: center; }
+.vitalsCard ul { list-style: none; margin: 2px 0 0; padding: 0; font-size: 13px; }
+.vitalsCard .roster li { padding: 1px 0; }
+.vitalsCard .roster li.boss { color: #a3202a; font-weight: 700; }
+.vitalsCard .roster b { display: inline-block; min-width: 2.6em; }
+.vitalsCard .combos li { display: grid; grid-template-columns: 10px 1fr; column-gap: 7px; padding: 3px 0; opacity: 0.6; }
+.vitalsCard .combos li.ready { opacity: 1; }
+.vitalsCard .combos li i { width: 10px; height: 10px; margin-top: 4px; border: 1.2px solid var(--ink); border-radius: 50%; }
+.vitalsCard .combos .pair { font-size: 12px; font-style: italic; color: var(--soft); }
+.vitalsCard .combos small { display: block; font-size: 12px; color: var(--soft); }

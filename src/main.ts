@@ -8,7 +8,7 @@ import {
   type State, type Unit, UNITS, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, sellCheck, sellValue, igeLife,
-  lodgeCost, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverCost,
+  lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverCost,
   STEP, abxAvailable, abxCheck, abxCost, play, nodeRange, prioritiesFor, PRIORITIES, type Priority,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
@@ -19,7 +19,8 @@ import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guide
 import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, TRAIN, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
   starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, PATIENT_IDS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, COSMETIC_SLOTS } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
-import { unlockAudio, isMuted, setMuted, sfx, setMusicMood } from './sound';
+import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure } from './sound';
+import { pressureOf as musicPressureOf } from './music';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
@@ -33,6 +34,7 @@ import { outbreakFor, newOutbreak, outbreakResult, outbreakStreak, runGrid, runS
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, type Replay, type Playback, type Highlight } from './replay';
 import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, startHp, isFinale, stepOf, runPerks as rogueRunPerks, recordRun, runGold, cardOf, type RogueRun } from './rogue';
 import { activationLevel } from './synergy';
+import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { launchAttack, launchDefence, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
@@ -2053,6 +2055,7 @@ function renderPanel() {
     // Start wave first, where it is seen without scrolling; then the organ, what you can buy, and the build
     // the column keeps what you act on: start the wave, what you can afford, last wave's report; the rest is in Info
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${s.attack ? 'the duel\'s one wave' : esc(def.title.replace(/^Stage \d+: /, ''))}${triesCount() ? ` · <b>${triesText()}</b>` : ''}</span></div>
+      <div id="vitalsCard">${vitalsCardHtml()}</div>
       ${lodgedHtml()}
       ${s.attack ? '' : challengesHtml()}
       ${researchHtml()}
@@ -2083,7 +2086,7 @@ function renderPanel() {
         <p class="hint">During the wave, send cells up the vessels: click a vessel to send a waiting white cell, or pick a cell in the panel first. One white cell comes free every wave; energy buys more, and neutrophils, basophils and mast cells.</p>
         <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b> (${unitPrice(s, u)}): ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>`;
   } else if (s.phase === 'combat') {
-    h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2>${lodgedHtml()}
+    h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2><div id="vitalsCard">${vitalsCardHtml()}</div>${lodgedHtml()}
       ${eventHtml()}
       ${lungsLine()}
       ${feverHtml()}
@@ -2107,6 +2110,38 @@ function renderPanel() {
   if (!info && !infoEl.hidden) setInfo(false);
 }
 
+/** The vitals card at the head of the panel (src/vitalsPanel.ts): its own slot, refreshed every frame but rewritten
+ *  only when what it shows changes. Its folds stay as the player left them. */
+const vitalsOpen = { coming: true, combos: false };
+let comingKey = '', comingList: Spawn[] = [];
+function vitalsCardHtml(): string {
+  if (inAttack() || planning() || (s.phase !== 'prep' && s.phase !== 'combat')) return '';
+  const L = levelDef(s), im = s.immune, inWave = s.phase === 'combat';
+  // what is coming: the next wave between waves (its spawns, worked out once a wave), what is still to arrive in one
+  let spawns: Spawn[] = [];
+  if (inWave) spawns = s.spawns;
+  else if (s.wave <= totalWaves(s) && !(s.attack && !s.plan)) {
+    const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
+    if (key !== comingKey) { comingKey = key; comingList = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+    spawns = comingList;
+  }
+  const hide = waveHidden(s) || !!s.attack;
+  const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
+  const nodes = s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) }));
+  return vitalsHtml({
+    hp: s.heartHp, max: L.hp, bpm: ecgRate(s), act: im?.act ?? 0, actLevel: activationLevel(s), combo: im?.comboT && im.comboT > 0 ? im.combo : 0, inWave,
+    coming: hide ? null : roster(spawns), comingCount: spawns.length,
+    combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}), vesselName, open: vitalsOpen,
+  });
+}
+function renderVitalsCard() {
+  const el = document.getElementById('vitalsCard');
+  if (el) setHtml(el, vitalsCardHtml());
+}
+panel.addEventListener('toggle', (e) => {
+  const d = e.target as HTMLElement;
+  if (d instanceof HTMLDetailsElement && d.dataset.v && d.dataset.v in vitalsOpen) vitalsOpen[d.dataset.v as keyof typeof vitalsOpen] = d.open;
+}, true);
 /** Sets an element's markup only when it changes (the top bar is redrawn every frame). */
 const setHtml = (el: HTMLElement, html: string) => { if (el.innerHTML !== html) el.innerHTML = html; };
 /** The vitals in the top bar: the ECG strip, the beats a minute, and the organ's condition in a word, which flashes when
@@ -2140,7 +2175,7 @@ function renderHud() {
   $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
-  renderVitals();
+  renderVitals(); renderVitalsCard();
   $('btnMenu').classList.toggle('badge', !s.attack && canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
     $('wave').textContent = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? ` · ${left} left` : ''); }
@@ -2278,6 +2313,19 @@ function renderOverlay() {
   } else { overlay.hidden = true; overlay.innerHTML = ''; }
 }
 
+/** The pressure on the defence, for the music: pathogens in the last stretch of their vessel, how many there are, the
+ *  health gone, a boss. Between waves only the health counts. */
+function musicPressure(): number {
+  const health = s.heartHp / Math.max(1, levelDef(s).hp);
+  if (s.phase !== 'combat') return musicPressureOf({ near: 0, count: 0, health, boss: false });
+  let near = 0, boss = false;
+  for (const p of s.pathogens) {
+    if (p.hp <= 0) continue;
+    if (CONFIG.pathogens[p.type].boss) boss = true;
+    if (p.s >= (map.VESSELS[p.vessel]?.length ?? Infinity) * 0.7) near++;
+  }
+  return musicPressureOf({ near, count: s.pathogens.length, health, boss });
+}
 function refresh(now: number) {
   if (view.target && (s.phase !== 'combat' || menuPage)) view.target = null;
   const sig = watching ? watchSig() : signature();
@@ -2289,6 +2337,7 @@ function refresh(now: number) {
   if (s.phase !== 'prep' && !popover.hidden && !organCardOpen) closeSite();
   // the music follows the game: calm between waves and in the menu, quicker in a wave, darker under a boss
   setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
+  setMusicPressure(menuPage ? 0 : musicPressure());
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   view.levelGold = s.phase === 'prep' && !tut ? s.energy : 0;

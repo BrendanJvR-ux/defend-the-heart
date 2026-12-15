@@ -268,3 +268,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 - Performance measured (a swarm benchmark and a state-growth probe; frame times in the browser): no change needed. A combination-aware lab player shows the immune combinations are not a dominant strategy. The brief's analytics events added to the local play data (never sent). Saves and replays made by three earlier versions of the code load and play on. Graceful pages for no canvas and no JavaScript, prefixed audio on older Safari, and a message when a picture can't be made. Fixed: vibration errors before the first touch; a duel's abilities moved above its squads. Details: DEVELOPMENT_PROGRESS.md, Phase 7.
 - Tests run: `tsc --noEmit` clean; `vitest run` 483 passed, 8 skipped (new: tests/phase7.test.ts, 7). Career lab (80): careers finished 79%, the heart 91% first try, as after Phase 3.
+
+## Phase 1, finished (2026-12-16)
+
+- The last of Phase 1's visuals, all drawn or heard only (the simulation is untouched): each organ's own idle motion (`src/organIdle.ts`), infected vessels glowing and deteriorating (`src/vesselWear.ts`), a vitals card in the side panel with the wave preview and the combinations the build can set off (`src/vitalsPanel.ts`), and music that thickens with the pressure on the defence (`pressureOf` in `src/music.ts`). Details: DEVELOPMENT_PROGRESS.md.

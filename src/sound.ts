@@ -39,6 +39,8 @@ export function setMusicMood(mood: Mood) {
   musicMood = mood;
   music?.setMood(musicLevel === 'off' || muted ? 'off' : mood);
 }
+/** The pressure on the defence (0 to 1), for the music to follow. */
+export function setMusicPressure(p: number) { music?.setPressure(p); }
 /** How loud the music is (Settings). */
 export function setMusicLevel(level: MusicLevel) {
   musicLevel = level;

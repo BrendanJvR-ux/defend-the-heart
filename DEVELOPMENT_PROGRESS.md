@@ -57,10 +57,7 @@ irregular beats, the ECG's spike and flat line, the two new settings). In the br
 band, the critical toast, the failure (the defeat screen hidden while it plays, shown after), the settings saved, the
 phone top bar. No console errors.
 
-Still to do in Phase 1 (node evolution by level turned out to be there already: gold rims at level 2, gold veins and a
-halo at level 3, `src/nodeArt.ts`): infected vessels looking worse, a vitals panel with the wave preview
-and active synergies (after Phase 2 adds synergies), per-organ idle animations beyond the heart, lungs and eye
-(liver regeneration, kidney perfusion, marrow cell production), adaptive music by pressure.
+Phase 1's remaining visuals were finished after Phase 7 (below), so nothing is left from it.
 
 ## Phase 2: combat depth (done, 2026-12-15)
 
@@ -297,14 +294,30 @@ browser as above, with the save backed up and restored.
 Not done from Phase 7: testing on real phones and tablets (only their sizes, in a desktop browser); real players'
 results to balance by (the lab's simulated players stand in until then).
 
+## Phase 1, finished (2026-12-16)
+
+The four items left from Phase 1. Every one is drawn or heard only: nothing in the simulation changed, so games,
+replays and the balance lab are unaffected.
+
+| Item | Status | Notes |
+|---|---|---|
+| Idle animations for the other organs | ✅ | `src/organIdle.ts`: the liver rides the diaphragm and, recovering, its lobules regrow in green; a red flush spreads out through the kidney from its hilum with each beat, paler as it loses colour; red cells wander the spleen's pulp; new red cells, white cells and platelets leave the marrow, fewer as it weakens; a peristaltic wave runs down the stomach about three times a minute; lymph seeps into the node and its germinal centres swell; sweat beads on the skin; the knee's joint fluid shimmers; the light on the eye's lens shifts with each small glance. All weaken as the organ does and stop as it fails; none with reduced motion |
+| Infected vessels look worse | ✅ | `src/vesselWear.ts`: a vessel being invaded glows red along both walls (rising fast, easing off once clear); one that pathogens linger in, or that health has leaked up, deteriorates for the rest of the organ: its lumen stained, then dark patches, pus and finally cracks in the wall. Healthy and compromised vessels are told apart at a glance |
+| A vitals panel with the wave preview and the combinations | ✅ | `src/vitalsPanel.ts`: a card at the head of the side panel: the condition, with a dot that beats at the organ's rate; health; immune activation; the kill combo in a wave; who is coming (the next wave between waves, what is still to arrive in one; only how many when the wave is hidden), folded; and which immune combinations the build can set off and on which vessels, with how often each has gone off, folded. The folds stay as the player leaves them |
+| Music that follows the pressure | ✅ | `pressureOf` in `src/music.ts`: pathogens in the last stretch of their vessel, how many there are, the health gone and a boss. As it rises the music opens up (a brighter filter) and thickens: a low pulse on the beat, the arpeggio doubled an octave up, a tense pulse on every eighth; between waves, low health thins the bells. It eases over a few seconds rather than jumping. With no pressure it plays exactly as before |
+
+Full suite: 503 passed, 8 skipped. Tests: `tests/livingVisuals.test.ts` (20): each organ's motion weakening with its health and stopping when it fails,
+drawn for every organ without error; the kidney's pulse, the stomach's three waves a minute, the marrow's cells; the
+vessels' invasion, scarring and soiling; the pressure, the music unchanged without it and thickening with it; the card's
+roster, the combinations it finds ready (only on the same vessel; a cell pair only where that cell can be sent), its
+folds, the critical band and a stopped pulse. In the browser: every organ looked at close up, a vessel deteriorating
+as health leaked up it beside clean ones, and the card in a wave and between waves; the save backed up and restored.
+
 ## Next step
 
-Phases 2 to 7 are done. Left from the brief, in order of worth:
+All seven phases of the brief are done. Left from the brief, in order of worth:
 
-1. Phase 1's remaining visuals: infected vessels looking worse, a vitals panel with the wave preview and the active
-   combinations, idle animations for the other organs (liver regeneration, kidney perfusion, marrow cell production),
-   and music that follows the pressure.
-2. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); the antiviral cascade and the immune
+1. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); the antiviral cascade and the immune
    net firing rarely (Phase 7's probe); video export of replays (Phase 5).
-3. Outside this repository: playtesting by people on real phones; live online play (the server in
+2. Outside this repository: playtesting by people on real phones; live online play (the server in
    docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.
