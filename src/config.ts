@@ -43,7 +43,7 @@ export interface PathogenStats {
   infects?: boolean;
   // ── Boss traits ──
   boss?: boolean;
-  /** Found only in this organ (by id): it never comes anywhere else, endless included. */
+  /** Found only in this organ (by id): it never comes anywhere else, endless and attack mode included. */
   onlyIn?: string;
   /** The final boss: never one of endless's random bosses; it comes every `CONFIG.finalBoss.every` stages instead. */
   final?: boolean;
@@ -312,6 +312,23 @@ export const CONFIG = {
    *  health (never under `minStart`); a won organ costs the body `carry` of the health it lost, then it rests `rest`;
    *  reward cards by rarity's weight; gold for each organ cleared and for a win; the best `board` runs kept; the
    *  finale's final boss at `finaleHp` of its health. Open once the heart is cleared. */
+  /** Duels (attack.ts): the attacker's live infection and abilities. */
+  duel: {
+    /** Infection held back from the plan carries into the wave, and grows by this share of the budget a second. */
+    income: 0.006,
+    /** It never holds more than this share of the budget. */
+    reserveCap: 0.6,
+    /** A reinforcement sent live: this many bacteria, or viruses (a boss is never sent live). */
+    squad: { bacterium: 3, virus: 4 },
+    /** Surge: everything of the attacker's moves faster for a while. */
+    surge: { speed: 1.35, for: 4, cooldown: 18 },
+    /** Cloak: lymph nodes lose sight of the attacker's pathogens (not bosses) for a moment. */
+    cloak: { for: 2.5, cooldown: 24 },
+    /** Divide: the healthiest few split off a copy with a share of their health. */
+    divide: { n: 5, share: 0.5, cooldown: 30 },
+    /** Provoke: a boss on the map starts its signature attack now. */
+    provoke: { cooldown: 25 },
+  },
   rogue: { steps: 7, tiers: [[1, 3], [1, 4], [2, 6], [3, 7], [5, 9], [6, 10]] as [number, number][], minStart: 0.35, carry: 0.6, rest: 10,
     weights: { common: 6, rare: 3, legendary: 1 }, goldPerOrgan: 25, winGold: 150,
     /** A run's gold by its difficulty: a harder run pays more (unlike a career's replays). */

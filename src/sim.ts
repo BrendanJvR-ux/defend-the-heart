@@ -34,6 +34,10 @@ export interface Pathogen {
   wallHits?: number;
   /** A frenzied boss: its speed multiplier, raised by every strike. */
   frenzy?: number;
+  /** A duel's virus swarm: a speed multiplier, and the share of each hit it shrugs off. */
+  swarm?: { speed: number; guard: number };
+  /** A duel's lone boss: a multiplier on the harm it does on arrival. */
+  harm?: number;
   /** A boss that goes dormant: seconds of dormancy left, and how many times it has gone dormant. */
   dormantT?: number; dormantUsed?: number;
   /** A later boss in its second phase (CONFIG.pathogens[type].phase2). */
@@ -256,9 +260,36 @@ export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
   /** Liver: breaking out of the gut where it passes under this route, this far along it. */
   gut?: number;
+  /** A duel: a big swarm of viruses moves faster and shrugs off part of each hit. */
+  swarm?: { speed: number; guard: number };
+  /** A duel: a boss sent alone does this times the harm a boss-wave share would on arrival. */
+  harm?: number;
   /** A boss whose coming has been announced. */
   warned?: boolean;
 }
+
+/** A duel (attack.ts): the side the player takes, mutations, the attacker's live resources and the AI's memory. */
+export interface Duel {
+  /** 'attack': the player is the infection against the AI's defence (or a shared one); 'defend': the player holds the
+   *  organ against a set or AI outbreak. */
+  side: 'attack' | 'defend';
+  /** The AI plays the other side: the defender's white cells, or (defending) the outbreak, drawn up at the wave's start. */
+  ai: boolean;
+  /** Multipliers from the mutations in force. */
+  mut: { hp: number; speed: number; harm: number };
+  /** The mutation cards in force (ids). */
+  cards: string[];
+  /** The attacker's infection: spent live on reinforcements; it grows during the wave. */
+  infection: number;
+  /** Abilities: seconds left of a surge and a cloak; cooldowns by ability. */
+  surgeT: number; cloakT: number; cd: Record<string, number>;
+  /** The AI defender's pending decision: the vessel in most danger, and since when. */
+  wait?: { v: VesselId; since: number } | null;
+  /** Reinforcements sent live, by entry vessel (for the per-vessel limit), and in all. */
+  sentBy: Record<string, number>; sent: number;
+}
+/** What attack.ts runs every step of a duel's wave (registered when it loads, so sim.ts needs no import of it). */
+export const duelHooks: { tick?: (s: State, dt: number) => void; plan?: (s: State) => Spawn[] } = {};
 
 export interface State {
   /** The immune system: activation, the kill combo (synergy.ts). Absent in older saves: calm. */
@@ -334,6 +365,13 @@ export interface State {
   ticks?: number;
   /** A custom challenge (social.ts): its code. Pays nothing and touches nothing in the career. */
   custom?: string;
+  /** A duel's outbreak: the wave's spawns in place of the organ's own (a duel is one wave). */
+  plan?: Spawn[] | null;
+  /** A duel's game: its pathogens are the attacker's, so the organ's own toughness and the career's are left out. */
+  attack?: boolean;
+  /** A duel's live state: who plays which side, the mutations in force, the attacker's infection and abilities, and
+   *  the AI's memory (attack.ts runs it each step through `duelHooks`, so a replay plays it the same). */
+  duel?: Duel;
   heartKick: number;
   /** Combat feedback, in game time (so it pauses and speeds up with the game); a new game starts with none. */
   fx: Fx;
@@ -424,7 +462,7 @@ const woundAt = (v: VesselId, pos: number) => alongOwn(v, pos);
 export function woundsFor(s: State): { vessel: VesselId; at: number }[] {
   if (!LEVELS[s.level].wounds || s.wave > totalWaves(s)) return [];
   const out: { vessel: VesselId; at: number }[] = [];
-  for (const sp of waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)) {
+  for (const sp of s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)) {
     if (!sp.pos) continue;
     const at = woundAt(sp.vessel, sp.pos);
     if (!out.some((w) => w.vessel === sp.vessel && Math.abs(w.at - at) < 20)) out.push({ vessel: sp.vessel, at });
@@ -505,7 +543,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
 }
 
 export const levelDef = (s: State): LevelDef => LEVELS[s.level];
-export const totalWaves = (s: State) => LEVELS[s.level].waves.length;
+export const totalWaves = (s: State) => (s.attack ? 1 : LEVELS[s.level].waves.length);
 export const wave = (s: State): WaveDef => {
   const def = s.endless ? endlessWave(s.level, s.wave, s.stage) : LEVELS[s.level].waves[s.wave - 1];
   return s.vary ? { ...def, hint: mixText(def.hint, s.level, s.vary) } : def;
@@ -1136,6 +1174,7 @@ export const HIDDEN_SHARE: Record<NonNullable<Perks['mode']>, number> = { easy: 
  *  more than the share calls for) from an offset this game sets, so a reload shows the same. The heart (where the game
  *  is learnt) and every organ's first wave are always shown. */
 export function waveHidden(s: State, n = s.wave): boolean {
+  if (s.attack) return !!(s.duel?.side === 'defend' && s.duel.ai); // a set outbreak is shown; the AI's is drawn up at the wave's start
   if (n <= 1 || LEVELS[s.level].id === 'heart') return false;
   const share = HIDDEN_SHARE[s.perks.mode ?? 'normal'];
   let h = 2166136261 ^ (s.vary + 7919 * s.level + 104729 * s.stage);
@@ -1146,7 +1185,7 @@ export function waveHidden(s: State, n = s.wave): boolean {
 
 /** Before a wave: the vessels (by entry) the next wave comes up that no lymph node can reach, where it comes in (a
  *  wound part way along counts: a node behind it, nearer the edge, sees nothing). */
-export function unguarded(s: State, spawns: Spawn[] = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)): VesselId[] {
+export function unguarded(s: State, spawns: Spawn[] = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary)): VesselId[] {
   const out: VesselId[] = [];
   for (const sp of spawns) {
     if (!VESSELS[sp.vessel]) continue;
@@ -1184,8 +1223,13 @@ export function startWave(s: State): boolean {
   { const im = immuneOf(s); im.act = 0; im.combo = 0; im.comboT = 0; im.stormT = CONFIG.synergy.activation.stormEvery; }
   s.waveTime = 0;
   s.neutroWave = false;
-  s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
-  s.spawns = [...s.spawns, ...gutSpawns(s, s.spawns)].sort((a, b) => a.at - b.at);
+  // a duel's outbreak (an AI attacker draws its up now, having seen the defence), else the organ's own wave
+  if (s.duel?.side === 'defend' && s.duel.ai && duelHooks.plan) s.plan = duelHooks.plan(s);
+  if (s.plan) s.spawns = s.plan.map((x) => ({ ...x })).sort((a, b) => a.at - b.at);
+  else {
+    s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
+    s.spawns = [...s.spawns, ...gutSpawns(s, s.spawns)].sort((a, b) => a.at - b.at);
+  }
   // a run's finale: its boss gives way to the final boss
   if (s.finale) for (const x of s.spawns) if (CONFIG.pathogens[x.type].boss) x.type = CONFIG.finalBoss.type;
   s.wounds = woundsFor(s);
@@ -1193,7 +1237,7 @@ export function startWave(s: State): boolean {
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
   s.wt = freshTally(s.heartHp); s.lastSummary = null;
   s.offer = null; // a research offer not taken is gone
-  s.event = scheduleEvent(s);
+  s.event = s.attack ? null : scheduleEvent(s);
   // what this wave brings, by vessel and kind: shown once it is over
   const came: { entry: VesselId; type: PathogenType; n: number }[] = [];
   for (const sp of s.spawns) {
@@ -1246,6 +1290,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   const res = CONFIG.pathogens[p.type].resists;
   if (res) dmg *= (by === 'node' && nodeType ? res[nodeType] : by === 'cell' ? res.cell : by === 'antibiotic' ? res.abx : undefined) ?? 1;
   dmg = traitDamage(s, p, dmg, by, nodeType);
+  if (p.swarm) dmg *= 1 - p.swarm.guard;
   const wall = CONFIG.pathogens[p.type].walled;
   // a boss's wall soaks up everything; a small clot shield (S. aureus) only antibody hits
   if (wall && (p.wallHits ?? 0) < wall.hits && (struck || CONFIG.pathogens[p.type].boss)) {
@@ -1381,7 +1426,7 @@ function creditKill(s: State, nodeId: number) {
   const k = (s.stats.nodeKills ??= {}); k[n.type] = (k[n.type] ?? 0) + 1;
 }
 
-function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pathogen {
+export function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pathogen {
   const st = CONFIG.pathogens[type];
   // every wave tougher than the last, and an organ's own growth (the kidney's) on top
   const grow = LEVELS[s.level].waveHpGrowth;
@@ -1390,7 +1435,8 @@ function newPathogen(s: State, type: PathogenType, vessel: VesselId, at = 0): Pa
   else hp *= CONFIG.waveLength.hp; // longer waves bring more of them, each a little weaker
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (s.finale && st.final ? CONFIG.rogue.finaleHp : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
+  if (!s.attack) hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (s.finale && st.final ? CONFIG.rogue.finaleHp : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
+  if (s.duel) hp *= s.duel.mut.hp; // a duel's mutations
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
@@ -1437,9 +1483,12 @@ export function burstGallbladder(s: State) {
 }
 
 /** A hiding boss inside a red blood cell: nothing can target or hit it. */
+/** A duel's pace: its mutations, and the attacker's surge. */
+export const duelPace = (s: State) => (s.duel ? s.duel.mut.speed * (s.duel.surgeT > 0 ? CONFIG.duel.surge.speed : 1) : 1);
 export function hidden(s: State, p: Pathogen): boolean {
   const st = CONFIG.pathogens[p.type], h = st.hides ?? st.burrows;
   // (small ones that hide each keep their own time, so a group is never all out of reach at once)
+  if ((s.duel?.cloakT ?? 0) > 0 && p.s > 0 && !p.decoy && !CONFIG.pathogens[p.type].boss) return true; // a duel attacker's cloak (bosses keep their own ways)
   return (p.dormantT ?? 0) > 0 || (!!h && s.phase === 'combat' && (s.waveTime + (st.boss ? 0 : p.id * 1.37)) % h.every >= h.every - h.for);
 }
 
@@ -1569,6 +1618,7 @@ export function step(s: State, dtRaw: number) {
   s.waveTime += dt;
   if (s.feverT > 0) s.feverT = Math.max(0, s.feverT - dt);
   tickImmune(s, dt);
+  if (s.duel) duelHooks.tick?.(s, dt);
   // a boss is announced a few seconds before it comes onto the map
   for (const sp of s.spawns) {
     if (sp.warned || !CONFIG.pathogens[sp.type].boss || sp.at - s.waveTime > CONFIG.bossWarning) continue;
@@ -1581,7 +1631,9 @@ export function step(s: State, dtRaw: number) {
   if (s.wt) for (const p of s.pathogens) if (p.hp > 0 && p.s > 0) { const f = ownShare(p.vessel, p.s); if (f > s.wt.furthest) s.wt.furthest = f; }
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
     const sp = s.spawns.shift()!, at = sp.gut ?? (sp.pos ? woundAt(sp.vessel, sp.pos) : 0);
-    newPathogen(s, sp.type, sp.vessel, at);
+    const np = newPathogen(s, sp.type, sp.vessel, at);
+    if (sp.swarm) np.swarm = sp.swarm;
+    if (sp.harm) np.harm = sp.harm;
     if (sp.gut != null) {
       // the gut gives way under the vessel: a tear, and the bacterium spills out onto it
       const q = pointAt(VESSELS[sp.vessel], at);
@@ -1607,7 +1659,7 @@ export function step(s: State, dtRaw: number) {
     if (CONFIG.pathogens[p.type].boss) tickBoss(s, p, dt);
     { const bl = CONFIG.pathogens[p.type].blebs; if (bl) { if (p.blebT == null) { p.bleb = true; p.blebT = bl.every; } else if (!p.bleb && (p.blebT -= dt) <= 0) p.bleb = true; } }
     const sprint = ((p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1) * ((p.surgeT ?? 0) > 0 ? CONFIG.pathogens[p.type].partners!.factor : 1);
-    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * bossPace(p) * rallyPace(s, p) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * bossPace(p) * rallyPace(s, p) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * (p.swarm?.speed ?? 1) * duelPace(s) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave
@@ -1782,7 +1834,7 @@ export function step(s: State, dtRaw: number) {
       // a boss that comes up every vessel carries a share of the boss, and does that share of its harm: one leak too
       // many costs a few health, not a third of the organ
       const st = CONFIG.pathogens[p.type], L = LEVELS[s.level], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
-      const dmg = Math.round(st.heartDamage * share * (L.damageMul?.[p.type] ?? 1));
+      const dmg = Math.round(st.heartDamage * share * (L.damageMul?.[p.type] ?? 1) * (p.harm ?? 1) * (s.duel?.mut.harm ?? 1));
       // some lodge in the organ, and go on costing health at every wave's end
       const per = lodgePer(s.level, p.type);
       if (per > 0) {

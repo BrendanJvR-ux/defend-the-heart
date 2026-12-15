@@ -1,5 +1,6 @@
 // The menu's "How to play" page: the whole game on one page, with the pictures from the map.
 import { COMBOS, COMBO_IDS } from './synergy';
+import { ATTACK, ABILITIES, MUTATIONS, ABILITY_IDS, PASSIVE_MUTATIONS } from './attack';
 import { CONFIG, NODE_TYPES } from './config';
 import { STAR_REWARDS, CHALLENGE_GOLD } from './career';
 import { icon, nodeIcon } from './icons';
@@ -73,6 +74,10 @@ export function howToPlayHtml(): string {
       <section><h3>Endless</h3>
         <p>Complete the career, every organ cleared, to open Endless: organ after organ, each one bigger, with bosses at random, among them seven met nowhere else (a superbug that adapts, a trojan in disguise, a biofilm that shields itself, a fluke that feeds on your energy, a mimic that throws off copies, a plague that rallies those round it, and a cytokine storm), and every ${CONFIG.finalBoss.every} stages the final boss, ${CONFIG.pathogens[CONFIG.finalBoss.type].name}. Every wave survived pays a little gold; your best runs go on a leaderboard.</p>
         <p class="sub">The infection <b>adapts</b> over a run: whatever has been doing most of the killing (one kind of node, or your cells) starts to lose some of its damage from the second stage. Vary your defence and it forgets.</p></section>
+      <section><h3>Duels</h3>
+        <p>Play either side of the fight under <b>standard conditions</b>: every organ's own energy and health, no shop upgrades, patient or career bonuses on either side. Nothing in a duel touches your career.</p>
+        <p class="sub"><b>Attack an organ</b>: a best of ${ATTACK.rounds} against the AI's defence. Tap a vessel on the map to plan what goes up it, within a budget (at most <b>${ATTACK.maxPerVessel} pathogens up one vessel</b>, a virus counting as half), and choose one of three <b>mutation cards</b> for each attack; they stay for the match. What you leave unspent is <b>infection</b>, growing during the wave, for squads sent up any vessel (keys: the vessel's letter aims) and for abilities (keys 1–4): ${ABILITY_IDS.map((a) => `<b>${ABILITIES[a].name}</b>`).join(', ')}, each with a cooldown. The pressure meter shows how near the organ is to falling. ${ATTACK.swarm.from} or more viruses in a group are a swarm. The AI defender builds without seeing your plan and learns from each attack.</p>
+        <p class="sub"><b>Hold an organ</b> against the AI's hidden outbreak: it sees your defence when the wave starts, strikes where it is thinnest and plays its infection and abilities live. <b>Break my defence</b> and <b>Survive my outbreak</b> make a code and a link for a friend: a defence to attack, or an outbreak to hold (an outbreak may carry one of: ${PASSIVE_MUTATIONS.map((m) => MUTATIONS[m].name).join(', ')}). Open a friend's code on the Duels page; each duel goes into your history, with a rematch. Live matches against other players need a game server, which this version does not have.</p></section>
       <section><h3>Keys</h3>
         <p class="sub">1, 2, 3, 4, 5: pick a white cell, neutrophil, basophil, lymphocyte or mast cell · Q to ] (the letter row): send it (a white cell if none is picked) up a vessel, in their order (picking a cell lists them with their keys) · F: fever · Enter: start the wave · Space: pause · S: speed · Z: pathogen details · M: sound and music · Escape: close. Change any of them (but the vessels' keys) in Settings.</p></section>
     </div>

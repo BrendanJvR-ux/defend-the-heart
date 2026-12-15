@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS, foundIn, type PathogenType } from '../src/config';
 import { endlessWave } from '../src/sim';
+import { attackTypesFor, checkPlan, attackVessels } from '../src/attack';
 
 const pylori = (t: PathogenType) => CONFIG.pathogens[t].taxon?.species === 'hpylori';
 
@@ -15,6 +16,14 @@ describe('H. pylori stays in the stomach', () => {
       }
     }
     expect(foundIn('hpylori', 'stomach')).toBe(true); expect(foundIn('burrower', 'heart')).toBe(false); expect(foundIn('saureus', 'heart')).toBe(true);
+  });
+  it('attack mode can send it only against the stomach', () => {
+    for (let i = 0; i < LEVELS.length; i++) {
+      const stomach = LEVELS[i].id === 'stomach', can = attackTypesFor(i);
+      expect(can.includes('hpylori'), LEVELS[i].id).toBe(stomach); expect(can.includes('burrower')).toBe(stomach);
+      const v = attackVessels(i)[0].id, chk = checkPlan(i, [{ type: 'hpylori', vessel: v, count: 1, delay: 0 }]);
+      if (!stomach) { expect(chk.ok).toBe(false); expect(chk.reason).toContain('only in the stomach'); }
+    }
   });
 });
 

@@ -28,11 +28,14 @@ export interface View {
   /** The pathogen whose details card is open (ringed on the map). */
   inspectId?: number | null;
   touch: boolean;
-  /** Energy the player could spend on node levels right now (between waves), else 0. */
+  /** Energy the player could spend on node levels right now (between waves, outside Attack mode), else 0. */
   levelGold?: number;
   /** Choosing a vessel for the local antibiotic (every vessel is highlighted), and which drug. */
   target?: 'abx' | Unit | null;
   abxDrug?: Drug;
+  /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
+   *  vessel whose pop-up is open. */
+  planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
   /** Choosing a node for an empty site: the one pointed at in the build list, shown faintly there with its reach. */
   ghost?: { site: string; type: NodeType } | null;
 }
@@ -408,7 +411,7 @@ function drawAura(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 /** Is a vessel drawn as it rests (so its body can come from the cached layer)? */
-const lit = (s: State, v: VesselId, view: View) => view.hoverVessel === v && s.phase === 'combat';
+const lit = (s: State, v: VesselId, view: View) => (view.hoverVessel === v && (s.phase === 'combat' || !!view.planTags)) || !!view.planTags?.some((x) => x.open && routesOf(x.vessel).includes(v));
 const atRest = (s: State, v: VesselId, view: View) => !lit(s, v, view);
 
 /** The map's background with every vessel's body at rest, drawn once per map and canvas size: redrawing the long
@@ -795,9 +798,10 @@ let previewKey = '', previewSpawns: Spawn[] = [];
 /** The entries the next wave comes up that nothing guards (worked out again when the nodes change). */
 let bareKey = '', bare: VesselId[] = [];
 function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  if (s.phase !== 'prep' || s.wave > totalWaves(s)) return;
-  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}`;
-  if (key !== previewKey) { previewKey = key; previewSpawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+  // (a duel shows its shared outbreak; the AI's is drawn up only when the wave starts)
+  if (s.phase !== 'prep' || (s.attack && !s.plan) || s.wave > totalWaves(s)) return;
+  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
+  if (key !== previewKey) { previewKey = key; previewSpawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
   const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
   for (const sp of previewSpawns) {
     if (!VESSELS[sp.vessel]) continue;
@@ -1854,7 +1858,8 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, r = 36 + R() * 14; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.8, 2 + R() * 3, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
-  drawSites(ctx, s, view, t);
+  // (planning an attack: no sites, since the defender builds only once it launches)
+  if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);
   if (LEVEL.intoOrgan) for (const v of VESSEL_IDS) drawVesselTip(ctx, s, v);
   drawBossWarnings(ctx, s, t);
@@ -1872,6 +1877,29 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     { const z = LEVEL_SCALE[sh.level - 1]; ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(z, z); drawAntibody(ctx, sh.type, 0, 0, a); ctx.restore(); }
   }
 
+  // planning an attack: on each vessel with pathogens planned, a badge with how many (violet for a swarm)
+  for (const tag of view.planTags ?? []) {
+    if (!tag.n) continue;
+    const ves = VESSELS[routesOf(tag.vessel)[0]], at = pointAt(ves, ves.length * 0.22), txt = `${tag.n}`;
+    ctx.save(); ctx.font = '900 30px Palatino, Georgia, serif'; ctx.textAlign = 'center';
+    const tw = Math.max(44, ctx.measureText(txt).width + 24);
+    inkTag(ctx, at.x - tw / 2, at.y - 54, tw, 40, tag.swarm ? 'rgba(180,140,216,0.85)' : WASH.red, 8);
+    ctx.fillStyle = tag.swarm ? '#4a2470' : INK_RED; ctx.fillText(txt, at.x, at.y - 23); ctx.restore();
+  }
+
+  // a swarm holds together: faint violet threads between its viruses that are close, shimmering as they go
+  const swarm = s.pathogens.filter((p) => p.swarm && p.hp > 0 && p.s > 0).map((p) => pathogenPos(p));
+  if (swarm.length > 1) {
+    ctx.save(); ctx.strokeStyle = '#8a5cbc'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < swarm.length; i++) for (let j = i + 1; j < swarm.length; j++) {
+      const d = Math.hypot(swarm[i].x - swarm[j].x, swarm[i].y - swarm[j].y);
+      if (d > 70) continue;
+      ctx.globalAlpha = (1 - d / 70) * (0.35 + (motion.reduced ? 0 : 0.15 * Math.sin(t * 5 + i + j)));
+      ctx.beginPath(); ctx.moveTo(swarm[i].x, swarm[i].y); ctx.lineTo(swarm[j].x, swarm[j].y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawFxUnder(ctx, s);
   drawStrikesUnder(ctx, s);
   for (const p of s.pathogens) {
@@ -1881,6 +1909,22 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.pathogens[p.type].boss ? 70 : 34, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     if (p.slowT > 0) { ctx.fillStyle = 'rgba(160,200,140,0.22)'; ctx.beginPath(); ctx.arc(q.x, q.y, 22, 0, Math.PI * 2); ctx.fill(); slowMark(ctx, q.x, q.y, !!CONFIG.pathogens[p.type].boss); }
+    // Attack mode's virus swarm: speed streaks behind it, a halo that breathes (stronger the tougher the swarm), and a
+    // violet shield that flashes as it shrugs off part of a hit
+    if (p.swarm) {
+      const still = motion.reduced, pulse = still ? 0 : Math.sin(t * 6 + p.id) * 3, back = q.angle + Math.PI;
+      ctx.save();
+      if (!still) for (let k = 1; k <= 3; k++) {
+        ctx.globalAlpha = 0.22 - k * 0.06; ctx.fillStyle = '#9a6ccc';
+        ctx.beginPath(); ctx.arc(q.x + Math.cos(back) * k * 11, q.y + Math.sin(back) * k * 11, 9 - k * 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 0.18 + p.swarm.guard; ctx.fillStyle = '#b48cd8';
+      ctx.beginPath(); ctx.arc(q.x, q.y, 19 + pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = '#7a4aa8'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.lineDashOffset = still ? 0 : -t * 18;
+      ctx.stroke(); ctx.setLineDash([]);
+      if (p.hit > 0) { ctx.globalAlpha = Math.min(1, p.hit / 0.15); ctx.strokeStyle = '#5a2a90'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(q.x, q.y, 24, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
     // an infected cell going for a lymph node: a dashed purple line to it
     if (p.goalSite) {
       const site = SITES.find((x) => x.id === p.goalSite);

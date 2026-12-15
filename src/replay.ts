@@ -1,6 +1,7 @@
 // Replays: a game recorded as where it began (a copy of the whole state) and the player's actions, each stamped with the
 // simulation step it came on. The simulation is deterministic, so playing the actions back on the copy, step for step,
 // plays the same game again. Pure: no page, no randomness. Highlights are found by playing a replay through once.
+import { reinforce, useAbility } from './attack';
 import { LEVELS } from './config';
 import { loadLevel } from './level';
 import {
@@ -15,6 +16,8 @@ const OPS = {
   place: placeNode, retarget: retargetNode, level: levelUpNode, borrow: borrowTarget, cancel: cancelNode, sell: sellNode,
   repair: repairNode, buy: buyUnit, send: sendUnit, fever: feverUp, abx: deployAntibiotic, priority: setPriority,
   start: startWave, card: chooseCard, challenge: toggleChallenge,
+  // a duel's attacker, during the wave
+  reinforce, ability: useAbility,
   perks: (s: State, p: Perks) => { s.perks = p; return true; },
 } satisfies Record<string, (s: State, ...a: never[]) => unknown>;
 export type Op = keyof typeof OPS;
@@ -53,6 +56,13 @@ export function act<K extends Op>(s: State, op: K, ...args: Args<K>): Ret<K> {
   if (rec?.s === s) rec.r.actions.push([s.ticks ?? 0, op, ...(JSON.parse(JSON.stringify(args)) as unknown[])]);
   return (OPS[op] as (s: State, ...a: unknown[]) => Ret<K>)(s, ...args);
 }
+
+/** Apply an action by name, unrecorded (a live match's commands, by net.ts); false if there is no such action. */
+export function applyOp(s: State, op: string, args: unknown[]): unknown {
+  if (!(op in OPS)) return false;
+  return (OPS[op as Op] as (s: State, ...a: unknown[]) => unknown)(s, ...args);
+}
+export const isOp = (op: string): op is Op => op in OPS;
 
 // ── Playing back ──
 export interface Playback { r: Replay; s: State; next: number }
@@ -102,7 +112,7 @@ export function highlightsOf(r: Replay): Highlight[] {
     said = a;
     if (!low && s.phase === 'combat' && s.heartHp > 0 && s.heartHp <= Math.max(1, Math.floor(hp0 * 0.25))) { low = true; out.push({ tick: t, label: 'A close call' }); }
   }
-  if (p.s.phase === 'victory' || p.s.phase === 'defeat') out.push({ tick: p.s.ticks ?? 0, label: p.s.phase === 'victory' ? 'The organ is safe' : 'The organ fails' });
+  if (p.s.phase === 'victory' || p.s.phase === 'defeat') out.push({ tick: p.s.ticks ?? 0, label: p.s.duel?.side === 'attack' ? (p.s.phase === 'victory' ? 'The organ held' : 'The organ fell: the attack wins') : p.s.phase === 'victory' ? 'The organ is safe' : 'The organ fails' });
   return out;
 }
 

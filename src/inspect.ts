@@ -25,9 +25,9 @@ export function inspectHtml(s: State, q: Pathogen): string {
   rows.push(`<p class="sub">${esc(tx ? describeBug(q.type) : st.short ?? (st.boss ? 'Boss' : 'Virus'))}</p>`);
   rows.push(`<p><b>Health</b> ${Math.ceil(q.hp)} / ${q.maxHp}</p><p class="nogauge"><i style="width:${Math.max(0, (q.hp / q.maxHp) * 100)}%"></i></p>`);
   // what it does here: this organ's own speed-up and harder hitters count
-  const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * 10) / 10;
-  // a boss-wave boss does its share of the boss's harm
-  const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * mul);
+  const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * (q.swarm?.speed ?? 1) * (s.duel?.mut.speed ?? 1) * 10) / 10;
+  // a boss-wave boss does its share of the boss's harm; a duel's lone boss does its full harm (q.harm)
+  const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * (q.harm ?? 1) * (s.duel?.mut.harm ?? 1) * mul);
   rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed by IgA to ×${q.slow})</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}</p>`);
   if (st.contactDps) rows.push(`<p><b>Harms a white cell</b> ${Math.round(st.contactDps * mul * 10) / 10} a second on contact</p>`);
   // how hard your IgG hits it: the best match among the targets you can aim at
@@ -40,6 +40,8 @@ export function inspectHtml(s: State, q: Pathogen): string {
   const traits: string[] = [];
   // its own trick first, in a sentence
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);
+  if (q.swarm) traits.push(`<b>Swarm</b>: ${Math.round((q.swarm.speed - 1) * 100)}% faster, and shrugs off ${Math.round(q.swarm.guard * 100)}% of every hit.`);
+  if (q.harm && q.harm > 1) traits.push('Sent alone, it does its full harm when it arrives.');
   if ((q.sprintT ?? 0) > 0) traits.push('<b>Sprinting now.</b>');
   if ((q.surgeT ?? 0) > 0) traits.push('<b>Surging now</b>: its partner fell.');
   if (st.blebs) traits.push(q.bleb ? `Carries a decoy bleb: the next antibody strike only pops it (another grows ${st.blebs.every} s later).` : `Its decoy bleb is spent: another grows in ${Math.max(0, q.blebT ?? 0).toFixed(1)} s.`);

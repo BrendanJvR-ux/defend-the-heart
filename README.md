@@ -72,6 +72,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 - **Replays**: every organ played is recorded (where it began and each action, by simulation step); the last five can be watched again, with highlights, or saved as a file.
 - **Daily challenge** (once the heart is cleared): the same organ, vessels and twist for every player that day.
 - **Endless** (once the career is complete): organ after organ, each bigger, with bosses at random and an infection that adapts to whatever kills it most. Seven bosses are met only here (the MRSA superbug, the trojan virus, the biofilm colony, the blood fluke, the mimic strep, the plague bacillus and the cytokine storm), and every fifth stage ends with the final boss, The Pandemic. Your best runs go on a leaderboard kept on your device.
+- **Duels**: either side of the fight under standard conditions (no upgrades or bonuses), never touching the career. **Attack an organ** against the AI's defence in a best of three, with a budget, mutation cards, infection spent live on squads and four abilities (surge, cloak, divide, provoke) and a pressure meter; **Hold an organ** against the AI's hidden outbreak; **Break my defence** and **Survive my outbreak** share a defence or an outbreak as a code and a link, checked when opened; a history of duels with rematches. Live play against other people needs a server: the interfaces and plan are in `docs/MULTIPLAYER.md`.
 - **Pathogen Field Guide, Anatomy Atlas and Stats** record what you have met and done.
 
 ## Settings and accessibility
@@ -87,6 +88,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 | Key | Action |
 |---|---|
 | 1–5 | Pick a white cell, neutrophil, basophil, lymphocyte or mast cell |
+| 1–4 (attacking in a duel) | Surge, cloak, divide, provoke; a vessel's letter aims squads up it |
 | Q to ] | Send it up a vessel, in their order |
 | F | Fever |
 | Enter | Start the wave |
@@ -127,6 +129,9 @@ npm run build      # type-check and build into dist/
 | `src/draw.ts`, `src/ink.ts`, `src/organs.ts`, `src/bacteria.ts`, `src/bosses.ts` | Drawing, and the pen-and-ink look. |
 | `src/career.ts`, `src/progress.ts` | The career, its save and permanent progress. |
 | `src/main.ts` | The page: HUD, panel, menus, input. |
+| `src/attack.ts`, `src/attackUi.ts` | Duels: budgets and plans, mutations, abilities, the AI on both sides, codes and links; and their panels. |
+| `src/net.ts` | Interfaces for live multiplayer (lockstep commands, an authority that checks them), for a future server. |
+| `src/replay.ts` | Replays: a starting state and every action by simulation step. |
 | `src/howto.ts`, `src/guide.ts`, `src/inspect.ts` | How to play, the Field Guide and the pathogen card. |
 | `src/experiments.ts` | The experimental systems behind their switches. |
 | `src/telemetry.ts` | The local-only play data. |

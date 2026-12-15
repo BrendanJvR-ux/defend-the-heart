@@ -65,7 +65,7 @@ export const NEEDS: Partial<Record<UpgradeId, UpgradeId>> = { abxDoses: 'antibio
 export interface Perks {
   /** Damage multiplier per node type. */
   dmg: Record<NodeType, number>;
-  /** IgG targets there without borrowing: S. aureus for a career. */
+  /** IgG targets there without borrowing: S. aureus for a career (Attack mode's defender is given more). */
   targets: BacteriumType[];
   /** The career's difficulty mode. */
   mode: Difficulty;
@@ -127,7 +127,7 @@ export interface Perks {
   noFreeWhite?: boolean;
   /** Infection spread into each organ (by id) from its neighbours: its pathogens are this share tougher. */
   sepsis?: Record<string, number>;
-  /** The patient this game is played for (absent: none, as in endless and the daily). */
+  /** The patient this game is played for (absent: none, as in endless, the daily and attack mode). */
   patient?: PatientId;
 }
 
@@ -900,7 +900,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
   // (a game begun before its try was counted, such as a new player's first heart or an older save, is try 1)
   if (counted && s.phase === 'defeat' && c.tries?.level !== s.level) c.tries = { level: s.level, used: 1 };
   lastSpread = [];
-  spreadInfection(c, s);
+  if (!s.attack) spreadInfection(c, s);
   if (s.phase === 'defeat' && counted && triesUsed(c, s.level) >= TRIES) {
     lastGoldLost = endRun(c); lastRunEnded = true; lastExtras = []; lastBests = [];
     tally(c, s, paid);

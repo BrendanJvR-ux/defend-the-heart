@@ -33,6 +33,8 @@ import { outbreakFor, newOutbreak, outbreakResult, outbreakStreak, runGrid, runS
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, type Replay, type Playback, type Highlight } from './replay';
 import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, startHp, isFinale, stepOf, runPerks as rogueRunPerks, recordRun, runGold, cardOf, type RogueRun } from './rogue';
 import { activationLevel } from './synergy';
+import { launchAttack, launchDefence, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
+import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
@@ -81,7 +83,7 @@ const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, pop
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** What the build menu and the cell list show now (a first time on the heart: a little more each wave). */
-const shown = () => revealed(s.level === 0 && !s.endless && !s.daily && !career.cleared[0], s.wave);
+const shown = () => revealed(s.level === 0 && !s.endless && !s.daily && !s.attack && !career.cleared[0], s.wave);
 const newTag = (k: NodeType | Unit) => (shown().fresh.has(k) ? ' <em class="newTag">new</em>' : '');
 const canvas = $<HTMLCanvasElement>('board');
 const ctx = canvas.getContext('2d')!;
@@ -348,9 +350,11 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
   popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, wide ? (fh - ph) / 2 : cy - ph / 2))}px`;
   (popover.querySelector('button:not([disabled]):not(.x)') as HTMLButtonElement | null)?.focus({ preventScroll: true });
 }
+/** A duel's planner: the vessel whose pop-up is open. */
+let planVessel: VesselId | null = null;
 function closeSite() {
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; popover.classList.remove('wide', 'organCard');
+  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popover.classList.remove('wide', 'organCard', 'planPop');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
 let preloadedLast = -1;
@@ -369,6 +373,13 @@ popover.addEventListener('focusin', (e) => {
 });
 popover.addEventListener('pointerleave', () => { view.ghost = null; });
 popover.addEventListener('click', (e) => {
+  if (planVessel) {
+    const m = (e.target as HTMLElement).closest('[data-menu],[data-act]') as HTMLButtonElement | null;
+    if (!m || m.disabled) return;
+    if (m.dataset.act === 'close') { closeSite(); return; }
+    if (m.dataset.menu) attackMenu(m.dataset.menu, m);
+    return;
+  }
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
   const id = view.selectedSite;
   if (!el || el.disabled || !id) { if (el?.dataset.act === 'close') closeSite(); return; }
@@ -409,7 +420,7 @@ popover.addEventListener('click', (e) => {
 });
 
 // every build (placing, re-aiming) is saved at once, so a reload keeps it
-popover.addEventListener('click', () => { if (s.phase === 'prep' && gameShown) { career.run = snapshot(s); saveNow(); } });
+popover.addEventListener('click', () => { if (s.phase === 'prep' && gameShown && !s.attack) { career.run = snapshot(s); saveNow(); } });
 
 // A tap outside an open pop-up (the build menu or a pathogen's card) closes it. On the map, that tap does only that,
 // so closing it never also opens the next site or a vessel by accident; elsewhere, the button tapped still works.
@@ -425,6 +436,20 @@ canvas.addEventListener('pointerdown', (e) => {
   if (swallowTap) { swallowTap = false; return; }
   if (watching) return; // a replay is watched, not played
   const p = toMap(e);
+  if (planning()) {
+    const v = vesselAt(p);
+    if (v) openPlanVessel(map.entryOf(v)); else closeSite();
+    return;
+  }
+  if (inAttack()) {
+    // the defender plays the organ; a pathogen can be looked at, and a vessel tapped takes the squads sent next
+    const bug = s.phase === 'combat' ? pathogenAt(s, p, view.touch ? Math.max(8, px(14) - 16) : 0) : null;
+    if (bug) { view.inspectId = bug.id; inspectSig = ''; inspectEl.hidden = false; updateInspect(); return; }
+    closeInspect();
+    const v = vesselAt(p);
+    if (v && s.phase === 'combat') { aim = map.entryOf(v); lastSig = ''; toast(`Squads now go up the ${vesselName(aim).toLowerCase()}.`); }
+    return;
+  }
   if (s.phase === 'prep') {
     const site = siteAt(p);
     if (site) { openSite(site); return; }
@@ -447,7 +472,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const p = toMap(e);
   view.hoverSite = siteAt(p);
-  view.hoverVessel = s.phase === 'combat' ? vesselAt(p) : null;
+  view.hoverVessel = s.phase === 'combat' || planning() ? vesselAt(p) : null;
+  if (inAttack()) view.hoverSite = null;
   canvas.style.cursor = (s.phase === 'prep' && view.hoverSite) || view.hoverVessel ? 'pointer' : 'default';
 });
 canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; endHold(); });
@@ -460,11 +486,11 @@ let retryRun: ReturnType<typeof snapshot> | null = null;
 /** Retry this wave: back to the start of its build phase, with the health, energy, nodes and cells it had then. After
  *  a loss the gold its cleared waves earned has been paid, so it isn't counted again. */
 /** This game's tries, when they count (the next organ to clear): "try 2 of 3"; and whether another may begin. */
-const triesCount = () => countsTries(career, s);
+const triesCount = () => !s.attack && countsTries(career, s);
 const triesText = () => (triesCount() ? `try ${Math.max(1, triesUsed(career, s.level))} of ${TRIES}` : '');
 const triesLeft = () => !triesCount() || triesUsed(career, s.level) < TRIES;
 const NO_TRIES = 'No tries left: this is your third try at this organ.';
-const canRetry = () => !s.rogue && !!retryRun && retryRun.level === s.level && (s.phase === 'combat' || (s.phase === 'defeat' && !s.endless));
+const canRetry = () => !s.rogue && !s.attack && !!retryRun && retryRun.level === s.level && (s.phase === 'combat' || (s.phase === 'defeat' && !s.endless));
 function retryWave() {
   if (!canRetry() || !retryRun) return;
   if (triesCount() && !useTry(career, s.level)) { toast(NO_TRIES); return; }
@@ -476,6 +502,8 @@ function retryWave() {
   toast(`Back to the start of wave ${s.wave}: build, then try it again.`);
 }
 function restart() {
+  if (inAttack()) { replan(); return; }
+  if (inDefend()) { rematchDefend(); return; }
   if (s.rogue) { toast('One body, one life: an organ of a run cannot be restarted.'); return; }
   if (s.daily) { startDaily(true, s.daily); return; }
   if (s.custom) { const c = readCustom(s.custom); if (c) { startCustom(c, true, customVs); return; } }
@@ -486,7 +514,7 @@ function restart() {
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
   const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(undefined, false), undefined, 1) : newGame(s.level, myPerks(s.perks.mode)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
 /** A run worth asking about before it is thrown away: past the first wave, or with nodes built. */
-const runInProgress = () => (s.phase === 'prep' || s.phase === 'combat') && (!!s.rogue || s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
+const runInProgress = () => !s.attack && (s.phase === 'prep' || s.phase === 'combat') && (!!s.rogue || s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.energy !== Math.round(levelDef(s).startEnergy * CONFIG.difficulty[s.perks.mode].energy));
 // ── The guided first wave on the heart ─────────────────────────────────────
 let tut: Tutorial | null = null;
 /** Set by the menu's Tutorial button: the next heart started runs the tutorial. */
@@ -637,7 +665,9 @@ let pendingCustom: { c: Custom; vs: { hp: number; of: number } | null } | null =
 
 // challenge links: read once from the address the page was opened at, then taken off it
 let challenge: Challenge | null = readChallenge(location.search);
-if (challenge) try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* the address stays */ }
+/** A duel's code from the address the page was opened at (read once, then taken off it), or one typed in. */
+let duelCodeOpen: { code: DuelCode; raw: string; vs: string } | null = readDuelLink(location.search);
+if (challenge || duelCodeOpen || /[?&]duel=/.test(location.search)) try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* the address stays */ }
 function acceptChallenge() {
   const ch = challenge;
   if (!ch) return;
@@ -676,13 +706,216 @@ function saveReplays() {
 }
 function keepReplay(r: Replay) { replays = [r, ...replays].slice(0, KEEP_REPLAYS); lastReplay = r; lastReplayFor = s; saveReplays(); }
 const replayBtn = () => (lastReplay && lastReplayFor === s ? '<button data-act="watchLast">Watch the replay</button> ' : '');
+
+// ── Duels (attack.ts, attackUi.ts): infection against immunity, against the AI or a code a friend shared. Kept apart
+// from the career: nothing in a duel is saved to it, and it earns and spends no gold. `attack.state` (attacking) or
+// `defend.state` (defending) is the game on screen while `s` is it. The duels played are kept on the device. ──
+const DUELS_KEY = 'dth-duels-v1';
+let duelRecords: DuelRecord[] = (() => { try { return readDuelRecords(JSON.parse(localStorage.getItem(DUELS_KEY) ?? '[]')); } catch { return []; } })();
+function recordDuel(r: DuelRecord) { duelRecords = [...duelRecords, r].slice(-30); try { localStorage.setItem(DUELS_KEY, JSON.stringify(duelRecords)); } catch { /* storage full: kept for this visit */ } }
+let attack: { draft: AttackDraft; state: State; recorded: boolean; planning?: boolean } | null = null;
+/** The best-of-three match on the organ being attacked. */
+let match: AttackMatch | null = null;
+/** The plan being drawn up (kept for a re-plan after the attack). */
+let adraft: AttackDraft | null = null;
+/** Drawing up an outbreak to share (the planner without a launch), and its mutation. */
+let outbreakBuild: { pick?: string } | null = null;
+/** Attacking: the vessel squads go up. */
+let aim: VesselId | null = null;
+/** A defending duel: its outbreak (null: the AI's), the code it came from, the challenger's result, building to share. */
+let defend: { state: State; outbreak: Outbreak | null; code?: string; vs: string; building: boolean; recorded: boolean } | null = null;
+/** The challenger's result shown in an attack on a shared defence. */
+let duelVs = '';
+const inAttack = () => !!attack && s === attack.state;
+/** Planning an attack (or an outbreak to share) on the organ's map. */
+const planning = () => inAttack() && !!attack!.planning;
+const inDefend = () => !!defend && s === defend.state;
+const newSeed = () => 1 + Math.floor(Math.random() * 999_999_999);
+const organWord = (level: number) => organTitle(level).toLowerCase();
+function stopTutorialForDuel() { if (tut) { tut = null; coachSig = ''; coachEl.hidden = true; document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl')); } }
+function showDuelGame(g: State) {
+  stopTutorialForDuel();
+  const sp = s.speed; s = g; s.speed = sp;
+  closeSite(); closeInspect(); gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
+  lastSig = ''; overlaySig = ''; organTagFor = ''; lastPhase = '';
+}
+function launch() {
+  if (!adraft) return;
+  const keep = match && match.level === adraft.level ? match : null;
+  if (!match || match.level !== adraft.level || matchWinner(match)) match = freshMatch(adraft.level, newSeed(), keep?.defence, keep?.code);
+  if (matchOffer(match).length && !match.pick) { toast('Choose a mutation card first.'); return; }
+  const g = launchAttack(adraft.level, adraft.groups, match, { cards: nextCards(match), defence: match.defence });
+  if (!g) { toast('That attack is not allowed: check the budget.'); return; }
+  attack = { draft: { level: adraft.level, groups: adraft.groups.map((x) => ({ ...x })) }, state: g, recorded: false };
+  aim = null; showDuelGame(g);
+  toast(match.defence ? 'The attack is under way, against the defence you were sent.' : `The attack is under way: the defender built ${g.nodes.length} lymph nodes.`);
+}
+/** Count a finished attack in the match, once; one given up part-way counts as held. A match won or lost goes on the
+ *  record of duels. */
+function settleAttack() {
+  if (!attack || attack.recorded || attack.planning || !match) return;
+  const out = attackOutcome(attack.state);
+  attack.recorded = true;
+  recordAttack(match, attack.draft.groups, out === 'won' ? 'won' : 'held');
+  const w = matchWinner(match), sc = matchScore(match);
+  if (w) recordDuel({ date: new Date().toISOString(), kind: match.defence ? 'attack-code' : 'attack-ai', level: match.level, won: w === 'attacker', score: `${sc.attacker}–${sc.defender}`, ...(match.code ? { code: match.code } : {}) });
+}
+function replan(level?: number) {
+  if (inAttack()) settleAttack();
+  if (level != null && (!adraft || adraft.level !== level || outbreakBuild)) { adraft = freshDraft(level); match = freshMatch(level, newSeed()); }
+  if (!match || (adraft && match.level !== adraft.level)) match = freshMatch(adraft?.level ?? level ?? 0, newSeed());
+  else if (attack && !attack.planning) adraft = { level: attack.draft.level, groups: attack.draft.groups.map((x) => ({ ...x })) };
+  outbreakBuild = null;
+  if (!adraft) { openMenu({ page: 'duelPick', for: 'attack' }); return; }
+  planOnMap();
+}
+/** Show the organ's map to plan on: its vessels and empty sites (the AI defender builds only once the attack
+ *  launches, without seeing the plan), or the shared defence being attacked. Tapping a vessel opens what can be sent
+ *  up it. */
+function planOnMap() {
+  if (!adraft) return;
+  const g = match?.defence && !outbreakBuild ? buildDefence(match.defence)! : newGame(adraft.level, defenderPerks(adraft.level));
+  if (!(match?.defence && !outbreakBuild)) g.nodes = [];
+  g.attack = true;
+  attack = { draft: adraft, state: g, recorded: true, planning: true };
+  planVessel = null; showDuelGame(g);
+  overlay.hidden = true;
+  toast('Tap a vessel to choose what to send up it.');
+}
+/** Open (or refresh) the pop-up beside a vessel while planning. */
+function openPlanVessel(entry: VesselId) {
+  if (!adraft) return;
+  planVessel = entry; view.selectedSite = null;
+  const y = popover.querySelector('.attackGroups')?.scrollTop ?? 0;
+  popover.innerHTML = vesselPopHtml(adraft, entry);
+  popover.classList.add('planPop');
+  popover.hidden = false;
+  // beside the vessel's middle, on the side with more room, kept inside the map
+  const v = map.VESSELS[map.routesOf(entry)[0]], at = map.pointAt(v, v.length * 0.45);
+  const fw = canvas.clientWidth, fh = canvas.clientHeight, pw = popover.offsetWidth, ph = popover.offsetHeight;
+  const cx = (at.x / W) * fw, cy = (at.y / H) * fh, left = at.x > W * 0.5 ? cx - pw - 24 : cx + 24;
+  popover.style.left = `${Math.max(6, Math.min(fw - pw - 6, left))}px`;
+  popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, cy - ph / 2))}px`;
+  const list = popover.querySelector('.attackGroups'); if (list) list.scrollTop = y;
+}
+/** After a change to the plan: the pop-up, the panel and the map's badges. */
+function planChanged() {
+  lastSig = '';
+  if (planVessel && !popover.hidden) openPlanVessel(planVessel);
+}
+/** The planner's buttons: change groups, choose a mutation, launch, share an outbreak. */
+function attackMenu(a: string, el: HTMLElement) {
+  const i = Number(el.dataset.i), g = adraft?.groups[i];
+  const keep = () => { if (planning()) { planChanged(); return; } const y = menuEl.querySelector('.plate')?.scrollTop ?? 0; renderMenu(); const p = menuEl.querySelector('.plate'); if (p) p.scrollTop = y; };
+  if (a === 'attackLaunch') launch();
+  else if (!adraft) return;
+  else if (a === 'planOpen' && el.dataset.vessel) openPlanVessel(el.dataset.vessel);
+  else if (a === 'mutPick') {
+    const id = el.dataset.id!;
+    if (outbreakBuild) outbreakBuild.pick = outbreakBuild.pick === id ? undefined : id;
+    else if (match && matchOffer(match).includes(id)) match.pick = id;
+    keep();
+  }
+  else if (a === 'outbreakShare') shareOutbreak();
+  else if (a === 'agAdd') {
+    const vessel = el.dataset.vessel ?? adraft.groups[adraft.groups.length - 1]?.vessel ?? attackVessels(adraft.level)[0].id;
+    const left = attackBudget(adraft.level) - planCost(adraft.groups), room = ATTACK.maxPerVessel - perVessel(adraft.groups, vessel);
+    // the kind asked for (a boss: the dearest one the budget allows), as many as fit, up to a swarm for viruses
+    const want = el.dataset.type === 'boss' ? attackTypesFor(adraft.level).filter(isBoss).filter((t) => pathogenCost(t) <= left).sort((x, y) => pathogenCost(y) - pathogenCost(x))[0]
+      : (el.dataset.type as PathogenType | undefined) ?? 'virus';
+    if (!want) { toast('No boss fits in what is left of the budget.'); return; }
+    const per = isBoss(want) ? 1 : CONFIG.pathogens[want].taxon ? 1 : 0.5;
+    const count = isBoss(want) ? 1 : Math.max(1, Math.min(CONFIG.pathogens[want].taxon ? 6 : ATTACK.swarm.from, Math.floor(room / per), Math.floor(left / pathogenCost(want))));
+    if (pathogenCost(want) > left || room < per) { toast('That does not fit: check the budget and the vessel\'s room.'); return; }
+    adraft.groups.push({ type: want, vessel, count, delay: 0 }); keep();
+  }
+  else if (a === 'agRemove' && g) { adraft.groups.splice(i, 1); keep(); }
+  else if (a === 'agMax' && g) { g.count = maxCount(adraft, i); keep(); }
+  else if (a === 'agStep' && g) {
+    const d = Number(el.dataset.d);
+    if (el.dataset.f === 'count') g.count = Math.max(1, Math.min(maxCount(adraft, i), g.count + d));
+    else g.delay = Math.max(0, Math.min(ATTACK.maxDelay, g.delay + d));
+    keep();
+  }
+}
+/** Start a defending duel: against a shared outbreak, or the AI's (and, building, a defence to share). */
+function startDefend(level: number, outbreak: Outbreak | null, opts: { code?: string; vs?: string; building?: boolean } = {}) {
+  const g = launchDefence(level, outbreak);
+  if (!g) { toast('That outbreak cannot be played.'); return; }
+  defend = { state: g, outbreak, ...(opts.code ? { code: opts.code } : {}), vs: opts.vs ?? '', building: !!opts.building, recorded: false };
+  attack = null; outbreakBuild = null;
+  showDuelGame(g);
+  toast(opts.building ? 'Build your defence: share it from the panel, or start the wave to test it against the AI.' : outbreak ? 'Build your defence: the outbreak is shown in the panel.' : 'Build your defence: the AI strikes when the wave starts.');
+}
+function duelPick(kind: PickFor, level: number) {
+  if (!LEVELS[level]) return;
+  if (kind === 'attack') { duelVs = ''; match = null; adraft = null; replan(level); }
+  else if (kind === 'defend') startDefend(level, null);
+  else if (kind === 'buildDefence') startDefend(level, null, { building: true });
+  else { adraft = freshDraft(level); match = freshMatch(level, newSeed()); outbreakBuild = {}; planOnMap(); }
+}
+let duelCodeError = '';
+function openDuelCode(raw: string) {
+  const code = readDuelCode(raw.trim());
+  if (!code) { duelCodeError = raw.trim() ? 'That is not a challenge code this version can play: check it was copied whole.' : 'Paste a challenge code first.'; openMenu({ page: 'duels' }); return; }
+  duelCodeError = ''; duelCodeOpen = { code, raw: raw.trim(), vs: '' }; openMenu({ page: 'duelCode' });
+}
+function takeDuelCode() {
+  const o = duelCodeOpen;
+  if (!o) { openMenu({ page: 'duels' }); return; }
+  duelCodeOpen = null;
+  if (o.code.kind === 'defence') { const d = o.code.defence; duelVs = o.vs; adraft = freshDraft(d.level); match = freshMatch(d.level, newSeed(), d, o.raw); outbreakBuild = null; planOnMap(); }
+  else startDefend(o.code.outbreak.level, o.code.outbreak, { code: o.raw, vs: o.vs });
+}
+function rematchDefend() {
+  if (!defend) return;
+  const d = defend; startDefend(d.state.level, d.outbreak, { code: d.code, vs: d.vs, building: d.building });
+}
+function shareDefence() {
+  const code = defenceCode(defenceOf(s));
+  if (!buildDefence(defenceOf(s))) { toast('This defence could not be rebuilt from its code.'); return; }
+  void shareOut(`Can you break my defence of the ${organWord(s.level)} in Defend the Heart? Code: ${code}\n${duelLink(siteLink(), code)}`);
+}
+function shareOutbreak() {
+  if (!adraft) return;
+  const o: Outbreak = { level: adraft.level, cards: outbreakBuild?.pick ? [outbreakBuild.pick] : [], plan: adraft.groups.map((g) => ({ ...g })) };
+  const code = outbreakCode(o);
+  if (!readDuelCode(code)) { toast('That outbreak is not allowed: check the budget.'); return; }
+  void shareOut(`Can you survive my outbreak in the ${organWord(o.level)} in Defend the Heart? Code: ${code}\n${duelLink(siteLink(), code)}`);
+}
+/** A finished duel, in words (with its code's link, so a friend can take on the same). */
+function shareDuel() {
+  if (inAttack() && match) {
+    const sc = matchScore(match), w = matchWinner(match), what = `${w === 'attacker' ? 'I took' : 'I could not take'} the ${organWord(match.level)} ${sc.attacker}–${sc.defender}`;
+    void shareOut(match.code ? `${what}, attacking a shared defence in Defend the Heart. Can you break it?\n${duelLink(siteLink(), match.code, `${sc.attacker}–${sc.defender}`)}` : `${what} as the infection, against the AI's defence, in Defend the Heart.\n${siteLink()}`);
+  } else if (inDefend() && defend) {
+    const L = levelDef(s), won = s.phase === 'victory', res = won ? `held, ${s.heartHp}/${L.hp} health` : 'fell';
+    const what = `The ${organWord(s.level)} ${res} against ${defend.outbreak ? 'a shared outbreak' : 'the AI\'s outbreak'} in Defend the Heart.`;
+    void shareOut(defend.code ? `${what} Can you do better?\n${duelLink(siteLink(), defend.code, res)}` : `${what}\n${siteLink()}`);
+  }
+}
+function useAbilityUi(a: Ability) {
+  if (!inAttack() || planning()) return;
+  if (act(s, 'ability', a)) { sfx.burst(); lastSig = ''; } else toast(abilityCheck(s, a).reason);
+}
+/** A duel's end, once: the match or the duel goes on the record, and its replay is kept. */
+function duelAutosave() {
+  if (!gameShown || planning() || (s.phase !== 'victory' && s.phase !== 'defeat')) return;
+  if (inAttack()) settleAttack();
+  if (inDefend() && !defend!.recorded) {
+    defend!.recorded = true;
+    if (!defend!.building || s.phase === 'defeat' || s.phase === 'victory') recordDuel({ date: new Date().toISOString(), kind: defend!.outbreak ? 'defend-code' : 'defend-ai', level: s.level, won: s.phase === 'victory', score: s.phase === 'victory' ? `${s.heartHp}/${levelDef(s).hp} health` : 'fell', ...(defend!.code ? { code: defend!.code } : {}) });
+  }
+  const rp = finishRecording(s); if (rp) keepReplay(rp);
+}
 function replayTitle(): string {
   const o = organTitle(s.level).toLowerCase();
+  if (s.attack) return s.duel?.side === 'attack' ? `Attack on the ${o}` : `Duel: holding the ${o}`;
   const what = s.rogue ? `One Body, One Life: the ${o}` : s.daily ? `Daily challenge: the ${o}` : s.endless ? `Endless stage ${s.stage}: the ${o}` : `The ${o}`;
   return `${what}${s.wave > 1 || s.phase === 'combat' ? `, from wave ${s.wave}` : ''}`;
 }
 const clock = (ticks: number) => { const sec = Math.max(0, Math.floor(ticks * STEP)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
-const resultOf = (r: Replay) => (!r.end ? 'unfinished' : r.end.phase === 'victory' ? `won, ${r.end.heartHp} health left` : r.end.phase === 'defeat' ? 'lost' : 'left unfinished');
+const resultOf = (r: Replay) => (!r.end ? 'unfinished' : r.title.startsWith('Attack on') ? (r.end.phase === 'defeat' ? 'the organ fell' : 'the organ held') : r.end.phase === 'victory' ? `won, ${r.end.heartHp} health left` : r.end.phase === 'defeat' ? 'lost' : 'left unfinished');
 function startWatching(r: Replay) {
   if (watching) stopWatching();
   const hl = highlightsOf(r), p = startPlayback(r);
@@ -904,6 +1137,7 @@ const bossesSeen = new Set<number>();
 let nudge: { dx: number; dy: number; at: number } | null = null;
 function autosave() {
   if (watching) return; // a replay is never saved, paid or counted
+  if (s.attack) { duelAutosave(); return; } // a duel never touches the career
   const key = `${s.level}:${s.wave}:${s.phase}`;
   if (!gameShown || key === lastPhase) return;
   lastPhase = key;
@@ -923,7 +1157,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; custom?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'rogue' } | { page: 'roguePatient' } | { page: 'rogueRoute' } | { page: 'replays' } | { page: 'outbreak'; confirm?: boolean } | { page: 'share'; text: string } | { page: 'creator' } | { page: 'challenge' };
+type MenuPage = { page: 'main' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; custom?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'rogue' } | { page: 'roguePatient' } | { page: 'rogueRoute' } | { page: 'replays' } | { page: 'outbreak'; confirm?: boolean } | { page: 'share'; text: string } | { page: 'creator' } | { page: 'challenge' } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -1006,6 +1240,7 @@ function renderMenu() {
         ${(() => { const d = dailyFor(today()), done = career.daily?.won === d.date; return `<button data-menu="daily" ${dailyOpen() ? '' : 'disabled'}>Daily challenge<small>${!dailyOpen() ? 'clear the heart first' : done ? `today's is won · streak ${career.daily!.streak}` : `today: the ${esc(organTitle(d.level).toLowerCase())} · ${esc(DAILY_MODS[d.mod].name)} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
         ${(() => { const r = liveRun(), best = career.rogueBoard?.[0]; return `<button data-menu="rogue" ${rogueOpen() ? '' : 'disabled'}>One Body, One Life<small>${!rogueOpen() ? 'clear the heart first' : r ? `a run under way: organ ${stepOf(r) + 1} of ${r.steps}, body ${r.body}%` : best ? `a roguelike run · best: ${best.won ? 'won' : `${best.steps} organs`}` : 'a roguelike run through one patient\'s body'}</small></button>`; })()}
         ${(() => { const o = outbreakFor(today()), done = todaysOutbreak(), live = liveRun(); return `<button data-menu="outbreak" ${rogueOpen() ? '' : 'disabled'}>Daily Outbreak<small>${!rogueOpen() ? 'clear the heart first' : done ? `today's: ${done.grid} · streak ${outbreakStreak(career.outbreaks ?? [], today())}` : live?.outbreak === today() ? `under way: organ ${stepOf(live) + 1} of ${live.steps}` : `today: ${o.steps} organs in ${esc(PATIENTS[o.patient].short.toLowerCase())} · the same for everyone`}</small></button>`; })()}
+        <button data-menu="duels">Duels<small>play the infection or the defence, against the AI or a friend's code</small></button>
         <button data-menu="creator">Make a challenge<small>an organ, a twist and a patient, to play or send as a link</small></button>
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
         <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Shop<small>${career.gold} gold · ${canBuy() ? 'something to buy' : 'permanent upgrades'}</small></button>
@@ -1070,6 +1305,12 @@ function renderMenu() {
       <p><b>${esc(PATIENTS[ch.patient].name)} · ${esc(CONFIG.difficulty[ch.difficulty].name)}</b></p>${ch.vs ? `<p>They ${ch.vs.won ? 'won it' : `cleared ${ch.vs.cleared} organ${ch.vs.cleared === 1 ? '' : 's'}`}, body ${ch.vs.body}%. Can you do better?</p>` : ''}
       ${!rogueOpen() ? '<p class="warn">One Body, One Life opens once the heart is cleared: the challenge waits here until then.</p>' : liveRun() ? '<p class="warn">Taking it on gives up your run under way: it goes on your record as it stands.</p>' : ''}
       <div class="menuButtons"><button data-menu="challengeYes" class="primary" ${rogueOpen() ? '' : 'disabled'}>Take it on</button><button data-menu="challengeNo">Not now</button></div>`;
+  } else if (menuPage.page === 'duels') {
+    h = duelsHtml(duelRecords, menuPage.bad ? 'The challenge link you opened could not be read: it may have been cut short.' : duelCodeError);
+  } else if (menuPage.page === 'duelPick') {
+    h = organPickerHtml(menuPage.for);
+  } else if (menuPage.page === 'duelCode') {
+    h = duelCodeOpen ? duelCodeHtml(duelCodeOpen.code, duelCodeOpen.vs) : '<h2>No challenge</h2><div class="menuButtons"><button data-menu="duels" class="primary">Duels</button></div>';
   } else if (menuPage.page === 'replays') {
     h = `<h2>Replays</h2><p class="sub">Every organ you play is recorded, from the moment it is on screen to its end; the last ${KEEP_REPLAYS} are kept here. Watch one again, jump to its highlights, or save it as a file to keep or send: a replay file opens here on any device.</p>
       ${replays.length ? `<table class="board"><tr><th>Game</th><th>Date</th><th>Result</th><th>Length</th><th></th></tr>${replays.map((r, i) => `<tr><td>${esc(r.title)}</td><td>${esc(r.date)}</td><td>${resultOf(r)}</td><td>${clock((r.end?.ticks ?? 0) - ((JSON.parse(r.start) as State).ticks ?? 0))}</td><td><button data-menu="watchReplay" data-i="${i}">Watch</button> <button data-menu="saveReplay" data-i="${i}">Save file</button></td></tr>`).join('')}</table>` : '<p>No replays yet: play an organ to the end.</p>'}
@@ -1212,6 +1453,20 @@ function onAct(e: MouseEvent) {
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
   if (!el || el.disabled) return;
   const a = el.dataset.act;
+  if (a === 'attackReplan') { replan(); return; }
+  if (a === 'attackNewMatch') { const m = match; replan(); if (adraft) match = freshMatch(adraft.level, newSeed(), m?.defence, m?.code); lastSig = ''; return; }
+  if (a === 'attackOrgans') { replan(); openMenu({ page: 'duelPick', for: 'attack' }); return; }
+  if (a === 'duelsPage') { if (inAttack()) settleAttack(); openMenu({ page: 'duels' }); return; }
+  if (a === 'duelShare') { shareDuel(); return; }
+  if (a === 'duelRematch') { rematchDefend(); return; }
+  if (a === 'defenceShare') { shareDefence(); return; }
+  if (a === 'reinforce' && inAttack()) {
+    const t = el.dataset.type as PathogenType, v = aim ?? attackVessels(s.level)[0].id;
+    if (act(s, 'reinforce', t, v)) { sfx.coin(); lastSig = ''; } else toast(reinforceCheck(s, t, v).reason);
+    return;
+  }
+  if (a === 'ability') { useAbilityUi(el.dataset.ability as Ability); return; }
+  if (inAttack() && a !== 'info' && a !== 'watchLast') return;
   if (a === 'info') { setInfo(infoEl.hidden); return; }
   if (infoEl.contains(el) && a !== 'borrow') setInfo(false);
   if (a === 'site') openSite(el.dataset.site!);
@@ -1245,6 +1500,30 @@ function onAct(e: MouseEvent) {
   if (a === 'abxProfile') { progress.abxProfile = el.dataset.p === 'burst' && progress.stewardship ? 'burst' : 'standard'; saveProgressNow(); lastSig = ''; }
 }
 panel.addEventListener('click', onAct);
+// planning on the map: the panel's plan buttons (launch, open a group's vessel, remove a group, mutations, share)
+panel.addEventListener('click', (e) => {
+  if (!planning()) return;
+  const m = (e.target as HTMLElement).closest('[data-menu]') as HTMLButtonElement | null;
+  if (!m || m.disabled) return;
+  if (m.dataset.menu === 'duels') { openMenu({ page: 'duels' }); return; }
+  if (m.dataset.menu === 'duelFor') { openMenu({ page: 'duelPick', for: m.dataset.for as PickFor }); return; }
+  attackMenu(m.dataset.menu!, m);
+});
+// attacking: the vessel squads go up, chosen from the panel
+panel.addEventListener('change', (e) => {
+  const el = e.target as HTMLSelectElement;
+  if (el.dataset.act === 'aim' && inAttack()) { aim = el.value; lastSig = ''; }
+});
+// the planner's pickers (in the vessel pop-up while planning on the map): a group's pathogen and its vessel
+popover.addEventListener('change', (e) => {
+  const el = e.target as HTMLSelectElement;
+  const i = Number(el.dataset.i), g = adraft?.groups[i];
+  if (!planVessel || !g || !adraft) return;
+  if (el.dataset.ag === 'type') { g.type = el.value as PathogenType; g.count = Math.min(g.count, maxCount(adraft, i)); }
+  else if (el.dataset.ag === 'vessel') g.vessel = el.value;
+  planChanged();
+  (popover.querySelector(`[data-ag="${el.dataset.ag}"][data-i="${i}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+});
 cellBar.addEventListener('click', onAct);
 cellSqs.addEventListener('mouseover', hoverCell); cellSqs.addEventListener('focusin', hoverCell);
 cellSqs.addEventListener('mouseleave', () => { cellHover = null; showCellInfo(); }); cellSqs.addEventListener('focusout', () => { cellHover = null; showCellInfo(); });
@@ -1371,10 +1650,13 @@ function cellBarHtml(): string {
   }).join('');
   return `${squares}${s.infections ? `<span class="infected" title="White cells infected by hijacker viruses">${s.infections} infected</span>` : ''}`;
 }
+/** Actions on a duel's result screens, handled by onAct as the panel's are. */
+const DUEL_ACTS = new Set(['attackReplan', 'attackNewMatch', 'attackOrgans', 'duelsPage', 'duelShare', 'duelRematch']);
 overlay.addEventListener('click', (e) => {
   if (watching) { replayAct(e); return; }
   if ((e.target as HTMLElement).closest('[data-act="watchLast"]') && lastReplay) { startWatching(lastReplay); return; }
   const a = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+  if (a && DUEL_ACTS.has(a.dataset.act ?? '')) { onAct(e); return; } // the duel's result screens: handled with the panel's
   if (a?.dataset.act === 'restart') restart();
   if (a?.dataset.act === 'retry') retryWave();
   if (a?.dataset.act === 'level') playLevel(Number(a.dataset.level));
@@ -1432,6 +1714,12 @@ menuEl.addEventListener('click', (e) => {
     gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false; restart();
   }
   else if (a === 'organs') openMenu({ page: 'organs' });
+  else if (a === 'duels') { duelCodeError = ''; openMenu({ page: 'duels' }); }
+  else if (a === 'duelFor') openMenu({ page: 'duelPick', for: el.dataset.for as PickFor });
+  else if (a === 'duelPick') duelPick(el.dataset.for as PickFor, Number(el.dataset.level));
+  else if (a === 'duelOpen') openDuelCode((menuEl.querySelector('#duelCodeIn') as HTMLInputElement | null)?.value ?? '');
+  else if (a === 'duelAgain') openDuelCode(el.dataset.code ?? '');
+  else if (a === 'duelCodeYes') takeDuelCode();
   else if (a === 'rogue') openMenu({ page: 'rogue' });
   else if (a === 'replays') openMenu({ page: 'replays' });
   else if (a === 'watchReplay') { const r = replays[Number(el.dataset.i)]; if (r) startWatching(r); }
@@ -1460,7 +1748,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'shop') openMenu({ page: 'shop' });
   else if (a === 'buy') {
     const id = el.dataset.up as UpgradeId, r = buy(career, id);
-    if (r.ok) { saveNow(); sfx.coin(); act(s, 'perks', s.daily ? s.perks : s.custom && readCustom(s.custom) ? { ...customPerks(myPerks(undefined, false), readCustom(s.custom)!), targets: s.perks.targets } : s.rogue && career.rogue ? { ...rogueRunPerks(myPerks(undefined, false), career.rogue), targets: s.perks.targets } : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }); toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
+    if (r.ok) { saveNow(); sfx.coin(); if (!s.attack) act(s, 'perks', s.daily ? s.perks : s.custom && readCustom(s.custom) ? { ...customPerks(myPerks(undefined, false), readCustom(s.custom)!), targets: s.perks.targets } : s.rogue && career.rogue ? { ...rogueRunPerks(myPerks(undefined, false), career.rogue), targets: s.perks.targets } : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }); toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
     const y = menuEl.scrollTop; renderMenu(); menuEl.scrollTop = y;
   }
   else if (a === 'buyCos') {
@@ -1622,6 +1910,15 @@ window.addEventListener('keydown', (e) => {
   if (menuPage) { if (e.key === 'Escape' && gameShown && menuPage.page !== 'switch') { if (menuPage.page === 'main') closeMenu(); else openMenu({ page: 'main' }); } return; }
   // a cell's key picks it to send (the next vessel clicked, or its key, sends it)
   const unit = (['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'] as const).find((u) => K[u] === k);
+  // attacking: 1 to 4 use the abilities, a vessel's key takes the squads sent next; nothing of the defender's
+  if (inAttack()) {
+    const n = ['1', '2', '3', '4'].indexOf(e.key);
+    if (n >= 0 && !planning()) { useAbilityUi(ABILITY_IDS[n]); return; }
+    if (keyed && !planning() && s.phase === 'combat') { aim = map.entryOf(keyed); lastSig = ''; toast(`Squads now go up the ${vesselName(aim).toLowerCase()}.`); return; }
+    if (e.key === 'Escape') { closeSite(); closeInspect(); return; }
+    if (k === K.pause && !planning()) { e.preventDefault(); togglePause(); return; }
+    if (keyed || unit || k === K.start || k === K.fever || e.key === ' ') { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
+  }
   if (keyed && e.repeat) return; // held: the hold keeps sending (holdTick)
   if (keyed) { if (view.target && s.phase === 'combat') commitTarget(keyed); else choose(keyed); }
   else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit, true); }
@@ -1646,7 +1943,8 @@ window.addEventListener('keydown', (e) => {
 // ── Panel, HUD and overlays ─────────────────────────────────────────────────
 let lastSig = '';
 function signature() {
-  return JSON.stringify([view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
+  const du = s.duel;
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length, aim] : 0, du ? [Math.floor(du.infection), ...ABILITY_IDS.map((a) => Math.ceil(du.cd[a] ?? 0)), du.sent, s.phase === 'combat' ? Math.round(pressureOf(s) * 20) : 0, ABILITY_IDS.map((a) => abilityCheck(s, a).ok)] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
 }
 
 
@@ -1731,6 +2029,8 @@ function renderOrganTag() {
 }
 
 function renderPanel() {
+  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
+  if (inAttack()) { panel.innerHTML = forTouch(attackPanelHtml(s, attack!.draft, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : '')); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   const def = wave(s);
   let h = '', info = '';
   if (s.phase === 'prep') {
@@ -1739,9 +2039,9 @@ function renderPanel() {
     const L = levelDef(s);
     // Start wave first, where it is seen without scrolling; then the organ, what you can buy, and the build
     // the column keeps what you act on: start the wave, what you can afford, last wave's report; the rest is in Info
-    h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${esc(def.title.replace(/^Stage \d+: /, ''))}${triesCount() ? ` · <b>${triesText()}</b>` : ''}</span></div>
+    h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : 'disabled'}>Start wave ${s.wave}</button><span class="hint small">${s.endless ? `Stage ${s.stage} · ` : ''}wave ${s.wave} of ${totalWaves(s)} · ${s.attack ? 'the duel\'s one wave' : esc(def.title.replace(/^Stage \d+: /, ''))}${triesCount() ? ` · <b>${triesText()}</b>` : ''}</span></div>
       ${lodgedHtml()}
-      ${challengesHtml()}
+      ${s.attack ? '' : challengesHtml()}
       ${researchHtml()}
       ${bossWarningHtml()}
       ${adaptHtml()}
@@ -1786,7 +2086,8 @@ function renderPanel() {
     else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : s.level >= unlocked ? `Back to the ${esc(organTitle(Math.max(0, unlocked - 1)).toLowerCase())}` : 'Restart'}</button></div>`;
   }
   // the foot: Mastery (between waves) and Info, side by side
-  const mastery = s.phase === 'prep' && !s.endless ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
+  const mastery = s.phase === 'prep' && !s.endless && !s.attack ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
+  if (inDefend()) h = defendCardHtml(s, defend!.outbreak, defend!.building) + h;
   panel.innerHTML = forTouch(h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : ''));
   infoBody.innerHTML = forTouch(info);
   const bar = cellBarHtml(); if (cellSqs.innerHTML !== bar) cellSqs.innerHTML = bar; cellBar.hidden = !bar; showCellInfo();
@@ -1816,6 +2117,8 @@ function renderHud() {
   const L = levelDef(s);
   $('title').textContent = `Defend the ${organTitle(s.level)}`;
   if (watching) $('levelName').textContent = `Replay · ${watching.p.r.date}`;
+  else if (inAttack()) { $('title').textContent = `Attack the ${organTitle(s.level)}`; $('levelName').textContent = planning() ? (outbreakBuild ? 'Duel · drawing up an outbreak to share' : 'Duel · planning the attack') : 'Duel · you are the infection'; }
+  else if (inDefend()) $('levelName').textContent = `Duel · ${defend!.building ? 'a defence to share' : defend!.outbreak ? 'a shared outbreak' : 'against the AI'} · standard conditions`;
   else if (s.custom) $('levelName').textContent = `Custom challenge · ${CONFIG.difficulty[s.perks.mode ?? 'normal'].name}`;
   else if (s.rogue && career.rogue) $('levelName').textContent = `Run · organ ${career.rogue.path.length} of ${career.rogue.steps} · ${CONFIG.difficulty[career.rogue.difficulty].name}`;
   else $('levelName').textContent = `Level ${s.level + 1} of ${LEVELS.length} · ${CONFIG.difficulty[s.perks.mode ?? career.difficulty].name}${s.perks.mode && s.perks.mode !== career.difficulty ? ' replay' : ''}`;
@@ -1825,7 +2128,7 @@ function renderHud() {
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
   renderVitals();
-  $('btnMenu').classList.toggle('badge', canBuy());
+  $('btnMenu').classList.toggle('badge', !s.attack && canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
     $('wave').textContent = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? ` · ${left} left` : ''); }
   $('energy').textContent = String(s.energy);
@@ -1884,9 +2187,22 @@ function renderOverlay() {
   if (watching) { renderWatchOverlay(); return; }
   // the organ's last moments play out on the map before the defeat screen
   if (failing(s, performance.now() / 1000)) { overlay.hidden = true; return; }
-  const sig = `${s.phase}|${s.paused}`;
+  const sig = `${s.phase}|${s.paused}|${inAttack() ? attackOutcome(s) : ''}|${planning()}`;
   if (sig === overlaySig) return;
   overlaySig = sig;
+  if (planning()) { overlay.hidden = true; overlay.innerHTML = ''; return; }
+  if (inAttack()) {
+    const out = attackOutcome(s);
+    if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, replayBtn() ? ` ${replayBtn()}` : ''); lastSig = ''; }
+    else if (s.paused) { overlay.hidden = false; overlay.className = 'paused'; overlay.innerHTML = '<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> <button data-act="attackReplan">Give up this attack (it counts as held)</button></div>'; }
+    else { overlay.hidden = true; overlay.innerHTML = ''; }
+    return;
+  }
+  if (inDefend() && (s.phase === 'victory' || s.phase === 'defeat')) {
+    overlay.hidden = false; overlay.className = s.phase;
+    overlay.innerHTML = defendResultHtml(s, defend!.outbreak, s.phase === 'victory', defend!.vs, replayBtn() ? ` ${replayBtn()}` : '');
+    return;
+  }
   const L = levelDef(s), org = organTitle(s.level).toLowerCase(), plural = s.level === 1 ? 'are' : 'is';
   if (s.rogue && career.rogue && (s.phase === 'victory' || s.phase === 'defeat')) {
     // an organ of a One Body, One Life run: a reward card to choose, or the run's end
@@ -2034,7 +2350,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
 ];
 function tips() {
   placeTip();
-  if (tut || watching || menuPage || !gameShown) { tipEl.hidden = true; return; }
+  if (tut || watching || menuPage || !gameShown || inAttack()) { tipEl.hidden = true; return; }
   if (tipShown) return;
   const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
   if (!t) return;
@@ -2059,7 +2375,7 @@ tipEl.addEventListener('click', (e) => {
 /** What the game reports seeing and defeating goes into the permanent Field Guide. */
 function recordDiscoveries() {
   if (!s.seen.length && !s.kills.length) return;
-  if (watching) { s.seen = []; s.kills = []; return; } // what a replay shows is not a discovery
+  if (watching || s.attack) { s.seen = []; s.kills = []; return; } // what a replay shows is not a discovery; duels keep clear of the Field Guide
   let changed = false;
   for (const t of s.seen) if (recordSeen(progress, t)) { changed = true; toast(`Field Guide: a new entry, ${CONFIG.pathogens[t].name}.`); }
   for (const k of s.kills) {
@@ -2087,17 +2403,21 @@ function frame(now: number) {
   const dt = slowT > 0 ? realDt * (SLOW.rate + (1 - SLOW.rate) * Math.max(0, 1 - slowT / (SLOW.dur / 3))) : realDt;
   slowT = Math.max(0, slowT - realDt);
   // time played, for the career's Stats (a game on screen and running)
-  if (gameShown && !watching && !menuPage && !s.paused && (s.phase === 'prep' || s.phase === 'combat')) (career.totals ??= freshTotals()).play += realDt;
+  if (gameShown && !watching && !s.attack && !menuPage && !s.paused && (s.phase === 'prep' || s.phase === 'combat')) (career.totals ??= freshTotals()).play += realDt;
+  if (attack && s !== attack.state) attack = null; // the player has left the duel for another game
+  if (defend && s !== defend.state) defend = null;
   // a game on screen is recorded from the first moment it is shown (not the tutorial's, not a replay's)
-  if (gameShown && !watching && !tut && recordedFor !== s && (s.phase === 'prep' || s.phase === 'combat')) { recordedFor = s; beginRecording(s, replayTitle(), today()); }
+  if (gameShown && !watching && !tut && !planning() && recordedFor !== s && (s.phase === 'prep' || s.phase === 'combat')) { recordedFor = s; beginRecording(s, replayTitle(), today()); }
   holdTick(now);
   if (tut && !watching) { tutorialTick(tut, s); if (!tut.step) endTutorial(); }
   // the tutorial stops time at the moments that can't wait, until the player acts
+  view.planTags = planning() && adraft ? attackVessels(adraft.level).map((v) => ({ vessel: v.id, n: adraft!.groups.filter((g) => g.vessel === v.id).reduce((a, g) => a + g.count, 0), swarm: adraft!.groups.some((g) => g.vessel === v.id && !!swarmOf(g, outbreakBuild?.pick ? [outbreakBuild.pick] : match?.pick ? nextCards(match) : match?.cards ?? [])), open: planVessel === v.id })).filter((x) => x.n || x.open) : null;
   if (watching) watchTick(dt);
+  else if (planning()) { /* nothing moves while planning */ }
   else if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
   autosave();
   recordDiscoveries();
-  notices.tick(s, dt, !!tut);
+  notices.tick(s, dt, !!tut || !!s.attack); // (no campaign wave hint over a duel)
   refresh(now);
   updateInspect();
   describeMap();
@@ -2108,7 +2428,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 resize();
-openMenu(challenge ? { page: 'challenge' } : { page: 'main' });
+openMenu(challenge ? { page: 'challenge' } : duelCodeOpen ? { page: 'duelCode' } : /[?&]duel=/.test(location.search) ? { page: 'duels', bad: true } : { page: 'main' });
 // the game in progress is what Continue opens: make it ready while the menu is up
 if (career.run) prepareOrgan(career.run.level);
 refresh(performance.now());

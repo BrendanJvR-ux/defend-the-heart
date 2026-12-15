@@ -200,8 +200,66 @@ challenge played (half energy on a lean start) without touching the career; a cu
 Not done from Phase 5: a shared online leaderboard or friends list (no server); video export of replays (a replay
 file plays in the game instead).
 
+## Phase 6: competitive gameplay (done, 2026-12-15)
+
+Attack mode was removed on 12 December at the user's request (commit c002aec). The brief asks to preserve and expand
+attacker play, and Phase 6 was started on that brief, so it is restored (planner, AI-defended best of three, swarms,
+the lone boss, its tests) and built out into **Duels**, a menu entry of its own. Every duel is played under standard
+conditions (the organ's own energy, health and white cells; no shop, patient, research or career bonuses on either
+side) and never touches the career. Logic in `src/attack.ts` (pure, seeded), panels in `src/attackUi.ts`, the screens
+in `src/main.ts`, the live-multiplayer pieces in `src/net.ts`.
+
+| Item | Status | Notes |
+|---|---|---|
+| Infection resource | ✅ | what the attacker leaves unspent from the plan's budget (up to a cap) carries into the wave as infection and grows as the wave goes (`CONFIG.duel`) |
+| Pathogen selection panel | ✅ | during the wave: a squad of each kind (3 bacteria, 4 viruses), priced, greyed when unaffordable or the vessel is full; aimed with a vessel select or the vessel's key |
+| Wave composition tools | ✅ | the planner restored: tap a vessel for groups of a kind, count and delay, within the budget and the vessel limit |
+| Route previews | ✅ | each group's arrival time, a warning when vessels arrive too far apart, the plan drawn on the map with badges |
+| Timing controls | ✅ | delays per group; squads and abilities live during the wave |
+| Mutation cards | ✅ | seven (capsule, whip tails, potent toxin, quorum sensing, antigen drift, spore bank, rapid division); three offered before each attack, one taken, kept for the match |
+| Abilities with cooldowns | ✅ | surge, cloak, divide, provoke (keys 1–4), each with a cooldown shown on its button |
+| Pressure meter | ✅ | how near the organ is to falling: its health lost and what is still coming |
+| Victory and defeat | ✅ | an attack wins by bringing the organ to 0; a best of three; the defence wins a duel by holding its one wave |
+| AI opponents | ✅ | the AI defender (restored; it learns vessels and kinds over a match) and a new AI outbreak: hidden until the wave, it sees the defence at the wave's start, strikes the thinnest vessel, takes a mutation and plays its infection and abilities live |
+| Break my defence / Survive my outbreak | ✅ | a defence or an outbreak as a versioned code (`D1.`, `O1.`) and link, with a preview on opening, the sender's result to beat, rematch and a shared result |
+| Validation of imported data | ✅ | a defence is rebuilt by the game's own rules (energy, sites, levels, IgG targets, borrowing); an outbreak is checked against the budget, the vessel limit and the cards a shared outbreak may carry; anything else is refused with a message |
+| History | ✅ | the last 30 duels on the Duels page, with rematches |
+| Replay | ✅ | duels are recorded and replayed like any organ (squads and abilities are replay actions) |
+| Real-time architecture | ✅ (interfaces) | `src/net.ts`: the protocol, `MatchService` and `Transport`, a server authority that checks and stamps commands and lockstep clients, tested in memory; `docs/MULTIPLAYER.md` the deployment plan (WebSocket servers running the same simulation, rooms, matchmaking, Glicko-2 ranked play on the server, seasons, spectators, reconnection, co-op later). No server exists, so the game offers no online play and shows no players or rankings |
+
+Balance (`tests/balance/attackReport.ts`, simulated attackers of three skills and several styles against the AI
+defender): the restored mode gave the attacker 75% of matches, 86% with the live layer, so every budget is now scaled
+by `ATTACK.overall` 0.55 and per organ. Final lab (110 matches, 10 an organ): the attacker takes 48% of matches
+(single attacks 46%); by organ 30–70% (heart 30, lungs 70, liver 50, kidney 40, spleen 40, marrow 40, stomach 70,
+lymph node 50, skin 30, knee 50, eye 60), each from only 10 matches, so ±15 points. By the simulated attacker's skill
+weak 32%, mid 74%, strong 42%: the lab's "strong" player spends more of its budget live, which the AI defender
+answers well, so skill there is not a clean ladder; by style swarm 28%, bacteria 78%, mixed 17%, boss 57% (bacteria
+plans are the strongest and worth watching). The AI's outbreak, against the lab's blind build (the AI defender's
+build, made without seeing the outbreak), brings the organ down 28% of the time (heart 20%, lungs 30, liver 60,
+kidney 60, spleen 30, marrow 20, stomach 0, lymph node 30, skin 20, knee 0, eye 40), tuned per organ
+(`ATTACK.aiShare`) down from 100%: a player who builds for what is shown should hold most of the time. The career is
+untouched by duels, so its lab was not rerun.
+
+Found on the way: the duel result screens' buttons were dead (the result overlay never passed duel actions on); the
+starting plan was over the reduced budget; a defence code lost its IgG targets and borrowed energy, so a defence with
+IgG could not be rebuilt; the heart's first-time reveal hid nodes in duels; an attack's replay ended on "The organ is
+safe" when the attacker had lost.
+
+Full suite: 476 passed, 8 skipped. Tested: `tests/duel.test.ts` (18): mutation offers and their effect in the game,
+infection carried and growing, squads and the vessel limit, each ability and its cooldown, the pressure meter, the AI
+outbreak (thinnest vessel, within budget, the same every time) and a defending duel, defence and outbreak codes round
+trip and refusals, links and records, a duel replayed exactly, and `net.ts`: two players and a spectator in step, moves
+off a player's side refused, a refused command changing nothing, a dropped player brought back. `tests/attack.test.ts`
+(19) restored, its rule tests run at the full budget. In the browser: an attack planned (map pop-up, a virus swarm, a
+mutation), launched, a squad and surge used live, the result and its replay; a defence built with every node type,
+shared as a code and opened from its link as a friend would, the same nodes on the map; holding against the AI (its
+mutation and squads), the result shared, rematch; an outbreak built with a mutation, shared, opened from its code,
+previewed, defended and won; a tampered code refused; the history and a rematch from it.
+
+Not done from Phase 6: live online play and ranked ladders (they need the server planned in `docs/MULTIPLAYER.md`).
+
 ## Next step
 
-Phase 6, competitive gameplay: an expanded attacker mode (send the pathogens against a defence), AI opponents to
-defend against or attack, then asynchronous multiplayer through the same links and files as Phase 5 (a defence or an
-attack as a code to answer). Real-time multiplayer needs a server and would be planned separately.
+Phase 7, polish and validation: a full playthrough of every mode, accessibility and performance checks on phone and
+desktop, the combination-aware lab player for Phase 2's balancing, and a balance pass on the duels with real players'
+results in mind.

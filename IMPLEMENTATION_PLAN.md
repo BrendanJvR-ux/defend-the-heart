@@ -258,3 +258,8 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 - The Daily Outbreak, shareable results (text and picture), challenge links for runs and custom challenges, replays with automatic highlights, and a creator for custom challenges. No server: all made on the device and shared by the player. `src/social.ts`, `src/replay.ts`; details: DEVELOPMENT_PROGRESS.md, Phase 5.
 - Tests run: `tsc --noEmit` clean; `vitest run` 438 passed, 8 skipped (new: tests/replay.test.ts 7, tests/social.test.ts 12). Career balance unchanged (custom challenges and outbreaks never touch the career), so the lab was not rerun.
+
+## Competitive gameplay: Duels (commercial brief, Phase 6; 2026-12-15)
+
+- Attack mode restored (removed on 12 December, commit c002aec; the brief asks to keep and expand it) and built out into Duels: an attacker's infection resource, live squads, mutation cards, four abilities with cooldowns and a pressure meter; an AI outbreak to hold against; Break my defence and Survive my outbreak as validated, versioned codes and links; a duel history with rematches; replays. Live-multiplayer interfaces in `src/net.ts` and the server plan in `docs/MULTIPLAYER.md` (no online play without a server). `src/attack.ts`, `src/attackUi.ts`; details and balance: DEVELOPMENT_PROGRESS.md, Phase 6.
+- Tests run: `tsc --noEmit` clean; `vitest run` 476 passed, 8 skipped (new: tests/duel.test.ts, 18; tests/attack.test.ts, 19, restored). Duel lab: attacker 48% of matches, the AI outbreak breaks a blind build 28% of the time. The career is unchanged, so its lab was not rerun.
