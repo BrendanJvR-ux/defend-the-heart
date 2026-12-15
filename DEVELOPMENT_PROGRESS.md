@@ -61,6 +61,43 @@ Still to do in Phase 1: infected vessels looking worse, node evolution by level,
 and active synergies (after Phase 2 adds synergies), per-organ idle animations beyond the heart, lungs and eye
 (liver regeneration, kidney perfusion, marrow cell production), adaptive music by pressure.
 
+## Phase 2: combat depth (done, 2026-12-15)
+
+All in `src/synergy.ts`, every number in `CONFIG.synergy`. Nothing uses the game's random source, so a game still
+plays out the same every time (tested).
+
+| Item | Status | Notes |
+|---|---|---|
+| Complement Cascade (IgG + Complement) | ✅ | an IgG strike on a pathogen with 3+ marks bursts it (9 a mark) and spreads to marked pathogens within 80 (6 a mark), on from any it kills, 3 deep at most; the marks are spent, each pathogen caught once. Drawn as rings of protein pores and torn membrane |
+| Immune Net (IgA + Neutrophil) | ✅ | a neutrophil engulfing an IgA-slowed bacterium takes one more slowed bacterium within 70, free (no bosses). A mesh drawn tight |
+| Antiviral Cascade (Interferon + Lymphocyte) | ✅ | a lymphocyte's kill inside an interferon field ripples 3 hops to the nearest virus in a field within 120 (a boss loses 8%). Green ripples |
+| Mass Degranulation (IgE + Mast cell) | ✅ | a mast cell bursting by a pathogen an IgE struck in the last 3 s does ×1.5 over ×1.25 the reach and stuns for 1 s; once every 5 s. A watercolour bloom and an ink shockwave |
+| Agglutination (IgM + Complement) | ✅ | an IgM strike on a pathogen with 2+ marks binds the clump round it (2 or more, no bosses): held for 0.9 s, each takes half the hit; once a node every 3 s. A web of Y-shaped links |
+| Immune activation and cytokine storm | ✅ | combinations add 7–14, a fever 25; it settles at 3 a second and starts calm each wave. From 40: +10% damage from nodes and cells; from 80, a storm: +25%, and the organ loses 1 health every 4 s, never its last; a warning at 65. A meter beside the energy in a wave, with its two lines |
+| Combo counter and streaks | ✅ | kills within 1 s of each other; "×N combo" on the map from 5; each kill's pluck climbs in pitch with the combo; the best kept |
+| Announcements | ✅ | Immune Surge (40), Unstoppable Immunity (80), Total Eradication (120, or a combination catching 10), a combination catching 5+, Cytokine Storm, Perfect Immune Response (a wave with no loss and 3+ combinations), Against All Odds (a wave cleared at critical health), Last Line of Defence (a kill at the organ's door at critical health). One every 8 s at most; the situational ones once an organ; the great ones slow time briefly (not with reduced motion) |
+| Sounds | ✅ | a figure for each combination, the climbing combo pluck, a bell for announcements, a thud when the storm strikes |
+| End-of-organ statistics | ✅ | "How it went" lists each combination's count, the biggest catch, the best combo and what the storm cost |
+| How to play | ✅ | a section on the combinations and the activation meter |
+
+**Balance.** The lab (80 careers): 83% of careers finished (81% before), every organ's mid-skill first-try wins within
+the noise of before. But a probe showed the lab's simulated players **never** set off a combination: they don't pair
+nodes and cells on purpose. So the lab confirms nothing else moved; it cannot say how much easier the game is for a
+player who builds for combinations. The effects are bounded (no loops, cooldowns on the costly ones, the storm's
+price), but measuring them needs a combination-aware lab player: the first job of Phase 7's balancing, or sooner if
+playtesting finds them too strong. The probe also showed kill combos past 70 in ordinary play, so the milestone words
+were moved up from 15/30/60 to 40/80/120 and the window from 1.5 s to 1 s.
+
+Tested: `tests/synergy.test.ts` (17): each combination, its threshold and its limits (marks spent, depth, each caught
+once, cooldowns, no clump of one, nothing outside a field); activation, the storm never taking the last health, decay,
+fever, calm each wave; the combo; rare words; a whole wave the same twice. In the browser: the cascade and
+agglutination drawn, the meter in each state, the combo counter and an announcement; no console errors.
+
+Not done from Phase 2: "controlled camera emphasis" (the view leaning to a combination; it already leans to bosses),
+and upgrades that interact with activation (they belong to Phase 4's upgrade cards).
+
 ## Next step
 
-Phase 2, combat depth: start with the immune activation meter in `src/sim.ts` (state, gain from each combination, decay, the cytokine storm's organ damage past a threshold, all in `CONFIG`), then the five named combinations one at a time, each with its own test and a balance-lab run.
+Phase 3, bosses: start with a boss behaviour architecture in `src/bosses.ts`/`src/sim.ts` (phases by health, telegraphed
+attacks with a wind-up the player can see, per-boss rewards), then the seven archetypes one at a time (Superbug,
+Trojan, Colony, Parasite, Mimic, Plague, Cytokine Storm), each tested and run through the lab, then the final boss.

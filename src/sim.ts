@@ -2,11 +2,15 @@
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
+import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
 import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
 export interface Pathogen {
+  /** Struck by an IgE (seconds the prime lasts: a mast cell bursting by it degranulates); slowed by an IgA (caught in
+   *  a neutrophil's net). See synergy.ts. */
+  igeT?: number; netT?: number;
   /** A node-seizing boss: seconds to its next seizure. A trampling boss: the nodes it has passed. */
   latchT?: number; trampled?: number[];
   /** Complement marks on it (it takes more damage from everything while they last), the seconds they last, the node
@@ -58,6 +62,8 @@ export type Unit = CellKind | 'mast';
 export const UNITS: Unit[] = ['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'];
 /** A cell sent up a vessel, walking out from the organ (its `s` falling) until it is used up, dies or leaves the map. */
 export interface WhiteCell { id: number; kind: CellKind; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; infected: boolean;
+  /** A neutrophil: bacteria it swept up in an immune net. */
+  netted?: number;
   /** Spleen: sent back out when it was breached. */
   back?: boolean;
   /** A lymphocyte: viruses it may still kill. */
@@ -93,6 +99,8 @@ export interface RunStats {
   dosed?: BacteriumType[];
   /** Pathogens that got through to the organ, and the health they cost by the vessel they came up. */
   leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
+  /** Immune combinations set off, the most each caught at once, the best kill combo, and health the storm cost. */
+  combos?: Partial<Record<ComboId, number>>; comboBest?: Partial<Record<ComboId, number>>; bestCombo?: number; stormLoss?: number;
 }
 export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, unitsBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
 /** `targets`: what an IgG node is aimed at (one); empty for other types.
@@ -118,6 +126,8 @@ export interface WaveTally {
   kills: number; byNode: Record<number, number>; byMethod: Partial<Record<KillMethod, number>>; bosses: number; sent: number;
   /** Kills in the last second, and the most in any one second. */
   recent: number[]; chain: number;
+  /** Immune combinations set off this wave. */
+  combos?: number;
   /** A pathogen killed after it was 95% of the way in. */
   rescue: boolean;
   /** How far in any pathogen got (a share of its route's organ stretch; 1 = it reached the organ). */
@@ -148,6 +158,8 @@ export function distinctionsOf(t: WaveTally, loss: number, hpEnd: number, maxHp:
 
 export interface LymphNode {
   id: number; site: string; vessel: VesselId; type: NodeType; cd: number; flash: number; targets: BacteriumType[]; wavesFought: number;
+  /** An IgM: the game time before which it can't agglutinate again. */
+  aggCd?: number;
   /** The way it last fired (drawn only: it kicks back from it as it fires). */
   aim?: number;
   /** Which pathogen in reach it fires at (the one furthest in if not set). */
@@ -203,6 +215,8 @@ export interface Fx {
   beat: number; beats: number;
   /** Bosses destroyed in this game (the page slows time for a moment on each). */
   bossKills: number;
+  /** Combinations set off (drawn and heard), the word across the map now, and great moments (the page slows time). */
+  combos?: number; announce?: { text: string; t: number; dur: number } | null; bigMoments?: number;
 }
 export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], strikes: [], recoil: null, beat: 0, beats: 0, bossKills: 0 });
 /** How long the feedback lasts, in game seconds. */
@@ -225,7 +239,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge';
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | ComboId;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -240,6 +254,8 @@ export interface Spawn {
 }
 
 export interface State {
+  /** The immune system: activation, the kill combo (synergy.ts). Absent in older saves: calm. */
+  immune?: Immune;
   /** Index into LEVELS: which organ is being defended. */
   level: number;
   /** Endless: this organ is one stage of a run through organ after organ (`stage` 1, 2 …; 0 outside endless). */
@@ -970,6 +986,7 @@ export function feverCheck(s: State): { ok: boolean; reason: string } {
 export function feverUp(s: State): boolean {
   if (!feverCheck(s).ok) return false;
   s.heartHp -= feverCost(s); s.feverT = CONFIG.fever.dur; s.feverUsed = true;
+  activate(s, CONFIG.synergy.fever); // a fever is the immune system roused
   s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 60, t: 0, dur: 0.9, kind: 'burst' });
   s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `Fever! −${feverCost(s)} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8501a', size: 20 });
   return true;
@@ -989,9 +1006,12 @@ function moveMasts(s: State, dt: number) {
     const q = mastPos(m), e = entryOf(m.vessel);
     const near = (r: number) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && entryOf(p.vessel) === e && !hidden(s, p) && dist(pathogenPos(p), q) <= r);
     if (m.s > 0 && !near(M.trigger).length) continue;
-    const k = s.perks.mastBurst ?? 1;
-    for (const p of near(M.radius * k)) hurt(s, p, M.damage * k * (1 - adaptation(s, 'cell')), false, 'cell');
-    s.rings.push({ x: q.x, y: q.y, r: M.radius * k, t: 0, dur: 0.7, kind: 'mast' });
+    const k = s.perks.mastBurst ?? 1, D = degranulation(s, q, M.radius * k); // by an IgE-struck pathogen: harder, wider, stunning
+    for (const p of near(M.radius * k * D.reach)) {
+      hurt(s, p, M.damage * k * D.k * (1 - adaptation(s, 'cell')), false, 'cell');
+      if (D.stun && p.hp > 0 && !CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, 0.05); p.slowT = Math.max(p.slowT, D.stun); }
+    }
+    s.rings.push({ x: q.x, y: q.y, r: M.radius * k * D.reach, t: 0, dur: 0.7, kind: 'mast' });
     m.s = -1;
   }
   s.masts = s.masts.filter((m) => m.s >= 0);
@@ -1137,6 +1157,7 @@ export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;
   s.phase = 'combat';
   s.paused = false; // a wave always starts running
+  { const im = immuneOf(s); im.act = 0; im.combo = 0; im.comboT = 0; im.stormT = CONFIG.synergy.activation.stormEvery; }
   s.waveTime = 0;
   s.neutroWave = false;
   s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
@@ -1207,6 +1228,8 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
   // a clot on its vessel (an experimental event) holds it for the nodes: it takes more
   if (s.event?.vessel && entryOf(p.vessel) === s.event.vessel && eventOn(s, 'clot')) dmg *= EVENT_POWER.clot;
+  // a heightened immune response (or a storm) hits harder
+  if (by === 'node' || by === 'cell' || by === 'pulse') dmg *= activationBoost(s);
   // complement's marks: everything hurts it more, and what they add counts as the complement node's damage
   const amp = cmpAmp(p);
   if (amp > 1 && dmg > 0) {
@@ -1239,6 +1262,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
       if (p.s >= alongOwn(p.vessel, 0.95)) w.rescue = true;
     }
     s.stats.kills[by] = (s.stats.kills[by] ?? 0) + 1;
+    if (s.phase === 'combat') noteKill(s, p, by);
     if (nodeType === 'igg') s.stats.iggKills++;
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
     s.energy += Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s));
@@ -1462,6 +1486,7 @@ export const nextSpeed = (sp: number) => SPEEDS[(SPEEDS.indexOf(sp) + 1) % SPEED
 /** The feedback's clocks: tethers, engulfing, breaches, the recoil, marks' pulses, and the heart's beat. */
 function stepFx(s: State, dt: number) {
   const F = s.fx;
+  if (F.announce) { F.announce.t += dt; if (F.announce.t >= F.announce.dur) F.announce = null; }
   for (const x of F.tethers) x.t += dt;
   F.tethers = F.tethers.filter((x) => x.t < x.dur);
   for (const x of F.strikes) x.t += dt;
@@ -1512,6 +1537,7 @@ export function step(s: State, dtRaw: number) {
 
   s.waveTime += dt;
   if (s.feverT > 0) s.feverT = Math.max(0, s.feverT - dt);
+  tickImmune(s, dt);
   // a boss is announced a few seconds before it comes onto the map
   for (const sp of s.spawns) {
     if (sp.warned || !CONFIG.pathogens[sp.type].boss || sp.at - s.waveTime > CONFIG.bossWarning) continue;
@@ -1545,6 +1571,7 @@ export function step(s: State, dtRaw: number) {
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
     if ((p.surgeT ?? 0) > 0) p.surgeT! -= dt;
+    fadePrimes(p, dt);
     { const bl = CONFIG.pathogens[p.type].blebs; if (bl) { if (p.blebT == null) { p.bleb = true; p.blebT = bl.every; } else if (!p.bleb && (p.blebT -= dt) <= 0) p.bleb = true; } }
     const sprint = ((p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1) * ((p.surgeT ?? 0) > 0 ? CONFIG.pathogens[p.type].partners!.factor : 1);
     const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
@@ -1662,6 +1689,10 @@ export function step(s: State, dtRaw: number) {
         else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
         else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
       { const h0 = p.hp, from = s.nodes.find((n) => n.id === sh.nodeId); hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, from, h0 - Math.max(0, p.hp)); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, h0 - Math.max(0, p.hp)); }
+      // the immune combinations a strike can set off (synergy.ts)
+      if (p.hp > 0 && sh.type === 'igg') onIggHit(s, p);
+      if (p.hp > 0 && sh.type === 'igm') onIgmHit(s, p, dmg, sh.nodeId);
+      if (p.hp > 0 && sh.type === 'ige') primeHit(p, 'ige');
       // complement marks what it hits, so everything hurts it more while the marks last
       if (sh.type === 'cmp' && p.hp > 0) markWithComplement(s, p, sh.nodeId, s.perks.dmg.cmp * sh.power, sh.level);
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
@@ -1677,6 +1708,7 @@ export function step(s: State, dtRaw: number) {
       // IgA slows what it hits; its levels slow harder and for longer
       if (st.slow && !CONFIG.pathogens[p.type].slowImmune && p.hp > 0) { // (one the hit killed needs no slowing)
         const NL = CONFIG.nodeLevels; p.slow = Math.min(p.slow, st.slow * NL.igaSlow[sh.level - 1] * (s.perks.igaSlow ?? 1)); p.slowT = (st.slowSeconds ?? 2) * NL.igaSlowTime[sh.level - 1] * (s.perks.slowTime ?? 1) * (s.perks.igaTime ?? 1);
+        primeHit(p, 'iga', p.slowT);
         // the slowing tether: one per node and pathogen (a fresh hit renews it), and never too many at once
         const q = pathogenPos(p), T = s.fx.tethers, old = T.find((x) => x.nodeId === sh.nodeId && x.pid === p.id);
         if (old) { old.t = 0; old.tx = q.x; old.ty = q.y; }
@@ -1914,6 +1946,13 @@ function engulf(s: State, c: WhiteCell, p: Pathogen) {
   if (waxy) hurt(s, p, (boss ? harm : p.maxHp) * N.tbFactor, false, 'pulse');
   else hurt(s, p, harm, false, 'pulse');
   if (p.hp > 0 && !boss && !waxy) p.hp = 0; // (whatever shrugs off part of a hit is still engulfed whole)
+  // an immune net: the IgA-slowed bacteria round it are swept up too, free
+  if (!boss) netAfterEngulf(s, c, p, (o) => {
+    const oq = pathogenPos(o), ox = CONFIG.pathogens[o.type].taxon?.species === 'mtb';
+    s.fx.engulfs.push({ pid: o.id, type: o.type, x: oq.x, y: oq.y, angle: oq.angle, boss: false, t: 0, dur: FX.engulf });
+    hurt(s, o, ox ? o.maxHp * N.tbFactor : o.hp, false, 'pulse');
+    if (o.hp > 0 && !ox) o.hp = 0;
+  });
   // (the shop's hungry neutrophils engulf more than one before they die)
   c.left = (c.left ?? s.perks.neutroEats ?? 1) - 1;
   if (c.left <= 0) c.hp = 0;
@@ -1927,6 +1966,7 @@ function killVirus(s: State, c: WhiteCell, p: Pathogen) {
   s.rings.push({ x: tq.x, y: tq.y, r: boss ? 46 : 22, t: 0, dur: 0.8, kind: 'struck' });
   hurt(s, p, boss ? p.maxHp * CONFIG.cells.lymphocyte.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1), false, 'cell');
   if (p.hp > 0 && !boss) p.hp = 0;
+  if (p.hp <= 0) onLymphoKill(s, p); // in an interferon field, the kill ripples on
   c.left = (c.left ?? 1) - 1;
   if (c.left <= 0) { c.hp = 0; const q = cellPos(c); s.rings.push({ x: q.x, y: q.y, r: 26, t: 0, dur: 0.6, kind: 'sacrifice' }); }
 }
@@ -1975,6 +2015,10 @@ function chooseBranch(s: State, p: Pathogen) {
 /** The wave is cleared: cells still out are gone, nodes age (IgE burns out), lodged infection costs health, gold
  *  is earned, and the next build phase begins (or the organ is won). */
 function endWave(s: State) {
+  // the rare words a wave can earn: none lost and three or more combinations, or cleared at critical health
+  { const lost = s.stats.waveLoss[s.wave] ?? 0, crit = s.heartHp / LEVELS[s.level].hp < CONFIG.vitals.bands[3];
+    if (!lost && (s.wt?.combos ?? 0) >= 3) announce(s, 'Perfect Immune Response', true, true);
+    else if (crit && s.heartHp > 0) announce(s, 'Against All Odds', true, true); }
   s.cells = [];
   s.abx = null;
   // every node has fought one more wave; IgE nodes burn out after their last

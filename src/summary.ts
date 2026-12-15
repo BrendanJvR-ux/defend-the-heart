@@ -4,6 +4,7 @@ import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type VesselId } from './conf
 import { UNITS, unitName, type State } from './sim';
 import { favouriteNode, freshTotals, organStars, type Career } from './career';
 import { esc } from './text';
+import { COMBOS, COMBO_IDS } from './synergy';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -21,8 +22,17 @@ export function organSummaryHtml(s: State, vesselName: (v: VesselId) => string):
     best ? `<li>Best node: the <b>${esc(CONFIG.nodes[best.type].short)}</b> on the ${esc(vesselName(best.vessel).toLowerCase())}, ${plural(best.kills ?? 0, 'kill')}.</li>` : '',
     `<li>${st.leaks ? `<b>${plural(st.leaks, 'leak')}</b>${leaks.length ? `: ${leaks.map(([v, n]) => `${esc(vesselName(v).toLowerCase())} −${n}`).join(', ')}` : ''}` : '<b>No leaks</b>'}.</li>`,
     `<li>${cells.length ? `Cells sent: ${cells.join(', ')}` : 'No cells sent'}.</li>`,
+    combosLine(s),
   ].join('');
   return `<details class="summary"><summary>How it went</summary><ul>${rows}</ul></details>`;
+}
+
+/** The immune combinations set off, the most one caught, the best kill combo, and any health the storm cost. */
+function combosLine(s: State): string {
+  const st = s.stats, c = st.combos ?? {}, done = COMBO_IDS.filter((k) => c[k]);
+  const top = [...done].sort((a, b) => (st.comboBest?.[b] ?? 0) - (st.comboBest?.[a] ?? 0))[0];
+  const parts = done.map((k) => `${esc(COMBOS[k].name)} ×${c[k]}`);
+  return `<li>${parts.length ? `Combinations: ${parts.join(', ')}${top && (st.comboBest?.[top] ?? 0) > 1 ? `; the biggest, a ${esc(COMBOS[top].name.toLowerCase())} catching ${st.comboBest![top]}` : ''}` : 'No immune combinations'}. Best combo: <b>${st.bestCombo ?? 0}</b>${st.stormLoss ? `; the cytokine storm cost ${st.stormLoss} health` : ''}.</li>`;
 }
 
 /** Seconds as hours and minutes. */

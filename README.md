@@ -38,6 +38,8 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 
 Keep white cells away from hijacker viruses: an infected cell turns on your nodes.
 
+**Immune combinations.** Some nodes and cells work together, and set off a named effect when you pair them: Complement Cascade (IgG on complement-marked pathogens), Immune Net (a neutrophil on IgA-slowed bacteria), Antiviral Cascade (a lymphocyte's kill in an interferon field), Mass Degranulation (a mast cell by an IgE-struck pathogen) and Agglutination (IgM on complement-marked clumps). Combinations and fever raise **immune activation**: past its first line everything hits harder; past the red line a cytokine storm hits harder still but costs the organ health. Kills close together build a combo.
+
 ## The organs
 
 Every organ has its own twist and a slight disadvantage, and ends with a boss. Each is tougher than the last, and which vessels the pathogens take changes every game.

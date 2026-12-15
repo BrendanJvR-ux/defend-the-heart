@@ -1193,6 +1193,35 @@ function drawFailureCracks(ctx: CanvasRenderingContext2D, k: number) {
   ctx.restore();
 }
 
+/** The kill combo in a wave: "×N" in ink at the top of the map from five kills close together, larger as it grows. */
+function drawCombo(ctx: CanvasRenderingContext2D, s: State) {
+  const im = s.immune;
+  if (!im || s.phase !== 'combat' || im.combo < 5 || im.comboT <= 0) return;
+  const size = Math.min(54, 26 + im.combo * 0.8), fade = Math.min(1, im.comboT / 0.4);
+  ctx.save(); ctx.globalAlpha = fade;
+  inkText(ctx, `×${im.combo}`, W / 2, 70, im.combo >= 30 ? '#a3202a' : im.combo >= 15 ? '#8a4416' : INKC, Math.round(size));
+  inkText(ctx, 'combo', W / 2, 70 + 26, '#5a4a3a', 18);
+  ctx.restore();
+}
+
+/** A rare announcement across the map ("Complement Cascade", "Against All Odds"): large engraved capitals between two
+ *  ruled flourishes, rising in and fading out. */
+function drawAnnounce(ctx: CanvasRenderingContext2D, s: State) {
+  const a = s.fx.announce;
+  if (!a) return;
+  const k = a.t / a.dur, alpha = k < 0.12 ? k / 0.12 : k > 0.75 ? (1 - k) / 0.25 : 1, rise = motion.reduced ? 0 : (1 - Math.min(1, k / 0.12)) * 14;
+  const y = H * 0.3 + rise, text = a.text.toUpperCase();
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.font = '900 58px Palatino, Georgia, serif'; ctx.textAlign = 'center';
+  const w = ctx.measureText(text).width;
+  ctx.fillStyle = 'rgba(244,234,216,0.86)'; ctx.fillRect(W / 2 - w / 2 - 40, y - 64, w + 80, 92);
+  ctx.strokeStyle = INKC; ctx.lineWidth = 1.6;
+  for (const dy of [-70, 34]) { ctx.beginPath(); ctx.moveTo(W / 2 - w / 2 - 30, y + dy); ctx.lineTo(W / 2 + w / 2 + 30, y + dy); ctx.stroke(); ctx.beginPath(); ctx.arc(W / 2, y + dy, 4, 0, Math.PI * 2); ctx.fillStyle = INKC; ctx.fill(); }
+  ctx.lineJoin = 'round'; ctx.strokeStyle = PAPERC; ctx.lineWidth = 6; ctx.strokeText(text, W / 2, y);
+  ctx.fillStyle = '#6e2622'; ctx.fillText(text, W / 2, y);
+  ctx.restore();
+}
+
 /** Low health at the edge of the map: a red wash (from 40% health), pulsing with the beat, and the tissue around the
  *  organ draining of colour when critical. Drawn over everything but the words; Settings → Screen effects turns it
  *  off, and reduced motion keeps it still. */
@@ -1951,6 +1980,50 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * k), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(240,226,200,0.9)';
       for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3, d = r.r * (0.7 + 0.7 * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.4 * (1 - k) + 0.6, 0, Math.PI * 2); ctx.fill(); }
+    } else if (r.kind === 'cascade') {
+      // complement cascade: a membrane-attack pattern, rings of protein pores opening outward, and the membrane torn
+      const e = 1 - Math.pow(1 - k, 2), R = seeded(Math.round(r.x * 5 + r.y));
+      ctx.globalAlpha = 1 - k;
+      for (let ring = 0; ring < 2; ring++) {
+        const rr = r.r * (0.35 + 0.65 * e) * (ring ? 0.62 : 1), n = ring ? 8 : 12;
+        ctx.strokeStyle = ring ? '#4a2470' : '#6a3a9a'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(r.x, r.y, rr, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + ring * 0.3; const px = r.x + Math.cos(a) * rr, py = r.y + Math.sin(a) * rr; ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(232,214,240,0.95)'; ctx.fill(); ctx.stroke(); }
+      }
+      ctx.strokeStyle = 'rgba(40,20,60,0.8)'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, l = r.r * (0.25 + 0.5 * e); ctx.beginPath(); ctx.moveTo(r.x + Math.cos(a) * 6, r.y + Math.sin(a) * 6); ctx.lineTo(r.x + Math.cos(a + 0.2) * l * 0.6, r.y + Math.sin(a + 0.2) * l * 0.6); ctx.lineTo(r.x + Math.cos(a) * l, r.y + Math.sin(a) * l); ctx.stroke(); }
+    } else if (r.kind === 'agglut') {
+      // agglutination: antibodies binding the clump, an inked web of Y-shaped links drawn tight round it
+      const e = Math.min(1, k * 2.5), R = seeded(Math.round(r.x * 3 + r.y * 11));
+      ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4; ctx.strokeStyle = '#8a6a1a'; ctx.lineWidth = 2;
+      const pts = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2 + R() * 0.4, d = r.r * (0.45 + 0.5 * R()); return [r.x + Math.cos(a) * d, r.y + Math.sin(a) * d]; });
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i], [x2, y2] = pts[(i + 3) % pts.length];
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * e, y1 + (y2 - y1) * e); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 5, y1 - 7); ctx.moveTo(x1, y1); ctx.lineTo(x1 + 5, y1 - 7); ctx.stroke();
+      }
+      ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (1.05 - 0.15 * e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    } else if (r.kind === 'net') {
+      // the immune net: a fine mesh thrown over the slowed bacteria, drawing tight
+      const z = r.r * (1.1 - 0.35 * Math.min(1, k * 2));
+      ctx.globalAlpha = 1 - k * k; ctx.strokeStyle = '#1e6a78'; ctx.lineWidth = 1.4;
+      ctx.save(); ctx.beginPath(); ctx.arc(r.x, r.y, z, 0, Math.PI * 2); ctx.clip();
+      for (let d = -z; d <= z; d += 11) { ctx.beginPath(); ctx.moveTo(r.x + d - z, r.y - z); ctx.lineTo(r.x + d + z, r.y + z); ctx.stroke(); ctx.beginPath(); ctx.moveTo(r.x + d + z, r.y - z); ctx.lineTo(r.x + d - z, r.y + z); ctx.stroke(); }
+      ctx.restore(); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(r.x, r.y, z, 0, Math.PI * 2); ctx.stroke();
+    } else if (r.kind === 'antiviral') {
+      // the antiviral cascade: green ripples spreading from each virus the ripple reaches
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#2a7a4a';
+      for (let i = 0; i < 3; i++) { const kk = Math.max(0, k - i * 0.15); if (kk <= 0) continue; ctx.lineWidth = 2.6 - i * 0.6; ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.3 + 1.1 * kk), 0, Math.PI * 2); ctx.stroke(); }
+    } else if (r.kind === 'degran') {
+      // mass degranulation: a watercolour bloom and an ink shockwave, granules flung wide
+      const e = 1 - Math.pow(1 - k, 3), R = seeded(Math.round(r.x * 7 + r.y * 3));
+      const g = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, r.r * e);
+      g.addColorStop(0, `rgba(200,80,40,${0.35 * (1 - k)})`); g.addColorStop(0.7, `rgba(168,52,30,${0.22 * (1 - k)})`); g.addColorStop(1, 'rgba(168,52,30,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, r.r * e, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = INKC; ctx.lineWidth = 3.2 * (1 - k) + 0.8;
+      ctx.beginPath(); for (let i = 0; i <= 28; i++) { const a = (i / 28) * Math.PI * 2, rr = r.r * e * (0.94 + 0.12 * R()); i ? ctx.lineTo(r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr) : ctx.moveTo(r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr); } ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = '#8a2a50';
+      for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, d = r.r * e * (0.5 + 0.6 * R()); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + 2 * R(), 0, Math.PI * 2); ctx.fill(); }
     } else if (r.kind === 'surge') {
       // a partner fallen: an ochre burst round the one that surges on
       ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#b07a20'; ctx.lineWidth = 3 * (1 - k) + 1;
@@ -2106,6 +2179,8 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.restore();
   }
   drawVitalEdge(ctx, s, t);
+  drawCombo(ctx, s);
+  drawAnnounce(ctx, s);
   // floating words: in ink, nudged up until they clear each other
   ctx.font = 'italic 700 24px Palatino, Georgia, serif';
   const avoid: { x: number; y: number; w: number; h: number }[] = [];

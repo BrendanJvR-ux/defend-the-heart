@@ -76,11 +76,23 @@ let lastPop = 0, lastAnyFire = 0;
 const lastFire: Record<string, number> = {};
 export const sfx = {
   /** A pathogen destroyed: a soft pluck (no more than ten a second). */
-  pop() {
+  pop(combo = 0) {
     if (!ac) return;
     const now = ac.currentTime; if (now - lastPop < 0.1) return; lastPop = now;
-    tone(520 + Math.random() * 380, 0.09, { type: 'triangle', vol: 0.08 });
+    // in a combo, each kill a little higher than the last (up to an octave), so a streak is heard climbing
+    const up = Math.pow(2, Math.min(combo, 24) / 24);
+    tone((520 + Math.random() * 120) * up, 0.09, { type: 'triangle', vol: 0.08 });
   },
+  /** An immune combination: each its own short figure. */
+  combo(kind: string) {
+    if (kind === 'cascade') [660, 880, 1175, 1568].forEach((f, i) => tone(f, 0.18, { type: 'sine', vol: 0.06, delay: i * 0.05 }));
+    else if (kind === 'agglut') { tone(330, 0.3, { type: 'triangle', vol: 0.08, slide: 0.8 }); tone(247, 0.35, { type: 'triangle', vol: 0.06, delay: 0.08 }); }
+    else if (kind === 'net') { noise(0.25, 1800, 1.5, 0.08); tone(523, 0.25, { type: 'triangle', vol: 0.06, slide: 1.2 }); }
+    else if (kind === 'antiviral') [784, 988, 784, 1175].forEach((f, i) => tone(f, 0.14, { type: 'sine', vol: 0.05, delay: i * 0.07 }));
+    else if (kind === 'degran') { tone(55, 0.6, { vol: 0.3, slide: 0.5 }); noise(0.45, 300, 0.6, 0.35); noise(0.25, 2200, 1.5, 0.12); }
+  },
+  /** A rare announcement: a low bell under a bright chord. */
+  announce() { tone(131, 1.2, { type: 'sine', vol: 0.12, attack: 0.02 }); [523, 659, 784].forEach((f) => tone(f, 1, { type: 'triangle', vol: 0.05, attack: 0.03 })); },
   /** The organ is hit: a low thud. */
   hit() { tone(80, 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, 200, 1, 0.25); },
   /** A neutrophil engulfs a bacterium: a bright chime. */

@@ -197,6 +197,32 @@ export const CONFIG = {
    *  shares of health where it turns stressed, damaged, severe and critical. `weakBeat`: how much weaker an irregular
    *  beat can be; `dropped`: the share of beats dropped at the most irregular. `fail`: seconds the failure takes before
    *  the defeat screen (`failReduced` with reduced motion). `recover`: seconds the recovery glow lasts. */
+  /** Immune chain reactions (src/synergy.ts). `cascade`: an IgG strike on a pathogen with `marks` complement marks
+   *  bursts it for `burst` a mark, then each marked pathogen within `radius` for `spread` a mark, on from any it kills,
+   *  `depth` times at most. `agglut`: an IgM strike on one with `marks` marks holds the pathogens within `radius` (2 or
+   *  more, no bosses) to `hold` of their speed for `for` s, each taking `share` of the hit; once a node every `cooldown`
+   *  s. `net`: a neutrophil engulfing an IgA-slowed bacterium takes up to `extra` more slowed ones within `radius`.
+   *  `antiviral`: a lymphocyte's kill inside an interferon field ripples `hops` times to the nearest virus in a field
+   *  within `radius` (a boss loses `bossShare` of its health). `degran`: a mast cell bursting by a pathogen struck by
+   *  an IgE in the last `primed` s does ×`damage` over ×`reach`, holding what it catches for `stun` s; once every
+   *  `cooldown` s. `activation`: what each combination (`gain`) and fever add, lost at `decay` a second; from
+   *  `heightened` nodes and cells do ×`heightenedDamage`; from `storm` ×`stormDamage`, and the organ loses 1 health
+   *  every `stormEvery` s (never its last); a warning at `warn`. `combo`: kills within `window` s of each other count
+   *  as one combo; the `words` at its milestones (time slows from `slowFrom`). Announcements: one every `announceGap` s;
+   *  a combination catching `bigCatch` or more is announced. `lastLine`: how far in (share of the vessel) a kill at
+   *  critical health counts as the last line of defence. */
+  synergy: {
+    cascade: { marks: 3, burst: 9, spread: 6, radius: 80, depth: 3 },
+    agglut: { marks: 2, radius: 60, hold: 0.08, for: 0.9, share: 0.5, cooldown: 3 },
+    net: { extra: 1, radius: 70 },
+    antiviral: { hops: 3, radius: 120, bossShare: 0.08 },
+    degran: { primed: 3, damage: 1.5, reach: 1.25, stun: 1.0, cooldown: 5 },
+    gain: { cascade: 10, net: 8, antiviral: 7, degran: 14, agglut: 8 } as Record<'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut', number>,
+    fever: 25,
+    activation: { decay: 3, heightened: 40, heightenedDamage: 1.1, storm: 80, stormDamage: 1.25, stormEvery: 4, warn: 65 },
+    combo: { window: 1.0, words: { 40: 'Immune Surge', 80: 'Unstoppable Immunity', 120: 'Total Eradication' } as Record<number, string>, slowFrom: 80 },
+    announceGap: 8, bigCatch: 5, lastLine: 0.92,
+  },
   vitals: { bands: [0.8, 0.6, 0.4, 0.2] as [number, number, number, number], weakBeat: 0.55, dropped: 0.18, fail: 2.2, failReduced: 0.7, recover: 1.6, alarmEvery: 2.6 },
   /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
    *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,

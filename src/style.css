@@ -940,3 +940,19 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .band-critical { animation: nolow 0.55s ease-in-out infinite alternate; }
 .reduce-motion .band-critical { animation: none; text-decoration: underline; }
 @media (min-width: 981px) and (max-width: 1440px) { #ecg { width: 92px; } .band { font-size: 12px; min-width: 4.6em; } }
+
+/* immune activation, beside the energy in a wave */
+#immune { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--paper); box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.55); line-height: 1; }
+#immune .lab { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+#immune .meter { position: relative; display: block; width: 92px; height: 10px; border: 1.2px solid var(--ink); border-radius: 2px; background: #fbf3e2; overflow: hidden; }
+#immune .meter b { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #6a8a3a 0 3px, #86a456 3px 6px); transition: width 0.2s; }
+#immune .meter u { position: absolute; top: -1px; bottom: -1px; width: 0; border-left: 1.5px solid var(--ink); }
+#immune .meter u.m2 { border-left: 2px solid #a3202a; }
+#immune small { font-size: 12px; font-style: italic; font-weight: 700; min-width: 3.2em; }
+#immune.act-heightened .meter b { background: repeating-linear-gradient(135deg, #b0781e 0 3px, #c99a40 3px 6px); }
+#immune.act-heightened small { color: #8a5a10; }
+#immune.act-storm .meter b { background: repeating-linear-gradient(135deg, #a3202a 0 3px, #c8404a 3px 6px); }
+#immune.act-storm small { color: #a3202a; }
+#immune.act-storm { animation: nolow 0.5s ease-in-out infinite alternate; }
+.reduce-motion #immune.act-storm { animation: none; }
+@media (max-width: 980px) { #immune .lab { display: none; } #immune .meter { width: 54px; } #immune { padding: 2px 4px; gap: 3px; } }

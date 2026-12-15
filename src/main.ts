@@ -29,6 +29,7 @@ import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCar
 import { draw, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
+import { activationLevel } from './synergy';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
@@ -1429,6 +1430,17 @@ function renderHud() {
     }
     box.classList.toggle('live', s.phase === 'combat');
   }
+  { // immune activation, beside the energy during a wave: a meter with its two lines, and what it does now
+    const el = $('immune'), act = s.immune?.act ?? 0, lv = activationLevel(s), A = CONFIG.synergy.activation;
+    el.hidden = s.phase !== 'combat';
+    if (!el.hidden) {
+      $('immuneFill').style.width = `${act}%`;
+      (el.querySelector('.m1') as HTMLElement).style.left = `${A.heightened}%`; (el.querySelector('.m2') as HTMLElement).style.left = `${A.storm}%`;
+      const word = lv === 'storm' ? 'storm!' : lv === 'heightened' ? `+${Math.round((A.heightenedDamage - 1) * 100)}%` : act >= A.warn ? 'high' : 'calm';
+      if ($('immuneWord').textContent !== word) $('immuneWord').textContent = word;
+      el.className = `act-${lv}`;
+    }
+  }
   $('gold').textContent = String(career.gold);
   $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
   // IgE nodes that burnt out: say so once, and close a popover left open on their site
@@ -1632,14 +1644,16 @@ function recordDiscoveries() {
 
 /** A boss destroyed: time slows for a moment (not with reduced motion). `seen`: the game's boss kills already slowed for. */
 const SLOW = { dur: 0.9, rate: 0.25 };
-let slowT = 0, slowSeen: { s: State | null; n: number } = { s: null, n: 0 };
+let slowT = 0, slowSeen: { s: State | null; n: number; big: number } = { s: null, n: 0, big: 0 };
 function frame(now: number) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   // how smoothly the game draws, while a game is on screen and running
   if (recording() && gameShown && !menuPage && !s.paused && !document.hidden) recordFrame(telemetry, now - last);
   last = now;
-  if (slowSeen.s !== s) slowSeen = { s, n: s.fx.bossKills };
+  if (slowSeen.s !== s) slowSeen = { s, n: s.fx.bossKills, big: s.fx.bigMoments ?? 0 };
   if (s.fx.bossKills > slowSeen.n) { slowSeen.n = s.fx.bossKills; if (!motion.reduced) slowT = SLOW.dur; }
+  // a great moment (a huge combination, a rare announcement): the same brief slowing, kept rare by the announcements' gap
+  if ((s.fx.bigMoments ?? 0) > slowSeen.big) { slowSeen.big = s.fx.bigMoments ?? 0; if (!motion.reduced) slowT = Math.max(slowT, SLOW.dur * 0.8); }
   // eases back to full speed over the last third
   const dt = slowT > 0 ? realDt * (SLOW.rate + (1 - SLOW.rate) * Math.max(0, 1 - slowT / (SLOW.dur / 3))) : realDt;
   slowT = Math.max(0, slowT - realDt);

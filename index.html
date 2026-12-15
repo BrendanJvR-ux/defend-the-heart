@@ -35,7 +35,7 @@
       </header>
       <main id="layout">
         <section id="field" aria-label="The organ and its vessels">
-          <div id="cellBar" hidden><div id="cellEnergy" role="status" aria-live="off" title="Energy: builds and levels nodes between waves, and sends cells during a wave"><i aria-hidden="true"></i><b id="cellEnergyN">0</b><small>energy</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
+          <div id="cellBar" hidden><div id="cellEnergy" role="status" aria-live="off" title="Energy: builds and levels nodes between waves, and sends cells during a wave"><i aria-hidden="true"></i><b id="cellEnergyN">0</b><small>energy</small></div><div id="immune" hidden role="status" aria-live="off" title="Immune activation: immune combinations and fever raise it. Past the first line nodes and cells hit harder; past the red line a cytokine storm hits harder still, but costs the organ health."><span class="lab">Immune</span><i class="meter"><b id="immuneFill"></b><u class="m1"></u><u class="m2"></u></i><small id="immuneWord">calm</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
           <div id="mapScroll">
             <canvas id="board" aria-label="Map: the organ in the centre with vessels approaching it; sites beside each vessel for lymph nodes."></canvas>
             <div id="popover" class="popover" hidden></div>
