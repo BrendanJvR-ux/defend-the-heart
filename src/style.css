@@ -1066,3 +1066,6 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .codeIn input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; background: var(--paper); color: var(--ink); border: 1.2px solid var(--ink); border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { .pressure i { transition: none; } }
 #panel .duelCard button small { display: block; font-size: 11px; opacity: 0.85; font-weight: 400; }
+/* a browser the game cannot run in (no JavaScript, no canvas): a plain page saying so */
+.unsupported { max-width: 34rem; margin: 15vh auto; padding: 1.5rem 2rem; background: #f3e9d2; border: 2px solid #231a14; font-family: Georgia, serif; color: #231a14; }
+.unsupported h1 { color: #7a1f22; font-style: italic; margin-top: 0; }

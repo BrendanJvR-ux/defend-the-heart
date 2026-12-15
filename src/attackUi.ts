@@ -210,11 +210,11 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch, aim: s
     ${matchLine(m)}
     <section class="card pressureCard"><h3>Infection pressure <span class="count">${pressure}%</span></h3><p class="pressure"><i style="width:${pressure}%"></i></p>
       <p class="hint small">Bring the organ's ${L.hp} health to 0 to win this attack; if your pathogens are all destroyed first, it holds.</p></section>
-    ${du ? `<section class="card"><h3>Infection <span class="count">${Math.floor(du.infection)} of ${reserveCap(s.level)}</span></h3>
+    ${du ? `<section class="card"><h3>Abilities</h3><div class="flist abilities">${abilities || '<small>Ready when the wave is on.</small>'}</div>
+      ${du.cards.length ? `<p class="hint small">Mutations: ${du.cards.map((c) => esc(MUTATIONS[c].name)).join(', ')}</p>` : ''}</section>
+    <section class="card"><h3>Infection <span class="count">${Math.floor(du.infection)} of ${reserveCap(s.level)}</span></h3>
       <p class="hint small">Send a squad up the <select data-act="aim" aria-label="Vessel for squads">${vs.map((v) => `<option value="${v.id}" ${v.id === target ? 'selected' : ''}>${esc(v.name.toLowerCase())}</option>`).join('')}</select> (or tap a vessel) · ${Math.max(0, LIVE_ROOM - (du.sentBy[target] ?? 0))} of ${LIVE_ROOM} places left</p>
-      <div class="flist squads">${squads || '<small>Squads go during the wave.</small>'}</div></section>
-    <section class="card"><h3>Abilities</h3><div class="flist abilities">${abilities || '<small>Ready when the wave is on.</small>'}</div>
-      ${du.cards.length ? `<p class="hint small">Mutations: ${du.cards.map((c) => esc(MUTATIONS[c].name)).join(', ')}</p>` : ''}</section>` : ''}
+      <div class="flist squads">${squads || '<small>Squads go during the wave.</small>'}</div></section>` : ''}
     <section class="card"><h3>Your attack <span class="count">${sent} sent</span></h3>
       <p class="hint small">${waiting ? `${waiting} still to enter · ` : ''}${live} in the vessels · ${s.killed} destroyed</p>
       ${byEntry.length ? `<p class="hint small">${byEntry.map(([n, k]) => `${esc(n)}: ${k}`).join(' · ')}</p>` : ''}</section>

@@ -25,7 +25,7 @@ import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
-import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, type Telemetry } from './telemetry';
+import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, type Telemetry, type EventGroup } from './telemetry';
 import { draw, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
@@ -59,6 +59,8 @@ let progress: Progress = loadProgress(store, career);
 let telemetry: Telemetry = loadTelemetry(store);
 const recording = () => settings.telemetry !== 'off';
 const saveTelemetryNow = () => { if (recording()) saveTelemetry(store, telemetry); };
+/** One more of a play-data event (kept on this device only; nothing when recording is off). */
+const note = (g: EventGroup, key: string, save = false) => { if (!recording()) return; countEvent(telemetry, g, key); if (save) saveTelemetryNow(); };
 const saveProgressNow = () => saveProgress(store, progress);
 saveProgressNow();
 const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? map.LEVEL.map.vessels.find((x) => x.id === v)?.name ?? v; // (an entry of a forked vessel by its own name)
@@ -86,7 +88,12 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const shown = () => revealed(s.level === 0 && !s.endless && !s.daily && !s.attack && !career.cleared[0], s.wave);
 const newTag = (k: NodeType | Unit) => (shown().fresh.has(k) ? ' <em class="newTag">new</em>' : '');
 const canvas = $<HTMLCanvasElement>('board');
-const ctx = canvas.getContext('2d')!;
+const ctx = canvas.getContext('2d') ?? unsupported('it cannot draw on a canvas');
+/** A browser the game cannot run in: say so plainly in the page, and go no further. */
+function unsupported(why: string): never {
+  document.body.innerHTML = `<main class="unsupported"><h1>Defend the Heart</h1><p>This browser can't run the game: ${why}. It plays in an up-to-date Chrome, Safari, Firefox or Edge, on a computer, tablet or phone.</p></main>`;
+  throw new Error(`Defend the Heart: ${why}`);
+}
 const panel = $('panel');
 const cellBar = $('cellBar'), cellSqs = $('cellSqs'), cellInfo = $('cellInfo');
 /** The cells bar's line beside the squares: what the hovered (or focused) square's cell does, else how to send. */
@@ -494,6 +501,7 @@ const canRetry = () => !s.rogue && !s.attack && !!retryRun && retryRun.level ===
 function retryWave() {
   if (!canRetry() || !retryRun) return;
   if (triesCount() && !useTry(career, s.level)) { toast(NO_TRIES); return; }
+  note('restarts', 'wave');
   const sp = s.speed, lost = s.phase === 'defeat';
   s = resumeGame(retryRun, runPerks(retryRun)); s.speed = sp;
   if (lost) s.goldEarned = 0;
@@ -510,6 +518,7 @@ function restart() {
   // an organ locked again (the run ended on it): back to its checkpoint, not a free replay of it
   if (!s.endless && s.level >= unlocked) { playLevel(Math.max(0, unlocked - 1), true); return; }
   if (triesCount() && !useTry(career, s.level)) { toast(NO_TRIES); return; }
+  note('restarts', 'organ');
   // the gold this organ's cleared waves have earned is kept, not thrown away with the run
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
   const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(undefined, false), undefined, 1) : newGame(s.level, myPerks(s.perks.mode)); if (!endless) s.borrowed = borrowed; lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
@@ -524,20 +533,21 @@ let coachSig = '';
 /** Start the tutorial on a fresh heart if it is wanted (asked for, or never seen in this career). */
 function maybeTutorial() {
   tut = s.level === 0 && s.wave === 1 && (wantTutorial || !career.tutorialSeen) ? startTutorial(s) : null;
-  if (tut) s.vary = 0; // the tutorial's wave comes up the vessel it talks about
+  if (tut) { s.vary = 0; note('tutorial', 'started'); } // the tutorial's wave comes up the vessel it talks about
   if (tut && s.perks.noFreeWhite) s.perks = { ...s.perks, noFreeWhite: undefined }; // (its first lesson is sending the free white cell)
   wantTutorial = false; coachSig = '';
 }
-function endTutorial() {
+function endTutorial(how: 'done' | 'skipped' | null = null) {
+  if (how) note('tutorial', how, true);
   tut = null; coachSig = ''; career.tutorialSeen = true; saveNow();
   coachEl.hidden = true; document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
 }
 coachEl.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-coach]') as HTMLElement | null;
   if (!el || !tut) return;
-  if (el.dataset.coach === 'skip') { endTutorial(); toast('Tutorial skipped. The menu can replay it.'); return; }
+  if (el.dataset.coach === 'skip') { endTutorial('skipped'); toast('Tutorial skipped. The menu can replay it.'); return; }
   tutorialNext(tut); coachSig = '';
-  if (!tut.step) endTutorial();
+  if (!tut.step) endTutorial('done');
 });
 /** Draw the coach: the callout box beside what it points at, and a highlight on panel controls. */
 function renderCoach() {
@@ -580,13 +590,15 @@ function closeEndlessRun() {
 const siteLink = () => location.origin + location.pathname;
 /** Share text as the device allows: its share sheet, else the clipboard, else a box to copy it from. */
 async function shareOut(text: string) {
-  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(text); toast('Copied: paste it anywhere.'); return; } catch { /* no clipboard here */ }
+  try { if (navigator.share) { await navigator.share({ text }); note('shares', 'share sheet', true); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); note('shares', 'copied', true); toast('Copied: paste it anywhere.'); return; } catch { /* no clipboard here */ }
+  note('shares', 'shown to copy', true);
   openMenu({ page: 'share', text });
 }
 /** A result as a picture: the organ as it ended beside the result's lines. Shared as a file where the device can,
  *  else saved. Made here, from the page: nothing is uploaded. */
 function shareImage(title: string, lines: string[], name: string) {
+  note('shares', 'picture', true);
   const W2 = 1200, H2 = 630, cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
   const g = cv.getContext('2d')!;
   g.fillStyle = '#f3e9d2'; g.fillRect(0, 0, W2, H2);
@@ -601,7 +613,7 @@ function shareImage(title: string, lines: string[], name: string) {
   for (const l of lines) y = wrap(l, y, l.match(/[🟩🟨🟥⬛]/u) ? 44 : 24);
   g.fillStyle = '#6b5a48'; g.font = 'italic 20px Georgia, serif'; g.fillText('An anatomy tower defence', 56, H2 - 50);
   cv.toBlob(async (blob) => {
-    if (!blob) return;
+    if (!blob) { toast('This browser could not make the picture: share the result as text instead.'); return; }
     const file = new File([blob], `${name}.png`, { type: 'image/png' });
     try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -1141,14 +1153,14 @@ function autosave() {
   const key = `${s.level}:${s.wave}:${s.phase}`;
   if (!gameShown || key === lastPhase) return;
   lastPhase = key;
-  if (s.phase === 'prep') { career.run = snapshot(s); saveNow(); saveTelemetryNow(); showWaveSummary(); showBossIntro(); }
-  else if (s.phase === 'combat') { retryRun = career.run; waveBanner(); $('waveSummary').hidden = true; $('bossIntro').hidden = true; } // the build phase just left: where Retry this wave goes back to
+  if (s.phase === 'prep') { if (s.lastSummary && s.lastSummary.wave === s.wave - 1) note('waves', 'cleared'); career.run = snapshot(s); saveNow(); saveTelemetryNow(); showWaveSummary(); showBossIntro(); }
+  else if (s.phase === 'combat') { for (const b of new Set([...s.spawns, ...s.pathogens].map((x) => x.type).filter((t) => CONFIG.pathogens[t].boss))) note('bossTries', CONFIG.pathogens[b].name); retryRun = career.run; waveBanner(); $('waveSummary').hidden = true; $('bossIntro').hidden = true; } // the build phase just left: where Retry this wave goes back to
   else if (s.phase === 'victory' || s.phase === 'defeat') {
     lastFirstClear = s.phase === 'victory' && !s.endless && !career.cleared[s.level]; lastPaid = onOrganEnd(career, s); unlocked = unlockedCount(career);
     if (s.rogue) rogueOrganEnd();
     { const rp = finishRecording(s); if (rp) keepReplay(rp); }
     saveNow(); lastSig = '';
-    if (recording() && !tut) { recordOrganEnd(telemetry, s); saveTelemetryNow(); }
+    if (recording() && !tut) { recordOrganEnd(telemetry, s); note('waves', s.phase === 'victory' ? 'cleared' : 'lost'); saveTelemetryNow(); }
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
     lastSeals = s.phase === 'victory' ? grant(progress, levelDef(s).id, sealsEarned(s)) : [];
     if (s.phase === 'victory' && stewardshipOpen(s) && STEWARDSHIP.met(s) && !progress.stewardship) { progress.stewardship = true; lastSeals.push('stewardship'); }
@@ -1162,7 +1174,7 @@ let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
 let settings: Settings = loadSettings();
-if (recording()) { telemetry.visits++; saveTelemetryNow(); }
+if (recording()) { telemetry.visits++; recordDay(telemetry, new Date().toISOString().slice(0, 10)); saveTelemetryNow(); }
 /** The Clear button on the Play data page asks once more before it clears. */
 let clearAsked = false;
 applySettings(settings); watchSystemMotion(() => settings);
@@ -1664,7 +1676,7 @@ overlay.addEventListener('click', (e) => {
   if (a?.dataset.act === 'shop') openMenu({ page: 'shop' });
   if (a?.dataset.act === 'endlessBoard') openMenu({ page: 'endless' });
   if (a?.dataset.act === 'nextStage') nextStage();
-  if (a?.dataset.act === 'rogueCard' && career.rogue?.offer) { const id = a.dataset.id ?? null; const c = id ? cardOf(id) : null; takeCard(career.rogue, id); saveNow(); if (c) { sfx.levelUp(); toast(`${c.name}: ${c.text}`); } overlaySig = ''; openMenu({ page: 'rogueRoute' }); }
+  if (a?.dataset.act === 'rogueCard' && career.rogue?.offer) { const id = a.dataset.id ?? null; const c = id ? cardOf(id) : null; takeCard(career.rogue, id); saveNow(); if (c) note('runCards', c.id, true); if (c) { sfx.levelUp(); toast(`${c.name}: ${c.text}`); } overlaySig = ''; openMenu({ page: 'rogueRoute' }); }
   if (a?.dataset.act === 'rogueRoute') openMenu({ page: 'rogueRoute' });
   if (a?.dataset.act === 'shareOrgan') shareOrgan();
   if (a?.dataset.act === 'shareOrganImage') shareOrgan(true);
@@ -1735,7 +1747,7 @@ menuEl.addEventListener('click', (e) => {
   }
   else if (a === 'runMode') { runMode = el.dataset.mode as Difficulty; renderMenu(); }
   else if (a === 'rogueGo') startRogueOrgan(Number(el.dataset.level));
-  else if (a === 'rogueCard' && career.rogue?.offer) { const id = el.dataset.id ?? null, c = id ? cardOf(id) : null; takeCard(career.rogue, id); saveNow(); if (c) { sfx.levelUp(); toast(`${c.name}: ${c.text}`); } openMenu({ page: 'rogueRoute' }); }
+  else if (a === 'rogueCard' && career.rogue?.offer) { const id = el.dataset.id ?? null, c = id ? cardOf(id) : null; takeCard(career.rogue, id); saveNow(); if (c) note('runCards', c.id, true); if (c) { sfx.levelUp(); toast(`${c.name}: ${c.text}`); } openMenu({ page: 'rogueRoute' }); }
   else if (a === 'rogueContinue') {
     const r = liveRun();
     if (r?.playing && career.run?.rogue) { const sp = s.speed; s = resumeGame(career.run, runPerks(career.run)); s.speed = sp; lastPhase = ''; spentToasted = 0; gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false; }
@@ -1748,7 +1760,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'shop') openMenu({ page: 'shop' });
   else if (a === 'buy') {
     const id = el.dataset.up as UpgradeId, r = buy(career, id);
-    if (r.ok) { saveNow(); sfx.coin(); if (!s.attack) act(s, 'perks', s.daily ? s.perks : s.custom && readCustom(s.custom) ? { ...customPerks(myPerks(undefined, false), readCustom(s.custom)!), targets: s.perks.targets } : s.rogue && career.rogue ? { ...rogueRunPerks(myPerks(undefined, false), career.rogue), targets: s.perks.targets } : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }); toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
+    if (r.ok) { note('upgrades', id, true); saveNow(); sfx.coin(); if (!s.attack) act(s, 'perks', s.daily ? s.perks : s.custom && readCustom(s.custom) ? { ...customPerks(myPerks(undefined, false), readCustom(s.custom)!), targets: s.perks.targets } : s.rogue && career.rogue ? { ...rogueRunPerks(myPerks(undefined, false), career.rogue), targets: s.perks.targets } : { ...myPerks(s.perks.mode, !s.endless), targets: s.perks.targets }); toast(`${UPGRADES[id].name} bought.`); } else toast(r.reason);
     const y = menuEl.scrollTop; renderMenu(); menuEl.scrollTop = y;
   }
   else if (a === 'buyCos') {
@@ -1866,6 +1878,7 @@ function startCareer(mode: Difficulty = 'normal') {
 }
 $('btnPause').addEventListener('click', togglePause);
 // switching away mid-wave (another tab, a phone call) pauses the game, so it waits rather than carrying on on return
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveTelemetryNow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !menuPage && s.phase === 'combat' && !s.paused) { s.paused = true; lastSig = ''; } });
 // phones: zoom the map to twice its size inside its frame, and swipe to move around it (remembered)
 const mapScroll = $('mapScroll'), btnZoom = $('btnZoom');
@@ -2375,6 +2388,7 @@ tipEl.addEventListener('click', (e) => {
 /** What the game reports seeing and defeating goes into the permanent Field Guide. */
 function recordDiscoveries() {
   if (!s.seen.length && !s.kills.length) return;
+  if (!watching) for (const k of s.kills) if (CONFIG.pathogens[k.type].boss) note('bossWins', CONFIG.pathogens[k.type].name);
   if (watching || s.attack) { s.seen = []; s.kills = []; return; } // what a replay shows is not a discovery; duels keep clear of the Field Guide
   let changed = false;
   for (const t of s.seen) if (recordSeen(progress, t)) { changed = true; toast(`Field Guide: a new entry, ${CONFIG.pathogens[t].name}.`); }
@@ -2387,6 +2401,19 @@ function recordDiscoveries() {
   if (changed) saveProgressNow();
 }
 
+/** Play data for the game on screen: counted as started (by mode) when it is new, and the game seconds to its first
+ *  kill and its first combination. A game reopened part-way (a reload, a retried wave) is not a new start. */
+let firstsFor: { s: State | null; kill: boolean; combo: boolean } = { s: null, kill: false, combo: false };
+const gameMode = (g: State) => (tut ? 'tutorial' : g.attack ? (g.duel?.side === 'defend' ? 'duel: defending' : 'duel: attacking') : g.rogue ? (career.rogue?.outbreak ? 'Daily Outbreak' : 'One Body, One Life') : g.daily ? 'daily challenge' : g.custom ? 'custom challenge' : g.endless ? 'endless' : 'career');
+function firstsTick() {
+  if (firstsFor.s !== s) {
+    const fresh = s.wave === 1 && s.phase === 'prep' && !(s.ticks ?? 0) && s.stage <= 1;
+    firstsFor = { s, kill: !fresh || s.killed > 0, combo: !fresh };
+    if (fresh) note('games', gameMode(s));
+  }
+  if (!firstsFor.kill && s.killed > 0) { firstsFor.kill = true; recordFirst(telemetry, 'kill', s.time); }
+  if (!firstsFor.combo && Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0)) { firstsFor.combo = true; recordFirst(telemetry, 'combo', s.time); }
+}
 /** A boss destroyed: time slows for a moment (not with reduced motion). `seen`: the game's boss kills already slowed for. */
 const SLOW = { dur: 0.9, rate: 0.25 };
 let slowT = 0, slowSeen: { s: State | null; n: number; big: number } = { s: null, n: 0, big: 0 };
@@ -2394,6 +2421,8 @@ function frame(now: number) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   // how smoothly the game draws, while a game is on screen and running
   if (recording() && gameShown && !menuPage && !s.paused && !document.hidden) recordFrame(telemetry, now - last);
+  if (recording() && !document.hidden) recordSeconds(telemetry, (now - last) / 1000);
+  if (recording() && !watching && gameShown) firstsTick();
   last = now;
   if (slowSeen.s !== s) slowSeen = { s, n: s.fx.bossKills, big: s.fx.bigMoments ?? 0 };
   if (s.fx.bossKills > slowSeen.n) { slowSeen.n = s.fx.bossKills; if (!motion.reduced) slowT = SLOW.dur; }
@@ -2409,7 +2438,7 @@ function frame(now: number) {
   // a game on screen is recorded from the first moment it is shown (not the tutorial's, not a replay's)
   if (gameShown && !watching && !tut && !planning() && recordedFor !== s && (s.phase === 'prep' || s.phase === 'combat')) { recordedFor = s; beginRecording(s, replayTitle(), today()); }
   holdTick(now);
-  if (tut && !watching) { tutorialTick(tut, s); if (!tut.step) endTutorial(); }
+  if (tut && !watching) { tutorialTick(tut, s); if (!tut.step) endTutorial('done'); }
   // the tutorial stops time at the moments that can't wait, until the player acts
   view.planTags = planning() && adraft ? attackVessels(adraft.level).map((v) => ({ vessel: v.id, n: adraft!.groups.filter((g) => g.vessel === v.id).reduce((a, g) => a + g.count, 0), swarm: adraft!.groups.some((g) => g.vessel === v.id && !!swarmOf(g, outbreakBuild?.pick ? [outbreakBuild.pick] : match?.pick ? nextCards(match) : match?.cards ?? [])), open: planVessel === v.id })).filter((x) => x.n || x.open) : null;
   if (watching) watchTick(dt);

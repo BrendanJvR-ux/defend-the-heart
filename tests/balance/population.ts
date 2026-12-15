@@ -32,8 +32,14 @@ export interface Skill {
   /** Builds the newer nodes once unlocked: interferon where viruses come, complement against thin-walled bacteria,
    *  and an IgD where it reaches the most nodes. */
   newer: boolean;
+  /** Builds and plays for the immune combinations: complement beside its IgG or IgM, an IgE on the busiest vessel with a
+   *  mast cell sent to it, neutrophils up a vessel whose IgA has slowed bacteria, lymphocytes into interferon's field.
+   *  Off in the usual lab (BALANCE_COMBOS=1 turns it on for players with the newer nodes). */
+  combos?: boolean;
 }
 
+/** The lab's players build for combinations (BALANCE_COMBOS=1). Read once; never changes the random sequence. */
+const COMBOS_ON = typeof process !== 'undefined' && process.env?.BALANCE_COMBOS === '1';
 /** A small seeded random source, so every simulated career can be played again exactly. */
 export function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -51,6 +57,7 @@ export function makeSkill(seed: number): Skill {
     extras: r() < 0.15 + 0.7 * u,
     levels: r() < 0.2 + 0.6 * u,
     newer: r() < 0.1 + 0.7 * u,
+    combos: COMBOS_ON,
   };
 }
 
@@ -68,6 +75,7 @@ function build(s: State, k: Skill, r: () => number) {
   const groups = L.waves.flatMap((w) => w.groups);
   const viral = (v: VesselId) => { const on = groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)), n = on.reduce((a, g) => a + g.count, 0); return n > 0 && on.filter((g) => isVirus(g.type)).reduce((a, g) => a + g.count, 0) / n >= 0.5; };
   const has = (v: VesselId, t: NodeType) => s.nodes.some((x) => x.type === t && M.entryOf(x.vessel) === M.entryOf(v));
+  if (k.combos) comboIge(s);
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
@@ -97,7 +105,49 @@ function build(s: State, k: Skill, r: () => number) {
     const best = M.SITES.filter((x) => !nodeAt(s, x.id)).sort((a, b) => n(b) - n(a))[0];
     if (best && n(best) >= 3) placeNode(s, best.id, 'igd');
   }
+  if (k.combos) buildCombos(s);
   s.energy += kept;
+}
+/** The combination builder's extras, after the usual build: a complement node at the free site nearest each vessel's
+ *  IgG or IgM (marks for the cascade and agglutination). */
+function buildCombos(s: State) {
+  const L = LEVELS[s.level], groups = L.waves.flatMap((w) => w.groups);
+  const comes = (v: VesselId) => groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)).reduce((a, g) => a + g.count, 0);
+  for (const v of [...M.VESSEL_IDS].sort((a, b) => comes(b) - comes(a))) {
+    const mine = s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site));
+    if (mine.some((x) => x.type === 'cmp')) continue;
+    const anchor = mine.find((x) => x.type === 'igg') ?? mine.find((x) => x.type === 'igm');
+    if (!anchor) continue;
+    const at = M.siteById(anchor.site), site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => M.dist(a, at) - M.dist(b, at))[0];
+    if (site) placeNode(s, site.id, 'cmp');
+  }
+}
+/** The combination builder's first node: an IgE at the innermost free site of the vessel most comes up (it primes
+ *  what the mast cells sent there burst on), before anything else is built. */
+function comboIge(s: State) {
+  if (s.nodes.some((x) => x.type === 'ige')) return;
+  const groups = LEVELS[s.level].waves.flatMap((w) => w.groups);
+  const comes = (v: VesselId) => groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)).reduce((a, g) => a + g.count, 0);
+  const v = [...M.VESSEL_IDS].sort((a, b) => comes(b) - comes(a))[0];
+  const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
+  if (site) placeNode(s, site.id, 'ige');
+}
+/** The combination player in a wave: a mast cell to a vessel where an IgE has just struck, a neutrophil up a vessel
+ *  with slowed bacteria (an IgA's), a lymphocyte up a vessel with viruses in an interferon field. One of each at most a
+ *  decision, and only with energy to spare after the white cells. */
+function fightCombos(s: State) {
+  const on = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && covers(v, p));
+  for (const v of M.VESSEL_IDS) {
+    const here = on(v);
+    if (!here.length) continue;
+    if (s.energy >= 60 && s.nodes.some((x) => x.type === 'ige' && guarding(v).some((g) => g.id === x.site)) && here.some((p) => (p.igeT ?? 0) > 0)) { sendUnit(s, 'mast', v); break; }
+  }
+  for (const v of M.VESSEL_IDS) {
+    if (s.energy >= 50 && on(v).filter((p) => p.slow < 1 && CONFIG.pathogens[p.type].taxon).length >= 3 && !aliveCells(s).some((c) => c.kind === 'neutrophil' && c.vessel === v)) { sendUnit(s, 'neutrophil', v); break; }
+  }
+  for (const v of M.VESSEL_IDS) {
+    if (s.energy >= 55 && s.nodes.some((x) => x.type === 'ifn' && guarding(v).some((g) => g.id === x.site)) && on(v).filter((p) => isVirus(p.type)).length >= 3 && !aliveCells(s).some((c) => c.kind === 'lymphocyte' && c.vessel === v)) { sendUnit(s, 'lymphocyte', v); break; }
+  }
 }
 
 /** Danger on a route: summed health of pathogens past the share `watch` of the way in. */
@@ -115,6 +165,7 @@ function fight(s: State, k: Skill, memo: { next: number }) {
   const best = free.sort((a, b) => danger(s, b, k.watch) - danger(s, a, k.watch))[0];
   if (best && s.stock.white && danger(s, best, k.watch) > 0) sendUnit(s, 'white', best);
   if (k.pulses) bossHelp(1)(s);
+  if (k.combos) fightCombos(s);
   if (k.extras) {
     if (abxAvailable(s) && abxCheck(s).ok) {
       const bact = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && covers(v, p) && CONFIG.pathogens[p.type].taxon).length;

@@ -57,7 +57,8 @@ irregular beats, the ECG's spike and flat line, the two new settings). In the br
 band, the critical toast, the failure (the defeat screen hidden while it plays, shown after), the settings saved, the
 phone top bar. No console errors.
 
-Still to do in Phase 1: infected vessels looking worse, node evolution by level, a vitals panel with the wave preview
+Still to do in Phase 1 (node evolution by level turned out to be there already: gold rims at level 2, gold veins and a
+halo at level 3, `src/nodeArt.ts`): infected vessels looking worse, a vitals panel with the wave preview
 and active synergies (after Phase 2 adds synergies), per-organ idle animations beyond the heart, lungs and eye
 (liver regeneration, kidney perfusion, marrow cell production), adaptive music by pressure.
 
@@ -258,8 +259,52 @@ previewed, defended and won; a tampered code refused; the history and a rematch 
 
 Not done from Phase 6: live online play and ranked ladders (they need the server planned in `docs/MULTIPLAYER.md`).
 
+## Phase 7: polish and validation (done, 2026-12-15)
+
+| Item | Status | Notes |
+|---|---|---|
+| Performance | ✅ measured, no change needed | `tests/balance/perf.ts`: every site of the lungs filled (29 nodes) against a swarm: 1.3 ms a simulation step with 400 pathogens fought, 2 ms with 600 that cannot die, rising in step with the swarm; no one function dominates and garbage collection is 2–3% of the time, so object pooling would buy nothing. In the browser, the game's whole frame (simulation and drawing) took 3.9 ms with 300 pathogens on screen, 5.4 ms with 600, and 9.8 ms on average (15.7 at worst) at ×3 speed with 400 being fought: inside a 60 fps frame on this Mac, with room to spare at ordinary wave sizes. Static art (organs, vessels, sprites) was already drawn once and reused |
+| Memory | ✅ | `tests/balance/leakProbe.ts`: after whole organs and a stage-15 endless game, nothing in a game's state grows with its length (the kill list grows only in the probe: the page empties it each frame) |
+| Gameplay balancing | ✅ | the combination-aware lab player Phase 2 asked for (`combos` in tests/balance/population.ts, `tests/balance/comboProbe.ts`); the career lab rerun (below) |
+| Analytics hooks | ✅ | every event in the brief's list, kept with the play data on the device and never sent: the tutorial (started, finished, skipped), waves cleared and lost, time to the first kill and the first combination, organ failure (already there), restarts (organ, wave), organs started by mode (career, daily, custom, run, outbreak, endless, duels), upgrades bought, run cards chosen, shares (share sheet, copied, shown to copy, picture), boss attempts and bosses defeated, time played, days played and returns within a week. Shown on Settings → Play data and in its text; older play data loads with them empty |
+| Save compatibility | ✅ | saves made by the old code itself (the live site's version, the end of Phase 4 and of Phase 5: a career with two organs cleared, gold, upgrades, a game mid-wave, progress, a run between organs) load with nothing lost and their game plays on; replays recorded by Phase 5 play back to the same end (`tests/fixtures/saves`, `tests/phase7.test.ts`) |
+| Missing browser features | ✅ | no storage at all (checked on a page where storage throws: the game starts and plays, nothing is kept); no 2D canvas (a plain message instead of a blank page); no JavaScript (a message); older Safari's prefixed audio; a picture the browser cannot make (a message) |
+| Cross-device testing | ✅ | phone portrait (the turn-sideways card), phone landscape (812×375: the menu, a duel's planner and live attack), tablet (768×1024: the play data page), desktop: every menu page and every mode started and played with no error |
+| Bug fixing | ✅ | below |
+
+**Balance.** The combination probe (12 players a organ, from middling to strong, every upgrade bought, each game played
+twice: once building and playing for combinations, once not) answers Phase 2's open question. The lab's players
+already set off about 12 combinations a game (cascade and agglutination, from the complement they build beside IgG and
+IgM), so the earlier "never" was out of date; and a player who builds and plays for them wins no more often (84% of
+organs → 80%), better on some (liver, marrow, eye) and worse on others (the skin, where its IgE costs too much). The
+combinations are not a dominant strategy, so nothing was retuned. The antiviral cascade and the immune net rarely fire
+even for this player (they need a lymphocyte or neutrophil sent at the right moment), which playtesting should look
+at.
+
+The career lab (80 careers), its first run since Phase 3 and so after Phases 4–7: careers finished 79% (weak 33%,
+mid 90%, strong 100%), the heart 91% first try: the same as after Phase 3 (79%, 91%), so nothing since has moved the
+career. First-try wins: heart 91%, lungs 100, liver 90, kidney 65, spleen 88, marrow 79, stomach 63, lymph node 83,
+skin 75, knee 86, eye 73. Most careers that stall do so at the skin (7 of 80), where nearly every loss is in wave 6.
+
+**Bugs found and fixed.** The browser logged an error for every vibration asked for before the player had touched the
+page (hundreds in a scripted game): none is asked for until then. In a duel's live attack the four abilities sat below
+fourteen squad buttons, off screen on a phone: they now come first. A game without a 2D canvas showed a blank page.
+
+Full suite: 483 passed, 8 skipped. Tested: `tests/phase7.test.ts` (7): the events counted, timed and saved; days played kept once each, the last 120, and
+returns within a week; play data from before the events; saves from three earlier versions; Phase 5's replays. In the
+browser as above, with the save backed up and restored.
+
+Not done from Phase 7: testing on real phones and tablets (only their sizes, in a desktop browser); real players'
+results to balance by (the lab's simulated players stand in until then).
+
 ## Next step
 
-Phase 7, polish and validation: a full playthrough of every mode, accessibility and performance checks on phone and
-desktop, the combination-aware lab player for Phase 2's balancing, and a balance pass on the duels with real players'
-results in mind.
+Phases 2 to 7 are done. Left from the brief, in order of worth:
+
+1. Phase 1's remaining visuals: infected vessels looking worse, a vitals panel with the wave preview and the active
+   combinations, idle animations for the other organs (liver regeneration, kidney perfusion, marrow cell production),
+   and music that follows the pressure.
+2. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); the antiviral cascade and the immune
+   net firing rarely (Phase 7's probe); video export of replays (Phase 5).
+3. Outside this repository: playtesting by people on real phones; live online play (the server in
+   docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.

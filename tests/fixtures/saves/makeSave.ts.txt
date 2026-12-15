@@ -1,0 +1,35 @@
+// Made with an older version of the game: a career part-way through (two organs cleared by a strong simulated player,
+// gold, upgrades, the third organ's game saved mid-wave), its permanent progress, and (where the version has it) a One
+// Body, One Life run between organs. Prints the stored keys as JSON.
+import * as sim from '../../src/sim';
+import * as career from '../../src/career';
+import * as progress from '../../src/progress';
+import { SITES } from '../../src/level';
+import { makeSkill, playOrgan } from './population';
+
+const data = new Map<string, string>();
+const kv = { get: (k: string) => data.get(k) ?? null, set: (k: string, v: string) => void data.set(k, v) };
+const c = career.freshCareer(); c.tutorialSeen = true; c.gold = 400;
+const k = { ...makeSkill(3), u: 1, budget: 1, slips: 0, watch: 0.6, react: 0.25, pulses: true, extras: true, levels: true, newer: true };
+for (let i = 0; i < 2; i++) for (let a = 0; a < 6 && !c.cleared[i]; a++) { const s = playOrgan(i, c, k, 11 + i * 7 + a); career.onOrganEnd(c, s, '2026-12-01T10:00:00Z'); }
+for (const id of ['dmg-igm', 'dmg-igg', 'cells']) career.buy(c, id as never);
+// the third organ, saved part-way through its second wave
+const g = sim.newGame(2, career.perksOf(c), 21);
+SITES.slice(0, 6).forEach((x, i) => sim.placeNode(g, x.id, i % 2 ? 'igm' : 'iga'));
+sim.startWave(g);
+for (let t = 0; t < 60 * 200 && g.phase === 'combat'; t++) sim.step(g, 1 / 60);
+sim.startWave(g);
+for (let t = 0; t < 60 * 12; t++) sim.step(g, 1 / 60);
+c.run = career.snapshot(g);
+const p = progress.loadProgress(kv, c);
+try {
+  const R = await import('../../src/rogue');
+  const pat = R.patientChoices(5)[0], r = R.newRun(5, pat, 'normal', '2026-12-01');
+  R.chooseOrgan(r, R.choicesAt(r, 0)[0]);
+  R.organDone(r, true, 18, 20, 40, 1, 30, '2026-12-01');
+  const offer = R.offerCards(r); R.takeCard(r, offer[0] ?? null);
+  (c as unknown as { rogue: unknown }).rogue = r;
+} catch { /* this version has no roguelike runs */ }
+career.saveCareer(kv, c);
+progress.saveProgress(kv, p);
+console.log(JSON.stringify({ cleared: c.cleared.filter(Boolean).length, wave: g.wave, phase: g.phase, keys: Object.fromEntries(data) }));

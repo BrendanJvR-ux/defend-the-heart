@@ -22,8 +22,10 @@ export function setFxLevels(fx: FxLevel, beat: FxLevel, alarm: FxLevel = alarmLe
 
 /** Start the audio (call from a user gesture). */
 export function unlockAudio() {
-  if (ac || typeof AudioContext === 'undefined') { void ac?.resume(); return; }
-  ac = new AudioContext();
+  // (older Safari has only the prefixed constructor; a browser with neither plays silently)
+  const Ctx = typeof AudioContext !== 'undefined' ? AudioContext : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (ac || !Ctx) { void ac?.resume(); return; }
+  try { ac = new Ctx(); } catch { return; /* audio not allowed here: the game plays silently */ }
   master = ac.createGain(); master.gain.value = muted ? 0 : 0.4; master.connect(ac.destination);
   sfxBus = ac.createGain(); sfxBus.gain.value = FX_GAIN[sfxLevel]; sfxBus.connect(master);
   beatBus = ac.createGain(); beatBus.gain.value = FX_GAIN[beatLevel]; beatBus.connect(master);

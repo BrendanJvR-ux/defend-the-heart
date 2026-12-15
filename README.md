@@ -101,7 +101,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 ## Your data
 
 - Your career, settings and progress are kept in this browser only. **Settings → Back up or restore** gives a code to move them to another device.
-- **Play data** (organs played, research chosen, how smoothly the game draws) is also kept on this device only and is never sent anywhere. You can see, copy or clear it, or turn it off, in Settings.
+- **Play data** (organs played and lost, research and run cards chosen, upgrades bought, the tutorial, waves cleared, restarts, how long to the first kill and the first combination, boss attempts, shares, time played and days played, how smoothly the game draws) is also kept on this device only and is never sent anywhere. You can see, copy or clear it, or turn it off, in Settings.
 - The game makes no network requests of its own beyond loading itself.
 
 ## Developing
@@ -137,7 +137,7 @@ npm run build      # type-check and build into dist/
 | `src/telemetry.ts` | The local-only play data. |
 | `src/sound.ts` | Sound and music, made on the fly with Web Audio. |
 | `public/` | The web app manifest, icons and the offline service worker. |
-| `tests/` | Rule tests, scripted players and the balance lab (`tests/balance/`). |
+| `tests/` | Rule tests, scripted players and the balance lab (`tests/balance/`: also the duel lab, `comboProbe.ts` for the immune combinations, `perf.ts` timing the simulation under a swarm and `leakProbe.ts` for state that keeps growing). `tests/fixtures/saves/` holds saves made by earlier versions, which must still load. |
 
 `IMPLEMENTATION_PLAN.md` tracks the current polish work. `docs/README-history.md` is the old README: the design and balance history.
 

@@ -1,0 +1,22 @@
+// A replay recorded by Phase 5's code (the heart, a simple player acting through `act`), printed as JSON.
+import { newGame, step, STEP, buildCheck, sendUnitCheck, feverCheck } from '../../src/sim';
+import { SITES, VESSELS } from '../../src/level';
+import { NO_PERKS } from '../../src/career';
+import { act, beginRecording, finishRecording } from '../../src/replay';
+for (const level of [0, 4]) {
+const s = newGame(level, NO_PERKS, 7);
+beginRecording(s, 'made by 008c2e5', '2026-12-15');
+let n = 0;
+while ((s.phase === 'prep' || s.phase === 'combat') && n++ < 400_000) {
+  if (s.phase === 'prep') {
+    for (let i = 0; i < 90; i++) step(s, STEP);
+    for (const site of SITES) if (buildCheck(s, site.id, 'igm').ok) act(s, 'place', site.id, 'igm');
+    act(s, 'start');
+  } else {
+    step(s, STEP);
+    if ((s.ticks ?? 0) % 97 === 0) for (const v of Object.keys(VESSELS)) if (sendUnitCheck(s, 'white', v as never).ok) { act(s, 'send', 'white', v as never); break; }
+    if ((s.ticks ?? 0) % 1500 === 0 && feverCheck(s).ok) act(s, 'fever');
+  }
+}
+console.log(JSON.stringify(finishRecording(s)));
+}
