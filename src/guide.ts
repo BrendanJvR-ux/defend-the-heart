@@ -50,10 +50,13 @@ export function guideEntry(t: PathogenType): GuideEntry {
     if (st.phase2) traits.push(`Second phase at half health: ${st.phase2.text}.`);
     if (st.hides || st.burrows) traits.push(st.burrows ? 'Burrows out of reach every few seconds.' : 'Hides in a red blood cell every few seconds.');
     if (st.frenzy) traits.push('Every antibody strike makes it faster.');
+    if (st.blebs) traits.push('Sheds decoy blebs: each soaks up one antibody strike whole, and it grows another a few seconds later.');
+    if (st.partners) traits.push('Comes in pairs: when one dies, its partner surges on, faster, for a few seconds.');
     if (st.dormant) traits.push('Goes dormant at half health, then wakes partly healed.');
     if (st.ignoresCells) traits.push('White cells can\'t touch it.');
     if (st.toxin) traits.push('Its toxin wears down the lymph nodes it passes close by, for good (repair them between waves).');
     if (st.latches) traits.push(`Every ${st.latches.every} s it seizes the nearest lymph node: damaged for good, and silent until it seizes the next or dies.`);
+    if (isVirus(t) && CONFIG.virusDrain.dps > 0) traits.push('Drains a little health from the lymph nodes it passes close by, for good; nodes in an interferon\'s field are shielded.');
     if (st.tramples) traits.push(`Tramples each lymph node it passes: ${st.tramples.hit} damage for good, and out for ${st.tramples.stun} s.`);
     if (st.jumps) traits.push('Leaps once to another vessel.');
     if (st.lodges) traits.push(`Lodges in the ${st.lodges.only ?? 'organ'} if it gets through: health lost every wave after.`);

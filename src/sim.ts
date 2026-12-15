@@ -43,6 +43,10 @@ export interface Pathogen {
   breedT?: number; breeds?: number;
   /** A sprinter: seconds of its sprint left, and whether it has sprinted. */
   sprintT?: number; sprinted?: boolean;
+  /** A pneumococcus whose partner died: seconds of its surge left. */
+  surgeT?: number;
+  /** A meningococcus: whether it carries a decoy bleb, and seconds until it grows the next. */
+  bleb?: boolean; blebT?: number;
   /** A basophil has attached to it: it takes more damage from everything until it dies. */
   marked?: boolean;
 }
@@ -221,7 +225,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown';
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge';
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -525,8 +529,8 @@ const bossWave = (level: number, n: number) => n === LEVELS[level].waves.length;
 /** How much of the organ's income a wave pays: more than its share early, less late, so energy grows gently from the
  *  first wave to the boss instead of piling up (even at the pivot wave). */
 export const incomeRamp = (wave: number) => { const R = CONFIG.incomeRamp; return (1 + R.taper * R.pivot) / (1 + R.taper * (wave - 1)); };
-/** Energy income multiplier: the organ's, its handicap's and the difficulty's, × the wave's share (incomeRamp). */
-export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * (s.perks.income ?? 1) * incomeRamp(s.wave);
+/** Energy income multiplier: the organ's, its handicap's and the difficulty's, × the wave's share (incomeRamp), and endless's own boost. */
+export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * (s.perks.income ?? 1) * incomeRamp(s.wave) * (s.stage > 0 ? CONFIG.endless.income : 1);
 /** Lungs: true while the lungs are inhaling and the blood surges. */
 export function surging(s: State): boolean {
   const sg = LEVELS[s.level].surge;
@@ -1181,6 +1185,12 @@ function wallBroken(s: State, p: Pathogen) {
  *  `by`: what is dealing it; the blow that finishes a pathogen is credited to it (`nodeType` for a node's). */
 export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: KillMethod = 'organ', nodeType?: NodeType) {
   if (p.hp <= 0) return;
+  // a meningococcus's decoy bleb soaks up a whole antibody strike, and pops
+  if (struck && p.bleb && CONFIG.pathogens[p.type].blebs) {
+    p.bleb = false; p.blebT = CONFIG.pathogens[p.type].blebs!.every;
+    const q = pathogenPos(p); s.rings.push({ x: q.x, y: q.y, r: CONFIG.pathogens[p.type].boss ? 56 : 24, t: 0, dur: 0.45, kind: 'bleb' });
+    return;
+  }
   // a basophil clinging to it: everything hurts it more
   if (p.marked) { dmg *= CONFIG.cells.basophil.factor; if (dmg > 0) p.markPulse = FX.markPulse; }
   // some shrug off part of what one kind of attacker does
@@ -1233,6 +1243,12 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
     s.energy += Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s));
     const q = pathogenPos(p);
+    // a pneumococcus's partner (the nearest of its kind) surges on
+    if (st.partners) {
+      let mate: Pathogen | null = null, md = st.partners.reach;
+      for (const o of s.pathogens) { if (o === p || o.type !== p.type || o.hp <= 0 || o.s <= 0) continue; const d = dist(pathogenPos(o), q); if (d <= md) { md = d; mate = o; } }
+      if (mate) { mate.surgeT = st.partners.for; const m = pathogenPos(mate); s.rings.push({ x: m.x, y: m.y, r: 26, t: 0, dur: 0.5, kind: 'surge' }); }
+    }
     s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.55, kind: 'pop', ptype: p.type });
     if (st.boss) {
       s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' }); s.fx.bossKills++;
@@ -1290,7 +1306,7 @@ function priorityScore(n: LymphNode): (p: Pathogen) => number {
     case 'weak': return (p) => -p.hp + p.s * 1e-6;
     case 'fast': return (p) => CONFIG.pathogens[p.type].speed * (p.slowT > 0 ? p.slow : 1) + p.s * 1e-6;
     case 'aimed': return (p) => (n.targets.includes(p.type as BacteriumType) ? 1e6 : 0) + p.s;
-    case 'threat': return (p) => (hurtsNodes(p.type) ? 1e6 : 0) + p.s;
+    case 'threat': return (p) => (hurtsNodes(p.type) ? 2e6 : drainsNodes(p.type) ? 1e6 : 0) + p.s;
     default: return (p) => p.s;
   }
 }
@@ -1528,7 +1544,9 @@ export function step(s: State, dtRaw: number) {
     p.wob += dt * 4;
     if (p.slowT > 0) { p.slowT -= dt; if (p.slowT <= 0) p.slow = 1; }
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
-    const sprint = (p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1;
+    if ((p.surgeT ?? 0) > 0) p.surgeT! -= dt;
+    { const bl = CONFIG.pathogens[p.type].blebs; if (bl) { if (p.blebT == null) { p.bleb = true; p.blebT = bl.every; } else if (!p.bleb && (p.blebT -= dt) <= 0) p.bleb = true; } }
+    const sprint = ((p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1) * ((p.surgeT ?? 0) > 0 ? CONFIG.pathogens[p.type].partners!.factor : 1);
     const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
@@ -1737,6 +1755,13 @@ export const SPLASH_RADIUS = 45;
 // ── Lymph node health ──
 /** Does this kind of pathogen damage lymph nodes? */
 export const hurtsNodes = (t: PathogenType) => { const st = CONFIG.pathogens[t]; return !!(st.toxin || st.latches || st.tramples); };
+/** Does this kind drain the nodes it passes (every virus does, a little)? */
+export const drainsNodes = (t: PathogenType) => isVirus(t) && CONFIG.virusDrain.dps > 0;
+/** Is this node inside a working interferon's field (and so shielded from viruses draining it)? */
+export function nodeShielded(s: State, n: LymphNode): boolean {
+  const site = siteById(n.site);
+  return s.nodes.some((f) => f.type === 'ifn' && !f.off && dist(siteById(f.site), site) <= nodeRange(s, f));
+}
 /** A node's health left (out of `CONFIG.nodeHealth.max`). */
 export const nodeHp = (n: LymphNode) => CONFIG.nodeHealth.max - (n.wear ?? 0);
 /** Broken: no health left, silent until repaired. */
@@ -1777,10 +1802,16 @@ const INK_BROKEN = '#8a2a1a';
 /** Pseudomonas' toxin wears down the nodes near it; HIV seizes the nearest node every few seconds; the flesh-eating
  *  strep tramples each node it passes. Then every node's silence is brought up to date. */
 function hurtNodes(s: State, dt: number) {
+  const VD = CONFIG.virusDrain;
+  let guard: Map<number, boolean> | null = null; // which nodes an interferon shields, worked out once a step if needed
   for (const p of s.pathogens) {
-    const st = CONFIG.pathogens[p.type];
-    if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(st.toxin || st.latches || st.tramples)) continue;
+    const st = CONFIG.pathogens[p.type], drains = drainsNodes(p.type);
+    if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(st.toxin || st.latches || st.tramples || drains)) continue;
     const q = pathogenPos(p);
+    if (drains) {
+      guard ??= new Map(s.nodes.map((n) => [n.id, nodeShielded(s, n)]));
+      for (const n of s.nodes) { if (guard.get(n.id)) continue; const site = siteById(n.site); if (Math.hypot(site.x - q.x, site.y - q.y) <= VD.reach) wearNode(s, n, VD.dps * dt); }
+    }
     if (st.toxin) for (const n of s.nodes) { const site = siteById(n.site); if (Math.hypot(site.x - q.x, site.y - q.y) <= st.toxin.reach) wearNode(s, n, st.toxin.dps * dt); }
     if (st.latches) {
       p.latchT = (p.latchT ?? 1) - dt;

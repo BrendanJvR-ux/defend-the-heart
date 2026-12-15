@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, nodeAt, repairNode, repairCheck, repairPrice, nodeHp, broken, resumeGame, hurtsNodes, type State, type LymphNode } from '../src/sim';
+import { newGame, startWave, nodeAt, repairNode, repairCheck, repairPrice, nodeHp, broken, resumeGame, hurtsNodes, drainsNodes, nodeShielded, isVirus, type State, type LymphNode } from '../src/sim';
 import { snapshot } from '../src/career';
 import { mk, tick, quiet, finishWave } from './players';
 
 const SKIN = LEVELS.findIndex((l) => l.id === 'skin');
 /** A wave on the skin with nothing else on the map, one IgM on the first vessel and a tough, still pathogen beside it. */
-function beside(type: 'paeruginosa' | 'necrotizer', before = 0): { s: State; n: LymphNode; at: number } {
+function beside(type: 'paeruginosa' | 'necrotizer' | 'virus' | 'jumper' | 'hijacker', before = 0): { s: State; n: LymphNode; at: number } {
   const s = newGame(SKIN); startWave(s); quiet(s);
   const n = s.nodes[0], site = M.siteById(n.site), at = M.nearestOnVessel(M.VESSELS[n.vessel], site.anchor).s;
   const keep = mk(s, 'saureus', M.VESSEL_IDS[M.VESSEL_IDS.length - 1], 0); keep.hp = keep.maxHp = 1e9; keep.slow = 1e-6; keep.slowT = 1e9;
@@ -57,5 +57,35 @@ describe('Pathogens that damage lymph nodes', () => {
     const staph = mk(s, 'saureus', n.vessel, at + 20), ps = mk(s, 'paeruginosa', n.vessel, at - 30);
     for (const p of [staph, ps]) { p.hp = p.maxHp = 1e6; p.slow = 1e-6; p.slowT = 1e9; }
     tick(s, 2); expect(ps.maxHp - ps.hp).toBeGreaterThan(0); expect(staph.hp).toBe(staph.maxHp);
+  });
+});
+
+describe('Every virus drains the nodes it passes', () => {
+  it('every virus, and only viruses, drain nodes', () => {
+    const kinds = Object.keys(CONFIG.pathogens) as (keyof typeof CONFIG.pathogens)[];
+    expect(kinds.filter(drainsNodes)).toEqual(kinds.filter(isVirus));
+    expect(kinds.filter(drainsNodes)).toEqual(expect.arrayContaining(['virus', 'jumper', 'hijacker', 'hiv']));
+    expect(drainsNodes('saureus')).toBe(false);
+  });
+  it('a virus beside a node drains a little of its health, for good; one far away does not', () => {
+    const { s, n } = beside('virus');
+    tick(s, 2); expect(n.wear).toBeCloseTo(CONFIG.virusDrain.dps * 2, 0); expect(n.off).toBeFalsy();
+    const far = beside('virus', 400); tick(far.s, 2); expect(far.n.wear ?? 0).toBe(0);
+  });
+  it("a node inside an interferon's field is shielded from it", () => {
+    const { s, n } = beside('virus');
+    const site = M.siteById(n.site);
+    const near = M.SITES.find((x) => x.id !== n.site && !nodeAt(s, x.id) && Math.hypot(x.x - site.x, x.y - site.y) <= CONFIG.nodes.ifn.range * 0.9)!;
+    s.nodes.push({ id: s.nextId++, site: near.id, vessel: near.vessel, type: 'ifn', cd: 0, flash: 0, targets: [], wavesFought: 0 });
+    expect(nodeShielded(s, n)).toBe(true);
+    tick(s, 2); expect(n.wear ?? 0).toBe(0);
+  });
+  it('Threats takes what damages nodes badly first, then viruses, before anything else', () => {
+    const s = newGame(SKIN); startWave(s); quiet(s);
+    const n = s.nodes[0], site = M.siteById(n.site), at = M.nearestOnVessel(M.VESSELS[n.vessel], site.anchor).s;
+    n.priority = 'threat';
+    const staph = mk(s, 'saureus', n.vessel, at + 20), v = mk(s, 'virus', n.vessel, at - 30);
+    for (const p of [staph, v]) { p.hp = p.maxHp = 1e6; p.slow = 1e-6; p.slowT = 1e9; }
+    tick(s, 2); expect(v.maxHp - v.hp).toBeGreaterThan(0); expect(staph.hp).toBe(staph.maxHp);
   });
 });

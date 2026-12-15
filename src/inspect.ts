@@ -1,7 +1,7 @@
 // What the player is told about a pathogen they click: its details card. Pure functions of the game state.
 import { CONFIG, describeBug } from './config';
 import { dist, siteById, VESSELS } from './level';
-import { type State, type Pathogen, pathogenPos, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf } from './sim';
+import { type State, type Pathogen, pathogenPos, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes } from './sim';
 import { esc } from './text';
 import { nodeFit } from './guide';
 
@@ -40,6 +40,9 @@ export function inspectHtml(s: State, q: Pathogen): string {
   // its own trick first, in a sentence
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);
   if ((q.sprintT ?? 0) > 0) traits.push('<b>Sprinting now.</b>');
+  if ((q.surgeT ?? 0) > 0) traits.push('<b>Surging now</b>: its partner fell.');
+  if (st.blebs) traits.push(q.bleb ? `Carries a decoy bleb: the next antibody strike only pops it (another grows ${st.blebs.every} s later).` : `Its decoy bleb is spent: another grows in ${Math.max(0, q.blebT ?? 0).toFixed(1)} s.`);
+  if (st.partners) traits.push(`When it dies, the nearest of its kind surges ${Math.round((st.partners.factor - 1) * 100)}% faster for ${st.partners.for} s.`);
   if (q.divideT != null) traits.push(`Divides in ${Math.ceil(q.divideT)} s.`);
   if (q.breeds && q.breedT != null) traits.push(`Splits in ${Math.ceil(q.breedT)} s (the kidney: ${q.breeds} more time${q.breeds === 1 ? "" : "s"}).`);
   if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
@@ -56,6 +59,7 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.phase2) traits.push(q.phased ? `<b>In its second phase</b>: ${esc(st.phase2.text)}.` : `At half health it turns to a second phase: ${esc(st.phase2.text)}.`);
   if (st.toxin) traits.push(`Its toxin wears down every lymph node within reach (${st.toxin.dps} health a second), for good: repair them between waves.`);
   if (st.latches) traits.push(`Every ${st.latches.every} s it seizes the nearest lymph node (−${st.latches.hit} health, for good): silent until it seizes the next, or dies.`);
+  if (drainsNodes(q.type)) traits.push(`Drains the lymph nodes it passes close by (${CONFIG.virusDrain.dps} health a second), for good; nodes in an interferon's field are shielded.`);
   if (st.tramples) traits.push(`Tramples each lymph node it passes: −${st.tramples.hit} health for good, and out for ${st.tramples.stun} s.`);
   if (st.jumps && !st.ability) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
   const rs = resistanceOf(s, q.type);

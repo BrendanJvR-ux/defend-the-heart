@@ -1106,13 +1106,15 @@ describe('Defend the Heart: the lymph node', () => {
     const n = s.nodes.find((x) => M.entryOf(x.vessel) === 'bottomRight')!, at = M.nearestOnVessel(M.VESSELS.bottomRight, siteById(n.site).anchor).s;
     const hiv = mk(s, 'hiv', 'bottomRight', at - 5); hiv.hp = hiv.maxHp = 1e6; hiv.slow = 1e-6; hiv.slowT = 1e9;
     expect(n.off).toBeFalsy();
-    tick(s, 1.1); expect(n.heldBy).toBe(hiv.id); expect(n.off).toBe(true); expect(n.wear).toBe(CONFIG.pathogens.hiv.latches!.hit);
+    tick(s, 1.1); expect(n.heldBy).toBe(hiv.id); expect(n.off).toBe(true);
+    // the seize's damage, and (it is a virus) a little drained as it sits beside the node
+    expect(n.wear!).toBeGreaterThanOrEqual(CONFIG.pathogens.hiv.latches!.hit); expect(n.wear!).toBeLessThanOrEqual(CONFIG.pathogens.hiv.latches!.hit + CONFIG.virusDrain.dps * 1.2);
     // a white cell on its vessel can't fight it
     for (const c of s.cells) { c.vessel = 'bottomRight'; c.s = hiv.s; }
     const hp = hiv.hp; tick(s, 0.5); expect(hiv.hp).toBe(hp);
     // once it dies the node fires again, but the damage stays, into the next wave
-    hiv.hp = 0; tick(s, 0.1); expect(n.heldBy).toBeUndefined(); expect(n.off).toBe(false);
-    finishWave(s); startWave(s); expect(n.off).toBe(false); expect(n.wear).toBe(CONFIG.pathogens.hiv.latches!.hit);
+    const worn = n.wear!; hiv.hp = 0; tick(s, 0.1); expect(n.heldBy).toBeUndefined(); expect(n.off).toBe(false);
+    finishWave(s); startWave(s); expect(n.off).toBe(false); expect(n.wear).toBe(worn);
   });
 });
 

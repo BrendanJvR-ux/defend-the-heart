@@ -1237,7 +1237,7 @@ export function drawPathogen(ctx: CanvasRenderingContext2D, type: PathogenType, 
   if (type === 'virus') { ctx.rotate(angle); inkSprite(ctx, `virus${h}`, 17, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 }); }
   else if (type === 'jumper') {
     // it hops along on its spring: up and down, squashing a little as it lands (still with reduced motion)
-    if (!motion.reduced) { const hop = Math.abs(Math.sin(t * 6)); ctx.translate(0, -hop * 5); ctx.scale(1 + (1 - hop) * 0.08, 1 - (1 - hop) * 0.08); }
+    if (!motion.reduced) { const hop = Math.abs(Math.sin(t * 6)); ctx.translate(0, -hop * 4); ctx.scale(1 + (1 - hop) * 0.08, 1 - (1 - hop) * 0.08); }
     inkSprite(ctx, `jumper${h}`, 23, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 });
   }
   else if (type === 'hijacker') { ctx.rotate(t * 2); inkSprite(ctx, `hijacker${h}`, 21, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 }); }
@@ -1673,7 +1673,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     // each kind moves in its own way: rods swim with a wiggle, round bacteria pulse, viruses turn and bob (still with
     // reduced motion)
     const st = CONFIG.pathogens[p.type], live = !motion.reduced && !hide;
-    let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 2.2 : 1.7, dy = 0;
+    let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 1.4 : 1.7, dy = 0;
     if (live && !st.boss) {
       if (st.taxon?.shape === 'rod') ang += Math.sin(t * 6 + p.id) * 0.16;
       else if (st.taxon) k *= 1 + Math.sin(t * 3.4 + p.id) * 0.05;
@@ -1685,6 +1685,27 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id);
     if (!hide) wear(ctx, q.x + dx, q.y + dy, st.boss ? 46 : p.type === 'infected' ? 22 : 15, frac, p.id);
     if (p.phased && !hide) phaseMark(ctx, q.x, q.y, motion.reduced ? 0 : t + p.id);
+    if (p.bleb && !hide) {
+      // a meningococcus's decoy bleb: a pale bubble of its outer membrane budding off its side, which soaks up a strike
+      const big = !!st.boss, a = (motion.reduced ? 0 : t * 0.8) + p.id, R0 = big ? 52 : 21, br = big ? 15 : 8;
+      const bx = q.x + Math.cos(a) * R0, by = q.y + Math.sin(a) * R0 * 0.8;
+      ctx.save(); ctx.globalAlpha = 0.9;
+      ctx.fillStyle = 'rgba(250,234,176,0.95)'; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INKC; ctx.lineWidth = big ? 2.4 : 1.7; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if ((p.surgeT ?? 0) > 0 && !hide) {
+      // a pneumococcus surging after its partner fell: short ink speed lines trailing it
+      const back = ang + Math.PI;
+      ctx.save(); ctx.strokeStyle = '#8a5a10'; ctx.lineCap = 'round'; ctx.lineWidth = 2.6; ctx.globalAlpha = Math.min(1, (p.surgeT ?? 0) * 1.5);
+      for (const off of [-7, 0, 7]) {
+        const ox = q.x + Math.cos(back) * 18 + Math.cos(ang + Math.PI / 2) * off, oy = q.y + Math.sin(back) * 18 + Math.sin(ang + Math.PI / 2) * off;
+        const len = off === 0 ? 22 : 14;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + Math.cos(back) * len, oy + Math.sin(back) * len); ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (st.regen && !hide && p.hp < p.maxHp) regenMark(ctx, q.x + (st.boss ? -48 : -17), q.y - (st.boss ? 40 : 15), t + p.id);
     if (hide) {
       // a thick dashed ring that slowly turns, and a HIDING tag: nothing can hit it until it shows again
@@ -1789,6 +1810,16 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3; ctx.strokeStyle = INK_RED; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(r.x - z, r.y - z); ctx.lineTo(r.x - z + 2 * z * a, r.y - z + 2 * z * a); ctx.stroke();
       if (b > 0) { ctx.beginPath(); ctx.moveTo(r.x + z, r.y - z); ctx.lineTo(r.x + z - 2 * z * b, r.y - z + 2 * z * b); ctx.stroke(); }
+    } else if (r.kind === 'bleb') {
+      // the decoy bleb pops: a pale ring spreading and a few droplets of membrane
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = 'rgba(150,120,80,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * k), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(240,226,200,0.9)';
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3, d = r.r * (0.7 + 0.7 * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.4 * (1 - k) + 0.6, 0, Math.PI * 2); ctx.fill(); }
+    } else if (r.kind === 'surge') {
+      // a partner fallen: an ochre burst round the one that surges on
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#b07a20'; ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.5 + 0.8 * k), 0, Math.PI * 2); ctx.stroke();
     } else if (r.kind === 'heart') {
       ctx.strokeStyle = `rgba(110,38,34,${0.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.setLineDash([10, 6]);
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.8 + 0.4 * k), 0, Math.PI * 2); ctx.stroke();

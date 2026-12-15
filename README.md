@@ -12,7 +12,7 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 - **Send cells during a wave.** Click a vessel (or press its key) to send a white cell up it. One comes free every wave, and more cost energy. Pick another kind of cell from the bar above the map first to send that instead.
 - **Grow your best nodes.** Each vessel has only a few sites. Level a node up with energy (to level 2 for 35, level 3 for 85 more), aim IgG at the right bacterium, and set each node's targeting priority.
 - **Fever**, once an organ: for 6 s every pathogen slows and burns, at the cost of a tenth of the organ's health.
-- **Repair what is damaged.** Some pathogens damage nodes for good: *Pseudomonas*' toxin wears down nodes near it, HIV seizes them one at a time, and the flesh-eating strep tramples them. A damaged node shows a health bar below it, and can be repaired between waves for energy.
+- **Repair what is damaged.** Some pathogens damage nodes for good: *Pseudomonas*' toxin wears down nodes near it, HIV seizes them one at a time, the flesh-eating strep tramples them, and every virus drains a little from the nodes it passes. A damaged node shows a health bar below it, and can be repaired between waves for energy.
 
 ### Lymph nodes
 
@@ -22,7 +22,7 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 | **IgG** | sniper | 45 | Aimed at one bacterium; hits it three times as hard, and others of its shape or Gram stain harder too. |
 | **IgA** | slower | 40 | Slows what it hits. |
 | **IgE** | heavy hitter | 80 | Hits hard and far, but burns out after a few waves. |
-| **Interferon** | antiviral | 55 | A field that slows and burns viruses and keeps white cells from being hijacked. Opens on the lungs. |
+| **Interferon** | antiviral | 55 | A field that slows and burns viruses, keeps white cells from being hijacked, and shields the nodes in it from viruses draining them. Opens on the lungs. |
 | **Complement** | amplifier | 50 | Marks what it hits so everything else hits it harder, most of all thin-walled bacteria. Opens on the liver. |
 | **IgD** | booster | 45 | Makes the nodes near it hit harder. Opens on the kidney. |
 

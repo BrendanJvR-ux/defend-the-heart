@@ -94,6 +94,11 @@ export interface PathogenStats {
   divides?: { after: number; hp: number };
   /** The first antibody strike sends it sprinting: ×`factor` speed for `for` seconds. */
   sprint?: { factor: number; for: number };
+  /** Pairs: when one dies, the nearest of its kind within `reach` surges at ×`factor` speed for `for` seconds. */
+  partners?: { reach: number; factor: number; for: number };
+  /** Blebs: it carries a decoy bleb (one at a time, regrown `every` seconds after one is used) that soaks up the next
+   *  antibody strike whole. */
+  blebs?: { every: number };
 }
 
 /** The four difficulty modes, chosen for a career: pathogen health, how many come, energy and gold, as multipliers. */
@@ -136,7 +141,7 @@ export const CONFIG = {
   /** Energy income ramps gently through an organ: kills and the wave-clear bonus in wave `w` pay
    *  (1 + `taper` × `pivot`) / (1 + `taper` × (w − 1)) of the organ's income: more early, less late, even at wave
    *  `pivot` + 1. Later waves bring more pathogens with bigger bounties, so without it energy piled up towards the boss. */
-  incomeRamp: { taper: 0.2, pivot: 2 },
+  incomeRamp: { taper: 0.35, pivot: 2 },
 
   vesselRestWidth: 30,
 
@@ -149,7 +154,7 @@ export const CONFIG = {
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs ──
     ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 8, cooldown: 1, range: 150, shotSpeed: 1,
-      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 8 health a second, and white cells in it cannot be hijacked. Bacteria in it only slow a little, to 85%.' },
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 8 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'amplifier', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 300, shotSpeed: 1,
@@ -185,6 +190,9 @@ export const CONFIG = {
    *  to wave; at 0 it is broken and silent. Between waves it can be repaired, to full, for `repair` × its price × the
    *  share of health it has lost. */
   nodeHealth: { max: 100, repair: 0.6 },
+  /** Every virus (viral bosses too) drains the lymph nodes it passes close by: `dps` of a node's health a second within
+   *  `reach` of it, for good, like Pseudomonas' toxin but slight. A node inside an interferon's field is shielded. */
+  virusDrain: { dps: 1, reach: 130 },
   /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
    *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,
    *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's
@@ -199,7 +207,7 @@ export const CONFIG = {
    *  stages each vessel gets another build site, pathogens have `hpGrowth` more health and come `countGrowth` more
    *  in every group, and bosses turn up at random: `bosses` of them in the first stage, one more every `bossEvery`.
    *  Every wave survived pays `goldPerWave`; each difficulty keeps your best `boardSize` runs. */
-  endless: { energyGrowth: 0.2, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10,
+  endless: { income: 1.3, energyGrowth: 0.2, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10,
     /** The infection adapts over a run: whatever (a kind of node, or your cells) has more than `from` of the kills so far
      *  loses `rate` × the excess of its damage, up to `max`, from the second stage, in full by stage `full`; after `min`
      *  kills. */
@@ -280,11 +288,11 @@ export const CONFIG = {
     saureus: { name: 'Staphylococcus aureus', common: 'Staph', plural: 'Staph', short: 'in clusters, quick', hp: 70, speed: 38, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
       walled: { hits: 2, factor: 0.5 }, ability: 'Clot shield: it wraps itself in clotted blood, so its first 2 antibody hits do half damage.' },
     spneumo: { name: 'Streptococcus pneumoniae', common: 'Pneumococcus', plural: 'Pneumococci', short: 'in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'coccus', species: 'spneumo' },
-      resists: { igm: 0.75 }, ability: 'Slippery capsule: IgM does only 75% damage to it.' },
+      resists: { igm: 0.75 }, partners: { reach: 140, factor: 1.3, for: 3 }, ability: 'Slippery capsule: IgM does only 75% damage to it. Comes in pairs: when one dies, the nearest pneumococcus surges 30% faster for 3 s.' },
     listeria: { name: 'Listeria monocytogenes', plural: 'Listeria', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '+', shape: 'rod', species: 'listeria' },
       ignoresCells: true, ability: 'Hides inside cells: white cells can\'t catch it, so only lymph nodes can kill it.' },
     nmening: { name: 'Neisseria meningitidis', common: 'Meningococcus', plural: 'Meningococci', short: 'in pairs', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
-      slowImmune: true, ability: 'Thick capsule: IgA can\'t slow it.', blurb: 'Its thick capsule shrugs off IgA: nothing slows it. Aim IgG at meningococci instead.' },
+      slowImmune: true, blebs: { every: 4 }, ability: 'Thick capsule: IgA can\'t slow it. Sheds decoy blebs: it carries one that soaks up an antibody strike whole, and grows another 4 s later.', blurb: 'Its thick capsule shrugs off IgA: nothing slows it, and the decoy bleb it carries soaks up an antibody strike every few seconds. Aim IgG at meningococci, and plenty of fast-firing nodes.' },
     ecoli: { name: 'Escherichia coli', plural: 'E. coli', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'ecoli' },
       divides: { after: 6, hp: 0.5 }, ability: 'Fast divider: 6 s after it enters, it splits off a second E. coli at half health.' },
     kpneumo: { name: 'Klebsiella pneumoniae', plural: 'Klebsiella', short: 'slimy coat', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'kpneumo' },
@@ -302,7 +310,7 @@ export const CONFIG = {
     flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 485, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       sheds: { type: 'virus', every: 2.4 }, blurb: 'Releases a new virus every few seconds as it travels. Kill it fast: IgM and IgE do it best.' },
     meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 460, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
-      slowImmune: true, phase2: { text: 'septic shock: it races on, a fifth faster', speed: 1.2 }, blurb: 'A giant meningococcus. IgA cannot slow it; IgG aimed at meningococci hits it three times as hard.' },
+      slowImmune: true, blebs: { every: 2.5 }, phase2: { text: 'septic shock: it races on, a fifth faster', speed: 1.2 }, blurb: 'A giant meningococcus. IgA cannot slow it, and every few seconds it sheds a decoy bleb that soaks up an antibody strike whole; IgG aimed at meningococci hits it three times as hard.' },
     hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 600, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       regen: 9, blurb: 'Heals itself as it travels. Damage must outpace its regrowth: IgM and IgE, not IgG.' },
     sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
@@ -456,8 +464,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    toughness: 1,
-    hp: 20, startEnergy: 200, cells: 1, income: 1.15,
+    toughness: 0.9,
+    hp: 20, startEnergy: 200, cells: 1, income: 0.79,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
@@ -652,8 +660,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 14% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    toughness: 1.04,
-    hp: 20, startEnergy: 170, cells: 1, income: 1.8, waveHpGrowth: 0.14,
+    toughness: 1.06,
+    hp: 20, startEnergy: 170, cells: 1, income: 1.6, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -760,7 +768,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
     toughness: 1.05,
-    hp: 24, startEnergy: 180, cells: 1, income: 1.4,
+    hp: 24, startEnergy: 180, cells: 1, income: 1.36,
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -810,8 +818,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    toughness: 0.958, bossToughness: 0.88,
-    hp: 28, startEnergy: 180, cells: 1, income: 2.2,
+    toughness: 0.91, bossToughness: 0.88,
+    hp: 28, startEnergy: 180, cells: 1, income: 1.35,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
       // seven vessels and a boss that tunnels between them: the stomach keeps five sites a vessel
@@ -867,7 +875,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, seizes the nearest lymph node every 7 s, damaging it for good.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    toughness: 1.05, bossToughness: 0.8,
+    toughness: 1.065, bossToughness: 0.8,
     hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
@@ -922,8 +930,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 0.98, bossToughness: 0.88,
-    hp: 20, startEnergy: 180, cells: 1, income: 1.6,
+    toughness: 0.78, bossToughness: 0.88,
+    hp: 20, startEnergy: 180, cells: 1, income: 0.87,
     wounds: { from: 0.2, to: 0.5 },
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,
@@ -972,8 +980,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'A septic joint: every bacterium that reaches the knee settles in the joint fluid and costs 1 health at the end of every wave after. Your white cells crawl here: the joint has little blood supply.',
     feature: 'Bacteria settle in the joint',
     handicap: { text: 'Poor blood supply: white cells move 30% slower.', cellSpeed: 0.7 },
-    toughness: 0.885, bossToughness: 0.92,
-    hp: 20, startEnergy: 180, cells: 1, income: 1.6,
+    toughness: 0.87, bossToughness: 0.92,
+    hp: 20, startEnergy: 180, cells: 1, income: 1.05,
     septic: { perWave: 1 },
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 200, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -1025,8 +1033,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 1.11,
-    hp: 22, startEnergy: 180, cells: 0, income: 1.5, abxCost: 0.5,
+    toughness: 0.98,
+    hp: 22, startEnergy: 180, cells: 0, income: 1.08, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
       vessels: [
