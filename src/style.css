@@ -980,3 +980,22 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .runModes button { display: inline-flex; flex-direction: column; padding: 4px 10px; }
 .runModes button small { font-size: 11px; }
 .runModes button.on { background: var(--ink); color: var(--paper); }
+
+/* Replays */
+.replayHl { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto; }
+.replayHl button { width: 100%; text-align: left; padding: 3px 8px; font-size: 13px; }
+.replayHl button small { display: inline-block; min-width: 34px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.replayHl button.past { opacity: 0.6; }
+.fileBtn { display: inline-block; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 4px; cursor: pointer; background: var(--paper); }
+.fileBtn input { display: block; margin-top: 4px; font-size: 12px; }
+
+/* Sharing, the Daily Outbreak, custom challenges */
+.outbreakGrid { font-size: 30px; letter-spacing: 4px; margin: 6px 0; }
+.outbreakCell { font-size: 18px; letter-spacing: 2px; }
+.vs { font-style: italic; }
+.warn { color: #8a2a1a; }
+.shareText { width: 100%; font: 14px/1.4 ui-monospace, Menlo, monospace; padding: 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fbf3e2; resize: vertical; }
+.creator { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 16px; margin: 10px 0; }
+.creator label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.creator select { font: inherit; padding: 4px 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--paper); }
+button.link { background: none; border: none; box-shadow: none; text-decoration: underline; padding: 0; cursor: pointer; font: inherit; color: inherit; }

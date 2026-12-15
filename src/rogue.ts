@@ -28,17 +28,22 @@ export interface RogueRun {
   started: string;
   /** Set when the run ends: won (the finale cleared) or lost, and on which step. */
   over?: { won: boolean; step: number; date: string };
+  /** The Daily Outbreak's date, for that day's run (social.ts). */
+  outbreak?: string;
+  /** A challenger's result, for a run begun from their link: organs cleared, body, won. */
+  vs?: { cleared: number; body: number; won: boolean };
 }
 
 export interface RogueRecord { steps: number; won: boolean; patient: PatientId; body: number; cards: number; date: string; seed: number }
 
 const R = () => CONFIG.rogue;
 /** The levels open at step i: a window that climbs the career as the run goes on, so later organs come later. */
-const tier = (i: number) => { const t = R().tiers[Math.min(i, R().tiers.length - 1)]; return Array.from({ length: t[1] - t[0] + 1 }, (_, k) => t[0] + k).filter((l) => l < LEVELS.length); };
+/** (A shorter run, the Daily Outbreak's, climbs the same windows in fewer steps.) */
+const tier = (i: number, steps: number) => { const T = R().tiers, t = T[Math.min(T.length - 1, Math.round(i * (T.length - 1) / Math.max(1, steps - 2)))]; return Array.from({ length: t[1] - t[0] + 1 }, (_, k) => t[0] + k).filter((l) => l < LEVELS.length); };
 
 /** A new run, at its start. */
-export function newRun(seed: number, patient: PatientId, difficulty: Difficulty, date: string): RogueRun {
-  return { seed, patient, difficulty, steps: R().steps, path: [], playing: false, body: 100, cards: [], offer: null, log: [], kills: 0, leaks: 0, gold: 0, started: date.slice(0, 10) };
+export function newRun(seed: number, patient: PatientId, difficulty: Difficulty, date: string, steps = R().steps): RogueRun {
+  return { seed, patient, difficulty, steps, path: [], playing: false, body: 100, cards: [], offer: null, log: [], kills: 0, leaks: 0, gold: 0, started: date.slice(0, 10) };
 }
 
 /** The two organs offered at step i, from the seed: from that step's window of the career, none already played (the
@@ -46,7 +51,7 @@ export function newRun(seed: number, patient: PatientId, difficulty: Difficulty,
 export function choicesAt(r: RogueRun, i: number): number[] {
   if (i >= r.steps - 1) return [0];
   const played = new Set(r.path.slice(0, i));
-  let pool = tier(i).filter((l) => !played.has(l));
+  let pool = tier(i, r.steps).filter((l) => !played.has(l));
   if (pool.length < 2) pool = LEVELS.map((_, l) => l).filter((l) => l > 0 && !played.has(l));
   const rnd = seeded(r.seed, 1, i), pick: number[] = [];
   while (pick.length < 2 && pool.length) { const k = Math.floor(rnd() * pool.length); pick.push(pool[k]); pool.splice(k, 1); }
@@ -155,12 +160,14 @@ export function recordRun(board: RogueRecord[], r: RogueRun): { board: RogueReco
 }
 
 /** Gold a run pays when it ends: a share for every organ cleared, more for a win, × the patient's gold. */
-export const runGold = (r: RogueRun) => Math.round((R().goldPerOrgan * r.log.filter((x) => x.left > 0).length + (r.over?.won ? R().winGold : 0)) * PATIENTS[r.patient].gold * R().modeGold[r.difficulty]);
+export const runGold = (r: RogueRun) => Math.round((R().goldPerOrgan * r.log.filter((x) => x.left > 0).length + (r.over?.won ? R().winGold : 0)) * PATIENTS[r.patient].gold * R().modeGold[r.difficulty] * (r.outbreak ? R().outbreakGold : 1));
 
 /** A saved run, checked: anything malformed is dropped (null). */
 export function readRun(o: unknown): RogueRun | null {
   const r = o as RogueRun;
   if (!r || typeof r !== 'object' || !Number.isFinite(r.seed) || !PATIENT_IDS.includes(r.patient) || !Number.isInteger(r.steps) || r.steps < 2 || !Array.isArray(r.path) || !Array.isArray(r.cards) || !Array.isArray(r.log)) return null;
   if (!r.path.every((l) => Number.isInteger(l) && l >= 0 && l < LEVELS.length)) return null;
-  return { ...r, body: Math.max(1, Math.min(100, Number(r.body) || 100)), cards: r.cards.filter((id) => typeof id === 'string' && !!cardOf(id)), offer: Array.isArray(r.offer) ? r.offer.filter((id) => !!cardOf(id)) : null, kills: r.kills | 0, leaks: r.leaks | 0, gold: r.gold | 0 };
+  return { ...r, body: Math.max(1, Math.min(100, Number(r.body) || 100)), cards: r.cards.filter((id) => typeof id === 'string' && !!cardOf(id)), offer: Array.isArray(r.offer) ? r.offer.filter((id) => !!cardOf(id)) : null, kills: r.kills | 0, leaks: r.leaks | 0, gold: r.gold | 0,
+    outbreak: typeof r.outbreak === 'string' ? r.outbreak.slice(0, 10) : undefined,
+    vs: r.vs && typeof r.vs === 'object' ? { cleared: Math.max(0, r.vs.cleared | 0), body: Math.max(0, Math.min(100, r.vs.body | 0)), won: !!r.vs.won } : undefined };
 }

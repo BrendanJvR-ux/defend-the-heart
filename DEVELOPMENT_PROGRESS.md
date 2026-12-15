@@ -169,9 +169,39 @@ gold), the athlete's energy in play, a brutal run chosen and carried into its or
 Not done from Phase 4: run-specific events between organs (the brief's optional "events" node type); a run's seed
 shared between players (local only, as analytics are).
 
+## Phase 5: social and viral features (done, 2026-12-15)
+
+No server: everything is made on the device and shared by the player (text, a picture, a link or a file). The logic
+is in `src/social.ts` and `src/replay.ts` (both pure), the screens in `src/main.ts`.
+
+| Item | Status | Notes |
+|---|---|---|
+| Daily Outbreak | ✅ | a One Body, One Life run of 4 organs (the route's windows compressed, so it still goes deeper), its seed and patient from the date, so the same for everyone; one attempt a day; gold ×1.5; a history of 30 days and a streak on its page |
+| Shareable results | ✅ | every end screen (organ, daily, endless, run, outbreak, custom) shares a text result through the device's share sheet, else the clipboard, else a box to copy; runs share a grid of squares (green, yellow, red, not reached). A picture (1200×630: the organ as it ended beside the result) is shared as a file where the device can, else saved |
+| Challenge links | ✅ | `?run=seed.patient.difficulty&vs=…` starts the same run (the same route offers and reward cards) with the sender's result shown along the way and compared at the end; `?custom=…&vs=…` a custom challenge. Read once on opening, then taken off the address; malformed links are ignored |
+| Replay system | ✅ | each organ is recorded from the moment it is on screen: a copy of the whole state plus every player action stamped with its simulation step (`act` in replay.ts; all of the screen's actions go through it). Played back step for step it is the same game. The last 5 are kept (about 3 KB each); a viewer with pause, speed ×1–×4, a timeline of highlights to jump to, and save/open as a file. Watching never saves, pays or counts discoveries; the game left waits as it was |
+| Automatic highlights | ✅ | found by playing a replay through once: each wave, bosses destroyed, boss attacks interrupted, combinations announced, a close call (health at a quarter), the ending |
+| Creator mode | ✅ | Make a challenge: an organ (of those unlocked), a difficulty, a twist (the daily's, bar Hard day), a patient, and a shuffle of the vessels; play it or share its link. Pays nothing, changes nothing in the career (no clears, tries or stars), saves and resumes like any game |
+
+Found on the way: the development hook `__advance` stepped by 1/30 s, unlike the game's 1/60 s, so games driven by it
+could not be replayed; it now steps as the game does. A shop purchase during a run's organ rebuilt the perks from the
+career and dropped the run's cards and patient (Phase 4); it now keeps them, as it does for a custom challenge.
+
+Full suite: 438 passed, 8 skipped. Tested: `tests/replay.test.ts` (7): a recorded game played back exactly (three organs: phase, health, kills, steps,
+energy), jumping ahead equals stepping, only the recorded game is recorded, highlights (each wave, the ending, in
+order), malformed replays refused. `tests/social.test.ts` (12): the outbreak by date, its shorter deeper route and
+the heart last, its gold and save, the grid, results and streak, the career's history; custom codes, their perks and
+game, not a career organ, bare vessels surviving a save; run and custom links read back; bad links ignored; organ
+text. In the browser: an organ recorded and watched (highlights, a jump to wave 7's boss, the same ending as played,
+no gold paid again on leaving), a replay file opened and a bad one refused; the outbreak started, won and lost, its
+grid, share text and picture, its page with history and streak and one attempt a day; the creator, its link, its
+challenge played (half energy on a lean start) without touching the career; a custom and a run link opened.
+
+Not done from Phase 5: a shared online leaderboard or friends list (no server); video export of replays (a replay
+file plays in the game instead).
+
 ## Next step
 
-Phase 5, social and viral features: the daily challenge becomes a Daily Outbreak (one seeded run for everyone that
-day, played as a short One Body, One Life run), then shareable results (a text and image card of a finished run or
-organ, made on the device) and challenge links that carry a seed. Replays, highlights and creator mode after those.
-Nothing is sent anywhere without a server, so links and results stay files and text the player shares themselves.
+Phase 6, competitive gameplay: an expanded attacker mode (send the pathogens against a defence), AI opponents to
+defend against or attack, then asynchronous multiplayer through the same links and files as Phase 5 (a defence or an
+attack as a code to answer). Real-time multiplayer needs a server and would be planned separately.

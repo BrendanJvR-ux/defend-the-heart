@@ -330,6 +330,10 @@ export interface State {
   spawns: Spawn[];
   waveTime: number;
   time: number;
+  /** Steps taken since the game began (replay.ts stamps the player's actions with it). */
+  ticks?: number;
+  /** A custom challenge (social.ts): its code. Pays nothing and touches nothing in the career. */
+  custom?: string;
   heartKick: number;
   /** Combat feedback, in game time (so it pauses and speeds up with the game); a new game starts with none. */
   fx: Fx;
@@ -464,6 +468,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
   if (run.rogue) { s.rogue = true; if (run.finale) s.finale = true; }
+  if (typeof run.custom === 'string') s.custom = run.custom.slice(0, 80);
   if (run.feverUsed) s.feverUsed = true;
   // experimental: research chosen (its lasting part goes back on the perks; what it gave at once is in the save
   // already), the offer still open, and the challenges taken on. Unknown ids (a save from elsewhere) are dropped.
@@ -475,7 +480,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, dosed: [...(run.stats.dosed ?? [])], nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
-  if (!run.nodes.length && s.wave === 1 && !run.daily) return s; // (a daily on bare vessels has none on purpose)
+  if (!run.nodes.length && s.wave === 1 && !run.daily && !run.custom) return s; // (a daily on bare vessels has none on purpose)
   s.nodes = [];
   for (const n of run.nodes) {
     const site = SITES.find((x) => x.id === n.site);
@@ -1551,6 +1556,7 @@ export function advance(s: State, dt: number) {
 export function step(s: State, dtRaw: number) {
   const dt = Math.min(dtRaw, 0.1);
   s.time += dt;
+  s.ticks = (s.ticks ?? 0) + 1;
   for (const r of s.rings) r.t += dt;
   s.rings = s.rings.filter((r) => r.t < r.dur);
   for (const f of s.floaters) f.t += dt;

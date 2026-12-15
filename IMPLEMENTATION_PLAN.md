@@ -253,3 +253,8 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 - A roguelike run through one patient's body: seven organs chosen two at a time, the body's health carried between them, reward cards with rarities, a finale against The Pandemic, the end-of-run screen and a record of the best runs. `src/rogue.ts`; details and balance: DEVELOPMENT_PROGRESS.md, Phase 4.
 - Tests run: `tsc --noEmit` clean; `vitest run` 419 passed, 8 skipped (new: tests/rogue.test.ts, 11). The career is unchanged (a run's organ never counts as a career organ), so the career lab was not rerun; runs were probed separately (DEVELOPMENT_PROGRESS.md).
+
+## Social and viral features (commercial brief, Phase 5; 2026-12-15)
+
+- The Daily Outbreak, shareable results (text and picture), challenge links for runs and custom challenges, replays with automatic highlights, and a creator for custom challenges. No server: all made on the device and shared by the player. `src/social.ts`, `src/replay.ts`; details: DEVELOPMENT_PROGRESS.md, Phase 5.
+- Tests run: `tsc --noEmit` clean; `vitest run` 438 passed, 8 skipped (new: tests/replay.test.ts 7, tests/social.test.ts 12). Career balance unchanged (custom challenges and outbreaks never touch the career), so the lab was not rerun.

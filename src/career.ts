@@ -1,6 +1,7 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
 import { readRun, type RogueRun, type RogueRecord } from './rogue';
+import type { OutbreakResult } from './social';
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
 import { challengeGold } from './experiments';
 import { adaptAfter, type State, type RunStats, type Unit, type Priority } from './sim';
@@ -467,7 +468,7 @@ export interface RunSave {
   /** The daily challenge's date, when the game is one. */
   daily?: string;
   /** An organ of a One Body, One Life run, and whether it is the finale. */
-  rogue?: boolean; finale?: boolean;
+  rogue?: boolean; finale?: boolean; custom?: string;
   /** This organ's fever is used. */
   feverUsed?: boolean;
   /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
@@ -515,6 +516,8 @@ export interface Career {
   sepsis?: Record<string, number>;
   /** One Body, One Life: the run under way (null or absent: none), the best runs, and the seed for the next. */
   rogue?: RogueRun | null; rogueBoard?: RogueRecord[]; rogueSeed?: number;
+  /** Daily Outbreaks played (social.ts), newest first: the last 30 days. */
+  outbreaks?: OutbreakResult[];
   /** The run's patient, the three on offer when one is to be chosen, and the seed for the next offer. */
   patient?: PatientId; patientOffer?: PatientId[]; patientSeed?: number;
   /** Tries used on the next organ to clear (the run ends when the last fails). */
@@ -708,6 +711,8 @@ function parse(raw: string): Career | null {
   { const r = readRun(o.rogue); if (r) c.rogue = r; }
   if (Array.isArray(o.rogueBoard)) c.rogueBoard = o.rogueBoard.filter((x: RogueRecord) => x && Number.isInteger(x.steps) && typeof x.won === 'boolean' && (PATIENT_IDS as string[]).includes(x.patient)).slice(0, CONFIG.rogue.board);
   if (Number.isInteger(o.rogueSeed)) c.rogueSeed = o.rogueSeed;
+  if (Array.isArray(o.outbreaks)) c.outbreaks = o.outbreaks.filter((x) => x && typeof x.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number.isInteger(x.cleared) && Number.isInteger(x.of)).slice(0, 30)
+    .map((x) => ({ date: x.date, cleared: Math.max(0, x.cleared), of: Math.max(1, x.of), body: Math.max(0, Math.min(100, x.body | 0)), won: !!x.won, grid: typeof x.grid === 'string' ? x.grid.slice(0, 40) : '' }));
   if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
@@ -761,8 +766,8 @@ export const TRIES = 3;
 export const frontier = (c: Career) => LEVELS.findIndex((_, i) => !c.cleared[i]);
 /** Is this game one whose tries count: the next organ to clear, at the career's difficulty (not a replay, a challenge
  *  replay, the daily or endless)? */
-export const countsTries = (c: Career, s: { level: number; endless: boolean; daily?: string; perks: { mode?: Difficulty } }) =>
-  !s.endless && !s.daily && s.level === frontier(c) && (s.perks.mode ?? c.difficulty) === c.difficulty;
+export const countsTries = (c: Career, s: { level: number; endless: boolean; daily?: string; custom?: string; rogue?: boolean; perks: { mode?: Difficulty } }) =>
+  !s.endless && !s.daily && !s.custom && !s.rogue && s.level === frontier(c) && (s.perks.mode ?? c.difficulty) === c.difficulty;
 /** Tries used on an organ (0 if none yet, or it is not the one being tried). */
 export const triesUsed = (c: Career, level: number) => (c.tries?.level === level ? c.tries.used : 0);
 /** A fresh try at an organ begins (a first play, a restart or a retry). False if it is the next organ to clear and its
@@ -819,6 +824,7 @@ export function snapshot(s: State): RunSave {
     ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
     ...(s.daily ? { daily: s.daily } : {}),
     ...(s.rogue ? { rogue: true, ...(s.finale ? { finale: true } : {}) } : {}),
+    ...(s.custom ? { custom: s.custom } : {}),
     ...(s.feverUsed ? { feverUsed: true } : {}),
     ...(s.adapt && Object.keys(s.adapt).length ? { adapt: { ...s.adapt } } : {}),
     ...(s.research?.length ? { research: [...s.research] } : {}),
@@ -848,8 +854,8 @@ export let lastPlace = 0;
 export let lastGoldLost = 0;
 export function onOrganEnd(c: Career, s: State, date = new Date().toISOString()): number {
   lastGoldLost = 0;
-  if (s.rogue) {
-    // an organ of a One Body, One Life run: nothing to the career's organs, tries or stars; the run pays when it ends
+  if (s.rogue || s.custom) {
+    // an organ of a One Body, One Life run, or a custom challenge: nothing to the career's organs, tries or stars; the run pays when it ends
     lastExtras = []; lastBests = []; lastStarsGained = 0; lastDaily = null;
     c.run = null;
     tally(c, s, 0);
