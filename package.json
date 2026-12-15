@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Defend the Heart: an anatomy tower defence across five organs.",
+  "description": "Defend the Heart: a pen-and-ink anatomy tower defence across eleven organs.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

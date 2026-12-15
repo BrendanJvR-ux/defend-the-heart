@@ -14,7 +14,7 @@ Status key: ✅ done · 🟡 partial (what is missing is noted) · ⬜ not start
 
 ## 0. Inventory (what the game already had, 2026-12-13)
 
-Audited against the brief. The code is the source of truth; parts of README.md describe older systems.
+Audited against the brief. The code is the source of truth. README.md was rewritten for the current game on 2026-12-15; the old one, with its balance history, is docs/README-history.md.
 
 **Already in the game**
 - **Settings:** reduced motion (system / reduced / full); speeds 1×, 1.5×, 2×, 3×; pause with retry and restart; rebindable keys; text size; music On / Quiet / Off; vibration.
