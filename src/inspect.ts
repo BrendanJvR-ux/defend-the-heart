@@ -1,5 +1,6 @@
 // What the player is told about a pathogen they click: its details card. Pure functions of the game state.
-import { CONFIG, describeBug } from './config';
+import { attackOf } from './bossAi';
+import { CONFIG, describeBug, type NodeType } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { type State, type Pathogen, pathogenPos, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes } from './sim';
 import { esc } from './text';
@@ -56,6 +57,13 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if (st.frenzy) traits.push(`Every antibody strike makes it faster: now ×${(q.frenzy ?? 1).toFixed(2)}, up to ×${st.frenzy.max}.`);
   if (st.dormant) traits.push((q.dormantT ?? 0) > 0 ? '<b>Dormant now</b>: nothing can touch it, and it wakes a quarter healed.' : `Goes dormant at half health (${st.dormant.times - (q.dormantUsed ?? 0)} more time${st.dormant.times - (q.dormantUsed ?? 0) === 1 ? '' : 's'}).`);
   if (st.ignoresCells && st.boss) traits.push('White cells can\'t touch it.');
+  { const a = attackOf(q); if (a) traits.push(q.tele ? `<b>Winding up ${esc(a.name.toLowerCase())}</b>: do ${Math.round(a.break * 100)}% of its health in damage now to interrupt it.` : `Signature attack, every ${a.every} s: ${esc(a.name.toLowerCase())}, after a ${a.windup} s wind-up you can interrupt with ${Math.round(a.break * 100)}% of its health in damage.`); }
+  if (q.decoy) traits.push('<b>A copy</b>: it pops at the first touch and does no harm.');
+  if (st.adapts) { const got = Object.entries(q.adapted ?? {}).filter(([, v]) => (v ?? 0) >= st.adapts!.step * q.maxHp).map(([k]) => (k === 'cell' ? 'cells' : CONFIG.nodes[k as NodeType].short)); traits.push(`Adapts to whatever hurts it most${got.length ? `: now resists ${got.join(', ')}` : ''}.`); }
+  if (st.shield) traits.push(`Biofilm shield: ${Math.ceil(q.shield ?? st.shield.share * q.maxHp)} left, taking hits first; it regrows after ${st.shield.delay} s untouched.`);
+  if (st.steals) traits.push(`Feeds on your energy (${st.steals.amount} every ${st.steals.every} s${q.stolen ? `, ${q.stolen} so far` : ''}); kill it to take back ×${st.steals.refund}.`);
+  if (st.rallies) traits.push(`Rallies the pathogens within its halo: ${Math.round((1 - st.rallies.guard) * 100)}% less damage, ${Math.round((st.rallies.speed - 1) * 100)}% faster.`);
+  if (st.inflames) traits.push(`While it lives, immune activation climbs ${st.inflames.rate} a second.`);
   if (st.phase2) traits.push(q.phased ? `<b>In its second phase</b>: ${esc(st.phase2.text)}.` : `At half health it turns to a second phase: ${esc(st.phase2.text)}.`);
   if (st.toxin) traits.push(`Its toxin wears down every lymph node within reach (${st.toxin.dps} health a second), for good: repair them between waves.`);
   if (st.latches) traits.push(`Every ${st.latches.every} s it seizes the nearest lymph node (−${st.latches.hit} health, for good): silent until it seizes the next, or dies.`);

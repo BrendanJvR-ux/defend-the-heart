@@ -32,7 +32,7 @@ function combosLine(s: State): string {
   const st = s.stats, c = st.combos ?? {}, done = COMBO_IDS.filter((k) => c[k]);
   const top = [...done].sort((a, b) => (st.comboBest?.[b] ?? 0) - (st.comboBest?.[a] ?? 0))[0];
   const parts = done.map((k) => `${esc(COMBOS[k].name)} ×${c[k]}`);
-  return `<li>${parts.length ? `Combinations: ${parts.join(', ')}${top && (st.comboBest?.[top] ?? 0) > 1 ? `; the biggest, a ${esc(COMBOS[top].name.toLowerCase())} catching ${st.comboBest![top]}` : ''}` : 'No immune combinations'}. Best combo: <b>${st.bestCombo ?? 0}</b>${st.stormLoss ? `; the cytokine storm cost ${st.stormLoss} health` : ''}.</li>`;
+  return `<li>${parts.length ? `Combinations: ${parts.join(', ')}${top && (st.comboBest?.[top] ?? 0) > 1 ? `; the biggest, a ${esc(COMBOS[top].name.toLowerCase())} catching ${st.comboBest![top]}` : ''}` : 'No immune combinations'}. Best combo: <b>${st.bestCombo ?? 0}</b>${st.stormLoss ? `; the cytokine storm cost ${st.stormLoss} health` : ''}.</li>${st.bossAttacks || st.interrupts ? `<li>Boss attacks: ${st.bossAttacks ?? 0} landed, <b>${st.interrupts ?? 0} interrupted</b>.</li>` : ''}`;
 }
 
 /** Seconds as hours and minutes. */

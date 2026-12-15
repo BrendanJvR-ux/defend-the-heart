@@ -6,7 +6,7 @@ import { buzz, BUZZ } from './haptics';
 import { conditionOf, beatStrength } from './vitals';
 import { COMBO_IDS } from './synergy';
 const heardAnnounce = new WeakSet<object>();
-let heardStorm: { s: State | null; n: number } = { s: null, n: 0 };
+let heardStorm: { s: State | null; n: number } = { s: null, n: 0 }, heardTele: { s: State | null; n: number } = { s: null, n: 0 };
 
 // ── Sound: played for what happened since the last frame ──
 const heardRings = new WeakSet<object>(), heardBosses = new Set<number>();
@@ -31,6 +31,8 @@ export function playSounds(s: State, dt: number) {
     else if (r.kind === 'phase') { sfx.bossPhase(); buzz(BUZZ.boss); }
     else if (r.kind === 'bossDown') sfx.bossDown();
     else if ((COMBO_IDS as string[]).includes(r.kind)) sfx.combo(r.kind);
+    else if (r.kind === 'interrupt') sfx.interrupt();
+    else if (r.kind === 'bossMove') sfx.bossMove();
   }
   // lymph nodes firing (each kind its own voice, kept sparse)
   for (const sh of s.shots) if (!heardRings.has(sh)) { heardRings.add(sh); sfx.fire(sh.type); }
@@ -50,6 +52,8 @@ export function playSounds(s: State, dt: number) {
     else if (s.phase === 'defeat') { sfx.lose(); sfx.flatline(); buzz(BUZZ.lost); }
     heardPhase = s.phase;
   }
+  if (heardTele.s === s && (s.fx.teles ?? 0) > heardTele.n) sfx.windup();
+  heardTele = { s, n: s.fx.teles ?? 0 };
   if (s.fx.announce && !heardAnnounce.has(s.fx.announce)) { heardAnnounce.add(s.fx.announce); sfx.announce(); }
   if (heardStorm.s === s && (s.stats.stormLoss ?? 0) > heardStorm.n) sfx.hit();
   heardStorm = { s, n: s.stats.stormLoss ?? 0 };

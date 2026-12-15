@@ -14,6 +14,9 @@ const LOOKS: Partial<Record<PathogenType, string>> = {
   colony: 'A great clump of staph.', flu: 'A swollen capsid shedding small viruses.', meningo: 'A giant meningococcus pair in its capsule.', hepatitis: 'A huge, slowly mending capsid.',
   sepsis: 'A great hijacker trailing infected cells.', plasmodium: 'A ring-shaped parasite inside a red blood cell.', granuloma: 'A walled ball of bacteria and cells.',
   burrower: 'A seething swarm of H. pylori.', necrotizer: 'A chain of strep tearing at the vessel wall.', herpes: 'A large capsid in a lumpy envelope.', hiv: 'A round virus studded with knobs.',
+  superbug: 'A clump of staph sheathed in riveted grey plates.', trojan: 'A red blood cell, until it splits open on a dark capsid.', biofilm: 'A mound of green slime full of rods.',
+  fluke: 'A pair of pale worms, one held in the other\'s groove.', mimic: 'A pale disc studded with the body\'s own markers, in a ring of strep.', plague: 'A rod stained dark at both ends, in a dark halo.',
+  storm: 'A fiery swirl of signalling proteins.', pandemic: 'A vast crowned virion with spikes of every colour.',
 };
 
 /** The extra damage one complement mark adds on a pathogen with this share, in per cent. */
@@ -60,9 +63,24 @@ export function guideEntry(t: PathogenType): GuideEntry {
     if (st.tramples) traits.push(`Tramples each lymph node it passes: ${st.tramples.hit} damage for good, and out for ${st.tramples.stun} s.`);
     if (st.jumps) traits.push('Leaps once to another vessel.');
     if (st.lodges) traits.push(`Lodges in the ${st.lodges.only ?? 'organ'} if it gets through: health lost every wave after.`);
+    if (st.adapts) traits.push('Adapts: whatever kind of node hurts it most does less and less to it.');
+    if (st.disguise) traits.push('Comes disguised as a red blood cell, unseen by nodes until something unmasks it; then it bursts out viruses.');
+    if (st.shield) traits.push('A biofilm shield takes every hit first, and regrows once nothing has hit it for a few seconds.');
+    if (st.steals) traits.push(`Feeds on your energy while it lives; killed, it gives back ${st.steals.refund} times what it took.`);
+    if (st.rallies) traits.push('Rallies the pathogens round it: in its halo they take less damage and move faster.');
+    if (st.inflames) traits.push('While it lives, immune activation climbs towards a cytokine storm.');
+    if (st.final) traits.push('The final boss: it changes its attack each third of its health.');
+    const atk = CONFIG.bossAttacks[t as keyof typeof CONFIG.bossAttacks]; const first = Array.isArray(atk) ? atk[0] : atk;
+    if (first) traits.push(`Signature attack${Array.isArray(atk) ? 's' : ''}: ${Array.isArray(atk) ? atk.map((a) => a.name.toLowerCase()).join(', then ') : first.name.toLowerCase()}, after a wind-up that enough damage interrupts.`);
   }
   const species = tx ? CONFIG.pathogens[tx.species].plural : '';
-  const note = st.ignoresCells ? 'White cells and neutrophils can\'t reach it: only lymph nodes stop it, so stack IgM and IgE far out on its vessel.'
+  const note = st.adapts ? 'Mix your nodes: whichever kind does it most harm soon does less, so spread the work across kinds.'
+    : st.disguise ? 'Your nodes cannot see it in disguise: send a cell up its vessel early to unmask it, with IgM ready for the viruses it lets out.'
+    : st.shield ? 'Keep the pressure on: steady fire from several nodes keeps its shield from regrowing.'
+    : st.steals ? 'Kill it fast: every few seconds it lives costs energy, though you win it back twice over.'
+    : st.rallies ? 'Kill it first: the pathogens in its halo are tougher and faster while it lives.'
+    : st.inflames ? 'Kill it before activation reaches the storm, and hold back a fever while it lives.'
+    : st.ignoresCells ? 'White cells and neutrophils can\'t reach it: only lymph nodes stop it, so stack IgM and IgE far out on its vessel.'
     : st.infects ? 'It turns white cells against you: kill it with nodes before your cells meet it, or keep the cells on another vessel.'
     : st.walled ? 'Its wall soaks up most of every hit until enough antibodies land: many fast-firing nodes, or a neutrophil, break it.'
     : st.frenzy ? 'Each hit speeds it up: slow it with IgA where it enters and finish it fast with IgE.'

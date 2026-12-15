@@ -252,6 +252,109 @@ function drawBossColour(ctx: CanvasRenderingContext2D, type: BossType, x: number
       const a = -t * 1.5 + i * (Math.PI / 2), r = 44, px = Math.cos(a) * r, py = Math.sin(a) * r;
       ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py); ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5); ctx.stroke();
     }
+  } else if (type === 'superbug') {
+    // MRSA: a grape-bunch of staph sheathed in riveted resistance plates, iron-grey over gold
+    aura(ctx, 36, t, 'rgba(90,90,110,0.45)');
+    ctx.rotate(angle);
+    const cells: [number, number][] = [[0, 0], [-18, -9], [-13, 14], [9, 17], [20, 2], [12, -16], [-5, -20], [-24, 6]];
+    for (const [cx, cy] of cells) {
+      const g = ctx.createRadialGradient(cx - 3, cy - 4, 1, cx, cy, 12); g.addColorStop(0, '#fbe6a0'); g.addColorStop(0.6, '#d0a038'); g.addColorStop(1, '#7a5818');
+      ctx.fillStyle = flash ? '#ffffff' : g; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    // the plates: overlapping arcs of armour with rivets
+    for (let i = 0; i < 6; i++) {
+      const a0 = (i / 6) * Math.PI * 2 + 0.2;
+      ctx.fillStyle = flash ? '#ffffff' : 'rgba(120,124,140,0.88)'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 38, a0, a0 + 0.85); ctx.arc(0, 0, 27, a0 + 0.85, a0, true); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e8e8ee'; for (const k of [0.2, 0.65]) { ctx.beginPath(); ctx.arc(Math.cos(a0 + k) * 32.5, Math.sin(a0 + k) * 32.5, 1.6, 0, Math.PI * 2); ctx.fill(); }
+    }
+  } else if (type === 'trojan') {
+    // the trojan unmasked: a dark capsid bursting out of the torn red-cell skin it wore
+    aura(ctx, 34, t, 'rgba(150,30,40,0.45)');
+    ctx.rotate(t * 0.6);
+    ctx.fillStyle = flash ? '#ffffff' : 'rgba(200,70,60,0.85)'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+    for (let i = 0; i < 5; i++) { const a0 = (i / 5) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a0) * 24, Math.sin(a0) * 24); ctx.quadraticCurveTo(Math.cos(a0 + 0.35) * 46, Math.sin(a0 + 0.35) * 46, Math.cos(a0 + 0.7) * 30, Math.sin(a0 + 0.7) * 30); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    const g = ctx.createRadialGradient(-6, -6, 2, 0, 0, 26); g.addColorStop(0, '#9a7ab8'); g.addColorStop(0.7, '#4a2a6a'); g.addColorStop(1, '#1a0a2a');
+    ctx.fillStyle = flash ? '#ffffff' : g; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a0 = (k / 6) * Math.PI * 2; ctx.lineTo(Math.cos(a0) * 24, Math.sin(a0) * 24); } ctx.closePath(); ctx.fill(); ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.strokeStyle = '#e8c46a'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let k = 0; k < 30; k++) { const a0 = k * 0.6, r = 2 + k * 0.4; k ? ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r) : ctx.moveTo(2, 0); } ctx.stroke();
+  } else if (type === 'biofilm') {
+    // Pseudomonas in its biofilm: green rods tangled in a mound of slime, with water channels through it
+    aura(ctx, 36, t, 'rgba(70,130,90,0.4)');
+    const blob = () => { ctx.beginPath(); for (let i = 0; i <= 32; i++) { const a0 = (i / 32) * Math.PI * 2, r = 36 + Math.sin(a0 * 5 + t) * 3 + Math.sin(a0 * 3) * 2; i ? ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r) : ctx.moveTo(Math.cos(a0) * r, Math.sin(a0) * r); } ctx.closePath(); };
+    const g = ctx.createRadialGradient(-8, -8, 4, 0, 0, 40); g.addColorStop(0, '#d8ecc8'); g.addColorStop(0.7, '#8ab890'); g.addColorStop(1, '#4a7a58');
+    blob(); ctx.fillStyle = flash ? '#ffffff' : g; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,250,240,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-26, 6); ctx.quadraticCurveTo(-4, -4, 24, 10); ctx.moveTo(-10, -24); ctx.quadraticCurveTo(0, -2, 6, 26); ctx.stroke();
+    for (let i = 0; i < 11; i++) {
+      const a0 = i * 2.3, r = 8 + (i % 4) * 6, x = Math.cos(a0) * r, y = Math.sin(a0) * r;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a0 * 1.7);
+      ctx.fillStyle = flash ? '#ffffff' : '#3a8a6a'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+    }
+  } else if (type === 'fluke') {
+    // Schistosoma: a pair of flukes, the slender female held in the male's groove, with two suckers
+    aura(ctx, 32, t, 'rgba(170,120,80,0.4)');
+    ctx.rotate(angle);
+    const wave = (k: number) => Math.sin(k * 0.12 + t * 3) * 5;
+    ctx.strokeStyle = INK; ctx.lineCap = 'round';
+    ctx.lineWidth = 15; ctx.beginPath(); for (let k = -40; k <= 40; k += 4) k === -40 ? ctx.moveTo(k, wave(k)) : ctx.lineTo(k, wave(k)); ctx.stroke();
+    ctx.lineWidth = 12; ctx.strokeStyle = flash ? '#ffffff' : '#e8c8a0'; ctx.beginPath(); for (let k = -40; k <= 40; k += 4) k === -40 ? ctx.moveTo(k, wave(k)) : ctx.lineTo(k, wave(k)); ctx.stroke();
+    ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.beginPath(); for (let k = -34; k <= 44; k += 4) k === -34 ? ctx.moveTo(k, wave(k) + 2) : ctx.lineTo(k, wave(k) + 2); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = flash ? '#ffffff' : '#c07a5a'; ctx.beginPath(); for (let k = -34; k <= 44; k += 4) k === -34 ? ctx.moveTo(k, wave(k) + 2) : ctx.lineTo(k, wave(k) + 2); ctx.stroke();
+    for (const k of [34, 24]) { ctx.fillStyle = '#f4dcc0'; ctx.beginPath(); ctx.arc(k, wave(k), 3.6, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke(); }
+  } else if (type === 'mimic') {
+    // the mimic: a chain of strep wearing a mask of the body's own markers, a pale, smiling disc
+    aura(ctx, 32, t, 'rgba(200,150,170,0.4)');
+    for (let c = 0; c < 3; c++) {
+      ctx.save(); ctx.rotate(c * 2.1 + t * 0.4);
+      for (let i = 0; i < 6; i++) { const x = -26 + i * 9, y = Math.sin(i * 0.9 + c + t) * 4 + 20; ctx.fillStyle = flash ? '#ffffff' : '#f0b0b8'; ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(); }
+      ctx.restore();
+    }
+    const g = ctx.createRadialGradient(-6, -6, 3, 0, 0, 24); g.addColorStop(0, '#fff4ee'); g.addColorStop(1, '#e0b8b8');
+    ctx.fillStyle = flash ? '#ffffff' : g; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+    // the borrowed markers: the body's own Y-shaped surface proteins studding the disc, the tell a careful eye can read
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 9; i++) {
+      const a0 = (i / 9) * Math.PI * 2 + t * 0.3, r0 = 22, r1 = 29;
+      const bx = Math.cos(a0) * r1, by = Math.sin(a0) * r1;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a0) * r0, Math.sin(a0) * r0); ctx.lineTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a0 - 0.6) * 5, by + Math.sin(a0 - 0.6) * 5); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a0 + 0.6) * 5, by + Math.sin(a0 + 0.6) * 5); ctx.stroke();
+    }
+    ctx.fillStyle = flash ? '#ffffff' : 'rgba(180,90,110,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(140,60,80,0.6)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  } else if (type === 'plague') {
+    // Yersinia pestis: a rod with its "safety-pin" stain, dark at both ends, in a black-violet halo
+    aura(ctx, 38, t, 'rgba(50,30,60,0.55)');
+    ctx.rotate(angle);
+    ctx.fillStyle = flash ? '#ffffff' : '#d8ccd8'; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(0, 0, 36, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (!flash) { ctx.fillStyle = '#3a2048'; for (const x of [-22, 22]) { ctx.beginPath(); ctx.ellipse(x, 0, 11, 13, 0, 0, Math.PI * 2); ctx.fill(); } }
+    ctx.strokeStyle = 'rgba(60,30,70,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, 30, 13, 0, 0, Math.PI * 2); ctx.stroke();
+    // a few fleas' worth of specks round it
+    ctx.fillStyle = INK; for (let i = 0; i < 6; i++) { const a0 = i * 1.05 + t, r = 44 + Math.sin(t * 2 + i) * 3; ctx.beginPath(); ctx.arc(Math.cos(a0) * r, Math.sin(a0) * r, 1.8, 0, Math.PI * 2); ctx.fill(); }
+  } else if (type === 'storm') {
+    // the cytokine storm: a swirl of signalling proteins, flame-red and spinning, with lightning-like barbs
+    aura(ctx, 36, t, 'rgba(220,90,30,0.5)');
+    ctx.rotate(t * 1.2);
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.save(); ctx.rotate((arm / 4) * Math.PI * 2);
+      ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); for (let k = 0; k <= 20; k++) { const a0 = k * 0.14, r = 4 + k * 1.6; k ? ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r) : ctx.moveTo(4, 0); } ctx.stroke();
+      ctx.strokeStyle = flash ? '#ffffff' : arm % 2 ? '#e86a2a' : '#c83a2a'; ctx.lineWidth = 4.5; ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = flash ? '#ffffff' : '#ffd24a'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const a0 = i * 2.1 + 0.4; ctx.beginPath(); ctx.moveTo(Math.cos(a0) * 34, Math.sin(a0) * 34); ctx.lineTo(Math.cos(a0 + 0.12) * 40, Math.sin(a0 + 0.12) * 40); ctx.lineTo(Math.cos(a0 - 0.05) * 44, Math.sin(a0 - 0.05) * 44); ctx.stroke(); }
+  } else if (type === 'pandemic') {
+    // the final boss: a vast crowned virion, its spikes of every kind, over a ring of the pathogens it rallies
+    aura(ctx, 44, t, 'rgba(110,20,30,0.6)');
+    ctx.rotate(t * 0.35);
+    for (let i = 0; i < 20; i++) {
+      const a0 = (i / 20) * Math.PI * 2, len = i % 2 ? 50 : 44;
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(Math.cos(a0) * 34, Math.sin(a0) * 34); ctx.lineTo(Math.cos(a0) * len, Math.sin(a0) * len); ctx.stroke();
+      ctx.fillStyle = flash ? '#ffffff' : ['#c83a2a', '#8a4ab8', '#e0b040', '#3a8a6a'][i % 4]; ctx.beginPath(); ctx.arc(Math.cos(a0) * len, Math.sin(a0) * len, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(-10, -10, 4, 0, 0, 36); g.addColorStop(0, '#e08a7a'); g.addColorStop(0.6, '#8a1e2a'); g.addColorStop(1, '#2a0408');
+    ctx.fillStyle = flash ? '#ffffff' : g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = 'rgba(30,4,8,0.55)'; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a0 = (k / 6) * Math.PI * 2; ctx.lineTo(Math.cos(a0) * 20, Math.sin(a0) * 20); } ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k < 50; k++) { const a0 = k * 0.5, r = 2 + k * 0.32; k ? ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r) : ctx.moveTo(2, 0); } ctx.stroke();
   } else {
     // sepsis: a giant hijacker, barbed and spinning, in a blood-red haze
     aura(ctx, 34, t, 'rgba(160,20,30,0.55)');

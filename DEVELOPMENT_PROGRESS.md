@@ -96,8 +96,48 @@ agglutination drawn, the meter in each state, the combo counter and an announcem
 Not done from Phase 2: "controlled camera emphasis" (the view leaning to a combination; it already leans to bosses),
 and upgrades that interact with activation (they belong to Phase 4's upgrade cards).
 
+## Phase 3: bosses (done, 2026-12-15)
+
+Boss behaviour lives in `src/bossAi.ts` (simulation; deterministic, no randomness), the art in `src/bosses.ts`, every
+number in `CONFIG.bossAttacks`, `CONFIG.bossAi`, `CONFIG.finalBoss` and the bosses' own entries in `CONFIG.pathogens`.
+
+| Item | Status | Notes |
+|---|---|---|
+| Telegraphed signature attacks, all eleven career bosses | ✅ | every 11–14 s: a wind-up of 1.6–2 s (the boss slows to a fifth, a red ring fills round it, a growl rises, a shock shows its reach), then the move lands: spawn (colony, mother virus, herpes), shock that stuns nodes in reach (meningococcus, blood hijacker, HIV), heal (hepatitis, TB nodule), rush (malaria, H. pylori swarm, flesh-eating strep) |
+| Interrupts | ✅ | 10% of its health in damage during the wind-up (a green gauge under its health bar) breaks it off: no attack, a 1.5 s stagger at half speed, +4 energy, a crack and a bright sound. Counted in "How it went" |
+| Superbug (MRSA) | ✅ | adapts: each seventh of its health one kind of node (or cells) does to it, that kind does a quarter less (to two-fifths); badges show what it has adapted to. Antibiotics barely touch it |
+| Trojan | ✅ | drawn as a red blood cell, unseen by nodes and with no health bar, until a cell or anything else hurts it or it is a third of the way in; unmasked, it bursts out four viruses |
+| Colony (biofilm) | ✅ | a slime shield of 30% of its health takes hits first and regrows once untouched for 3 s; drawn as a slime ring as thick as the shield |
+| Parasite (blood fluke) | ✅ | feeds on your energy, 3 every 4 s; killed, it gives back twice what it took |
+| Mimic (strep) | ✅ | throws off copies of itself, spread along its vessel, looking just as hurt; a copy pops at the first touch, does no harm and is not a boss |
+| Plague (Yersinia) | ✅ | a dark halo: pathogens in it take 30% less damage and move a fifth faster (not itself) |
+| Cytokine storm | ✅ | while it lives, immune activation (Phase 2) climbs 6 a second towards a storm that costs the organ health |
+| Final boss: The Pandemic | ✅ | adapts and rallies, and changes its attack each third of its health (outbreak, mimicry, collapse), announced; endless sends it as the organ's boss every 5th stage |
+| Where the new bosses come | ✅ | endless only: the seven join its random bosses, the final boss never does. A career organ was not given one, since every career boss is tuned to its organ |
+| Pathogen inspector, How to play, README, summary | ✅ | the signature attack (and the interrupt while winding up), each archetype's trait; the boss bar names each kind when kinds are mixed |
+
+**Balance.** The attacks made the career harder: the lab (80 careers) went from 83% of careers finished to 78%, the
+heart's first-try wins from 94% to 86%, the lymph node's from 89% to 80%. Easing those two bosses' health changed
+nothing (their losses came from the attacks, not from how long they lived), so the toughness was left as it was and
+the two attacks softened instead: the colony buds one staph every 14 s (was two every 11), HIV's collapse stuns
+within 130 for 2 s (was 170 for 3 s). Now: careers finished 79% (81% before Phase 2), heart 91% first try, lymph
+node 83%. The rest are within the lab's noise of before, except its weakest players (33% of careers finished, 48%
+before): the lab's players never aim to interrupt, so they take every attack. A real player who interrupts does
+better; worth checking in playtesting, and in Phase 7's balancing.
+
+Full suite: 408 passed, 8 skipped. Tested: `tests/bossAi.test.ts` (16): every boss has an attack; wind-up, landing and the interval; an interrupt
+(no attack, stagger, energy) and a near miss; a shock stuns only nodes in reach; heal and rush; no wind-up while
+hidden; a boss wave the same twice; and each archetype (adapting by kind and its floor, disguise and unmasking,
+shield soak and regrowth, energy feeding and refund, copies that pop and do no harm, the rally halo, inflaming, the
+final boss's forms, the endless pool and the final boss's stage). In the browser: all eight new bosses drawn (the
+trojan both ways, the shield, the halo, the adaptation badges, a wind-up), a mimic throwing off its copies in play, the
+boss bar with two kinds; no console errors from this build.
+
+Not done from Phase 3: a boss intro "cinematic" beyond the existing intro card and warning; per-boss rewards beyond
+the interrupt pay and the fluke's refund (rewards belong with Phase 4's run rewards).
+
 ## Next step
 
-Phase 3, bosses: start with a boss behaviour architecture in `src/bosses.ts`/`src/sim.ts` (phases by health, telegraphed
-attacks with a wind-up the player can see, per-boss rewards), then the seven archetypes one at a time (Superbug,
-Trojan, Colony, Parasite, Mimic, Plague, Cytokine Storm), each tested and run through the lab, then the final boss.
+Phase 4, the One Body, One Life roguelike: start in `src/run.ts` with the run state (seeded patient, route of organs,
+run health carried between organs, death ends the run), then reward picks after each organ (the research cards
+already behind Settings → Experimental become its upgrade cards, with rarities), then the end-of-run screen.

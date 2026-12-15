@@ -91,6 +91,12 @@ export const sfx = {
     else if (kind === 'antiviral') [784, 988, 784, 1175].forEach((f, i) => tone(f, 0.14, { type: 'sine', vol: 0.05, delay: i * 0.07 }));
     else if (kind === 'degran') { tone(55, 0.6, { vol: 0.3, slide: 0.5 }); noise(0.45, 300, 0.6, 0.35); noise(0.25, 2200, 1.5, 0.12); }
   },
+  /** A boss winding up: a low growl rising. */
+  windup() { tone(70, 1.4, { type: 'sawtooth', vol: 0.06, slide: 2.2, attack: 0.3 }); },
+  /** A boss's attack broken off: a bright crack and a falling note. */
+  interrupt() { noise(0.12, 3000, 2, 0.12); tone(880, 0.3, { type: 'triangle', vol: 0.08, slide: 0.5 }); },
+  /** A boss's attack landing. */
+  bossMove() { tone(60, 0.5, { vol: 0.22, slide: 0.6 }); noise(0.35, 500, 0.8, 0.2); },
   /** A rare announcement: a low bell under a bright chord. */
   announce() { tone(131, 1.2, { type: 'sine', vol: 0.12, attack: 0.02 }); [523, 659, 784].forEach((f) => tone(f, 1, { type: 'triangle', vol: 0.05, attack: 0.03 })); },
   /** The organ is hit: a low thud. */

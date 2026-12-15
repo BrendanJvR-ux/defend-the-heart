@@ -1,3 +1,4 @@
+import type { BossAttack } from './bossAi';
 // ─────────────────────────────────────────────────────────────────────────────
 //  DEFEND THE HEART · tuning. Every number that shapes play lives here,
 //  shared rules first, then one entry per organ level.
@@ -12,7 +13,9 @@ export type PathogenType = BacteriumType | 'virus' | 'hijacker' | 'jumper' | 'in
 /** What an IgG antibody recognises: Gram stain, shape and species. */
 export interface Taxon { gram: '+' | '-'; shape: 'coccus' | 'rod'; species: BacteriumType }
 /** One boss per organ, met in that organ's last wave. */
-export type BossType = 'colony' | 'flu' | 'meningo' | 'hepatitis' | 'sepsis' | 'plasmodium' | 'granuloma' | 'burrower' | 'hiv' | 'necrotizer' | 'herpes';
+export type BossType = 'colony' | 'flu' | 'meningo' | 'hepatitis' | 'sepsis' | 'plasmodium' | 'granuloma' | 'burrower' | 'hiv' | 'necrotizer' | 'herpes' | ArchetypeType;
+/** The seven boss archetypes and the final boss (bossAi.ts): endless only, at random, the final boss every few stages. */
+export type ArchetypeType = 'superbug' | 'trojan' | 'biofilm' | 'fluke' | 'mimic' | 'plague' | 'storm' | 'pandemic';
 export type NodeType = 'igm' | 'igg' | 'iga' | 'ige' | 'ifn' | 'cmp' | 'igd';
 /** The two local antibiotics. */
 export type Drug = 'vanco' | 'genta';
@@ -42,6 +45,23 @@ export interface PathogenStats {
   boss?: boolean;
   /** Found only in this organ (by id): it never comes anywhere else, endless included. */
   onlyIn?: string;
+  /** The final boss: never one of endless's random bosses; it comes every `CONFIG.finalBoss.every` stages instead. */
+  final?: boolean;
+  /** Adapts (bossAi.ts): every `step` of its full health one kind of attacker does to it, that kind does `per` less, down
+   *  to `min`. */
+  adapts?: { step: number; per: number; min: number };
+  /** Comes disguised as a red blood cell: nodes cannot see it until it is `at` of the way along, or a cell or anything
+   *  else hurts it; then it bursts out `spill`. */
+  disguise?: { at: number; spill: { type: PathogenType; count: number; hpFactor: number } };
+  /** A biofilm shield of `share` of its full health that takes damage first, regrown at `regrow` of it a second once
+   *  `delay` s have passed without a hit. */
+  shield?: { share: number; regrow: number; delay: number };
+  /** Feeds on your energy: `amount` every `every` s while it lives; kill it and you take back `refund` times that. */
+  steals?: { every: number; amount: number; refund: number };
+  /** Rallies the pathogens within `radius` (not itself): they take `guard` of the damage and move `speed` times as fast. */
+  rallies?: { radius: number; guard: number; speed: number };
+  /** Inflames: while it lives, immune activation rises `rate` a second (synergy.ts), towards a cytokine storm. */
+  inflames?: { rate: number };
   /** One line for the panel. */
   blurb?: string;
   /** On death, breaks into this many of that pathogen. */
@@ -257,6 +277,42 @@ export const CONFIG = {
   fever: { dur: 6, slow: 0.55, share: 0.03, bossShare: 0.015, cost: 0.1 },
   /** Every organ is tougher than the one before: pathogens have this much more health for each organ before it. */
   levelHpGrowth: 0.015,
+  /** Bosses' signature attacks (bossAi.ts): every `every` s (the first at `bossAi.first` of that), a wind-up of
+   *  `windup` s, nearly still, that `break` of its full health in damage interrupts; then the move: `spawn` pathogens
+   *  break off it, `shock` stuns the nodes within `radius` for `for` s, `heal` restores `share` of its health, `rush`
+   *  makes it `factor` times as fast for `for` s. */
+  bossAttacks: {
+    colony: { name: 'Budding', every: 14, windup: 1.8, break: 0.1, move: { kind: 'spawn', type: 'saureus', count: 1, hpFactor: 0.5 } },
+    flu: { name: 'Viral burst', every: 12, windup: 1.8, break: 0.1, move: { kind: 'spawn', type: 'virus', count: 3, hpFactor: 0.8 } },
+    meningo: { name: 'Endotoxin shock', every: 12, windup: 1.6, break: 0.1, move: { kind: 'shock', radius: 150, for: 3 } },
+    hepatitis: { name: 'Regrowth', every: 11, windup: 2, break: 0.1, move: { kind: 'heal', share: 0.12 } },
+    sepsis: { name: 'Septic shock', every: 12, windup: 1.6, break: 0.1, move: { kind: 'shock', radius: 160, for: 3 } },
+    plasmodium: { name: 'Merozoite rush', every: 12, windup: 1.6, break: 0.1, move: { kind: 'rush', factor: 2, for: 3 } },
+    granuloma: { name: 'Walling off', every: 12, windup: 2, break: 0.1, move: { kind: 'heal', share: 0.1 } },
+    burrower: { name: 'Tunnel rush', every: 12, windup: 1.6, break: 0.1, move: { kind: 'rush', factor: 1.8, for: 3 } },
+    hiv: { name: 'Immune collapse', every: 14, windup: 1.8, break: 0.1, move: { kind: 'shock', radius: 130, for: 2 } },
+    necrotizer: { name: 'Toxin surge', every: 12, windup: 1.6, break: 0.1, move: { kind: 'rush', factor: 1.8, for: 3 } },
+    herpes: { name: 'Reactivation', every: 12, windup: 1.8, break: 0.1, move: { kind: 'spawn', type: 'virus', count: 2, hpFactor: 1 } },
+    superbug: { name: 'Repair', every: 11, windup: 2, break: 0.1, move: { kind: 'heal', share: 0.08 } },
+    trojan: { name: 'Breakout', every: 11, windup: 1.6, break: 0.1, move: { kind: 'rush', factor: 1.8, for: 3 } },
+    biofilm: { name: 'Dispersal', every: 12, windup: 1.8, break: 0.1, move: { kind: 'spawn', type: 'paeruginosa', count: 2, hpFactor: 0.6 } },
+    fluke: { name: 'Lunge', every: 11, windup: 1.6, break: 0.1, move: { kind: 'rush', factor: 2, for: 2.5 } },
+    mimic: { name: 'Mimicry', every: 10, windup: 1.6, break: 0.1, move: { kind: 'decoys', count: 3 } },
+    plague: { name: 'Flea swarm', every: 12, windup: 1.8, break: 0.1, move: { kind: 'spawn', type: 'ecoli', count: 3, hpFactor: 0.6 } },
+    storm: { name: 'Fever spike', every: 12, windup: 1.6, break: 0.1, move: { kind: 'shock', radius: 170, for: 3 } },
+    // the final boss changes its attack each third of its health
+    pandemic: [
+      { name: 'Outbreak', every: 10, windup: 1.8, break: 0.08, move: { kind: 'spawn', type: 'virus', count: 4, hpFactor: 1 } },
+      { name: 'Mimicry', every: 9, windup: 1.6, break: 0.08, move: { kind: 'decoys', count: 4 } },
+      { name: 'Collapse', every: 9, windup: 1.6, break: 0.08, move: { kind: 'shock', radius: 190, for: 3.5 } },
+    ],
+  } as Partial<Record<PathogenType, BossAttack | BossAttack[]>>,
+  /** The final boss: endless sends it as the organ's boss every `every` stages (at the stage's toughness). */
+  finalBoss: { type: 'pandemic' as PathogenType, every: 5 },
+  /** How a boss moves while it winds up (`windupPace` of its speed) and after an interruption (`staggerPace` for
+   *  `stagger` s); its first attack comes `first` of the way to its interval; an interruption pays `interruptPay`; a wind-up called off
+   *  by hiding is tried again `retry` s later. */
+  bossAi: { windupPace: 0.2, staggerPace: 0.5, stagger: 1.5, first: 0.6, interruptPay: 4, retry: 1 },
   /** Seconds of warning before a boss comes onto the map. */
   bossWarning: 5,
   /** A later boss turns to its second phase when its health first falls to this share. */
@@ -368,6 +424,22 @@ export const CONFIG = {
       dormant: { times: 2, for: 3, heal: 0.25 }, blurb: 'Herpes simplex, which hides in nerves. Twice, when its health falls to half, it goes dormant for 3 s, out of reach, and comes back with a quarter of its health restored. IgM and IgE.' },
     hiv: { name: 'HIV', plural: 'HIV', hp: 400, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, latches: { every: 7, hit: 20, reach: 170 }, phase2: { text: 'it buds off new viruses', spill: { type: 'virus', count: 2, hpFactor: 1 } },
       blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every 7 s it seizes the nearest lymph node on its vessel, damaging it for good and silencing it until it seizes the next (or dies). Kill it before it gets far: IgM and IgE.' },
+    superbug: { name: 'MRSA superbug', plural: 'MRSA superbugs', hp: 560, speed: 17, heartDamage: 8, contactDps: 5, bounty: 70, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
+      adapts: { step: 0.15, per: 0.25, min: 0.4 }, resists: { abx: 0.2 }, blurb: 'A Staphylococcus that has learnt to resist. Every time one kind of node (or your cells) does it a seventh of its health, it adapts: that kind does a quarter less, down to two-fifths. Mix your nodes. Antibiotics barely touch it.' },
+    trojan: { name: 'Trojan virus', plural: 'Trojan viruses', hp: 470, speed: 19, heartDamage: 8, contactDps: 4, bounty: 70, boss: true,
+      disguise: { at: 0.35, spill: { type: 'virus', count: 4, hpFactor: 1 } }, blurb: 'It comes disguised as a red blood cell, and your nodes cannot see it. Send a cell to unmask it (or wait till it is a third of the way in); unmasked, it bursts out four viruses.' },
+    biofilm: { name: 'Biofilm colony', plural: 'Biofilm colonies', hp: 520, speed: 15, heartDamage: 8, contactDps: 4, bounty: 70, boss: true, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
+      shield: { share: 0.3, regrow: 0.08, delay: 3 }, resists: { abx: 0.4 }, blurb: 'Pseudomonas in a slime of its own making. Its biofilm shield takes every hit first, and regrows once nothing has hit it for 3 s: keep up the pressure.' },
+    fluke: { name: 'Blood fluke', plural: 'Blood flukes', hp: 540, speed: 16, heartDamage: 8, contactDps: 5, bounty: 70, boss: true,
+      steals: { every: 4, amount: 3, refund: 2 }, blurb: 'Schistosoma, a parasitic worm of the blood. While it lives it feeds on your energy, 3 every 4 s; kill it and you take back twice what it took.' },
+    mimic: { name: 'Mimic strep', plural: 'Mimic streps', hp: 500, speed: 17, heartDamage: 8, contactDps: 5, bounty: 70, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
+      blurb: 'Molecular mimicry: it wears the body\'s own markers. Every so often it throws off copies of itself; a copy pops at the first hit and does no harm, but your nodes waste their shots on them.' },
+    plague: { name: 'Plague bacillus', plural: 'Plague bacilli', hp: 520, speed: 16, heartDamage: 8, contactDps: 5, bounty: 70, boss: true,
+      rallies: { radius: 130, guard: 0.7, speed: 1.2 }, blurb: 'Yersinia pestis. The pathogens around it rally: within its dark halo they take 30% less damage and move a fifth faster. Kill it first.' },
+    storm: { name: 'Cytokine storm', plural: 'Cytokine storms', hp: 480, speed: 18, heartDamage: 8, contactDps: 6, bounty: 70, boss: true,
+      inflames: { rate: 6 }, blurb: 'Not a germ but the body\'s own alarm gone wild. While it lives, immune activation climbs on its own towards a cytokine storm that costs the organ health. Kill it before the storm breaks.' },
+    pandemic: { name: 'The Pandemic', plural: 'Pandemics', hp: 900, speed: 14, heartDamage: 12, contactDps: 7, bounty: 150, boss: true, final: true,
+      adapts: { step: 0.2, per: 0.2, min: 0.5 }, rallies: { radius: 140, guard: 0.75, speed: 1.15 }, blurb: 'The final boss, every few endless stages. It adapts to whatever hurts it most, rallies the pathogens round it, and changes its attack each third of its health: shedding viruses, throwing off copies, then a shock that stuns your nodes.' },
     plasmodium: { name: 'Malaria parasite', plural: 'Malaria parasites', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       hides: { every: 6, for: 2 }, blurb: 'The malaria parasite. Every few seconds it hides inside a red blood cell, where nothing can touch it. Not a bacterium: IgM and IgE, not IgG.' },
   } as Record<PathogenType, PathogenStats>,

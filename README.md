@@ -38,6 +38,8 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 
 Keep white cells away from hijacker viruses: an infected cell turns on your nodes.
 
+**Boss attacks.** Every boss has a signature attack, telegraphed by a wind-up (it nearly stops and a red ring fills round it). Enough damage during the wind-up interrupts it, staggers it and pays a little energy.
+
 **Immune combinations.** Some nodes and cells work together, and set off a named effect when you pair them: Complement Cascade (IgG on complement-marked pathogens), Immune Net (a neutrophil on IgA-slowed bacteria), Antiviral Cascade (a lymphocyte's kill in an interferon field), Mass Degranulation (a mast cell by an IgE-struck pathogen) and Agglutination (IgM on complement-marked clumps). Combinations and fever raise **immune activation**: past its first line everything hits harder; past the red line a cytokine storm hits harder still but costs the organ health. Kills close together build a combo.
 
 ## The organs
@@ -65,7 +67,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 - **Antibiotics.** Vancomycin for Gram-positive bacteria and gentamicin for Gram-negative, once a wave on one vessel. Bacteria grow resistant to what you use on them.
 - **Stars, seals and contracts.** Up to three stars an organ, with rewards as they add up. Three mastery seals per organ in the Anatomy Atlas, each set giving a lasting perk. Contracts and Hard or Brutal replays of cleared organs pay extra gold.
 - **Daily challenge** (once the heart is cleared): the same organ, vessels and twist for every player that day.
-- **Endless** (once the career is complete): organ after organ, each bigger, with bosses at random and an infection that adapts to whatever kills it most. Your best runs go on a leaderboard kept on your device.
+- **Endless** (once the career is complete): organ after organ, each bigger, with bosses at random and an infection that adapts to whatever kills it most. Seven bosses are met only here (the MRSA superbug, the trojan virus, the biofilm colony, the blood fluke, the mimic strep, the plague bacillus and the cytokine storm), and every fifth stage ends with the final boss, The Pandemic. Your best runs go on a leaderboard kept on your device.
 - **Pathogen Field Guide, Anatomy Atlas and Stats** record what you have met and done.
 
 ## Settings and accessibility

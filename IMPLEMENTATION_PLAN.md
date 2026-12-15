@@ -244,3 +244,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 - Five named combinations, an immune activation meter with a cytokine storm, kill combos and rare announcements, all in `src/synergy.ts` with their numbers in `CONFIG.synergy`. Full details, balance notes and what is left: DEVELOPMENT_PROGRESS.md, Phase 2.
 - Tests run: `tsc --noEmit` clean; `vitest run` 392 passed, 8 skipped (new: tests/synergy.test.ts, 17). Balance lab (80 careers): careers finished 83% (81% before); the lab's players never set off a combination, so it does not measure them.
+
+## Bosses (commercial brief, Phase 3; 2026-12-15)
+
+- Signature attacks with a visible wind-up you can interrupt on every boss; seven new boss archetypes and a final boss, The Pandemic, in endless. `src/bossAi.ts`, art in `src/bosses.ts`. Details and balance: DEVELOPMENT_PROGRESS.md, Phase 3.

@@ -23,9 +23,11 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
     const bs = activeBosses(s), b = bs[0];
     let html = '';
     if (b && s.phase === 'combat') {
-      const st = CONFIG.pathogens[b.type], coming = s.spawns.filter((x) => CONFIG.pathogens[x.type].boss).length, n = bs.length + coming;
-      const hp = Math.ceil(bs.reduce((a, p) => a + p.hp, 0) + coming * b.maxHp), max = n * b.maxHp;
-      html = `<b>Boss</b> <i>${esc(st.name)}${n > 1 ? ` ×${n}` : ''}</i> <span>${hp} / ${max}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (hp / max) * 100))}%"></i></span>`;
+      // the boss in front, with the others of its kind (those still to come counted in); any other kinds named after it
+      const mine = bs.filter((p) => p.type === b.type), st = CONFIG.pathogens[b.type], coming = s.spawns.filter((x) => x.type === b.type).length, n = mine.length + coming;
+      const hp = Math.ceil(mine.reduce((a, p) => a + p.hp, 0) + coming * b.maxHp), max = mine.reduce((a, p) => a + p.maxHp, 0) + coming * b.maxHp;
+      const others = [...new Set(bs.filter((p) => p.type !== b.type).map((p) => CONFIG.pathogens[p.type].name))];
+      html = `<b>Boss</b> <i>${esc(st.name)}${n > 1 ? ` ×${n}` : ''}</i>${others.length ? ` <small>and ${esc(others.join(', '))}</small>` : ''} <span>${hp} / ${max}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (hp / max) * 100))}%"></i></span>`;
     }
     if (html !== bossSig) { bossSig = html; bossBarEl.innerHTML = html; bossBarEl.hidden = !html; }
   }

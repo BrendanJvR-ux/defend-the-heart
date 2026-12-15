@@ -1,12 +1,13 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
+import { attackOf } from './bossAi';
 import { EVENTS, eventOn } from './experiments';
 import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, gutCourses, type Vec, type Vessel } from './level';
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft, nodeHp, broken } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
+import { type State, type Pathogen, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, pathogenPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -1193,6 +1194,60 @@ function drawFailureCracks(ctx: CanvasRenderingContext2D, k: number) {
   ctx.restore();
 }
 
+/** A trojan in disguise: an ordinary red blood cell, drifting with the blood like the rest (a faint dark heart inside
+ *  is the only tell). */
+function drawDisguise(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, hit: number, t: number) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.sin(t * 0.8) * 0.3);
+  const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 22); g.addColorStop(0, '#d8605a'); g.addColorStop(0.45, '#c04a44'); g.addColorStop(0.75, '#e07a70'); g.addColorStop(1, '#a8302c');
+  ctx.fillStyle = hit > 0 ? '#ffffff' : g; ctx.beginPath(); ctx.ellipse(0, 0, 24, 20, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = INKC; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.fillStyle = 'rgba(60,20,50,0.28)'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/** A biofilm's shield: a thick slime ring, as thick as the shield is full, wobbling. */
+function shieldMark(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, t: number) {
+  ctx.save(); ctx.strokeStyle = `rgba(90,150,100,${0.35 + 0.4 * k})`; ctx.lineWidth = 3 + 7 * k;
+  ctx.beginPath(); for (let i = 0; i <= 36; i++) { const a = (i / 36) * Math.PI * 2, r = 58 + Math.sin(a * 6 + t * 2) * 2.5; i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); ctx.stroke();
+  ctx.restore();
+}
+
+/** A rallying boss's halo: a dark dashed circle of its reach, turning slowly. */
+function rallyHalo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) {
+  ctx.save(); ctx.fillStyle = 'rgba(50,30,60,0.07)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(50,30,60,0.45)'; ctx.lineWidth = 1.6; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 12; ctx.stroke(); ctx.restore();
+}
+
+/** An adapting boss: a small badge for each kind it has adapted to, in that node's colour, with how far. */
+function adaptMarks(ctx: CanvasRenderingContext2D, x: number, y: number, p: Pathogen, A: { step: number; per: number; min: number }) {
+  const got = (Object.entries(p.adapted ?? {}) as [string, number][]).map(([k, v]) => [k, Math.min(Math.round((1 - A.min) / A.per), Math.floor(v / (A.step * p.maxHp)))] as const).filter(([, n]) => n > 0);
+  got.forEach(([k, n], i) => {
+    const bx = x - (got.length - 1) * 13 + i * 26, by = y + 58;
+    ctx.save(); ctx.fillStyle = k === 'cell' ? '#e8dcc4' : NODE_COLORS[k as NodeType].base; ctx.strokeStyle = INKC; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(bx, by - 10); ctx.lineTo(bx + 10, by - 4); ctx.lineTo(bx + 8, by + 8); ctx.lineTo(bx - 8, by + 8); ctx.lineTo(bx - 10, by - 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INKC; ctx.font = '700 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText(`${k === 'cell' ? 'C' : CONFIG.nodes[k as NodeType].short.replace(/^Ig/, '')}${'+'.repeat(n)}`, bx, by + 4);
+    ctx.restore();
+  });
+}
+
+/** A boss winding up its attack: a red ring filling round it, a pulsing dashed ring for a shock's reach, and under
+ *  its health bar how much more damage interrupts it. */
+function drawWindup(ctx: CanvasRenderingContext2D, p: Pathogen, q: Vec, t: number) {
+  const a = attackOf(p), w = p.tele!;
+  if (!a) return;
+  const k = Math.min(1, w.t / w.dur), pulse = motion.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 14);
+  ctx.save();
+  if (a.move.kind === 'shock') { ctx.strokeStyle = `rgba(122,42,26,${0.35 + 0.35 * k})`; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(q.x, q.y, a.move.radius, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.strokeStyle = 'rgba(244,234,216,0.9)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(q.x, q.y, 52, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = `rgba(${150 + 60 * pulse},40,30,0.95)`; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(q.x, q.y, 52, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+  // the interruption gauge: damage done in the wind-up against what breaks it
+  const need = a.break * p.maxHp, done = Math.max(0, w.hp0 - p.hp), x0 = q.x - 40, y0 = q.y - 58;
+  ctx.fillStyle = 'rgba(244,234,216,0.9)'; ctx.fillRect(x0 - 1, y0 - 1, 82, 6);
+  ctx.fillStyle = '#2a7a4a'; ctx.fillRect(x0, y0, 80 * Math.min(1, done / need), 4);
+  ctx.restore();
+}
+
 /** The kill combo in a wave: "×N" in ink at the top of the map from five kills close together, larger as it grows. */
 function drawCombo(ctx: CanvasRenderingContext2D, s: State) {
   const im = s.immune;
@@ -1846,8 +1901,12 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     // badly hurt, it falters: a small unsteady shake (not with reduced motion)
     const frac = p.maxHp > 0 ? p.hp / p.maxHp : 1, dx = live && frac < 0.25 ? Math.sin(t * 23 + p.id) * 1.6 : 0;
     if (live && frac < 0.25) dy += Math.cos(t * 19 + p.id * 3) * 1.2;
-    drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id);
-    if (!hide) wear(ctx, q.x + dx, q.y + dy, st.boss ? 46 : p.type === 'infected' ? 22 : 15, frac, p.id);
+    if (st.rallies && !hide) rallyHalo(ctx, q.x, q.y, st.rallies.radius, motion.reduced ? 0 : t);
+    if (p.disguised) drawDisguise(ctx, q.x + dx, q.y + dy, ang, p.hit, t + p.id);
+    else drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id);
+    if (!hide && st.shield && (p.shield ?? 0) > 0) shieldMark(ctx, q.x, q.y, (p.shield ?? 0) / (st.shield.share * p.maxHp), motion.reduced ? 0 : t);
+    if (!hide && st.adapts && p.adapted) adaptMarks(ctx, q.x, q.y, p, st.adapts);
+    if (!hide && !p.disguised) wear(ctx, q.x + dx, q.y + dy, st.boss ? 46 : p.type === 'infected' ? 22 : 15, frac, p.id);
     if (p.phased && !hide) phaseMark(ctx, q.x, q.y, motion.reduced ? 0 : t + p.id);
     if (p.bleb && !hide) {
       // a meningococcus's decoy bleb: a pale bubble of its outer membrane budding off its side, which soaks up a strike
@@ -1901,7 +1960,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.restore();
       if (big) inkText(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18);
     }
-    if (CONFIG.pathogens[p.type].boss) bar(ctx, q.x, q.y - 66, 80, p.hp / p.maxHp, WASH.red);
+    if (CONFIG.pathogens[p.type].boss && !p.disguised) { bar(ctx, q.x, q.y - 66, 80, p.hp / p.maxHp, WASH.red); if (p.tele) drawWindup(ctx, p, q, t); }
     else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 36, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
   }
 
@@ -1980,6 +2039,18 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * k), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(240,226,200,0.9)';
       for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3, d = r.r * (0.7 + 0.7 * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.4 * (1 - k) + 0.6, 0, Math.PI * 2); ctx.fill(); }
+    } else if (r.kind === 'interrupt') {
+      // an attack broken off: a green burst and a jagged crack across where the ring was filling
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#2a7a4a'; ctx.lineWidth = 4 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.7 + 0.5 * k), 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = INKC; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i <= 6; i++) { const x = r.x - 50 + i * 16.6, y = r.y - 52 + (i % 2 ? 10 : -6); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+    } else if (r.kind === 'bossMove') {
+      // a boss's attack lands: a dark red wave rolling out to its reach
+      const e = 1 - Math.pow(1 - k, 2);
+      ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = '#7a2a1a'; ctx.lineWidth = 5 * (1 - k) + 1.5;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * e, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(150,40,30,${0.12 * (1 - k)})`; ctx.fill();
     } else if (r.kind === 'cascade') {
       // complement cascade: a membrane-attack pattern, rings of protein pores opening outward, and the membrane torn
       const e = 1 - Math.pow(1 - k, 2), R = seeded(Math.round(r.x * 5 + r.y));

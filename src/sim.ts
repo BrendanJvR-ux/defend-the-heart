@@ -2,6 +2,7 @@
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
+import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
 import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
 import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec } from './level';
 
@@ -11,6 +12,10 @@ export interface Pathogen {
   /** Struck by an IgE (seconds the prime lasts: a mast cell bursting by it degranulates); slowed by an IgA (caught in
    *  a neutrophil's net). See synergy.ts. */
   igeT?: number; netT?: number;
+  /** A boss's signature attack (bossAi.ts): seconds to the next; its wind-up under way (seconds in, of how long, and its health when it began); staggered after an interruption; rushing (seconds left, how much faster). */
+  atkT?: number; tele?: { t: number; dur: number; hp0: number }; staggerT?: number; rushT?: number; rushK?: number;
+  /** The archetypes (bossAi.ts): a mimic's harmless copy; a trojan still in disguise; a biofilm's shield and seconds since it was hit; a fluke's seconds to its next feed and what it has taken; what an adapting boss has taken from each kind; the final boss's form. */
+  decoy?: boolean; disguised?: boolean; shield?: number; calmT?: number; stealT?: number; stolen?: number; adapted?: Partial<Record<NodeType | 'cell', number>>; form?: number;
   /** A node-seizing boss: seconds to its next seizure. A trampling boss: the nodes it has passed. */
   latchT?: number; trampled?: number[];
   /** Complement marks on it (it takes more damage from everything while they last), the seconds they last, the node
@@ -101,6 +106,7 @@ export interface RunStats {
   leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
   /** Immune combinations set off, the most each caught at once, the best kill combo, and health the storm cost. */
   combos?: Partial<Record<ComboId, number>>; comboBest?: Partial<Record<ComboId, number>>; bestCombo?: number; stormLoss?: number;
+  /** Boss attacks landed, and interrupted (bossAi.ts). */ bossAttacks?: number; interrupts?: number;
 }
 export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, unitsBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
 /** `targets`: what an IgG node is aimed at (one); empty for other types.
@@ -215,6 +221,7 @@ export interface Fx {
   beat: number; beats: number;
   /** Bosses destroyed in this game (the page slows time for a moment on each). */
   bossKills: number;
+  /** Boss wind-ups begun (a sound each). */ teles?: number;
   /** Combinations set off (drawn and heard), the word across the map now, and great moments (the page slows time). */
   combos?: number; announce?: { text: string; t: number; dur: number } | null; bigMoments?: number;
 }
@@ -239,7 +246,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | ComboId;
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | 'interrupt' | 'bossMove' | ComboId;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -256,6 +263,8 @@ export interface Spawn {
 export interface State {
   /** The immune system: activation, the kill combo (synergy.ts). Absent in older saves: calm. */
   immune?: Immune;
+  /** The rallying bosses this step, and their halos (bossAi.ts; not saved). */
+  rally?: { id: number; x: number; y: number; radius: number; guard: number; speed: number }[];
   /** Index into LEVELS: which organ is being defended. */
   level: number;
   /** Endless: this organ is one stage of a run through organ after organ (`stage` 1, 2 …; 0 outside endless). */
@@ -519,7 +528,7 @@ export function mixText(text: string, level: number, vary: number): string {
  *  H. pylori swarm). */
 export const bossName = (t: PathogenType) => { const n = CONFIG.pathogens[t].name; return /^([A-Z]{2}|[A-Z]\.)/.test(n) ? n : n[0].toLowerCase() + n.slice(1); };
 /** Every boss there is (endless stages send them at random). */
-export const BOSSES = (Object.keys(CONFIG.pathogens) as PathogenType[]).filter((t) => CONFIG.pathogens[t].boss) as BossType[];
+export const BOSSES = (Object.keys(CONFIG.pathogens) as PathogenType[]).filter((t) => CONFIG.pathogens[t].boss && !CONFIG.pathogens[t].final) as BossType[];
 /** A fixed pseudo-random number in [0, 1) from a few integers: the same stage always plays the same way. */
 const hash = (a: number, b: number, c = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x); };
 
@@ -537,6 +546,12 @@ export function endlessWave(level: number, n: number, stage: number): WaveDef {
     groups.push({ type, vessel, count: 1, start: 6, interval: 1 });
     extra = ` + ${bossName(type)}`;
     hint = `${base.hint} A boss joins this wave at random: the ${bossName(type)}, up the ${L.map.vessels.find((x) => x.id === vessel)!.name.toLowerCase()}. ${CONFIG.pathogens[type].blurb ?? ''}`.trim();
+  }
+  // every few stages the organ's own boss gives way to the final boss
+  const F = CONFIG.finalBoss;
+  if (stage % F.every === 0 && n === L.waves.length) {
+    for (const g of groups) if (CONFIG.pathogens[g.type].boss) g.type = F.type;
+    return { title: `Stage ${stage}: the final boss, ${CONFIG.pathogens[F.type].name}`, hint: `${CONFIG.pathogens[F.type].blurb ?? ''}`.trim(), groups };
   }
   return { title: `Stage ${stage}: ${base.title.replace(/^Boss: /, 'boss, ')}${extra}`, hint, groups };
 }
@@ -587,7 +602,7 @@ export function organFlow(s: State, p: Pathogen): number {
 /** The boss currently in play, if any. */
 export const activeBoss = (s: State) => s.pathogens.find((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss);
 /** Every boss still alive (the last wave sends one up each vessel). */
-export const activeBosses = (s: State) => s.pathogens.filter((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss);
+export const activeBosses = (s: State) => s.pathogens.filter((p) => p.hp > 0 && !p.decoy && CONFIG.pathogens[p.type].boss);
 export const aliveCells = (s: State) => s.cells.filter((c) => c.hp > 0 && !c.infected);
 /** White cells (not neutrophils or basophils) out on vessels. */
 export const whiteCells = (s: State) => aliveCells(s).filter((c) => c.kind === 'white');
@@ -1206,6 +1221,8 @@ function wallBroken(s: State, p: Pathogen) {
  *  `by`: what is dealing it; the blow that finishes a pathogen is credited to it (`nodeType` for a node's). */
 export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: KillMethod = 'organ', nodeType?: NodeType) {
   if (p.hp <= 0) return;
+  // a mimic's copy pops at the first touch, and is nothing
+  if (p.decoy) { if (dmg > 0) { p.hp = 0; const q = pathogenPos(p); s.rings.push({ x: q.x, y: q.y, r: 50, t: 0, dur: 0.5, kind: 'bleb' }); s.floaters.push({ x: q.x, y: q.y - 50, text: 'a copy', t: 0, color: '#5a4a3a', size: 16 }); } return; }
   // a meningococcus's decoy bleb soaks up a whole antibody strike, and pops
   if (struck && p.bleb && CONFIG.pathogens[p.type].blebs) {
     p.bleb = false; p.blebT = CONFIG.pathogens[p.type].blebs!.every;
@@ -1217,6 +1234,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   // some shrug off part of what one kind of attacker does
   const res = CONFIG.pathogens[p.type].resists;
   if (res) dmg *= (by === 'node' && nodeType ? res[nodeType] : by === 'cell' ? res.cell : by === 'antibiotic' ? res.abx : undefined) ?? 1;
+  dmg = traitDamage(s, p, dmg, by, nodeType);
   const wall = CONFIG.pathogens[p.type].walled;
   // a boss's wall soaks up everything; a small clot shield (S. aureus) only antibody hits
   if (wall && (p.wallHits ?? 0) < wall.hits && (struck || CONFIG.pathogens[p.type].boss)) {
@@ -1263,6 +1281,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     }
     s.stats.kills[by] = (s.stats.kills[by] ?? 0) + 1;
     if (s.phase === 'combat') noteKill(s, p, by);
+    if (st.boss) onBossDeath(s, p);
     if (nodeType === 'igg') s.stats.iggKills++;
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
     s.energy += Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s));
@@ -1284,7 +1303,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
 }
 
 /** Pathogens breaking off `p`, just behind it on its vessel. */
-function spill(s: State, p: Pathogen, type: PathogenType, count: number, hpFactor: number) {
+export function spill(s: State, p: Pathogen, type: PathogenType, count: number, hpFactor: number) {
   for (let i = 0; i < count; i++) {
     const b = newPathogen(s, type, p.vessel, Math.max(0, p.s - 10 + i * 8));
     if (p.committed) b.committed = true; // spilled just behind a parent past the fork: same branch
@@ -1565,6 +1584,7 @@ export function step(s: State, dtRaw: number) {
   // Pathogens drift with the blood towards the heart (IgA slows them). Bosses heal or shed as they go.
   const shed: [PathogenType, VesselId, number, boolean][] = [];
   const divided: Pathogen[] = [], bred: Pathogen[] = [];
+  findRallies(s);
   for (const p of s.pathogens) {
     p.hit = Math.max(0, p.hit - dt);
     p.wob += dt * 4;
@@ -1572,9 +1592,10 @@ export function step(s: State, dtRaw: number) {
     if ((p.sprintT ?? 0) > 0) p.sprintT! -= dt;
     if ((p.surgeT ?? 0) > 0) p.surgeT! -= dt;
     fadePrimes(p, dt);
+    if (CONFIG.pathogens[p.type].boss) tickBoss(s, p, dt);
     { const bl = CONFIG.pathogens[p.type].blebs; if (bl) { if (p.blebT == null) { p.bleb = true; p.blebT = bl.every; } else if (!p.bleb && (p.blebT -= dt) <= 0) p.bleb = true; } }
     const sprint = ((p.sprintT ?? 0) > 0 ? CONFIG.pathogens[p.type].sprint!.factor : 1) * ((p.surgeT ?? 0) > 0 ? CONFIG.pathogens[p.type].partners!.factor : 1);
-    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
+    const v = CONFIG.pathogens[p.type].speed * p.slow * sprint * (p.frenzy ?? 1) * bossPace(p) * rallyPace(s, p) * (p.phased ? CONFIG.pathogens[p.type].phase2?.speed ?? 1 : 1) * eventPace(s, p) * organFlow(s, p) * (hc(s).speed ?? 1) * pace(p.vessel) * (s.feverT > 0 ? CONFIG.fever.slow : 1) * dt;
     if (p.goalSite) {
       // a hijacked cell heads for its lymph node, either way along the vessel; arriving, it bursts against it and
       // knocks it out for the rest of the wave
@@ -1654,11 +1675,11 @@ export function step(s: State, dtRaw: number) {
     let best: Pathogen | null = null;
     const reach = nodeRange(s, n);
     if (!n.priority || n.priority === 'first') {
-      for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach && (!best || p.s > best.s)) best = p;
+      for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && !p.disguised && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach && (!best || p.s > best.s)) best = p;
     } else {
       const score = priorityScore(n);
       let top = -Infinity;
-      for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach) { const v = score(p); if (v > top) { top = v; best = p; } }
+      for (const p of s.pathogens) if (p.hp > 0 && !hidden(s, p) && !p.disguised && covers(n.vessel, p, site.stem) && p.s > 0 && dist(pathogenPos(p), site) <= reach) { const v = score(p); if (v > top) { top = v; best = p; } }
     }
     if (!best) continue;
     n.cd = st.cooldown * (hc(s).cooldown ?? 1) * (s.perks.cooldown ?? 1) / (s.perks.rate?.[n.type] ?? 1) / (eventOn(s, 'rush') ? EVENT_POWER.rush : 1);
@@ -1745,6 +1766,7 @@ export function step(s: State, dtRaw: number) {
   for (const p of s.pathogens) {
     if (p.hp > 0 && p.s >= VESSELS[p.vessel].length) {
       p.hp = 0;
+      if (p.decoy) continue; // a mimic's copy: nothing
       // a boss that comes up every vessel carries a share of the boss, and does that share of its harm: one leak too
       // many costs a few health, not a third of the organ
       const st = CONFIG.pathogens[p.type], L = LEVELS[s.level], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
