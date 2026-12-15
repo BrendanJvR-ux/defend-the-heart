@@ -215,61 +215,71 @@ export function drawKidney(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry
   ctx.restore();
 }
 
-/** The spleen: a tilted, crimson-plum wedge, its upper border cut by deep notches, its cut face speckled with the
- *  pale nodules of white pulp, a thin pale capsule round it, and the splenic vessels fanning in at its hilum. */
+/** The spleen: a violet wedge, tilted, unlike the kidney's rounded red bean: pointed at both poles, its front border
+ *  cut by deep, sharp notches, its smooth curved outer face lit and its hollow inner face (where the stomach and the
+ *  kidney press on it) in shadow along a ridge, its cut face speckled with the pale nodules of white pulp, and the
+ *  splenic vessels fanning in at its hilum. */
 export function drawSpleen(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, swell: number, kick: number) {
-  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell, swell); ctx.rotate(-0.32);
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(swell, swell); ctx.rotate(-0.42);
   const shape = () => {
     ctx.beginPath();
-    ctx.moveTo(-rx * 0.15, -ry);
-    // the convex diaphragmatic surface
-    ctx.bezierCurveTo(rx * 0.7, -ry * 0.98, rx * 1.12, -ry * 0.4, rx * 0.95, ry * 0.25);
-    ctx.bezierCurveTo(rx * 0.85, ry * 0.75, rx * 0.4, ry * 1.04, -rx * 0.12, ry * 0.96);
-    // the flatter visceral face, with the hilum
-    ctx.bezierCurveTo(-rx * 0.62, ry * 0.88, -rx * 0.72, ry * 0.5, -rx * 0.5, ry * 0.22);
-    ctx.lineTo(-rx * 0.62, ry * 0.12); ctx.lineTo(-rx * 0.48, -ry * 0.02); // the hilum
-    // the upper border, scalloped by three notches (rounded lobes between them, as on the real organ)
-    ctx.quadraticCurveTo(-rx * 0.7, -ry * 0.08, -rx * 0.62, -ry * 0.2); ctx.quadraticCurveTo(-rx * 0.56, -ry * 0.26, -rx * 0.54, -ry * 0.27);
-    ctx.quadraticCurveTo(-rx * 0.78, -ry * 0.34, -rx * 0.68, -ry * 0.48); ctx.quadraticCurveTo(-rx * 0.62, -ry * 0.53, -rx * 0.58, -ry * 0.54);
-    ctx.quadraticCurveTo(-rx * 0.8, -ry * 0.6, -rx * 0.7, -ry * 0.72); ctx.quadraticCurveTo(-rx * 0.62, -ry * 0.77, -rx * 0.55, -ry * 0.76);
-    ctx.bezierCurveTo(-rx * 0.55, -ry * 0.92, -rx * 0.4, -ry * 1.0, -rx * 0.15, -ry);
+    ctx.moveTo(rx * 0.12, -ry * 1.04); // the upper pole, a blunt point
+    // the convex outer (diaphragmatic) face
+    ctx.bezierCurveTo(rx * 0.78, -ry * 0.88, rx * 1.12, -ry * 0.25, rx * 0.98, ry * 0.25);
+    ctx.bezierCurveTo(rx * 0.88, ry * 0.7, rx * 0.42, ry * 1.0, -rx * 0.06, ry * 1.06); // to the lower pole
+    // the smooth lower border, hollowed, to the hilum
+    ctx.bezierCurveTo(-rx * 0.36, ry * 0.86, -rx * 0.56, ry * 0.56, -rx * 0.6, ry * 0.32);
+    ctx.quadraticCurveTo(-rx * 0.44, ry * 0.2, -rx * 0.6, ry * 0.06); // the hilum
+    // the front border: three deep, sharp notches
+    ctx.lineTo(-rx * 0.84, -ry * 0.04); ctx.lineTo(-rx * 0.5, -ry * 0.15);
+    ctx.lineTo(-rx * 0.86, -ry * 0.3); ctx.lineTo(-rx * 0.5, -ry * 0.41);
+    ctx.lineTo(-rx * 0.76, -ry * 0.58); ctx.lineTo(-rx * 0.42, -ry * 0.66);
+    ctx.bezierCurveTo(-rx * 0.48, -ry * 0.88, -rx * 0.2, -ry * 1.02, rx * 0.12, -ry * 1.04);
     ctx.closePath();
   };
-  const g = ctx.createLinearGradient(-rx, -ry, rx, ry);
-  g.addColorStop(0, '#d26a7e'); g.addColorStop(0.5, '#9a2a4a'); g.addColorStop(1, '#4e0e26');
+  const g = ctx.createLinearGradient(rx * 0.9, -ry * 0.6, -rx * 0.7, ry * 0.7);
+  g.addColorStop(0, '#c99ad6'); g.addColorStop(0.45, '#8a4a9e'); g.addColorStop(1, '#3c1648');
   shape(); ctx.fillStyle = g; ctx.fill();
   if (kick > 0) { shape(); ctx.fillStyle = `rgba(255,60,50,${kick * 0.4})`; ctx.fill(); }
   ctx.save(); shape(); ctx.clip();
   const T = seeded(61);
+  // the inner (visceral) face, in shadow beyond the ridge that runs from pole to pole
+  const ridge = () => { ctx.moveTo(rx * 0.12, -ry * 1.04); ctx.bezierCurveTo(-rx * 0.12, -ry * 0.45, -rx * 0.2, ry * 0.35, -rx * 0.06, ry * 1.06); };
+  ctx.beginPath(); ridge(); ctx.lineTo(-rx * 1.2, ry * 1.2); ctx.lineTo(-rx * 1.2, -ry * 1.2); ctx.closePath();
+  ctx.fillStyle = 'rgba(40,10,50,0.24)'; ctx.fill();
+  // and the hollow the stomach presses into it, a softer shadow within that face
+  ctx.fillStyle = 'rgba(30,6,40,0.18)'; ctx.beginPath(); ctx.ellipse(-rx * 0.4, -ry * 0.35, rx * 0.26, ry * 0.3, 0.1, 0, Math.PI * 2); ctx.fill();
   // red pulp: a dark, fine speckle all over
-  ctx.fillStyle = 'rgba(70,10,30,0.4)';
+  ctx.fillStyle = 'rgba(50,10,60,0.38)';
   for (let i = 0; i < 260; i++) { ctx.beginPath(); ctx.arc((T() - 0.5) * rx * 2.2, (T() - 0.5) * ry * 2.1, 1 + T() * 1.6, 0, Math.PI * 2); ctx.fill(); }
   // white pulp: small pale nodules, soft-edged, each round a tiny central artery (the spleen's fine speckle)
   for (let i = 0; i < 40; i++) {
-    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 40), x = Math.cos(a) * r * rx * 0.8 + rx * 0.08, y = Math.sin(a) * r * ry * 0.85;
+    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 40), x = Math.cos(a) * r * rx * 0.8 + rx * 0.1, y = Math.sin(a) * r * ry * 0.85;
     const rr = 3 + T() * 3, wg = ctx.createRadialGradient(x, y, 0, x, y, rr * 1.4);
-    wg.addColorStop(0, 'rgba(246,214,214,0.75)'); wg.addColorStop(0.6, 'rgba(236,190,200,0.45)'); wg.addColorStop(1, 'rgba(236,190,200,0)');
+    wg.addColorStop(0, 'rgba(244,226,246,0.8)'); wg.addColorStop(0.6, 'rgba(226,200,236,0.45)'); wg.addColorStop(1, 'rgba(226,200,236,0)');
     ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(x, y, rr * 1.4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(140,24,44,0.8)'; ctx.beginPath(); ctx.arc(x + rr * 0.2, y, 1.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(110,30,90,0.8)'; ctx.beginPath(); ctx.arc(x + rr * 0.2, y, 1.1, 0, Math.PI * 2); ctx.fill();
   }
-  // trabeculae: fibrous strands running in from the capsule
-  ctx.strokeStyle = 'rgba(250,220,220,0.45)'; ctx.lineWidth = 1.6;
-  for (let i = 0; i < 18; i++) {
-    const a = -1.6 + i * 0.19, x0 = rx * 0.15 + Math.cos(a) * rx * 0.95, y0 = Math.sin(a) * ry * 0.98;
+  // trabeculae: fibrous strands running in from the outer capsule
+  ctx.strokeStyle = 'rgba(244,226,250,0.45)'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 14; i++) {
+    const a = -1.4 + i * 0.2, x0 = rx * 0.15 + Math.cos(a) * rx * 0.95, y0 = Math.sin(a) * ry * 0.98;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 * 0.75 + (T() - 0.5) * 18, y0 * 0.75, x0 * (0.5 + T() * 0.15), y0 * (0.5 + T() * 0.15)); ctx.stroke();
   }
   // branches of the splenic artery fanning in from the hilum
   ctx.globalAlpha = 0.6;
-  for (const a of [-0.7, -0.2, 0.3, 0.75]) vesselTree(ctx, -rx * 0.45, ry * 0.08, a, rx * 0.32, 4, 3, '#5e0e22', T);
+  for (const a of [-0.9, -0.4, 0.1, 0.6]) vesselTree(ctx, -rx * 0.55, ry * 0.14, a, rx * 0.34, 4, 3, '#3a0a3e', T);
   ctx.globalAlpha = 1;
+  // the ridge itself, a pale crest line
+  ctx.beginPath(); ridge(); ctx.strokeStyle = 'rgba(240,215,250,0.5)'; ctx.lineWidth = 2.2; ctx.stroke();
   ctx.restore();
-  // a thin pale capsule just inside the outline, and its glossy sheen where the light falls
-  ctx.save(); shape(); ctx.clip(); shape(); ctx.strokeStyle = 'rgba(250,225,225,0.55)'; ctx.lineWidth = 6; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,240,245,0.28)'; ctx.beginPath(); ctx.ellipse(rx * 0.25, -ry * 0.55, rx * 0.3, ry * 0.12, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  // splenic artery and vein at the hilum, and the short gastric vessels
+  // a thin pale capsule just inside the outline, and its glossy sheen where the light falls on the outer face
+  ctx.save(); shape(); ctx.clip(); shape(); ctx.strokeStyle = 'rgba(244,226,250,0.55)'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,245,255,0.3)'; ctx.beginPath(); ctx.ellipse(rx * 0.5, -ry * 0.45, rx * 0.22, ry * 0.12, -0.9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  // splenic artery and vein at the hilum
   ctx.lineCap = 'round';
-  for (const [col, dy] of [['#b8433a', -12], ['#4a6aa8', 14]] as const) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(-rx * 0.5, ry * 0.06 + dy); ctx.quadraticCurveTo(-rx * 0.85, ry * 0.1 + dy * 2, -rx * 1.08, ry * 0.18 + dy * 3); ctx.stroke();
+  for (const [col, dy] of [['#b8433a', -10], ['#4a6aa8', 14]] as const) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(-rx * 0.56, ry * 0.14 + dy); ctx.quadraticCurveTo(-rx * 0.85, ry * 0.2 + dy * 2, -rx * 1.08, ry * 0.3 + dy * 3); ctx.stroke();
     ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.stroke();
   }
   shape(); ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.stroke();

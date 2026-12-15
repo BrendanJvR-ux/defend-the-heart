@@ -1400,6 +1400,15 @@ function renderHud() {
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
     $('wave').textContent = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? ` · ${left} left` : ''); }
   $('energy').textContent = String(s.energy);
+  { // the energy readout at the head of the cells bar, where the eye is during a wave: bold while one is on, and a
+    // brief green or amber flash as energy comes in or is spent
+    const n = $('cellEnergyN'), box = $('cellEnergy'), was = Number(n.textContent);
+    if (n.textContent !== String(s.energy)) {
+      n.textContent = String(s.energy);
+      if (s.phase === 'combat' && !motion.reduced) { box.classList.remove('up', 'down'); void box.offsetWidth; box.classList.add(s.energy > was ? 'up' : 'down'); }
+    }
+    box.classList.toggle('live', s.phase === 'combat');
+  }
   $('gold').textContent = String(career.gold);
   $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
   // IgE nodes that burnt out: say so once, and close a popover left open on their site

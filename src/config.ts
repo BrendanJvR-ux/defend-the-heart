@@ -653,7 +653,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
     toughness: 1.04,
-    hp: 20, startEnergy: 200, cells: 1, income: 1.8, waveHpGrowth: 0.14,
+    hp: 20, startEnergy: 170, cells: 1, income: 1.8, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
