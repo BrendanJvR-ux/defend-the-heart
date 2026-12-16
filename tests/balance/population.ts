@@ -75,7 +75,7 @@ function build(s: State, k: Skill, r: () => number) {
   const groups = L.waves.flatMap((w) => w.groups);
   const viral = (v: VesselId) => { const on = groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)), n = on.reduce((a, g) => a + g.count, 0); return n > 0 && on.filter((g) => isVirus(g.type)).reduce((a, g) => a + g.count, 0) / n >= 0.5; };
   const has = (v: VesselId, t: NodeType) => s.nodes.some((x) => x.type === t && M.entryOf(x.vessel) === M.entryOf(v));
-  if (k.combos) comboIge(s);
+  if (k.combos) { comboIge(s); comboIfn(s); }
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
@@ -121,6 +121,18 @@ function buildCombos(s: State) {
     const at = M.siteById(anchor.site), site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => M.dist(a, at) - M.dist(b, at))[0];
     if (site) placeNode(s, site.id, 'cmp');
   }
+}
+/** Where viruses come, an interferon at the innermost free site of the vessel most of them come up (lymphocytes
+ *  sent there kill inside its field, setting off the antiviral cascade). */
+function comboIfn(s: State) {
+  if (s.nodes.some((x) => x.type === 'ifn')) return;
+  const all = LEVELS[s.level].waves.flatMap((w) => w.groups), groups = all.filter((g) => isVirus(g.type));
+  // (only where viruses are a good share of what comes: elsewhere the site is better spent)
+  if (groups.reduce((a, g) => a + g.count, 0) < 0.4 * all.reduce((a, g) => a + g.count, 0)) return;
+  const comes = (v: VesselId) => groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)).reduce((a, g) => a + g.count, 0);
+  const v = [...M.VESSEL_IDS].sort((a, b) => comes(b) - comes(a))[0];
+  const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
+  if (site) placeNode(s, site.id, 'ifn');
 }
 /** The combination builder's first node: an IgE at the innermost free site of the vessel most comes up (it primes
  *  what the mast cells sent there burst on), before anything else is built. */

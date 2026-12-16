@@ -15,9 +15,9 @@ export const COMBOS: Record<ComboId, { name: string; pair: string; text: string;
   cascade: { name: 'Complement Cascade', pair: 'IgG + Complement', color: '#6a3a9a',
     text: 'An IgG strike on a pathogen carrying three or more complement marks bursts it open: a heavy hit for each mark, spreading to marked pathogens near it, and on from any it kills.' },
   net: { name: 'Immune Net', pair: 'IgA + Neutrophil', color: '#1e6a78',
-    text: 'A neutrophil that engulfs a bacterium an IgA has slowed sweeps up the slowed bacteria close by too, without using itself up.' },
+    text: 'An IgA hit coats a bacterium for a few seconds. A neutrophil that engulfs a coated bacterium, or one with coated bacteria round it, casts a net that catches two more bacteria close by, without using itself up.' },
   antiviral: { name: 'Antiviral Cascade', pair: 'Interferon + Lymphocyte', color: '#2a7a4a',
-    text: 'A lymphocyte killing a virus inside an interferon field sends a ripple on to the nearest virus in a field, and on again.' },
+    text: 'A lymphocyte killing a virus inside an interferon field sends a ripple on to the nearest virus close by, and on again.' },
   degran: { name: 'Mass Degranulation', pair: 'IgE + Mast cell', color: '#a8341e',
     text: 'A mast cell bursting by a pathogen an IgE has just struck bursts harder and wider, and stuns what it catches.' },
   agglut: { name: 'Agglutination', pair: 'IgM + Complement', color: '#8a6a1a',
@@ -124,14 +124,16 @@ export function onIgmHit(s: State, p: Pathogen, dmg: number, nodeId: number) {
   fired(s, 'agglut', at.x, at.y, A.radius, bound.length);
 }
 
-// ── B. Immune Net: a neutrophil engulfing an IgA-slowed bacterium sweeps up the slowed ones close by ──
+// ── B. Immune Net: a neutrophil engulfing where IgA has coated bacteria nets the bacteria close by ──
 /** Called after a neutrophil engulfs `p`: the netted bacteria near it it also takes (not bosses), free. */
 export function netAfterEngulf(s: State, c: WhiteCell, p: Pathogen, engulfOne: (q: Pathogen) => void) {
   const N = CONFIG.synergy.net;
-  if (!((p.netT ?? 0) > 0)) return;
+  // it takes IgA's coating to spring the net: on the one engulfed, or on bacteria round it. The net then catches the
+  // bacteria close by, coated ones first
   const at = pathogenPos(p), e = entryOf(p.vessel);
-  const more = near(s, at, N.radius, (o) => o !== p && entryOf(o.vessel) === e && (o.netT ?? 0) > 0 && isBacterium(o.type) && !CONFIG.pathogens[o.type].boss)
-    .sort((a, b) => b.s - a.s).slice(0, N.extra);
+  const round = near(s, at, N.radius, (o) => o !== p && entryOf(o.vessel) === e && isBacterium(o.type) && !CONFIG.pathogens[o.type].boss);
+  if (!((p.netT ?? 0) > 0) && !round.some((o) => (o.netT ?? 0) > 0)) return;
+  const more = round.sort((a, b) => +((b.netT ?? 0) > 0) - +((a.netT ?? 0) > 0) || b.s - a.s).slice(0, N.extra);
   if (!more.length) return;
   for (const q of more) engulfOne(q);
   c.netted = (c.netted ?? 0) + more.length;
@@ -147,7 +149,8 @@ export function onLymphoKill(s: State, p: Pathogen) {
   let from = origin, caught = 1;
   for (let hop = 0; hop < V.hops; hop++) {
     let best: Pathogen | null = null, bd = V.radius;
-    for (const q of near(s, from, V.radius, (o) => !seen.has(o.id) && (isVirus(o.type) || o.type === 'infected') && inField(s, o))) { const d = dist(pathogenPos(q), from); if (d <= bd) { bd = d; best = q; } }
+    // (the kill must be inside a field; the ripple then carries on to any virus close by)
+    for (const q of near(s, from, V.radius, (o) => !seen.has(o.id) && (isVirus(o.type) || o.type === 'infected'))) { const d = dist(pathogenPos(q), from); if (d <= bd) { bd = d; best = q; } }
     if (!best) break;
     seen.add(best.id);
     const boss = !!CONFIG.pathogens[best.type].boss;
@@ -216,7 +219,7 @@ export function noteKill(s: State, p: Pathogen, by: KillMethod) {
 /** Mark a pathogen as struck by IgE (primes a mast cell's degranulation) or slowed by IgA (caught for the net). */
 export function primeHit(p: Pathogen, type: NodeType, slowFor = 0) {
   if (type === 'ige') p.igeT = CONFIG.synergy.degran.primed;
-  if (type === 'iga' && slowFor > 0) p.netT = slowFor;
+  if (type === 'iga' && slowFor > 0) p.netT = Math.max(slowFor, CONFIG.synergy.net.coat);
 }
 /** The primes wear off. */
 export function fadePrimes(p: Pathogen, dt: number) {

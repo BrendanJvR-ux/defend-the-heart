@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, sendUnit, feverUp, type State, type LymphNode } from '../src/sim';
-import { onIggHit, onIgmHit, onLymphoKill, degranulation, activate, activationLevel, activationBoost, tickImmune, noteKill, immuneOf, announce } from '../src/synergy';
+import { newGame, startWave, step, sendUnit, feverUp, nodeRange, pathogenPos, type State, type LymphNode } from '../src/sim';
+import { onIggHit, onIgmHit, onLymphoKill, primeHit, degranulation, activate, activationLevel, activationBoost, tickImmune, noteKill, immuneOf, announce } from '../src/synergy';
 import { mk, quiet, tick } from './players';
 
 const S = CONFIG.synergy;
@@ -74,6 +74,32 @@ describe('Immune Net (IgA + Neutrophil)', () => {
     expect(a.hp).toBeLessThanOrEqual(0); expect(b.hp).toBeLessThanOrEqual(0);
     expect(s.stats.combos?.net).toBe(1);
   });
+  it('the net catches up to two bacteria close by, coated ones first, uncoated ones too', () => {
+    const s = bare(), v = M.VESSEL_IDS[0], end = M.VESSELS[v].length;
+    const a = mk(s, 'saureus', v, end - 120), b = mk(s, 'saureus', v, end - 140), loose = mk(s, 'saureus', v, end - 125), third = mk(s, 'saureus', v, end - 150);
+    for (const p of [a, b, loose, third]) hold(p);
+    a.netT = 1e9; // only the one it meets is coated
+    expect(sendUnit(s, 'neutrophil', v)).toBe(true);
+    tick(s, 3);
+    expect([a, b, loose, third].filter((p) => p.hp <= 0).length).toBe(1 + S.net.extra);
+    expect(s.stats.combos?.net).toBe(1);
+  });
+  it('coated bacteria round the one engulfed spring the net too; with no coating anywhere there is none', () => {
+    for (const coated of [true, false]) {
+      const s = bare(), v = M.VESSEL_IDS[0], end = M.VESSELS[v].length;
+      const a = mk(s, 'saureus', v, end - 120), b = mk(s, 'saureus', v, end - 140);
+      for (const p of [a, b]) hold(p);
+      if (coated) b.netT = 1e9;
+      sendUnit(s, 'neutrophil', v); tick(s, 3);
+      expect(s.stats.combos?.net).toBe(coated ? 1 : undefined);
+      expect(b.hp <= 0).toBe(coated);
+    }
+  });
+  it('an IgA hit coats a bacterium for a few seconds, longer than a short slow', () => {
+    const s = bare(), p = mk(s, 'saureus', M.VESSEL_IDS[0], 200);
+    primeHit(p, 'iga', 1.5); expect(p.netT).toBe(S.net.coat);
+    primeHit(p, 'iga', S.net.coat + 4); expect(p.netT).toBe(S.net.coat + 4);
+  });
 });
 
 describe('Antiviral Cascade (Interferon + Lymphocyte)', () => {
@@ -85,6 +111,17 @@ describe('Antiviral Cascade (Interferon + Lymphocyte)', () => {
     onLymphoKill(s, dead);
     expect(x.hp).toBeLessThanOrEqual(0); expect(y.hp).toBeLessThanOrEqual(0);
     expect(s.stats.combos?.antiviral).toBe(1);
+  });
+  it('once started in a field, the ripple carries on to viruses close by outside it', () => {
+    const s = bare(1), site = M.SITES[0], { n, at } = nodeAt(s, 'ifn', site), v = site.vessel, ves = M.VESSELS[v];
+    // the field's edge along the vessel, and a virus just past it
+    let d = at; while (d < ves.length && M.dist(site, M.pointAt(ves, d)) <= nodeRange(s, n)) d += 2;
+    const dead = mk(s, 'virus', v, d - 30), out = mk(s, 'virus', v, d + 30);
+    for (const p of [dead, out]) hold(p);
+    expect(M.dist(site, pathogenPos(out))).toBeGreaterThan(nodeRange(s, n));
+    dead.hp = 0;
+    onLymphoKill(s, dead);
+    expect(out.hp).toBeLessThanOrEqual(0); expect(s.stats.combos?.antiviral).toBe(1);
   });
   it('does nothing outside a field', () => {
     const s = bare(1), v = M.VESSEL_IDS[0], dead = mk(s, 'virus', v, 100), x = mk(s, 'virus', v, 110); dead.hp = 0;

@@ -173,8 +173,8 @@ export const CONFIG = {
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs ──
-    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 8, cooldown: 1, range: 150, shotSpeed: 1,
-      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 8 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
+    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 6, cooldown: 1, range: 150, shotSpeed: 1,
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 6 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'amplifier', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 300, shotSpeed: 1,
@@ -221,9 +221,10 @@ export const CONFIG = {
    *  bursts it for `burst` a mark, then each marked pathogen within `radius` for `spread` a mark, on from any it kills,
    *  `depth` times at most. `agglut`: an IgM strike on one with `marks` marks holds the pathogens within `radius` (2 or
    *  more, no bosses) to `hold` of their speed for `for` s, each taking `share` of the hit; once a node every `cooldown`
-   *  s. `net`: a neutrophil engulfing an IgA-slowed bacterium takes up to `extra` more slowed ones within `radius`.
-   *  `antiviral`: a lymphocyte's kill inside an interferon field ripples `hops` times to the nearest virus in a field
-   *  within `radius` (a boss loses `bossShare` of its health). `degran`: a mast cell bursting by a pathogen struck by
+   *  s. `net`: an IgA hit coats a bacterium for `coat` s (or as long as it slows it, if longer); a neutrophil engulfing a
+   *  bacterium that is coated, or has coated ones round it, takes up to `extra` more bacteria within `radius` (coated first).
+   *  `antiviral`: a lymphocyte's kill inside an interferon field ripples `hops` times to the nearest virus within
+   *  `radius` (a boss loses `bossShare` of its health). `degran`: a mast cell bursting by a pathogen struck by
    *  an IgE in the last `primed` s does ×`damage` over ×`reach`, holding what it catches for `stun` s; once every
    *  `cooldown` s. `activation`: what each combination (`gain`) and fever add, lost at `decay` a second; from
    *  `heightened` nodes and cells do ×`heightenedDamage`; from `storm` ×`stormDamage`, and the organ loses 1 health
@@ -234,7 +235,7 @@ export const CONFIG = {
   synergy: {
     cascade: { marks: 3, burst: 9, spread: 6, radius: 80, depth: 3 },
     agglut: { marks: 2, radius: 60, hold: 0.08, for: 0.9, share: 0.5, cooldown: 3 },
-    net: { extra: 1, radius: 70 },
+    net: { extra: 2, radius: 110, coat: 6 },
     antiviral: { hops: 3, radius: 120, bossShare: 0.08 },
     degran: { primed: 3, damage: 1.5, reach: 1.25, stun: 1.0, cooldown: 5 },
     gain: { cascade: 10, net: 8, antiviral: 7, degran: 14, agglut: 8 } as Record<'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut', number>,

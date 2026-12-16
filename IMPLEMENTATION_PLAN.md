@@ -272,3 +272,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Phase 1, finished (2026-12-16)
 
 - The last of Phase 1's visuals, all drawn or heard only (the simulation is untouched): each organ's own idle motion (`src/organIdle.ts`), infected vessels glowing and deteriorating (`src/vesselWear.ts`), a vitals card in the side panel with the wave preview and the combinations the build can set off (`src/vitalsPanel.ts`), and music that thickens with the pressure on the defence (`pressureOf` in `src/music.ts`). Details: DEVELOPMENT_PROGRESS.md.
+
+## The rare combinations, and interferon (2026-12-16)
+
+- The Immune Net now springs where IgA has coated bacteria (coating lasts 6 s) and nets two bacteria close by; the Antiviral Cascade, started inside an interferon field, ripples on to any virus close by. Interferon burns 6 a second (was 8). Career lab unchanged; both combinations now fire for players who build for them. Details: DEVELOPMENT_PROGRESS.md.

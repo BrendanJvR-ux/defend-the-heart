@@ -313,11 +313,35 @@ roster, the combinations it finds ready (only on the same vessel; a cell pair on
 folds, the critical band and a stopped pulse. In the browser: every organ looked at close up, a vessel deteriorating
 as health leaked up it beside clean ones, and the card in a wave and between waves; the save backed up and restored.
 
+## The two rare combinations, and interferon (2026-12-16)
+
+Phase 7's probe found the Immune Net and the Antiviral Cascade almost never fired, even for a player building for
+them. Counting where each fell short:
+
+- **Immune Net (IgA + Neutrophil).** Neutrophils met an IgA-coated bacterium on 60% of engulfs, but the net needed a
+  second coated bacterium within 70 of it, and IgA coats one at a time, so it sprang on about 1 engulf in 14. Lengthening
+  the coating or the reach changed almost nothing. Now: an IgA hit coats a bacterium for 6 s (or as long as it slows it);
+  a neutrophil engulfing a coated bacterium, or one with coated bacteria round it, casts a net that catches up to two
+  bacteria within 110, coated ones first. With IgA nodes on half the sites and neutrophils sent to their vessels, nets
+  went from 184 to 812.
+- **Antiviral Cascade (Interferon + Lymphocyte).** It worked once built (44% of lymphocyte kills inside a field set it
+  off); the lab never built interferon. Its misses were the next virus lying just outside a field, so the ripple, once
+  started by a kill inside a field, now carries on to any virus within reach: 132 cascades to 178 in the same test. The
+  lab's combination player now builds an interferon on organs where viruses are 40% or more of what comes.
+- **Interferon** burns viruses in its field for 6 a second, not 8 (asked for: 25% less), its levels scaling from that.
+
+Measured: the career lab is unchanged to the digit (careers finished 79%, the heart 91% first try: its players rarely
+build interferon or send neutrophils by IgA). The combination probe (12 players, every upgrade): nets 7 → 48 and
+antiviral cascades 0 → 93 for the player building for combinations, who still wins less than the one who doesn't (76%
+against 84%; 80% in Phase 7), so neither is overpowered. Tests: the net catching two close by, coated first; coating
+round the engulfed one springing it, none without; the coating outlasting a short slow; the ripple carrying past the
+field's edge. Full suite 507 passed, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
 
-1. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); the antiviral cascade and the immune
-   net firing rarely (Phase 7's probe); video export of replays (Phase 5).
+1. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); video export of replays (Phase 5);
+   the test options format Vitest 4 will reject.
 2. Outside this repository: playtesting by people on real phones; live online play (the server in
    docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.
