@@ -341,7 +341,6 @@ field's edge. Full suite 507 passed, 8 skipped.
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
 
-1. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); video export of replays (Phase 5);
-   the test options format Vitest 4 will reject.
+1. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); video export of replays (Phase 5).
 2. Outside this repository: playtesting by people on real phones; live online play (the server in
    docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.

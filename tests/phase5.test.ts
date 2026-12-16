@@ -24,12 +24,12 @@ const outcome = (s: State) => ({ phase: s.phase, wave: s.wave, hp: s.heartHp, en
 // (the wave's own clock: it stops when the wave ends, where the frame it ended in may carry on a step or two)
 
 describe('Game speed and frame rate never change how a game plays out', () => {
-  for (const level of [0, 3, 7]) it(`${LEVELS[level].id}: every speed, at 60, 144 and 30 frames a second and jittery frames, ends the same`, () => {
+  for (const level of [0, 3, 7]) it(`${LEVELS[level].id}: every speed, at 60, 144 and 30 frames a second and jittery frames, ends the same`, { timeout: 60000 }, () => {
     const base = outcome(playAt(level, 1, [1 / 60]));
     for (const sp of SPEEDS) for (const frames of [[1 / 60], [1 / 144], [1 / 30], [0.011, 0.023, 0.017, 0.004, 0.031]]) {
       expect(outcome(playAt(level, sp, frames)), `×${sp}, frames ${frames.join(',')}`).toEqual(base);
     }
-  }, { timeout: 60000 });
+  });
   it('a stalled frame is cut short, not played as one leap; leftover time waits for the next frame', () => {
     const s = newGame(0); startWave(s); s.speed = 1;
     const t0 = s.time; advance(s, 5); expect(s.time - t0).toBeCloseTo(MAX_FRAME, 6);
