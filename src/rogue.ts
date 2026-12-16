@@ -133,6 +133,7 @@ export const runCards = (): RunCard[] => (cards ??= [
   { id: 'run-stock', name: 'Trained reserves', text: 'Two white cells wait at the start of every organ.', rarity: 'rare', perk: (p) => ({ ...p, startStock: { ...p.startStock, white: (p.startStock?.white ?? 0) + 2 } }) },
   { id: 'run-memory', name: 'Memory B cells', text: 'Every lymph node deals 20% more damage.', rarity: 'legendary', perk: dmg([...NODE_TYPES], 1.2) },
   { id: 'run-thymus', name: 'Thymic education', text: 'Lymph nodes fire 20% more often and reach 10% further.', rarity: 'legendary', perk: (p) => mul('range', 1.1)(mul('cooldown', 0.8)(p)) },
+  { id: 'run-storm', name: 'Controlled inflammation', text: 'A cytokine storm harms the organ half as often, and heightened and storming activation each add 10% more damage.', rarity: 'legendary', perk: (p) => ({ ...p, stormEvery: (p.stormEvery ?? 1) * 2, actDamage: (p.actDamage ?? 0) + 0.1 }) },
   { id: 'run-marrow', name: 'Bone marrow transplant', text: 'Every cell costs 30% less, and 60 more energy at every organ\'s start.', rarity: 'legendary', perk: (p) => add('startEnergy', 60)(add('cheapCells', 3)(p)) },
 ]);
 export const cardOf = (id: string) => runCards().find((c) => c.id === id);

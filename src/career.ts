@@ -12,7 +12,8 @@ export type UpgradeId =
   | 'cells' | 'extraNode' | 'cheapFirst' | 'antibiotic'
   | 'startEnergy' | 'headStart' | 'veteran' | 'whiteLevel'
   | 'neutroEats' | 'mastBurst' | 'abxDoses' | 'broadSpectrum'
-  | 'igmSplash' | 'igeLong';
+  | 'igmSplash' | 'igeLong'
+  | 'tolerance' | 'inflammation';
 
 /** Node training: each kind's own ability, 15 levels (the last five a long-term goal). Permanent, and apart from
  *  levelling a node up during an organ. (The ids keep their old "dmg-" names, so saves keep what was bought.) */
@@ -46,6 +47,8 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other kind of wall. Needs the local antibiotics.', prices: [1500] },
   igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [4500] },
   igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last three waves before they burn out, not two.', prices: [500] },
+  tolerance: { name: 'Immune tolerance', blurb: 'The cytokine storm (and its warning) starts 5 points of immune activation later, per level.', prices: [500, 1500] },
+  inflammation: { name: 'Inflammatory drive', blurb: 'Nodes and cells hit 5% harder again while immune activation is heightened or storming, per level.', prices: [700, 2000] },
 };
 /** Every price in the shop (upgrades and cosmetics) above `SPARED` gold is half again its base, rounded to a tidy
  *  number; the cheap early levels a first career leans on (up to `SPARED`) keep their price. */
@@ -117,6 +120,13 @@ export interface Perks {
   /** Antibiotic resistance built up over the career, by bacterial species (0 to 0.6). */
   resistance?: Partial<Record<BacteriumType, number>>;
   // ── the run's patient ──
+  // ── immune activation (shop, research and run cards) ──
+  /** Points the cytokine storm (and its warning) start later. */ stormLater?: number;
+  /** Added to the damage while heightened or storming. */ actDamage?: number;
+  /** Activation settles × faster. */ actDecay?: number;
+  /** Combinations and fevers raise activation ×. */ actGain?: number;
+  /** Activation each wave starts at. */ actStart?: number;
+  /** Seconds between a storm's harms ×. */ stormEvery?: number;
   /** Pathogens' health ×. */
   pathogenHp?: number;
   /** Lymph nodes' reach ×. */
@@ -237,7 +247,10 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   if (burst > 1) p.mastBurst = Math.round(burst * 100) / 100;
   if (p.antibiotic && lvl('abxDoses')) p.abxExtra = 1;
   if (p.antibiotic && lvl('broadSpectrum')) p.abxOther = 2;
+  const r2x = (x: number) => Math.round(x * 100) / 100;
   if (lvl('igmSplash')) p.igmSplash = 0.3;
+  if (lvl('tolerance')) p.stormLater = 5 * lvl('tolerance');
+  if (lvl('inflammation')) p.actDamage = r2x(0.05 * lvl('inflammation'));
   const r2 = (x: number) => Math.round(x * 1000) / 1000;
   if (lvl('dmg-igm')) p.rate = { igm: r2(1 + TRAIN.igmRate * lvl('dmg-igm')) };
   if (lvl('dmg-igg')) p.iggAimed = r2(1 + TRAIN.iggAimed * lvl('dmg-igg'));

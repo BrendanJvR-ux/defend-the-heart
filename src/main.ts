@@ -33,7 +33,7 @@ import { conditionOf, BAND_NAMES } from './vitals';
 import { outbreakFor, newOutbreak, outbreakResult, outbreakStreak, runGrid, runShareText, organShareText, runLink, customLink, readChallenge, readCustom, customCode, customPerks, applyCustom, customName, CUSTOM_MODS, type Custom, type Challenge } from './social';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, type Replay, type Playback, type Highlight } from './replay';
 import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, startHp, isFinale, stepOf, runPerks as rogueRunPerks, recordRun, runGold, cardOf, type RogueRun } from './rogue';
-import { activationLevel } from './synergy';
+import { activationLevel, activationOf } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { launchAttack, launchDefence, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
@@ -1409,6 +1409,7 @@ function renderMenu() {
         <h3>A stronger start</h3><ul>${(['startEnergy', 'headStart', 'veteran', 'extraNode', 'cheapFirst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
         <h3>Cells</h3><ul>${(['whiteLevel', 'cells', 'neutroEats', 'mastBurst'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
         <h3>Node variants</h3><ul>${row('igmSplash', nodeImg('igm'))}${row('igeLong', nodeImg('ige'))}</ul>
+        <h3>Immune activation</h3><ul>${(['tolerance', 'inflammation'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
         <h3>Antibiotics</h3><ul>${(['antibiotic', 'abxDoses', 'broadSpectrum'] as UpgradeId[]).map((id) => row(id)).join('')}</ul>
         ${rewardsHtml()}
         <h3>Cosmetics</h3><p class="sub">Change how the map looks. Buy one, then wear it; wear "Plain" to go back.</p><ul>${cosmeticsHtml()}</ul>
@@ -2191,12 +2192,12 @@ function renderHud() {
     box.classList.toggle('live', s.phase === 'combat');
   }
   { // immune activation, beside the energy during a wave: a meter with its two lines, and what it does now
-    const el = $('immune'), act = s.immune?.act ?? 0, lv = activationLevel(s), A = CONFIG.synergy.activation;
+    const el = $('immune'), act = s.immune?.act ?? 0, lv = activationLevel(s), A = activationOf(s); // (as the upgrades and cards change it)
     el.hidden = s.phase !== 'combat';
     if (!el.hidden) {
       $('immuneFill').style.width = `${act}%`;
       (el.querySelector('.m1') as HTMLElement).style.left = `${A.heightened}%`; (el.querySelector('.m2') as HTMLElement).style.left = `${A.storm}%`;
-      const word = lv === 'storm' ? 'storm!' : lv === 'heightened' ? `+${Math.round((A.heightenedDamage - 1) * 100)}%` : act >= A.warn ? 'high' : 'calm';
+      const word = lv === 'storm' ? `storm! +${Math.round((A.stormDamage - 1) * 100)}%` : lv === 'heightened' ? `+${Math.round((A.heightenedDamage - 1) * 100)}%` : act >= A.warn ? 'high' : 'calm';
       if ($('immuneWord').textContent !== word) $('immuneWord').textContent = word;
       el.className = `act-${lv}`;
     }

@@ -3,7 +3,7 @@ import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, typ
 import { NO_PERKS, type Perks, type RunSave } from './career';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
-import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
+import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
 import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
@@ -1220,7 +1220,7 @@ export function startWave(s: State): boolean {
   if (!canStartWave(s).ok) return false;
   s.phase = 'combat';
   s.paused = false; // a wave always starts running
-  { const im = immuneOf(s); im.act = 0; im.combo = 0; im.comboT = 0; im.stormT = CONFIG.synergy.activation.stormEvery; }
+  { const im = immuneOf(s), A = activationOf(s); im.act = A.start; im.combo = 0; im.comboT = 0; im.stormT = A.stormEvery; }
   s.waveTime = 0;
   s.neutroWave = false;
   // a duel's outbreak (an AI attacker draws its up now, having seen the defence), else the organ's own wave

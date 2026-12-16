@@ -91,8 +91,8 @@ once, cooldowns, no clump of one, nothing outside a field); activation, the stor
 fever, calm each wave; the combo; rare words; a whole wave the same twice. In the browser: the cascade and
 agglutination drawn, the meter in each state, the combo counter and an announcement; no console errors.
 
-Not done from Phase 2: upgrades that interact with activation (they belong to Phase 4's upgrade cards). The
-"controlled camera emphasis" was added on 2026-12-16 (below).
+Nothing left from Phase 2: the "controlled camera emphasis" and the upgrades that interact with activation were both
+added on 2026-12-16 (below).
 
 ## Phase 3: bosses (done, 2026-12-15)
 
@@ -351,10 +351,31 @@ no edge shows from any point; a click mapping back to the point under it; the ri
 through the click mapping, the view went to 7% closer and back to still in about 1.5 s; with movement off or reduced
 motion it stayed still.
 
+## Upgrades that interact with immune activation (2026-12-16)
+
+The last of Phase 2 ("include upgrades that interact with immune activation"). Activation's numbers now come from
+`activationOf(s)` in src/synergy.ts, CONFIG's as the game's perks change them; the meter, its lines and its word
+follow.
+
+| Where | Upgrade | What it does |
+|---|---|---|
+| Shop, permanent (2 levels) | Immune tolerance | the cytokine storm, and its warning, start 5 points later a level |
+| Shop, permanent (2 levels) | Inflammatory drive | +5% damage a level while heightened or storming |
+| Research and run cards | Anti-inflammatory | activation settles 50% faster |
+| Research and run cards | Pro-inflammatory | combinations and fevers raise it 30% more |
+| Research and run cards (rare) | Primed immunity | every wave starts heightened |
+| Run card (legendary) | Controlled inflammation | a storm harms the organ half as often, and +10% damage while heightened or storming |
+
+They pull both ways, as the brief asks: a player can play safe (tolerance, anti-inflammatory) or lean into the risk
+(pro-inflammatory, primed, drive, controlled inflammation). Duels' standard conditions have none.
+
+Tests: `tests/activationUpgrades.test.ts` (7): unchanged without any; each upgrade and card doing what it says, the
+storm's harm halved, Primed immunity offered once. Career lab unchanged (79% of careers finished, the heart 91% first try; its players buy none of these). Full suite 519 passed, 8 skipped. In the browser: the shop's new section, no console errors.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
 
-1. Smaller follow-ups: video export of replays (Phase 5); upgrades that interact with immune activation (Phase 2).
+1. Smaller follow-ups: video export of replays (Phase 5).
 2. Outside this repository: playtesting by people on real phones; live online play (the server in
    docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.

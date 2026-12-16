@@ -37,20 +37,32 @@ export interface Immune {
 export const freshImmune = (): Immune => ({ act: 0, stormT: 0, combo: 0, comboT: 0, best: 0, degranCd: 0, warned: false, lastAnnounce: -999 });
 export const immuneOf = (s: State): Immune => (s.immune ??= freshImmune());
 
+/** Immune activation's numbers in this game: CONFIG's, as the shop's upgrades and the research and run cards change
+ *  them (a later storm, more damage while heightened, faster settling, more or less from each rise, a start above
+ *  calm, a storm that harms less often). */
+export function activationOf(s: State) {
+  const A = CONFIG.synergy.activation, p = s.perks, later = p.stormLater ?? 0, more = p.actDamage ?? 0;
+  return {
+    decay: A.decay * (p.actDecay ?? 1), heightened: A.heightened, storm: Math.min(100, A.storm + later), warn: Math.min(99, A.warn + later),
+    heightenedDamage: A.heightenedDamage + more, stormDamage: A.stormDamage + more, stormEvery: A.stormEvery * (p.stormEvery ?? 1),
+    gain: p.actGain ?? 1, start: Math.max(0, Math.min(A.storm - 1, p.actStart ?? 0)),
+  };
+}
+
 /** What the activation does now: 'calm', 'heightened' (more damage) or 'storm' (more still, and the organ is hurt). */
 export function activationLevel(s: State): 'calm' | 'heightened' | 'storm' {
-  const a = s.immune?.act ?? 0, A = CONFIG.synergy.activation;
+  const a = s.immune?.act ?? 0, A = activationOf(s);
   return a >= A.storm ? 'storm' : a >= A.heightened ? 'heightened' : 'calm';
 }
 /** How much harder nodes and cells hit for the activation (1: no change). */
 export function activationBoost(s: State): number {
-  const l = activationLevel(s), A = CONFIG.synergy.activation;
+  const l = activationLevel(s), A = activationOf(s);
   return l === 'storm' ? A.stormDamage : l === 'heightened' ? A.heightenedDamage : 1;
 }
 /** Raise the activation (fever, a combination), to 100 at most. */
 export function activate(s: State, by: number) {
   const im = immuneOf(s);
-  im.act = Math.min(100, im.act + by);
+  im.act = Math.min(100, im.act + by * activationOf(s).gain);
 }
 
 /** A combination went off: counted for the organ's summary, the activation raised, its ring and name shown. */
@@ -178,7 +190,7 @@ export function degranulation(s: State, at: { x: number; y: number }, radius: nu
 
 // ── The activation over time, the storm, and the kill combo ──
 export function tickImmune(s: State, dt: number) {
-  const im = immuneOf(s), A = CONFIG.synergy.activation;
+  const im = immuneOf(s), A = activationOf(s);
   im.act = Math.max(0, im.act - A.decay * dt);
   if (im.comboT > 0) { im.comboT -= dt; if (im.comboT <= 0) im.combo = 0; }
   // the warning, once each time it climbs past it

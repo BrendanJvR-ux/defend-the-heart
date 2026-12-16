@@ -60,6 +60,10 @@ export const CARDS: Card[] = [
   { id: 'neutro', name: 'Voracious neutrophils', text: 'Each neutrophil engulfs one more bacterium before it dies.', perk: add('neutroEats', 1), ok: (s) => (s.perks.neutroEats ?? 1) < 3 },
   { id: 'splash', name: 'Agglutination', text: 'IgM hits splash 15% of their damage onto pathogens beside the target.', perk: add('igmSplash', 0.15) },
   { id: 'igeLife', name: 'Long-lived IgE', text: 'IgE nodes burn out one wave later.', perk: add('igeLife', 1) },
+  // immune activation: calmer, quicker to rouse, or roused from the start
+  { id: 'act-calm', name: 'Anti-inflammatory', text: 'Immune activation settles 50% faster.', perk: mul('actDecay', 1.5) },
+  { id: 'act-gain', name: 'Pro-inflammatory', text: 'Combinations and fevers raise immune activation 30% more.', perk: mul('actGain', 1.3) },
+  { id: 'act-primed', name: 'Primed immunity', text: 'Every wave starts with immune activation heightened (from the next wave).', perk: (p) => ({ ...p, actStart: Math.max(p.actStart ?? 0, CONFIG.synergy.activation.heightened) }), ok: (s) => (s.perks.actStart ?? 0) < CONFIG.synergy.activation.heightened, rare: true },
   { id: 'baso', name: 'Basophil recruitment', text: 'Basophils cost 5 energy less.', perk: add('basoOff', 5) },
   { id: 'cells', name: 'Marrow output', text: 'Every cell costs 10% less.', perk: add('cheapCells', 1), ok: (s) => (s.perks.cheapCells ?? 0) < 4 },
   { id: 'abx', name: 'Pharmacy stock', text: 'One more antibiotic dose every wave.', perk: add('abxExtra', 1), ok: (s) => !!s.perks.antibiotic },

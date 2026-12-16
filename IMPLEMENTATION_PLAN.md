@@ -280,3 +280,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Camera emphasis on combinations (2026-12-16)
 
 - A combination catching three or more leans the view in briefly towards it (`src/camera.ts`); at most once every 5 s, off with reduced motion or with screen movement off; clicks are mapped through it. Details: DEVELOPMENT_PROGRESS.md.
+
+## Upgrades that interact with immune activation (2026-12-16)
+
+- Shop: Immune tolerance (the storm later) and Inflammatory drive (more damage while roused). Research and run cards: Anti-inflammatory, Pro-inflammatory, Primed immunity; a legendary run card, Controlled inflammation. Activation's numbers come from `activationOf(s)`. Details: DEVELOPMENT_PROGRESS.md.
