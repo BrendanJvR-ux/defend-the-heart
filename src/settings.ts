@@ -37,7 +37,7 @@ export function bindKey(keys: Record<KeyAction, string>, action: KeyAction, key:
 export type Vibrate = 'on' | 'off';
 export type OnOff = 'on' | 'off';
 export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; vibrate: Vibrate; keys: Record<KeyAction, string>;
-  /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's shake, On or Off. */
+  /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's movement (its shake, and the view leaning in on a combination), On or Off. */
   sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
   /** The critical-condition alarm, On, Quiet or Off; the red edge and greying at low health, On or Off. */
   alarm: FxLevel; screenFx: OnOff;
@@ -117,7 +117,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Alarm</h3><div class="choice3">${choice('alarm', 'on', x.alarm, 'On', 'a soft bell when the organ is critical')}${choice('alarm', 'quiet', x.alarm, 'Quiet')}${choice('alarm', 'off', x.alarm, 'Off')}</div>
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>
       <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'IgG hits, bursts, bosses')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
-      <h3>Screen shake</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'small: mast cells, organ hits')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never shakes with reduced motion.</p>
+      <h3>Screen movement</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'a small shake for mast cells and organ hits; the view leans in on a big combination')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never moves with reduced motion.</p>
       <h3>Screen effects</h3><div class="choice3">${choice('screenFx', 'on', x.screenFx, 'On', 'a red edge at low health, greying when critical')}${choice('screenFx', 'off', x.screenFx, 'Off')}</div>
       <h3>Graphics</h3><div class="choice3">${choice('graphics', 'high', x.graphics, 'High')}${choice('graphics', 'medium', x.graphics, 'Medium', 'fewer effects at once')}${choice('graphics', 'low', x.graphics, 'Low', 'for slower devices')}</div><p class="sub">Only the drawing changes: the game plays the same at every level.</p>
       ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}

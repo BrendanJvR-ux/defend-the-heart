@@ -60,7 +60,7 @@ function fired(s: State, id: ComboId, x: number, y: number, r: number, caught = 
   if (caught > (s.stats.comboBest?.[id] ?? 0)) (s.stats.comboBest ??= {})[id] = caught;
   activate(s, CONFIG.synergy.gain[id]);
   if (s.wt) s.wt.combos = (s.wt.combos ?? 0) + 1;
-  s.rings.push({ x, y, r, t: 0, dur: 0.9, kind: id });
+  s.rings.push({ x, y, r, t: 0, dur: 0.9, kind: id, caught });
   s.floaters.push({ x, y: y - r * 0.6 - 18, text: caught > 1 ? `${COMBOS[id].name} ×${caught}` : COMBOS[id].name, t: 0, color: COMBOS[id].color, size: 21, life: 1.6 });
   s.fx.combos = (s.fx.combos ?? 0) + 1;
   if (caught >= CONFIG.synergy.bigCatch) announce(s, caught >= CONFIG.synergy.bigCatch * 2 ? 'Total Eradication' : COMBOS[id].name, true);

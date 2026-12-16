@@ -91,8 +91,8 @@ once, cooldowns, no clump of one, nothing outside a field); activation, the stor
 fever, calm each wave; the combo; rare words; a whole wave the same twice. In the browser: the cascade and
 agglutination drawn, the meter in each state, the combo counter and an announcement; no console errors.
 
-Not done from Phase 2: "controlled camera emphasis" (the view leaning to a combination; it already leans to bosses),
-and upgrades that interact with activation (they belong to Phase 4's upgrade cards).
+Not done from Phase 2: upgrades that interact with activation (they belong to Phase 4's upgrade cards). The
+"controlled camera emphasis" was added on 2026-12-16 (below).
 
 ## Phase 3: bosses (done, 2026-12-15)
 
@@ -337,10 +337,24 @@ against 84%; 80% in Phase 7), so neither is overpowered. Tests: the net catching
 round the engulfed one springing it, none without; the coating outlasting a short slow; the ripple carrying past the
 field's edge. Full suite 507 passed, 8 skipped.
 
+## Camera emphasis on combinations (2026-12-16)
+
+Phase 2's "controlled camera emphasis", in `src/camera.ts`: when a combination catches three or more pathogens, the view
+leans in towards it (7% closer, its centre moved a third of the way there) over a quarter of a second, holds half a
+second and eases back over most of a second. Kept in check: at most once every 5 s, only in a wave, never showing past
+the map's edge, none with reduced motion, and none with Settings' screen movement (renamed from Screen shake) off.
+It lets go at once if a wave ends. Clicks are mapped back through it, so a click while it leans in lands where the
+player points. Drawn only; a combination's ring now records how many it caught, which nothing in the game reads.
+
+Tests: `tests/camera.test.ts` (5): the ease in, hold and out; when it pushes (the catch, the gap); the zoom and that
+no edge shows from any point; a click mapping back to the point under it; the ring's count. In the browser: measured
+through the click mapping, the view went to 7% closer and back to still in about 1.5 s; with movement off or reduced
+motion it stayed still.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
 
-1. Smaller follow-ups: the "controlled camera emphasis" on combinations (Phase 2); video export of replays (Phase 5).
+1. Smaller follow-ups: video export of replays (Phase 5); upgrades that interact with immune activation (Phase 2).
 2. Outside this repository: playtesting by people on real phones; live online play (the server in
    docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.

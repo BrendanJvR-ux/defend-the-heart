@@ -276,3 +276,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## The rare combinations, and interferon (2026-12-16)
 
 - The Immune Net now springs where IgA has coated bacteria (coating lasts 6 s) and nets two bacteria close by; the Antiviral Cascade, started inside an interferon field, ripples on to any virus close by. Interferon burns 6 a second (was 8). Career lab unchanged; both combinations now fire for players who build for them. Details: DEVELOPMENT_PROGRESS.md.
+
+## Camera emphasis on combinations (2026-12-16)
+
+- A combination catching three or more leans the view in briefly towards it (`src/camera.ts`); at most once every 5 s, off with reduced motion or with screen movement off; clicks are mapped through it. Details: DEVELOPMENT_PROGRESS.md.

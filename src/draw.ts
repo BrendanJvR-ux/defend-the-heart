@@ -1,6 +1,7 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { drawOrganIdle, liverShift } from './organIdle';
 import { freshLook, stepLook, type VesselLook } from './vesselWear';
+import { envelope, pushLength, shouldPush, viewAt, unview } from './camera';
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
 import { attackOf } from './bossAi';
@@ -1903,11 +1904,37 @@ function shakeOffset(s: State, dt: number): [number, number] {
   return [Math.sin(shakeT * 71) * shakeAmp, Math.cos(shakeT * 59) * shakeAmp];
 }
 
+// The camera's emphasis on a combination (src/camera.ts): a big catch leans the view in towards it for a moment.
+const COMBO_KINDS = new Set<string>(['cascade', 'net', 'antiviral', 'degran', 'agglut']);
+const pushed = new WeakSet<object>();
+let push: { x: number; y: number; at: number } | null = null, lastPush = -1e9;
+/** The view as last drawn, so clicks can be mapped back through it. */
+let camView = { z: 1, cx: 0, cy: 0 };
+/** Where a point on the canvas (in map units, as if the view were still) lies on the map as drawn now. */
+export function screenToMap(x: number, y: number): { x: number; y: number } {
+  return camView.z === 1 ? { x, y } : unview(x, y, camView, W, H);
+}
+function cameraFor(s: State, t: number): { z: number; cx: number; cy: number } | null {
+  for (const r of s.rings) {
+    if (!COMBO_KINDS.has(r.kind) || pushed.has(r)) continue;
+    pushed.add(r);
+    if (s.phase === 'combat' && !motion.reduced && display.shake && shouldPush(t, lastPush, r.caught ?? 1)) { push = { x: r.x, y: r.y, at: t }; lastPush = t; }
+  }
+  if (!push) return null;
+  // (it lets go at once if the player turns movement off, or the wave ends)
+  if (t - push.at >= pushLength() || motion.reduced || !display.shake || s.phase !== 'combat') { push = null; return null; }
+  return viewAt(push.x, push.y, envelope(t - push.at), W, H);
+}
+
 export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
   const [sx, sy] = shakeOffset(s, Math.max(0, Math.min(0.1, t - lastT)));
-  if (!sx && !sy) { drawScene(ctx, s, view, t); return; }
+  const cam = cameraFor(s, t);
+  camView = cam ?? { z: 1, cx: W / 2, cy: H / 2 };
+  if (!sx && !sy && !cam) { drawScene(ctx, s, view, t); return; }
+  ctx.save();
+  if (cam) { ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.cx, -cam.cy); }
   // scaled up a touch about the middle as it shakes, so no edge shows
-  ctx.save(); ctx.translate(W / 2 + sx, H / 2 + sy); const z = 1 + (2 * Math.hypot(sx, sy) + 2) / W; ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+  if (sx || sy) { ctx.translate(W / 2 + sx, H / 2 + sy); const z = 1 + (2 * Math.hypot(sx, sy) + 2) / W; ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
   drawScene(ctx, s, view, t);
   ctx.restore();
 }

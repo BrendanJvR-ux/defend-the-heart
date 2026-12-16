@@ -27,7 +27,7 @@ import { esc, forTouch } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, type Telemetry, type EventGroup } from './telemetry';
-import { draw, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
+import { draw, screenToMap, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
 import { outbreakFor, newOutbreak, outbreakResult, outbreakStreak, runGrid, runShareText, organShareText, runLink, customLink, readChallenge, readCustom, customCode, customPerks, applyCustom, customName, CUSTOM_MODS, type Custom, type Challenge } from './social';
@@ -139,7 +139,8 @@ new ResizeObserver(resize).observe(canvas);
 
 function toMap(e: PointerEvent) {
   const r = canvas.getBoundingClientRect();
-  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+  // (through the camera: while it leans in on a combination, a click still lands where the player points)
+  return screenToMap(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
 }
 /** Map units in this many screen pixels: a finger's reach stays the same size however small the map is drawn. */
 const px = (n: number) => (n * W) / Math.max(1, canvas.clientWidth);
