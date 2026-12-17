@@ -3,10 +3,11 @@
 // the results. HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the panel and result screens).
 import { CONFIG, LEVELS, BACTERIA, describeBug, type PathogenType } from './config';
 import { organBacteria } from './career';
-import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, type AttackGroup, type AttackMatch } from './attack';
+import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, nextCards, type AttackGroup, type AttackMatch } from './attack';
 import { aliveCells, type State } from './sim';
 import { VESSELS, entryOf } from './level';
 import { esc } from './text';
+import { timeline } from './attackPreview';
 
 export interface AttackDraft { level: number; groups: AttackGroup[] }
 const organName = (i: number) => LEVELS[i].title.replace(/^The /, '');
@@ -168,7 +169,27 @@ export function vesselPopHtml(d: AttackDraft, entry: string): string {
 
 /** The side panel while planning on the map: the match, the budget, the groups (tap one to open its vessel), timing
  *  and the launch. */
-export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: string }): string {
+/** The plan as it will play out: a lane for each vessel, each group a bar from when it sets off (pale, while it walks
+ *  up) to when its last one arrives (strong, from the first one's arrival), and a playhead that moves with the ghosts
+ *  on the map. Play, pause and drag to any second. `at` is the preview's time now, `playing` whether it runs. */
+export function planTimelineHtml(level: number, plan: AttackGroup[], cards: string[], at: number, playing: boolean): string {
+  const tl = timeline(level, plan, cards);
+  if (!tl.length) return '';
+  const pc = (x: number) => `${Math.max(0, Math.min(100, (x / tl.length) * 100)).toFixed(2)}%`;
+  const nameOf = (t: PathogenType) => (CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name);
+  const lanes = tl.lanes.map((ln) => `<div class="lane"><span class="ln">${esc(ln.name)}</span><span class="track">${ln.bars.map((b) => {
+    const walk = b.last > b.from ? ((b.first - b.from) / (b.last - b.from)) * 100 : 100;
+    return `<i class="bar${b.boss ? ' boss' : b.swarm ? ' swarm' : ''}" style="left:${pc(b.from)};width:${pc(b.last - b.from)};--walk:${walk.toFixed(1)}%" title="${esc(`${b.boss ? '' : `${b.n} × `}${nameOf(b.type)}: set off at ${b.from} s, first arrives ≈ ${Math.round(b.first)} s, last ≈ ${Math.round(b.last)} s`)}"><b>${b.boss ? 'Boss' : b.n}</b></i>`;
+  }).join('')}</span></div>`).join('');
+  const ticks = Array.from({ length: Math.floor(tl.length / 10) + 1 }, (_, i) => `<u style="left:${pc(i * 10)}">${i * 10}</u>`).join('');
+  return `<section class="card planTime"><h3>How it plays out <span class="count">${tl.length} s</span></h3>
+    <p class="hint small">Watch it on the map: each group sets off at its delay and walks up its vessel (the pale part of its bar) until it reaches the organ (the strong part). Timing leaves out IgA, the organ's flow and the defence.</p>
+    <div class="tl" id="planTl" style="--p:${(at / tl.length).toFixed(4)}">${lanes}<div class="ticks">${ticks}</div><span class="head" aria-hidden="true"></span></div>
+    <div class="tlCtl"><button data-menu="planPlay" aria-pressed="${playing}">${playing ? 'Pause' : 'Play'}</button><input type="range" id="planScrub" min="0" max="${tl.length}" step="0.1" value="${at.toFixed(1)}" aria-label="Seconds into the attack"><span id="planClock">${Math.floor(at)} s</span></div></section>`;
+}
+
+export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: string }, preview: { at: number; playing: boolean } = { at: 0, playing: true }): string {
+  const cards = build ? (build.pick ? [build.pick] : []) : nextCards(m), time = planTimelineHtml(d.level, d.groups, cards, preview.at, preview.playing);
   const L = LEVELS[d.level], chk = checkPlan(d.level, d.groups), vs = attackVessels(d.level);
   const name = (id: string) => vs.find((v) => v.id === id)?.name.toLowerCase() ?? id;
   const list = d.groups.map((g, i) => {
@@ -177,6 +198,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
   }).join('');
   const held = Math.min(Math.max(0, chk.budget - chk.cost), reserveCap(d.level)), offer = matchOffer(m), needPick = !build && offer.length > 0 && !m.pick;
   if (build) return `<h2><small>Survive my outbreak</small>An outbreak for the ${esc(organName(d.level).toLowerCase())}</h2>
+    ${time}
     <section class="card"><p class="hint small"><b>Tap a vessel on the map</b> to send pathogens up it. Whoever takes this on builds with the organ's ${L.startEnergy} energy, seeing what you send, and has ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health.</p>
     ${budgetBar(d)}
     ${d.groups.length ? `<ol class="planList">${list}</ol>` : '<p class="hint small">No groups yet.</p>'}
@@ -186,6 +208,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
     <div class="flist"><button data-menu="outbreakShare" class="primary" ${chk.ok ? '' : 'disabled'}>Share this outbreak<small>a code and a link</small></button><button data-menu="duelFor" data-for="buildOutbreak">Another organ</button><button data-menu="duels">Duels</button></div>`;
   return `<h2><small>${m.defence ? 'Break this defence' : 'Attack mode'}</small>Attack the ${esc(organName(d.level).toLowerCase())}</h2>
     ${matchLine(m)}
+    ${time}
     <section class="card"><p class="hint small"><b>Tap a vessel on the map</b> to send pathogens up it. ${m.defence ? `The defence on the map is the one you were sent: it stays as it is for every attack; the AI sends its white cell${L.cells === 1 ? '' : 's'}.` : `The defender has ${L.startEnergy} energy for lymph nodes, ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health; it builds when you launch, without seeing your plan.`}</p>
     ${budgetBar(d)}
     <p class="hint small"><b>Held back for the wave: ${held} infection</b>, growing as it goes (up to ${reserveCap(d.level)}): for squads sent during the wave. Spend less on the plan to hold more.</p>

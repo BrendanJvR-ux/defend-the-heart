@@ -2,7 +2,7 @@
 // simulation step it came on. The simulation is deterministic, so playing the actions back on the copy, step for step,
 // plays the same game again. Pure: no page, no randomness. Highlights are found by playing a replay through once.
 import { reinforce, useAbility } from './attack';
-import { LEVELS } from './config';
+import { CONFIG, LEVELS } from './config';
 import { loadLevel } from './level';
 import {
   step, STEP, stageMap, placeNode, retargetNode, levelUpNode, borrowTarget, cancelNode, sellNode, repairNode, buyUnit, sendUnit,
@@ -25,8 +25,22 @@ type Args<K extends Op> = (typeof OPS)[K] extends (s: State, ...a: infer A) => u
 type Ret<K extends Op> = ReturnType<(typeof OPS)[K]>;
 export type Action = [tick: number, op: Op, ...args: unknown[]];
 
+/** A fingerprint of the game's rules (every number, id and short name in CONFIG and the organs; long descriptions left
+ *  out, so rewording one changes nothing). A replay keeps the one it was recorded under: played back under different
+ *  rules (a later balance change), it may not end as it did, and the viewer says so. */
+export const RULES: string = (() => {
+  const json = JSON.stringify([CONFIG, LEVELS], (_k, v) => (typeof v === 'string' && v.length > 24 ? undefined : v));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < json.length; i++) { h ^= json.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+})();
+/** Was this replay recorded under the rules the game has now? (One from before the stamp: unknown, so no.) */
+export const sameRules = (r: Replay) => r.rules === RULES;
+
 export interface Replay {
   v: 1;
+  /** The rules it was recorded under (RULES); absent in replays from before the stamp. */
+  rules?: string;
   /** What was played, for the list: the organ and the kind of game. */
   title: string; date: string;
   level: number; stage: number;
@@ -41,7 +55,7 @@ export interface Replay {
 let rec: { r: Replay; s: State } | null = null;
 /** Begin recording this game from where it stands (a new organ, a resumed one, a retried wave). */
 export function beginRecording(s: State, title: string, date: string) {
-  rec = { s, r: { v: 1, title, date, level: s.level, stage: s.stage ?? 0, start: JSON.stringify(s), actions: [] } };
+  rec = { s, r: { v: 1, rules: RULES, title, date, level: s.level, stage: s.stage ?? 0, start: JSON.stringify(s), actions: [] } };
 }
 /** The recording of this game, ended where it stands; null if it is not the game being recorded. */
 export function finishRecording(s: State): Replay | null {
@@ -123,5 +137,5 @@ export function readReplay(o: unknown): Replay | null {
   if (!Number.isInteger(r.level) || r.level < 0 || r.level >= LEVELS.length || !Number.isInteger(r.stage ?? 0)) return null;
   if (!r.actions.every((a) => Array.isArray(a) && typeof a[0] === 'number' && typeof a[1] === 'string' && a[1] in OPS)) return null;
   try { const s = JSON.parse(r.start); if (!s || s.level !== r.level) return null; } catch { return null; }
-  return { v: 1, title: String(r.title ?? 'A game'), date: String(r.date ?? ''), level: r.level, stage: r.stage ?? 0, start: r.start, actions: r.actions, end: r.end };
+  return { v: 1, ...(typeof r.rules === 'string' ? { rules: r.rules.slice(0, 16) } : {}), title: String(r.title ?? 'A game'), date: String(r.date ?? ''), level: r.level, stage: r.stage ?? 0, start: r.start, actions: r.actions, end: r.end };
 }

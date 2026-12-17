@@ -1101,3 +1101,21 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .vitalsCard .combos li i { width: 10px; height: 10px; margin-top: 4px; border: 1.2px solid var(--ink); border-radius: 50%; }
 .vitalsCard .combos .pair { font-size: 12px; font-style: italic; color: var(--soft); }
 .vitalsCard .combos small { display: block; font-size: 12px; color: var(--soft); }
+
+/* The attack planner's timeline: a lane per vessel, a bar per group (pale while it walks up, strong once it arrives),
+   tick marks every 10 s and a playhead moving with the ghosts on the map (src/attackPreview.ts). */
+.planTime .tl { --lab: 6.2em; position: relative; margin: 6px 0 2px; padding-bottom: 16px; }
+.planTime .lane { display: grid; grid-template-columns: var(--lab) 1fr; align-items: center; min-height: 24px; }
+.planTime .ln { font-size: 11px; line-height: 1.1; color: var(--soft); padding-right: 6px; overflow: hidden; text-overflow: ellipsis; }
+.planTime .track { position: relative; height: 18px; border-bottom: 1px dashed rgba(35, 26, 20, 0.3); }
+.planTime .bar { position: absolute; top: 2px; height: 14px; min-width: 6px; border: 1.2px solid var(--ink); border-radius: 3px;
+  background: linear-gradient(90deg, rgba(220,154,142,0.35) 0 var(--walk), #c8433a var(--walk) 100%); box-sizing: border-box; }
+.planTime .bar.swarm { background: linear-gradient(90deg, rgba(180,140,216,0.35) 0 var(--walk), #6a3a9a var(--walk) 100%); }
+.planTime .bar.boss { background: linear-gradient(90deg, rgba(160,32,42,0.25) 0 var(--walk), #7a1218 var(--walk) 100%); }
+.planTime .bar b { position: absolute; left: 3px; top: -1px; font-size: 10px; line-height: 14px; color: var(--ink); text-shadow: 0 0 2px var(--paper); }
+.planTime .ticks { position: absolute; left: var(--lab); right: 0; bottom: 0; height: 14px; }
+.planTime .ticks u { position: absolute; transform: translateX(-50%); font-size: 10px; text-decoration: none; color: var(--soft); }
+.planTime .head { position: absolute; top: 0; bottom: 14px; width: 0; border-left: 2px solid #a3202a; left: calc(var(--lab) + (100% - var(--lab)) * var(--p)); pointer-events: none; }
+.planTime .tlCtl { display: flex; align-items: center; gap: 8px; }
+.planTime .tlCtl input { flex: 1; min-width: 0; accent-color: #a3202a; }
+.planTime .tlCtl span { font-size: 12px; min-width: 3em; text-align: right; }

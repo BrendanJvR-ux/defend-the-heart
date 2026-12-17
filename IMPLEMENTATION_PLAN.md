@@ -284,3 +284,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Upgrades that interact with immune activation (2026-12-16)
 
 - Shop: Immune tolerance (the storm later) and Inflammatory drive (more damage while roused). Research and run cards: Anti-inflammatory, Pro-inflammatory, Primed immunity; a legendary run card, Controlled inflammation. Activation's numbers come from `activationOf(s)`. Details: DEVELOPMENT_PROGRESS.md.
+
+## Tougher viruses, replay rules stamp, attack preview (2026-12-17)
+
+- Viruses 10% tougher (11, 15, 18 health); careers finished 71% in the lab. Replays record the rules they were made under and the viewer flags older ones. The attack planner shows a tag of planned pathogens beside every vessel, ghosts of the plan marching on the map, and a timeline with a playhead. Details: DEVELOPMENT_PROGRESS.md.

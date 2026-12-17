@@ -21,17 +21,18 @@ import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, l
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure } from './sound';
 import { pressureOf as musicPressureOf } from './music';
+import { timeline, ghostsAt } from './attackPreview';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, type Telemetry, type EventGroup } from './telemetry';
-import { draw, screenToMap, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
+import { draw, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
 import { outbreakFor, newOutbreak, outbreakResult, outbreakStreak, runGrid, runShareText, organShareText, runLink, customLink, readChallenge, readCustom, customCode, customPerks, applyCustom, customName, CUSTOM_MODS, type Custom, type Challenge } from './social';
-import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, type Replay, type Playback, type Highlight } from './replay';
+import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, startHp, isFinale, stepOf, runPerks as rogueRunPerks, recordRun, runGold, cardOf, type RogueRun } from './rogue';
 import { activationLevel, activationOf } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
@@ -447,8 +448,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (watching) return; // a replay is watched, not played
   const p = toMap(e);
   if (planning()) {
-    const v = vesselAt(p);
-    if (v) openPlanVessel(map.entryOf(v)); else closeSite();
+    // (a vessel's tag of what is planned up it opens it too)
+    const tag = planTagAt(p.x, p.y), v = tag ?? (vesselAt(p) ? map.entryOf(vesselAt(p)!) : null);
+    if (v) openPlanVessel(v); else closeSite();
     return;
   }
   if (inAttack()) {
@@ -813,6 +815,28 @@ function openPlanVessel(entry: VesselId) {
   popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, cy - ph / 2))}px`;
   const list = popover.querySelector('.attackGroups'); if (list) list.scrollTop = y;
 }
+/** The planned attack played as ghosts on the map, looping, with the panel's timeline (src/attackPreview.ts). */
+const preview = { at: 0, playing: true };
+const previewCards = () => (outbreakBuild ? (outbreakBuild.pick ? [outbreakBuild.pick] : []) : match ? nextCards(match) : []);
+/** A frame of the preview: the clock on (looping), the ghosts for the map, the playhead and clock in the panel. */
+function previewTick(dt: number) {
+  if (!planning() || !adraft) { view.planGhosts = null; return; }
+  const len = timeline(adraft.level, adraft.groups, previewCards()).length;
+  if (!len) { view.planGhosts = null; preview.at = 0; return; }
+  if (preview.playing && !motion.reduced) preview.at = (preview.at + dt) % len; else preview.at = Math.min(preview.at, len);
+  view.planGhosts = ghostsAt(adraft.level, adraft.groups, preview.at, previewCards());
+  const tl = document.getElementById('planTl');
+  if (tl) {
+    tl.style.setProperty('--p', (preview.at / len).toFixed(4));
+    const sc = document.getElementById('planScrub') as HTMLInputElement | null, ck = document.getElementById('planClock');
+    if (sc && document.activeElement !== sc) sc.value = preview.at.toFixed(1);
+    if (ck) { const txt = `${Math.floor(preview.at)} s`; if (ck.textContent !== txt) ck.textContent = txt; }
+  }
+}
+panel.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.id === 'planScrub') { preview.at = Number(el.value) || 0; }
+});
 /** After a change to the plan: the pop-up, the panel and the map's badges. */
 function planChanged() {
   lastSig = '';
@@ -825,6 +849,7 @@ function attackMenu(a: string, el: HTMLElement) {
   if (a === 'attackLaunch') launch();
   else if (!adraft) return;
   else if (a === 'planOpen' && el.dataset.vessel) openPlanVessel(el.dataset.vessel);
+  else if (a === 'planPlay') { preview.playing = !preview.playing; planChanged(); }
   else if (a === 'mutPick') {
     const id = el.dataset.id!;
     if (outbreakBuild) outbreakBuild.pick = outbreakBuild.pick === id ? undefined : id;
@@ -972,6 +997,7 @@ function renderWatchPanel() {
   const w = watching!, t = (w.p.s.ticks ?? 0) - w.t0, len = (w.p.r.end?.ticks ?? 0) - w.t0;
   panel.innerHTML = `<h2><small>Replay</small>${esc(w.p.r.title)}</h2>
     <p class="hint">${esc(w.p.r.date)} · wave ${w.p.s.wave} of ${totalWaves(w.p.s)} · ${clock(t)} of ${clock(len)} · ${resultOf(w.p.r)}</p>
+    ${sameRules(w.p.r) ? '' : '<p class="notice small">Recorded under an earlier version of the game\'s rules: the balance has changed since, so it may not play out exactly as it did.</p>'}
     <div class="start"><button data-act="replayPause" ${playbackOver(w.p) ? 'disabled' : ''}>${w.paused ? 'Play' : 'Pause'}</button> <button data-act="replaySpeed">Speed ×${w.speed}</button> <button data-act="replayJump" data-tick="${w.t0}">From the start</button></div>
     <section class="card"><h3>Highlights</h3>${w.hl.length ? `<ul class="replayHl">${w.hl.map((h) => `<li><button data-act="replayJump" data-tick="${h.tick}" class="${h.tick <= w.t0 + t ? 'past' : ''}"><small>${clock(h.tick - w.t0)}</small> ${esc(h.label)}</button></li>`).join('')}</ul>` : '<p class="hint">Nothing stands out yet.</p>'}</section>
     <div class="start"><button data-act="replaySave">Save as a file</button> <button data-act="replayExit" class="primary">Back to your game</button></div>`;
@@ -2046,7 +2072,7 @@ function renderOrganTag() {
 }
 
 function renderPanel() {
-  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
+  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   if (inAttack()) { panel.innerHTML = forTouch(attackPanelHtml(s, attack!.draft, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : '')); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   const def = wave(s);
   let h = '', info = '';
@@ -2491,9 +2517,15 @@ function frame(now: number) {
   holdTick(now);
   if (tut && !watching) { tutorialTick(tut, s); if (!tut.step) endTutorial('done'); }
   // the tutorial stops time at the moments that can't wait, until the player acts
-  view.planTags = planning() && adraft ? attackVessels(adraft.level).map((v) => ({ vessel: v.id, n: adraft!.groups.filter((g) => g.vessel === v.id).reduce((a, g) => a + g.count, 0), swarm: adraft!.groups.some((g) => g.vessel === v.id && !!swarmOf(g, outbreakBuild?.pick ? [outbreakBuild.pick] : match?.pick ? nextCards(match) : match?.cards ?? [])), open: planVessel === v.id })).filter((x) => x.n || x.open) : null;
+  // every vessel's tag: what is planned up it (each group's pathogen and how many), or a + to add some
+  view.planTags = planning() && adraft ? attackVessels(adraft.level).map((v) => {
+    const gs = adraft!.groups.filter((g) => g.vessel === v.id), cards = previewCards();
+    return { vessel: v.id, n: gs.reduce((a, g) => a + g.count, 0), swarm: gs.some((g) => !!swarmOf(g, cards)), open: planVessel === v.id,
+      kinds: gs.map((g) => ({ type: g.type, n: g.count, swarm: !!swarmOf(g, cards) })) };
+  }) : null;
+  previewTick(realDt);
   if (watching) watchTick(dt);
-  else if (planning()) { /* nothing moves while planning */ }
+  else if (planning()) { /* nothing moves while planning: the plan's ghosts are drawn from previewTick */ }
   else if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
   autosave();
   recordDiscoveries();

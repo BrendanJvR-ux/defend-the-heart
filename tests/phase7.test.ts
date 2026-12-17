@@ -3,11 +3,12 @@ import { describe, it, expect } from 'vitest';
 import type { KV } from '../src/career';
 import { freshTelemetry, countEvent, recordFirst, recordDay, recordSeconds, retention, eventLines, telemetryText, saveTelemetry, loadTelemetry, TELEMETRY_KEY, EVENT_GROUPS } from '../src/telemetry';
 import { readFileSync } from 'node:fs';
-import { loadCareer, saveCareer, perksOf, SAVE_KEY, BACKUP_KEY } from '../src/career';
+import { loadCareer, saveCareer, perksOf, freshCareer, SAVE_KEY, BACKUP_KEY } from '../src/career';
 import { loadProgress, PROGRESS_KEY } from '../src/progress';
-import { resumeGame, startWave, step, STEP } from '../src/sim';
+import { resumeGame, startWave, step, STEP, newGame } from '../src/sim';
+import * as M from '../src/level';
 import { readRun } from '../src/rogue';
-import { readReplay, startPlayback, playTo } from '../src/replay';
+import { readReplay, startPlayback, playTo, beginRecording, finishRecording, act, sameRules, RULES } from '../src/replay';
 
 const memory = (o: Record<string, string> = {}): KV => { const m = new Map(Object.entries(o)); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
 
@@ -87,13 +88,27 @@ describe('saves from earlier versions load, keep everything and play on', () => 
     const kv2 = memory(); saveCareer(kv2, c); expect(loadCareer(kv2)).toEqual(c);
   });
 
-  it('replays recorded by Phase 5 play back to the same end', () => {
+  it('replays recorded by Phase 5 still load and play to an end, marked as recorded under earlier rules', () => {
+    // (the rules have changed since: viruses are tougher, so these need not end as they did, and the viewer says so)
     for (const r of fixture('replays-008c2e5') as unknown[]) {
       const rp = readReplay(r);
-      expect(rp).toBeTruthy();
+      expect(rp).toBeTruthy(); expect(sameRules(rp!)).toBe(false);
       const p = startPlayback(rp!);
       playTo(p, Infinity);
-      expect([p.s.phase, p.s.heartHp, p.s.killed, p.s.ticks]).toEqual([rp!.end!.phase, rp!.end!.heartHp, rp!.end!.killed, rp!.end!.ticks]);
+      expect(['victory', 'defeat']).toContain(p.s.phase);
     }
-  }, 60000);
+  }, { timeout: 60000 });
+  it('a replay recorded under today\'s rules is stamped with them and plays back to the same end, also from a file', () => {
+    const s = newGame(0, perksOf(freshCareer()), 7);
+    beginRecording(s, 'The heart', '2026-12-17');
+    for (const x of M.SITES.slice(0, 4)) act(s, 'place', x.id, 'igm');
+    act(s, 'start');
+    for (let i = 0; i < 60 * 240 && s.phase === 'combat'; i++) step(s, STEP);
+    const rec = finishRecording(s)!;
+    expect(rec.rules).toBe(RULES); expect(sameRules(rec)).toBe(true);
+    const rp = readReplay(JSON.parse(JSON.stringify(rec)))!;
+    expect(sameRules(rp)).toBe(true);
+    const p = startPlayback(rp); playTo(p, Infinity);
+    expect([p.s.phase, p.s.heartHp, p.s.killed, p.s.ticks]).toEqual([rec.end!.phase, rec.end!.heartHp, rec.end!.killed, rec.end!.ticks]);
+  }, { timeout: 60000 });
 });

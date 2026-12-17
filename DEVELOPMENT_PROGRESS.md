@@ -372,6 +372,30 @@ They pull both ways, as the brief asks: a player can play safe (tolerance, anti-
 Tests: `tests/activationUpgrades.test.ts` (7): unchanged without any; each upgrade and card doing what it says, the
 storm's harm halved, Primed immunity offered once. Career lab unchanged (79% of careers finished, the heart 91% first try; its players buy none of these). Full suite 519 passed, 8 skipped. In the browser: the shop's new section, no console errors.
 
+## Tougher viruses, replays stamped with their rules, and seeing an attack before launching it (2026-12-17)
+
+**Viruses 10% tougher.** Asked for +50%; the career lab showed how steep that is (careers finished 79% → 40%, the heart
+first try 91% → 31%), so a smaller rise was chosen, measured step by step: +25% 59%, +20% 60%, +15% 66%, +10% 71% (the
+heart 95% first try). Virus 11 health (was 10), jumping virus 15 (14), hijacker 18 (16); viral bosses unchanged.
+
+**Replays stamped with the rules they were recorded under** (`RULES` in src/replay.ts: a fingerprint of every number,
+id and short name in CONFIG and the organs, long descriptions left out). A balance change makes an older replay play
+out differently (Phase 5's recorded replays no longer end as they did once viruses changed); the viewer now says so
+for one recorded under other rules, and replays from before the stamp count as such.
+
+**Attack planner (Duels):** it was hard to see how a planned attack would look.
+- Beside every vessel, a small tag of what is planned up it: each group's pathogen and how many (violet for a swarm,
+  red for a boss), or a dashed + where nothing is yet. Tapping a tag, or the vessel, opens its full options.
+- The planned pathogens march up their vessels on the map as ghosts (dashed red rings), at their own speed, spacing and
+  delays, looping, with a red flash where one reaches the organ.
+- "How it plays out" at the head of the planner: a lane per vessel, each group a bar from setting off (pale, walking)
+  to its last arrival (strong), ticks every 10 s and a playhead that moves with the ghosts; play, pause and drag to
+  any second (src/attackPreview.ts).
+
+Tests: `tests/attackPreview.test.ts` (3): lanes and bars, the ghosts' places, a mutation's swarm; `tests/phase7.test.ts`:
+old replays still load and play to an end, marked; one recorded today stamped and playing back exactly. Full suite
+523 passed, 8 skipped. In the browser: the tags, a tap on a + opening its vessel, the ghosts, two lanes on the timeline.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

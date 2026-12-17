@@ -38,7 +38,9 @@ export interface View {
   abxDrug?: Drug;
   /** Attack mode, planning on the map: how many are going up each vessel (entry vessels), whether as a swarm, and the
    *  vessel whose pop-up is open. */
-  planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean }[] | null;
+  planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean; kinds?: { type: PathogenType; n: number; swarm: boolean }[] }[] | null;
+  /** Planning an attack: the planned pathogens where they would be now in the preview, and routes just arrived. */
+  planGhosts?: { ghosts: { type: PathogenType; route: VesselId; s: number; group: number }[]; arrived: VesselId[] } | null;
   /** Choosing a node for an empty site: the one pointed at in the build list, shown faintly there with its reach. */
   ghost?: { site: string; type: NodeType } | null;
 }
@@ -1908,6 +1910,12 @@ function shakeOffset(s: State, dt: number): [number, number] {
 const COMBO_KINDS = new Set<string>(['cascade', 'net', 'antiviral', 'degran', 'agglut']);
 const pushed = new WeakSet<object>();
 let push: { x: number; y: number; at: number } | null = null, lastPush = -1e9;
+/** Where the planner's vessel tags were drawn (map units), so a tap on one opens its vessel. */
+let planTagHits: { vessel: VesselId; x: number; y: number; w: number; h: number }[] = [];
+export function planTagAt(x: number, y: number): VesselId | null {
+  const pad = 6;
+  return planTagHits.find((r) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad)?.vessel ?? null;
+}
 /** The view as last drawn, so clicks can be mapped back through it. */
 let camView = { z: 1, cx: 0, cy: 0 };
 /** Where a point on the canvas (in map units, as if the view were still) lies on the map as drawn now. */
@@ -1995,14 +2003,56 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     { const z = LEVEL_SCALE[sh.level - 1]; ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(z, z); drawAntibody(ctx, sh.type, 0, 0, a); ctx.restore(); }
   }
 
-  // planning an attack: on each vessel with pathogens planned, a badge with how many (violet for a swarm)
+  // planning an attack: the plan's pathogens as faint ghosts where they would be now, and a red flash at the organ's
+  // end of a vessel where one has just arrived
+  if (view.planGhosts) {
+    ctx.save();
+    for (const r of view.planGhosts.arrived) {
+      const ves = VESSELS[r]; if (!ves) continue;
+      const q = pointAt(ves, ves.length);
+      ctx.globalAlpha = 0.55; ctx.strokeStyle = INK_RED; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 26, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (const g of view.planGhosts.ghosts) {
+      const ves = VESSELS[g.route]; if (!ves) continue;
+      const q = pointAt(ves, Math.min(g.s, ves.length)), boss = !!CONFIG.pathogens[g.type].boss;
+      // a dashed red ring marks each as planned, not real
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = INK_RED; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(q.x, q.y, boss ? 34 : 20, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.85;
+      drawPathogen(ctx, g.type, q.x, q.y, q.angle, 0, boss ? 0.6 : 1.1, t);
+    }
+    ctx.restore();
+  }
+  // planning an attack: beside every vessel a small tag of what is planned up it (each group's pathogen and how many,
+  // violet for a swarm, red for a boss), or a dashed + where nothing is yet. A tap on a tag opens its vessel.
+  planTagHits = [];
   for (const tag of view.planTags ?? []) {
-    if (!tag.n) continue;
-    const ves = VESSELS[routesOf(tag.vessel)[0]], at = pointAt(ves, ves.length * 0.22), txt = `${tag.n}`;
-    ctx.save(); ctx.font = '900 30px Palatino, Georgia, serif'; ctx.textAlign = 'center';
-    const tw = Math.max(44, ctx.measureText(txt).width + 24);
-    inkTag(ctx, at.x - tw / 2, at.y - 54, tw, 40, tag.swarm ? 'rgba(180,140,216,0.85)' : WASH.red, 8);
-    ctx.fillStyle = tag.swarm ? '#4a2470' : INK_RED; ctx.fillText(txt, at.x, at.y - 23); ctx.restore();
+    const ves = VESSELS[routesOf(tag.vessel)[0]], at = pointAt(ves, ves.length * 0.22), kinds = tag.kinds ?? [];
+    const shown = kinds.slice(0, 3), more = kinds.length - shown.length;
+    const w = shown.length ? 20 + shown.length * 84 + (more > 0 ? 44 : 0) : 60, h = 64;
+    const x = Math.max(8, Math.min(W - 8 - w, at.x - w / 2)), y = Math.max(8, at.y - 92);
+    ctx.save();
+    if (!shown.length) {
+      // nothing yet: a dashed tag with a +, fainter unless its vessel is open
+      ctx.globalAlpha = tag.open ? 0.95 : 0.6;
+      ctx.fillStyle = 'rgba(242,233,212,0.85)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      inkText(ctx, '+', x + w / 2, y + 46, INKC, 42);
+    } else {
+      inkTag(ctx, x, y, w, h, tag.open ? 'rgba(250,240,220,0.98)' : tag.swarm ? 'rgba(220,200,236,0.95)' : 'rgba(242,233,212,0.95)', 10);
+      if (tag.open) { ctx.strokeStyle = INK_RED; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, h + 6, 10); ctx.stroke(); }
+      shown.forEach((k, i) => {
+        const cx = x + 34 + i * 84, boss = !!CONFIG.pathogens[k.type].boss;
+        drawPathogen(ctx, k.type, cx, y + h / 2, 0, 0, boss ? 0.5 : 1.15, t);
+        inkText(ctx, boss ? '!' : `×${k.n}`, cx + 38, y + h / 2 + 9, boss ? INK_RED : k.swarm ? '#4a2470' : INKC, 22);
+      });
+      if (more > 0) inkText(ctx, `+${more}`, x + w - 26, y + h / 2 + 9, INKC, 22);
+    }
+    // a short inked pointer down to the vessel
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = INKC; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(at.x, y + h); ctx.lineTo(at.x, at.y - 10); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    planTagHits.push({ vessel: tag.vessel, x, y, w, h });
   }
 
   // a swarm holds together: faint violet threads between its viruses that are close, shimmering as they go
