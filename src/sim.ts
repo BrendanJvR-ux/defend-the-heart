@@ -12,6 +12,9 @@ export interface Pathogen {
   /** Struck by an IgE (seconds the prime lasts: a mast cell bursting by it degranulates); slowed by an IgA (caught in
    *  a neutrophil's net). See synergy.ts. */
   igeT?: number; netT?: number;
+  /** A duel's attack combinations (attackCombos.ts): a shield for a moment (seconds left, share of each hit shrugged
+   *  off), a biofilm's regrowth (seconds left), and whether each has been counted for this pathogen. */
+  guardT?: number; guardK?: number; bioT?: number; coSeen?: boolean; bioSeen?: boolean;
   /** A boss's signature attack (bossAi.ts): seconds to the next; its wind-up under way (seconds in, of how long, and its health when it began); staggered after an interruption; rushing (seconds left, how much faster). */
   atkT?: number; tele?: { t: number; dur: number; hp0: number }; staggerT?: number; rushT?: number; rushK?: number;
   /** The archetypes (bossAi.ts): a mimic's harmless copy; a trojan still in disguise; a biofilm's shield and seconds since it was hit; a fluke's seconds to its next feed and what it has taken; what an adapting boss has taken from each kind; the final boss's form. */
@@ -110,6 +113,7 @@ export interface RunStats {
   leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
   /** Immune combinations set off, the most each caught at once, the best kill combo, and health the storm cost. */
   combos?: Partial<Record<ComboId, number>>; comboBest?: Partial<Record<ComboId, number>>; bestCombo?: number; stormLoss?: number;
+  /** A duel's attack combinations set off, by id (attackCombos.ts). */ atkCombos?: Partial<Record<string, number>>;
   /** Boss attacks landed, and interrupted (bossAi.ts). */ bossAttacks?: number; interrupts?: number;
 }
 export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, unitsBought: 0, pulses: 0, infections: 0, doses: 0, remade: 0, doseWaves: [], waveLoss: [], maxOut: 0, minPower: 1, kills: {}, iggKills: 0, stewardDoses: 0, stewardKills: 0 });
@@ -250,7 +254,7 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
-export interface Ring { x: number; y: number; r: number; t: number; dur: number; /** (a combination's: how many it caught) */ caught?: number; kind: 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | 'interrupt' | 'bossMove' | ComboId;
+export interface Ring { x: number; y: number; r: number; t: number; dur: number; /** (a combination's: how many it caught) */ caught?: number; /** (an attack combination's id) */ combo?: string; kind: 'atkCombo' | 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | 'interrupt' | 'bossMove' | ComboId;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
@@ -287,9 +291,11 @@ export interface Duel {
   wait?: { v: VesselId; since: number } | null;
   /** Reinforcements sent live, by entry vessel (for the per-vessel limit), and in all. */
   sentBy: Record<string, number>; sent: number;
+  /** The attack combinations' own record through the wave (attackCombos.ts). */
+  combos?: { checkT: number; breach: Partial<Record<VesselId, number>>; pincerAt: number; shown?: Partial<Record<string, number>> };
 }
 /** What attack.ts runs every step of a duel's wave (registered when it loads, so sim.ts needs no import of it). */
-export const duelHooks: { tick?: (s: State, dt: number) => void; plan?: (s: State) => Spawn[] } = {};
+export const duelHooks: { tick?: (s: State, dt: number) => void; plan?: (s: State) => Spawn[]; breach?: (s: State, entry: VesselId) => number } = {};
 
 export interface State {
   /** The immune system: activation, the kill combo (synergy.ts). Absent in older saves: calm. */
@@ -1291,6 +1297,8 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   if (res) dmg *= (by === 'node' && nodeType ? res[nodeType] : by === 'cell' ? res.cell : by === 'antibiotic' ? res.abx : undefined) ?? 1;
   dmg = traitDamage(s, p, dmg, by, nodeType);
   if (p.swarm) dmg *= 1 - p.swarm.guard;
+  // a duel's superinfection: a virus close by opens the way, and a bacterium shrugs off part of each hit
+  if ((p.guardT ?? 0) > 0) dmg *= 1 - (p.guardK ?? 0);
   const wall = CONFIG.pathogens[p.type].walled;
   // a boss's wall soaks up everything; a small clot shield (S. aureus) only antibody hits
   if (wall && (p.wallHits ?? 0) < wall.hits && (struck || CONFIG.pathogens[p.type].boss)) {
@@ -1857,6 +1865,8 @@ export function step(s: State, dtRaw: number) {
       breach(s, p.vessel);
       strikeBack(s, p.vessel);
       s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 30, t: 0, dur: 0.6, kind: 'heart' });
+      // a duel's pincer: breaches up two vessels at once overwhelm the organ (attackCombos.ts)
+      if (s.duel && duelHooks.breach && s.heartHp > 0) { const extra = duelHooks.breach(s, entry); if (extra > 0) { s.heartHp = Math.max(0, s.heartHp - extra); s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + extra; } }
       s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8202a' });
     }
   }

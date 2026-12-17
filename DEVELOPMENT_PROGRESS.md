@@ -436,6 +436,29 @@ the pincer's and the escort's groups arrive within a second of each other; the s
 passed, 8 skipped. In the browser: the planner's new order, a pincer chosen and launched, the attacker's top bar, the
 abilities' text, the squads with pictures.
 
+## Attack combinations (2026-12-18)
+
+The infection's answer to the defender's immune combinations, in duels (src/attackCombos.ts): five pairings, each
+announced with a spiked ring in its colour and its name, counted on the result screen, and listed with how to set
+them off in the planner and (with this attack's counts) in the live panel.
+
+| Combo | Pairing | Effect |
+|---|---|---|
+| Superinfection | Virus + Bacterium on a vessel | a bacterium with a virus close by shrugs off 15% of each hit |
+| Biofilm | 3 bacteria of one kind together | the clump regrows 0.8% of its health a second, never past full |
+| Pincer | breaches up two vessels within 3 s | the organ loses 1 more health; once every 12 s |
+| Stealth Rush | Cloak + Surge together | both last 1 s longer |
+| Outbreak | Divide while a swarm is out | Divide's copies join the swarm (its speed and guard); nothing more is made |
+
+Balanced in the duel lab (110 matches): the attacker took 46% of matches before, 52% with them; the AI's outbreak
+breaks a blind defence 36% before, 37% with (defending duels unchanged). The first version was far too strong (64% and
+84%): measured one at a time, Outbreak alone was the cause (it made more pathogens), so it now makes none; the others
+were also toned down. They apply to whichever side is the infection, the AI's outbreak included. Each is named on the
+map at most once every 2 s (counted every time), and a biofilm once a clump.
+
+Tests: `tests/attackCombos.test.ts` (6): each combination doing what it says within its bounds, counted once where it
+should be. Full suite 540 passed, 8 skipped. In the browser: each one set off in a live duel, screenshots shared.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

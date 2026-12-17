@@ -6,10 +6,11 @@
 // player holds an organ against an outbreak another player drew up and shared, or against the AI's, which sees the
 // defence before it strikes. Everything runs in the simulation (sim.ts calls in through `duelHooks`), so a duel replays
 // exactly; codes are versioned and checked. Pure logic, no DOM. Nothing here reads or writes the career or its saves.
+import { attackCombosTick, attackComboBreach, attackComboAbility, attackComboDivide } from './attackCombos';
 import { CONFIG, LEVELS, BACTERIA, NODE_TYPES, foundIn, type BacteriumType, type NodeType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
 import { routesOf, entryOf, VESSEL_IDS, SITES, entryLength, VESSELS } from './level';
-import { newGame, startWave, step, sendUnit, placeNode, borrowTarget, nodeAt, aliveCells, levelUpNode, nodeLevel, newPathogen, duelHooks, STEP, type Spawn, type State, type Duel } from './sim';
+import { newGame, startWave, step, sendUnit, placeNode, borrowTarget, nodeAt, aliveCells, levelUpNode, nodeLevel, newPathogen, duelHooks, STEP, type Spawn, type State, type Duel, type Pathogen } from './sim';
 import { blindBuild, buildOn, guardsOn, danger } from './defender';
 
 export interface AttackGroup {
@@ -383,12 +384,16 @@ export function useAbility(s: State, a: Ability): boolean {
   else if (a === 'provoke') bossOut(s)!.atkT = 0;
   else {
     const top = mine(s).filter((p) => !isBoss(p.type)).sort((x, y) => y.hp - x.hp || x.id - y.id).slice(0, st.divide.n);
+    const copies: Pathogen[] = [];
     for (const p of top) {
       const q = newPathogen(s, p.type, p.vessel, p.s);
       q.hp = q.maxHp = Math.max(1, Math.round(p.hp * CONFIG.duel.divide.share)); q.committed = p.committed;
       if (p.swarm) q.swarm = p.swarm;
+      copies.push(q);
     }
+    attackComboDivide(s, copies); // (an outbreak: with a swarm out, the copies join it)
   }
+  if (a === 'surge' || a === 'cloak') attackComboAbility(s, a); // (a stealth rush: both together last longer)
   s.notices.push(`${ABILITIES[a].name}!`);
   return true;
 }
@@ -408,6 +413,7 @@ export function pressureOf(s: State): number {
 export function duelTick(s: State, dt: number) {
   const d = s.duel!;
   d.surgeT = Math.max(0, d.surgeT - dt); d.cloakT = Math.max(0, d.cloakT - dt);
+  attackCombosTick(s, dt);
   for (const k of Object.keys(d.cd)) d.cd[k] = Math.max(0, d.cd[k] - dt);
   if (d.side === 'attack') { d.infection = Math.min(reserveCap(s.level), d.infection + income(s) * dt); if (d.ai) defenderTick(s); }
   else if (d.ai) { d.infection = Math.min(reserveCap(s.level), d.infection + income(s) * dt); aiAttackerTick(s); }
@@ -466,6 +472,7 @@ export function aiOutbreak(s: State): Spawn[] {
 export const AI_RESERVE = 0.15;
 
 duelHooks.tick = duelTick;
+duelHooks.breach = attackComboBreach;
 duelHooks.plan = aiOutbreak;
 
 // ── Shared challenges: a defence built within the organ's standard energy, and an outbreak within its budget, as

@@ -2030,7 +2030,7 @@ window.addEventListener('keydown', (e) => {
 let lastSig = '';
 function signature() {
   const du = s.duel;
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length, aim] : 0, du ? [Math.floor(du.infection), ...ABILITY_IDS.map((a) => Math.ceil(du.cd[a] ?? 0)), du.sent, s.phase === 'combat' ? Math.round(pressureOf(s) * 20) : 0, ABILITY_IDS.map((a) => abilityCheck(s, a).ok)] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length, aim, s.stats.atkCombos] : 0, du ? [Math.floor(du.infection), ...ABILITY_IDS.map((a) => Math.ceil(du.cd[a] ?? 0)), du.sent, s.phase === 'combat' ? Math.round(pressureOf(s) * 20) : 0, ABILITY_IDS.map((a) => abilityCheck(s, a).ok)] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
 }
 
 

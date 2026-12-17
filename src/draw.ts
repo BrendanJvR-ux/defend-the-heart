@@ -2,6 +2,7 @@
 import { drawOrganIdle, liverShift } from './organIdle';
 import { freshLook, stepLook, type VesselLook } from './vesselWear';
 import { envelope, pushLength, shouldPush, viewAt, unview } from './camera';
+import { ATTACK_COMBOS, type AttackComboId } from './attackCombos';
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
 import { drawBoss } from './bosses';
 import { attackOf } from './bossAi';
@@ -1907,7 +1908,7 @@ function shakeOffset(s: State, dt: number): [number, number] {
 }
 
 // The camera's emphasis on a combination (src/camera.ts): a big catch leans the view in towards it for a moment.
-const COMBO_KINDS = new Set<string>(['cascade', 'net', 'antiviral', 'degran', 'agglut']);
+const COMBO_KINDS = new Set<string>(['cascade', 'net', 'antiviral', 'degran', 'agglut', 'atkCombo']);
 const pushed = new WeakSet<object>();
 let push: { x: number; y: number; at: number } | null = null, lastPush = -1e9;
 /** Where the planner's vessel tags were drawn (map units), so a tap on one opens its vessel. */
@@ -2263,6 +2264,14 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = '#7a2a1a'; ctx.lineWidth = 5 * (1 - k) + 1.5;
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * e, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = `rgba(150,40,30,${0.12 * (1 - k)})`; ctx.fill();
+    } else if (r.kind === 'atkCombo') {
+      // an attack combination: a jagged ring in its colour spreading out, with spikes like a virus's coat
+      const col = ATTACK_COMBOS[r.combo as AttackComboId]?.color ?? '#8a2a5a', e = 1 - Math.pow(1 - k, 2), n = 16;
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2, rr = r.r * (0.3 + 0.7 * e) * (i % 2 ? 0.86 : 1.06); const px = r.x + Math.cos(a) * rr, py = r.y + Math.sin(a) * rr; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = col; ctx.globalAlpha = (1 - k) * 0.12; ctx.fill();
     } else if (r.kind === 'cascade') {
       // complement cascade: a membrane-attack pattern, rings of protein pores opening outward, and the membrane torn
       const e = 1 - Math.pow(1 - k, 2), R = seeded(Math.round(r.x * 5 + r.y));

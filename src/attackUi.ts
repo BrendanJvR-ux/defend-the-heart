@@ -9,6 +9,7 @@ import { VESSELS, entryOf } from './level';
 import { esc } from './text';
 import { timeline } from './attackPreview';
 import { presetPlans } from './attackPresets';
+import { ATTACK_COMBOS, ATTACK_COMBO_IDS } from './attackCombos';
 import { icon } from './icons';
 /** A pathogen's picture (none outside a page, as in the tests). */
 const pic = (t: PathogenType, size = 26) => (typeof document === 'undefined' ? '' : icon(t, size));
@@ -232,6 +233,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
       <p class="hint small">Infection you don't spend on the plan is held back (up to ${reserveCap(d.level)}), and grows during the wave: spend it on squads sent live up any vessel, and on abilities.</p>
       ${d.groups.length ? timingNote(d) : ''}
       <p class="hint small">Bring the organ's health to 0 to win an attack; win ${Math.ceil(ATTACK.rounds / 2)} to take the organ. After each attack the defender reinforces the vessels you came up.</p></details>
+    ${atkCombosCard(null)}
     <div class="flist"><button data-menu="attack">Another organ</button></div>`;
 }
 
@@ -239,6 +241,19 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
 function presetsHtml(level: number): string {
   const ps = presetPlans(level);
   return `<div class="presets"><p class="hint small"><b>Ready-made plans</b>: one replaces your plan, for you to adjust.</p>${ps.map((p) => `<button data-menu="planPreset" data-id="${p.id}" class="preset"><b>${esc(p.name)}</b><small>${esc(p.text)} · ${p.cost} of the budget</small></button>`).join('') || '<p class="hint small">None fit this organ.</p>'}<button data-menu="planPresets" class="small">Close</button></div>`;
+}
+
+/** The attack combinations set off this attack, for its result ('' if none). */
+function atkCombosLine(s: State): string {
+  const got = ATTACK_COMBO_IDS.filter((id) => (s.stats.atkCombos?.[id] ?? 0) > 0);
+  return got.length ? `<p class="atkCombos"><b>Combinations:</b> ${got.map((id) => `<span style="color:${ATTACK_COMBOS[id].color}">${esc(ATTACK_COMBOS[id].name)}</span> ×${s.stats.atkCombos![id]}`).join(' · ')}</p>` : '';
+}
+/** The infection's combinations: how to set each off, and (in an attack) how often each has gone off. */
+export function atkCombosCard(s: State | null, open = false): string {
+  return `<details class="card atkComboCard"${open ? ' open' : ''}><summary>Attack combinations</summary><ul class="combos">${ATTACK_COMBO_IDS.map((id) => {
+    const C = ATTACK_COMBOS[id], n = s?.stats.atkCombos?.[id] ?? 0;
+    return `<li class="${n ? 'ready' : ''}"><i style="background:${C.color}"></i><div><b>${esc(C.name)}</b> <span class="pair">${esc(C.pair)}</span>${n ? ` <b class="count">×${n}</b>` : ''}<small>${esc(C.text)}</small></div></li>`;
+  }).join('')}</ul></details>`;
 }
 
 /** The panel while an attack plays out: how much is still to come, what the defender is doing. */
@@ -259,6 +274,7 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch, aim: s
     ${matchLine(m)}
     <section class="card pressureCard"><h3>Infection pressure <span class="count">${pressure}%</span></h3><p class="pressure"><i style="width:${pressure}%"></i></p>
       <p class="hint small">Bring the organ's ${L.hp} health to 0 to win this attack; if your pathogens are all destroyed first, it holds.</p></section>
+    ${du && combat ? atkCombosCard(s, true) : ''}
     ${du ? `<section class="card"><h3>Abilities</h3><div class="flist abilities">${abilities || '<small>Ready when the wave is on.</small>'}</div>
       ${du.cards.length ? `<p class="hint small">Mutations: ${du.cards.map((c) => esc(MUTATIONS[c].name)).join(', ')}</p>` : ''}</section>
     <section class="card"><h3>Infection <span class="count">${Math.floor(du.infection)} of ${reserveCap(s.level)}</span></h3>
@@ -305,7 +321,7 @@ export function attackResultHtml(s: State, d: AttackDraft, won: boolean, m: Atta
   const L = LEVELS[s.level], org = organName(s.level).toLowerCase(), cost = d.groups.reduce((a, g) => a + groupCost(g), 0);
   const leaks = Object.entries(s.leaks.byVessel).sort((a, b) => b[1] - a[1]);
   const top = leaks[0] ? `Most damage came up the ${esc(attackVessels(s.level).find((v) => v.id === leaks[0][0])?.name.toLowerCase() ?? leaks[0][0])}.` : 'Nothing reached it.';
-  const tip = won ? '' : `<p class="tip"><b>Try:</b> ${esc(nextTry(s, d, m))}</p>`;
+  const tip = (won ? '' : `<p class="tip"><b>Try:</b> ${esc(nextTry(s, d, m))}</p>`) + atkCombosLine(s);
   return `<div class="plate"><p class="kicker">${m.defence ? 'Break this defence' : 'Attack mode'} · ${cost} of ${attackBudget(s.level)} spent${s.duel?.sent ? ` · ${s.duel.sent} sent during the wave` : ''}</p>
     <h2>${won ? `The ${esc(org)} has fallen` : `The ${esc(org)} held`}</h2>${matchLine(m)}
     <p>${won ? `Your attack brought its ${L.hp} health to 0 in ${Math.round(s.waveTime)} s.` : `It kept ${s.heartHp} of ${L.hp} health; ${s.killed} of your pathogens were destroyed.`} ${top}${s.infections ? ` ${s.infections} white cell${s.infections === 1 ? ' was' : 's were'} infected.` : ''}</p>${tip}

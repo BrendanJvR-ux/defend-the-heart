@@ -1147,3 +1147,12 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 .presets { display: grid; gap: 6px; }
 .presets button.preset { text-align: left; }
 .presets button.preset small { display: block; font-weight: 400; }
+/* The infection's combinations (attackCombos.ts) */
+.atkComboCard .combos { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+.atkComboCard .combos li { display: grid; grid-template-columns: 10px 1fr; column-gap: 7px; padding: 3px 0; opacity: 0.75; }
+.atkComboCard .combos li.ready { opacity: 1; }
+.atkComboCard .combos li i { width: 10px; height: 10px; margin-top: 4px; border: 1.2px solid var(--ink); border-radius: 50%; }
+.atkComboCard .combos .pair { font-size: 12px; font-style: italic; color: var(--soft); }
+.atkComboCard .combos small { display: block; font-size: 12px; color: var(--soft); }
+.atkComboCard summary { cursor: pointer; font-weight: 700; font-style: italic; min-height: 30px; display: flex; align-items: center; }
+.atkCombos { font-size: 14px; }

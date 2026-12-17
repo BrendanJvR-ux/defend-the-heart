@@ -296,3 +296,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Attack mode refined (2026-12-17)
 
 - The attacker's own top bar; the planner led by the mutation, budget and Launch, with the rules folded away; squads with pictures grouped by kind and abilities that say what they do; ready-made plans for each organ (src/attackPresets.ts). Details: DEVELOPMENT_PROGRESS.md.
+
+## Attack combinations (2026-12-18)
+
+- Five combinations for the infection in duels (Superinfection, Biofilm, Pincer, Stealth Rush, Outbreak; src/attackCombos.ts), shown on the map, in the planner and live panel, and on the result. Duel lab: attacker 46% → 52%, AI outbreak against a blind defence 36% → 37%. Details: DEVELOPMENT_PROGRESS.md.
