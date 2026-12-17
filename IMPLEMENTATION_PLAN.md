@@ -288,3 +288,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Tougher viruses, replay rules stamp, attack preview (2026-12-17)
 
 - Viruses 10% tougher (11, 15, 18 health); careers finished 71% in the lab. Replays record the rules they were made under and the viewer flags older ones. The attack planner shows a tag of planned pathogens beside every vessel, ghosts of the plan marching on the map, and a timeline with a playhead. Details: DEVELOPMENT_PROGRESS.md.
+
+## A new player's first hour (2026-12-17)
+
+- The main menu shows only what can be played and opens up as the career goes (new modes marked until visited); one-time hints for each new system as it arrives, one a phase; "Restart with help" after a loss on the next organ (a quarter more energy and a white cell until it is cleared); a feedback card after the third organ and in Settings, kept with the play data. Fixed: a tip hidden by the menu blocked later tips. Details: DEVELOPMENT_PROGRESS.md.

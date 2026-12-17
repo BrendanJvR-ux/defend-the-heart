@@ -396,6 +396,30 @@ Tests: `tests/attackPreview.test.ts` (3): lanes and bars, the ghosts' places, a 
 old replays still load and play to an end, marked; one recorded today stamped and playing back exactly. Full suite
 523 passed, 8 skipped. In the browser: the tags, a tap on a + opening its vessel, the ghosts, two lanes on the timeline.
 
+## A new player's first hour (2026-12-17)
+
+The game had grown deep but front-loaded: 14 menu buttons on a first launch (four of them locked), a tutorial that
+covers one wave of the heart, the combinations and activation left to discover, and three tries at the next organ
+before the career goes back to a checkpoint (the lab's weakest players finish a quarter of careers). Now:
+
+| Item | What changed |
+|---|---|
+| A menu that opens up | `src/firstHour.ts` `menuModes`: a new player sees what they can play (Start, Organs, Tutorial, Shop, How to play, Settings) and one line saying what opens next. The Atlas, Field Guide, Stats and Replays appear once anything is played; clearing the heart opens the daily challenge, One Body, One Life, the Daily Outbreak, Duels and Make a challenge, each marked NEW until visited; Endless appears with the career. Locked modes are no longer shown greyed out. A duel already played keeps Duels shown |
+| Hints as each system arrives | new one-time tips: interferon, complement and IgD when first available; when the build can first set off a combination (pointing at the Vitals card); the first combination (the activation meter and the storm); fever, the first time a wave is getting busy; the cells beyond the white cell. At most one new tip a build phase or wave, the newest systems first |
+| Help after a loss | on the next organ to clear, after a loss the defeat card offers "Restart with help": each try starts with a quarter more energy and an extra white cell until that organ is cleared ("with help" shows by the tries). Taken help is counted in the play data |
+| Feedback | after the third organ cleared, the victory card asks how the game is going once; Settings has "Give feedback" any time. Five quick answers (Loving it, Good, It's OK, Confusing, Too hard) and a comment, kept with the play data in this browser (even with recording off: the player chose to give it) and in its text, to copy and send. Nothing is sent anywhere |
+| Bug fixed | a tip on screen when the menu opened stayed hidden after it closed, and blocked every later tip for the rest of the visit |
+
+Tests: `tests/firstHour.test.ts` (9): the menu's modes for a new, started, heart-cleared and finished career, new
+until visited, Duels kept after a duel; help offered only on the next organ after a loss, its amounts, saved by organ;
+feedback asked once after three organs, kept to ten and cut to length, saved in the play data and its text. In the
+browser: the new player's six-button menu, the modes appearing marked NEW after the heart, a loss on the lungs
+offering help, restarting with it (225 energy, from 180, and a white cell; "with help" shown), feedback saved and
+shown in Play data, one tip a phase.
+
+Not done: testing with real new players, which is what this is for: the feedback card and the play data (where
+players stop, help taken) are how to learn what still trips them up.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

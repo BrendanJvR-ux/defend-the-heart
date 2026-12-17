@@ -1,0 +1,72 @@
+// A new player's first hour: the main menu opening up, help after a loss, and the feedback card.
+import { describe, it, expect } from 'vitest';
+import { menuModes, MODES, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
+import { freshCareer, saveCareer, loadCareer, type KV } from '../src/career';
+import { freshTelemetry, saveTelemetry, loadTelemetry, telemetryText } from '../src/telemetry';
+
+const memory = (): KV => { const m = new Map<string, string>(); return { get: (k) => m.get(k) ?? null, set: (k, v) => { m.set(k, v); } }; };
+
+describe('the main menu opens up as the career goes', () => {
+  it('a brand-new player sees no locked modes, and is told what opens next', () => {
+    const m = menuModes({ heartCleared: false, careerDone: false, started: false, seen: [] });
+    expect(MODES.filter((k) => m.show[k])).toEqual([]);
+    expect(m.next).toMatch(/Clear the heart/);
+    expect(Object.values(m.fresh).some(Boolean)).toBe(false);
+  });
+  it('once playing, the collection shows; clearing the heart opens the rest, each new until visited', () => {
+    expect(menuModes({ heartCleared: false, careerDone: false, started: true, seen: [] }).show.collection).toBe(true);
+    const m = menuModes({ heartCleared: true, careerDone: false, started: true, seen: ['daily'] });
+    expect(m.show.daily && m.show.rogue && m.show.outbreak && m.show.duels && m.show.creator).toBe(true);
+    expect(m.show.endless).toBe(false); expect(m.next).toMatch(/Endless/);
+    expect(m.fresh.daily).toBe(false); expect(m.fresh.rogue).toBe(true); expect(m.fresh.collection).toBe(false);
+    const done = menuModes({ heartCleared: true, careerDone: true, started: true, seen: [...MODES] });
+    expect(done.show.endless).toBe(true); expect(done.next).toBe(''); expect(Object.values(done.fresh).some(Boolean)).toBe(false);
+  });
+  it('a duel already played (from a friend\'s link, say) keeps Duels on the menu', () => {
+    expect(menuModes({ heartCleared: false, careerDone: false, started: true, seen: [], usedDuels: true }).show.duels).toBe(true);
+  });
+});
+
+describe('help after a loss', () => {
+  it('is offered on the next organ to clear once a try is used, not on others', () => {
+    expect(assistOffered(2, 2, 1)).toBe(true);
+    expect(assistOffered(2, 2, 0)).toBe(false);
+    expect(assistOffered(1, 2, 1)).toBe(false);
+  });
+  it('gives a quarter more starting energy and a white cell', () => {
+    expect(assistEnergy(200)).toBe(50); expect(ASSIST.white).toBe(1);
+  });
+  it('is kept in the save, by organ, and the menu\'s seen modes and the feedback asked with it', () => {
+    const kv = memory(), c = freshCareer();
+    c.assist = 3; c.seenModes = ['daily', 'rogue']; c.feedbackAsked = true;
+    saveCareer(kv, c);
+    const back = loadCareer(kv);
+    expect(back.assist).toBe(3); expect(back.seenModes).toEqual(['daily', 'rogue']); expect(back.feedbackAsked).toBe(true);
+    expect(loadCareer(memory()).assist).toBeUndefined();
+  });
+});
+
+describe('the feedback card', () => {
+  it('is asked for once, after the third organ cleared', () => {
+    expect(shouldAskFeedback(FEEDBACK_AFTER - 1, false)).toBe(false);
+    expect(shouldAskFeedback(FEEDBACK_AFTER, false)).toBe(true);
+    expect(shouldAskFeedback(FEEDBACK_AFTER + 2, true)).toBe(false);
+  });
+  it('keeps the last ten, checked, cut to length', () => {
+    let list = readFeedback(null);
+    for (let i = 0; i < 12; i++) list = addFeedback(list, { date: `2026-12-${String(i + 1).padStart(2, '0')}`, rating: 'good', text: 'x'.repeat(900), organs: 3 });
+    expect(list.length).toBe(FEEDBACK_KEEP); expect(list[0].date).toBe('2026-12-03'); expect(list[0].text.length).toBe(FEEDBACK_CHARS);
+    expect(readFeedback([{ date: '2026-12-01', rating: 'nope', text: '' }, 7, null])).toEqual([]);
+  });
+  it('is saved with the play data and in its text, to copy and send', () => {
+    const kv = memory(), t = freshTelemetry('2026-12-17');
+    t.feedback = addFeedback([], { date: '2026-12-17', rating: 'confusing', text: 'What  does\nIgD do?', organs: 3 });
+    t.assists = { kidney: 2 };
+    saveTelemetry(kv, t);
+    const back = loadTelemetry(kv);
+    expect(back.feedback).toEqual(t.feedback); expect(back.assists).toEqual({ kidney: 2 });
+    expect(feedbackLine(back.feedback![0])).toBe('2026-12-17 after 3 organs: Confusing · "What does IgD do?"');
+    expect(telemetryText(back)).toContain('Feedback: 2026-12-17 after 3 organs: Confusing');
+    expect(telemetryText(back)).toContain('Help taken after a loss: kidney ×2');
+  });
+});

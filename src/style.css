@@ -1119,3 +1119,13 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .planTime .tlCtl { display: flex; align-items: center; gap: 8px; }
 .planTime .tlCtl input { flex: 1; min-width: 0; accent-color: #a3202a; }
 .planTime .tlCtl span { font-size: 12px; min-width: 3em; text-align: right; }
+
+/* A new player's first hour (src/firstHour.ts): a mode just opened, what opens next, help after a loss, feedback. */
+.menuButtons button.isNew { position: relative; }
+.newMode { position: absolute; top: 5px; right: 7px; padding: 0 6px; border: 1.2px solid var(--ink); border-radius: 3px; background: #ecd38e; font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.nextOpens { margin-top: 10px; font-style: italic; }
+.assistOffer, .feedbackAsk { margin: 10px 0; padding: 8px 10px; border: 1.5px dashed rgba(35, 26, 20, 0.5); border-radius: 6px; background: rgba(236, 211, 142, 0.25); }
+.assistOffer p, .feedbackAsk p { margin: 0 0 6px; }
+.assistOn { font-style: italic; color: #2f5a2a; }
+.ratings button[aria-pressed="true"] { outline: 2px solid var(--ink); }
+#fbText { width: 100%; box-sizing: border-box; font: inherit; margin: 6px 0 10px; }

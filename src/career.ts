@@ -537,6 +537,10 @@ export interface Career {
   tries?: { level: number; used: number };
   /** The daily challenge: the last date its gold was paid, and the streak of days in a row won. */
   daily?: { won: string; streak: number };
+  // ── a new player's first hour (src/firstHour.ts) ──
+  /** Menu modes opened at least once (no longer marked new). */ seenModes?: string[];
+  /** The organ the player has taken help on (more energy and a white cell each try, until it is cleared). */ assist?: number;
+  /** The feedback card has been offered. */ feedbackAsked?: boolean;
 }
 
 /** What a career adds up over every organ played. `play`: seconds spent playing (not paused, not in the menus). */
@@ -732,7 +736,10 @@ function parse(raw: string): Career | null {
     c.cosmetics = { owned };
     for (const slot of COSMETIC_SLOTS) { const w = o.cosmetics[slot]; if (w && (COSMETIC_IDS as string[]).includes(w) && COSMETICS[w].slot === slot) c.cosmetics[slot] = w; }
   }
-  c.tips = Array.isArray(o.tips) ? o.tips.filter((x): x is string => typeof x === 'string').slice(0, 50) : [];
+  c.tips = Array.isArray(o.tips) ? o.tips.filter((x): x is string => typeof x === 'string').slice(0, 100) : [];
+  if (Array.isArray(o.seenModes)) c.seenModes = o.seenModes.filter((x): x is string => typeof x === 'string').slice(0, 20);
+  if (Number.isInteger(o.assist)) { const j = to(o.assist as number); if (j >= 0) c.assist = j; } // (by organ, as saved)
+  if (o.feedbackAsked === true) c.feedbackAsked = true;
   c.difficulty = DIFFICULTIES.includes(o.difficulty as Difficulty) ? o.difficulty as Difficulty : 'normal';
   // endless boards, one per difficulty: whole non-negative counts and a date (boards from the old one-organ endless,
   // kept by organ, don't carry over)
