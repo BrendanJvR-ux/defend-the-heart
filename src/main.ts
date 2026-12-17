@@ -22,6 +22,7 @@ import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarge
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
+import { presetPlans } from './attackPresets';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch } from './text';
@@ -37,7 +38,7 @@ import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, 
 import { activationLevel, activationOf } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { menuModes, MODES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
-import { launchAttack, launchDefence, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
+import { launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
@@ -825,6 +826,8 @@ function openPlanVessel(entry: VesselId) {
 }
 /** The planned attack played as ghosts on the map, looping, with the panel's timeline (src/attackPreview.ts). */
 const preview = { at: 0, playing: true };
+/** The planner's list of ready-made plans is open. */
+let presetsOpen = false;
 const previewCards = () => (outbreakBuild ? (outbreakBuild.pick ? [outbreakBuild.pick] : []) : match ? nextCards(match) : []);
 /** A frame of the preview: the clock on (looping), the ghosts for the map, the playhead and clock in the panel. */
 function previewTick(dt: number) {
@@ -858,6 +861,11 @@ function attackMenu(a: string, el: HTMLElement) {
   else if (!adraft) return;
   else if (a === 'planOpen' && el.dataset.vessel) openPlanVessel(el.dataset.vessel);
   else if (a === 'planPlay') { preview.playing = !preview.playing; planChanged(); }
+  else if (a === 'planPresets') { presetsOpen = !presetsOpen; planChanged(); }
+  else if (a === 'planPreset') {
+    const p = presetPlans(adraft.level).find((x) => x.id === el.dataset.id);
+    if (p) { adraft.groups = p.groups.map((g) => ({ ...g })); presetsOpen = false; preview.at = 0; preview.playing = true; keep(); toast(`${p.name}: change any group by tapping its vessel.`); }
+  }
   else if (a === 'mutPick') {
     const id = el.dataset.id!;
     if (outbreakBuild) outbreakBuild.pick = outbreakBuild.pick === id ? undefined : id;
@@ -2107,7 +2115,7 @@ function renderOrganTag() {
 }
 
 function renderPanel() {
-  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
+  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview, presetsOpen)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   if (inAttack()) { panel.innerHTML = forTouch(attackPanelHtml(s, attack!.draft, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : '')); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   const def = wave(s);
   let h = '', info = '';
@@ -2210,6 +2218,25 @@ panel.addEventListener('toggle', (e) => {
   const d = e.target as HTMLElement;
   if (d instanceof HTMLDetailsElement && d.dataset.v && d.dataset.v in vitalsOpen) vitalsOpen[d.dataset.v as keyof typeof vitalsOpen] = d.open;
 }, true);
+/** Playing the infection, the top bar is yours, not the defender's: in place of its energy, the plan's budget (while
+ *  planning) or your infection to spend (in the attack), and in place of its white cells, how many of yours are in and
+ *  how much harm reached the organ. The defender's cells bar and immune meter go (src/attackUi.ts has your controls). */
+function attackerHud() {
+  const on = inAttack();
+  document.body.classList.toggle('attacking', on);
+  const setText = (id: string, t: string) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
+  if (!on) { setText('energyLabel', 'Energy'); setText('cellsLabel', 'White cells'); return; }
+  cellBar.hidden = true;
+  if (planning() && adraft) {
+    const c = checkPlanCost(adraft.level, adraft.groups);
+    setText('energyLabel', 'Budget'); setText('energy', `${c.cost} of ${c.budget}`);
+    setText('cellsLabel', 'Your plan'); setText('cells', `${adraft.groups.reduce((a, g) => a + g.count, 0)} pathogens`);
+    return;
+  }
+  const du = s.duel, L = levelDef(s), live = s.pathogens.filter((p) => p.hp > 0).length;
+  setText('energyLabel', 'Infection'); setText('energy', du ? `${Math.floor(du.infection)} of ${reserveCapOf(s.level)}` : '–');
+  setText('cellsLabel', 'Your pathogens'); setText('cells', `${live + s.spawns.length} in · harm ${L.hp - s.heartHp}/${L.hp}`);
+}
 /** Sets an element's markup only when it changes (the top bar is redrawn every frame). */
 const setHtml = (el: HTMLElement, html: string) => { if (el.innerHTML !== html) el.innerHTML = html; };
 /** The vitals in the top bar: the ECG strip, the beats a minute, and the organ's condition in a word, which flashes when
@@ -2270,6 +2297,7 @@ function renderHud() {
   }
   $('gold').textContent = String(career.gold);
   $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
+  attackerHud();
   // IgE nodes that burnt out: say so once, and close a popover left open on their site
   if (s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
     spentToasted = s.wave;

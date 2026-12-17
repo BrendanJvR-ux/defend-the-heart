@@ -292,3 +292,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## A new player's first hour (2026-12-17)
 
 - The main menu shows only what can be played and opens up as the career goes (new modes marked until visited); one-time hints for each new system as it arrives, one a phase; "Restart with help" after a loss on the next organ (a quarter more energy and a white cell until it is cleared); a feedback card after the third organ and in Settings, kept with the play data. Fixed: a tip hidden by the menu blocked later tips. Details: DEVELOPMENT_PROGRESS.md.
+
+## Attack mode refined (2026-12-17)
+
+- The attacker's own top bar; the planner led by the mutation, budget and Launch, with the rules folded away; squads with pictures grouped by kind and abilities that say what they do; ready-made plans for each organ (src/attackPresets.ts). Details: DEVELOPMENT_PROGRESS.md.

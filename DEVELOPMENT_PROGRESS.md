@@ -420,6 +420,22 @@ shown in Play data, one tip a phase.
 Not done: testing with real new players, which is what this is for: the feedback card and the play data (where
 players stop, help taken) are how to learn what still trips them up.
 
+## Attack mode refined (2026-12-17)
+
+Played through as a player, attack mode worked end to end but got in its own way. Four refinements:
+
+| Item | What changed |
+|---|---|
+| The attacker's own top bar | in an attack the defender's energy, gold, cells bar and immune meter go; planning, the top bar shows the plan's budget and its size; attacking, your infection to spend and your pathogens in and the harm done (main.ts `attackerHud`) |
+| A tidier planner | the mutation to choose, then the budget and Launch (saying why it can't launch yet) at the top; then how it plays out and the plan; the rules folded into "How attacks work". The organ-pick page is a line and three points instead of a paragraph |
+| Clearer live controls | squads with each pathogen's picture, viruses and bacteria apart, costs in infection; each ability says what it does on its button (and why it can't be used yet), not only on hover |
+| Ready-made plans | a timed pincer, a virus swarm, a boss with an escort and a little up every vessel, worked out for the organ chosen, checked by the plan's own rules and within three quarters of the budget (src/attackPresets.ts); one replaces the plan, for the player to adjust |
+
+Tests: `tests/attackPresets.test.ts` (2): every organ has at least two, each legal and within its share of the budget;
+the pincer's and the escort's groups arrive within a second of each other; the swarm is a swarm. Full suite 534
+passed, 8 skipped. In the browser: the planner's new order, a pincer chosen and launched, the attacker's top bar, the
+abilities' text, the squads with pictures.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

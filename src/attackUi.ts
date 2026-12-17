@@ -8,6 +8,10 @@ import { aliveCells, type State } from './sim';
 import { VESSELS, entryOf } from './level';
 import { esc } from './text';
 import { timeline } from './attackPreview';
+import { presetPlans } from './attackPresets';
+import { icon } from './icons';
+/** A pathogen's picture (none outside a page, as in the tests). */
+const pic = (t: PathogenType, size = 26) => (typeof document === 'undefined' ? '' : icon(t, size));
 
 export interface AttackDraft { level: number; groups: AttackGroup[] }
 const organName = (i: number) => LEVELS[i].title.replace(/^The /, '');
@@ -25,8 +29,9 @@ export function maxCount(d: AttackDraft, i: number): number {
 }
 
 export type PickFor = 'attack' | 'defend' | 'buildDefence' | 'buildOutbreak';
-const PICK: Record<PickFor, { title: string; kicker: string; text: string }> = {
-  attack: { title: 'Attack an organ', kicker: 'You are the infection', text: `Choose an organ to attack: a match is the best of ${ATTACK.rounds} attacks. Its defender builds lymph nodes with all its energy, without seeing your plan, then sends its one white cell as your pathogens come; it is slow to decide where, so arrivals up two vessels at once stretch it. After each attack it reinforces the vessels you came up and aims IgG at the bacteria you sent. Before each attack, take a mutation card; hold infection back to spend during the wave. Bring the organ's health to 0 to win an attack; win two to take the organ.` },
+const PICK: Record<PickFor, { title: string; kicker: string; text: string; points?: string[] }> = {
+  attack: { title: 'Attack an organ', kicker: 'You are the infection', text: `Choose an organ. A match is the best of ${ATTACK.rounds} attacks against the AI's defence, which learns from each.`,
+    points: ['Plan which pathogens go up which vessels, and when: the map plays your plan back before you launch.', 'Groups arriving up two vessels at once stretch the defender: it is slow to decide where its white cell goes.', 'Hold some infection back to send squads and use abilities during the attack.'] },
   defend: { title: 'Hold an organ', kicker: 'Against the AI\'s outbreak', text: 'Build a defence with the organ\'s standard energy, then hold it through one wave of the AI\'s outbreak. The AI sees your defence when the wave starts and strikes where it is thinnest, with a mutation, infection held back for squads during the wave, and abilities.' },
   buildDefence: { title: 'Break my defence', kicker: 'Build a defence to share', text: 'Build a defence on an organ with its standard energy (no upgrades), then share its code or link: whoever opens it plays the infection against exactly that defence, with the map in front of them while they plan. You can test it against the AI\'s outbreak first.' },
   buildOutbreak: { title: 'Survive my outbreak', kicker: 'Draw up an outbreak to share', text: 'Draw up an outbreak within an organ\'s budget (the pathogens, the vessels they come up, how many and when) and a mutation, then share its code or link: whoever opens it builds a defence with the organ\'s standard energy and tries to save the patient.' },
@@ -34,7 +39,8 @@ const PICK: Record<PickFor, { title: string; kicker: string; text: string }> = {
 export function organPickerHtml(kind: PickFor = 'attack'): string {
   const k = PICK[kind];
   return `<h2>${k.title}</h2><p class="kicker">${k.kicker}</p>
-    <p class="sub">${k.text} Duels use standard conditions: no career upgrades on either side. Nothing here touches your career, its saves or its gold.</p>
+    <p class="sub">${k.text}</p>${k.points ? `<ul class="pickPoints">${k.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <p class="sub small">Standard conditions: no career upgrades on either side. Nothing here touches your career.</p>
     <div class="menuButtons attackOrgans">${LEVELS.map((l, i) => `<button data-menu="duelPick" data-for="${kind}" data-level="${i}">${i + 1}. ${esc(organName(i))}<small>${l.hp} health · ${l.map.vessels.length} vessels · ${kind === 'attack' || kind === 'buildOutbreak' ? `budget ${attackBudget(i)}` : `${l.startEnergy} energy`}</small></button>`).join('')}</div>
     <p><button data-menu="duels">Back</button></p>`;
 }
@@ -188,7 +194,7 @@ export function planTimelineHtml(level: number, plan: AttackGroup[], cards: stri
     <div class="tlCtl"><button data-menu="planPlay" aria-pressed="${playing}">${playing ? 'Pause' : 'Play'}</button><input type="range" id="planScrub" min="0" max="${tl.length}" step="0.1" value="${at.toFixed(1)}" aria-label="Seconds into the attack"><span id="planClock">${Math.floor(at)} s</span></div></section>`;
 }
 
-export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: string }, preview: { at: number; playing: boolean } = { at: 0, playing: true }): string {
+export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: string }, preview: { at: number; playing: boolean } = { at: 0, playing: true }, presetsOpen = false): string {
   const cards = build ? (build.pick ? [build.pick] : []) : nextCards(m), time = planTimelineHtml(d.level, d.groups, cards, preview.at, preview.playing);
   const L = LEVELS[d.level], chk = checkPlan(d.level, d.groups), vs = attackVessels(d.level);
   const name = (id: string) => vs.find((v) => v.id === id)?.name.toLowerCase() ?? id;
@@ -206,17 +212,33 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
     ${outbreakMutationHtml(build.pick)}
     ${chk.ok ? '' : `<p class="needs small">${esc(chk.reason)}</p>`}</section>
     <div class="flist"><button data-menu="outbreakShare" class="primary" ${chk.ok ? '' : 'disabled'}>Share this outbreak<small>a code and a link</small></button><button data-menu="duelFor" data-for="buildOutbreak">Another organ</button><button data-menu="duels">Duels</button></div>`;
+  // what to do first, at the top: the mutation to choose (if one is owed), the budget and Launch; then how it will
+  // play out and the plan itself; the rules folded away below
+  const launchLabel = matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`;
+  const why = !chk.ok ? chk.reason : needPick ? 'Choose a mutation first (above).' : '';
   return `<h2><small>${m.defence ? 'Break this defence' : 'Attack mode'}</small>Attack the ${esc(organName(d.level).toLowerCase())}</h2>
     ${matchLine(m)}
+    ${needPick || m.cards.length ? `<section class="card mutStep">${mutationHtml(m)}</section>` : ''}
+    <section class="card launchCard">${budgetBar(d)}
+      <p class="hint small">${held} infection held back for live squads (spend less on the plan to hold more).</p>
+      <div class="flist"><button data-menu="attackLaunch" class="primary" ${chk.ok && !needPick ? '' : 'disabled'}>${launchLabel}${why ? `<small>${esc(why)}</small>` : ''}</button></div></section>
     ${time}
-    <section class="card"><p class="hint small"><b>Tap a vessel on the map</b> to send pathogens up it. ${m.defence ? `The defence on the map is the one you were sent: it stays as it is for every attack; the AI sends its white cell${L.cells === 1 ? '' : 's'}.` : `The defender has ${L.startEnergy} energy for lymph nodes, ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health; it builds when you launch, without seeing your plan.`}</p>
-    ${budgetBar(d)}
-    <p class="hint small"><b>Held back for the wave: ${held} infection</b>, growing as it goes (up to ${reserveCap(d.level)}): for squads sent during the wave. Spend less on the plan to hold more.</p>
-    ${d.groups.length ? `<ol class="planList">${list}</ol>` : '<p class="hint small">No groups yet.</p>'}
-    ${d.groups.length ? timingNote(d) : ''}
-    ${mutationHtml(m)}
-    ${chk.ok ? needPick ? '<p class="needs small">Choose a mutation to launch.</p>' : '' : `<p class="needs small">${esc(chk.reason)}</p>`}</section>
-    <div class="flist"><button data-menu="attackLaunch" class="primary" ${chk.ok && !needPick ? '' : 'disabled'}>${matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`}</button><button data-menu="attack">Another organ</button></div>`;
+    <section class="card"><h3>Your plan <span class="count">${d.groups.length} group${d.groups.length === 1 ? '' : 's'}</span></h3>
+      <p class="hint small"><b>Tap a vessel</b> (or its tag on the map) to add pathogens up it, or a group below to change it.</p>
+      ${d.groups.length ? `<ol class="planList">${list}</ol>` : '<p class="hint small">No groups yet.</p>'}
+      ${presetsOpen ? presetsHtml(d.level) : '<div class="flist"><button data-menu="planPresets">Ready-made plans<small>a start to adjust</small></button></div>'}</section>
+    <details class="card rules"><summary>How attacks work</summary>
+      <p class="hint small">${m.defence ? `The defence on the map is the one you were sent: it stays as it is for every attack; the AI sends its white cell${L.cells === 1 ? '' : 's'}.` : `The defender has ${L.startEnergy} energy for lymph nodes, ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health; it builds when you launch, without seeing your plan.`}</p>
+      <p class="hint small">Infection you don't spend on the plan is held back (up to ${reserveCap(d.level)}), and grows during the wave: spend it on squads sent live up any vessel, and on abilities.</p>
+      ${d.groups.length ? timingNote(d) : ''}
+      <p class="hint small">Bring the organ's health to 0 to win an attack; win ${Math.ceil(ATTACK.rounds / 2)} to take the organ. After each attack the defender reinforces the vessels you came up.</p></details>
+    <div class="flist"><button data-menu="attack">Another organ</button></div>`;
+}
+
+/** The ready-made plans for this organ, each replacing the plan when chosen (src/attackPresets.ts). */
+function presetsHtml(level: number): string {
+  const ps = presetPlans(level);
+  return `<div class="presets"><p class="hint small"><b>Ready-made plans</b>: one replaces your plan, for you to adjust.</p>${ps.map((p) => `<button data-menu="planPreset" data-id="${p.id}" class="preset"><b>${esc(p.name)}</b><small>${esc(p.text)} · ${p.cost} of the budget</small></button>`).join('') || '<p class="hint small">None fit this organ.</p>'}<button data-menu="planPresets" class="small">Close</button></div>`;
 }
 
 /** The panel while an attack plays out: how much is still to come, what the defender is doing. */
@@ -227,8 +249,12 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch, aim: s
   const byEntry = attackVessels(s.level).map((v) => [v.name, s.pathogens.filter((p) => p.hp > 0 && entryOf(p.vessel) === v.id).length] as const).filter(([, n]) => n);
   const vs = attackVessels(s.level), target = aim ?? vs[0].id, combat = s.phase === 'combat';
   const pressure = Math.round(pressureOf(s) * 100), st = du ? abilityStats(du.cards) : null;
-  const squads = du && combat ? liveTypesFor(s.level).map((t) => { const c = reinforceCheck(s, t, target); return `<button data-act="reinforce" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}">${squadOf(t)} × ${esc(CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name)}<small>${squadCost(t)}</small></button>`; }).join('') : '';
-  const abilities = du && combat ? ABILITY_IDS.map((a, i) => { const c = abilityCheck(s, a), cd = Math.ceil(du.cd[a] ?? 0); return `<button data-act="ability" data-ability="${a}" ${c.ok ? '' : 'disabled'} title="${esc(ABILITIES[a].text)}${c.ok ? '' : ` · ${esc(c.reason)}`}"><b>${i + 1}. ${ABILITIES[a].name}</b><small>${cd ? `ready in ${cd} s` : `every ${st![a].cooldown} s`}</small></button>`; }).join('') : '';
+  // squads with their pictures, bacteria and viruses apart; each ability says what it does on its button
+  const squadBtn = (t: PathogenType) => { const c = reinforceCheck(s, t, target); return `<button data-act="reinforce" data-type="${t}" class="squad" ${c.ok ? '' : 'disabled'} title="${esc(c.reason || describeBug(t))}">${pic(t)}<span>${squadOf(t)} × ${esc(CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name)}<small>${squadCost(t)} infection</small></span></button>`; };
+  const types = du && combat ? liveTypesFor(s.level) : [];
+  const bact = types.filter((t) => CONFIG.pathogens[t].taxon), vir = types.filter((t) => !CONFIG.pathogens[t].taxon);
+  const squads = types.length ? `${vir.length ? `<p class="squadHead">Viruses: fast, small, cheap</p><div class="flist squads">${vir.map(squadBtn).join('')}</div>` : ''}${bact.length ? `<p class="squadHead">Bacteria: tougher, slower</p><div class="flist squads">${bact.map(squadBtn).join('')}</div>` : ''}` : '';
+  const abilities = du && combat ? ABILITY_IDS.map((a, i) => { const c = abilityCheck(s, a), cd = Math.ceil(du.cd[a] ?? 0); return `<button data-act="ability" data-ability="${a}" ${c.ok ? '' : 'disabled'} title="${esc(c.ok ? ABILITIES[a].text : c.reason)}"><b>${i + 1}. ${ABILITIES[a].name}</b><span class="abTxt">${esc(ABILITIES[a].text)}</span><small>${cd ? `ready in ${cd} s` : c.ok ? `ready · every ${st![a].cooldown} s` : esc(c.reason)}</small></button>`; }).join('') : '';
   return `<h2><small>${m.defence ? 'Break this defence' : 'Attack mode'}</small>Attacking the ${esc(organName(s.level).toLowerCase())}</h2>
     ${matchLine(m)}
     <section class="card pressureCard"><h3>Infection pressure <span class="count">${pressure}%</span></h3><p class="pressure"><i style="width:${pressure}%"></i></p>
@@ -237,7 +263,7 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch, aim: s
       ${du.cards.length ? `<p class="hint small">Mutations: ${du.cards.map((c) => esc(MUTATIONS[c].name)).join(', ')}</p>` : ''}</section>
     <section class="card"><h3>Infection <span class="count">${Math.floor(du.infection)} of ${reserveCap(s.level)}</span></h3>
       <p class="hint small">Send a squad up the <select data-act="aim" aria-label="Vessel for squads">${vs.map((v) => `<option value="${v.id}" ${v.id === target ? 'selected' : ''}>${esc(v.name.toLowerCase())}</option>`).join('')}</select> (or tap a vessel) · ${Math.max(0, LIVE_ROOM - (du.sentBy[target] ?? 0))} of ${LIVE_ROOM} places left</p>
-      <div class="flist squads">${squads || '<small>Squads go during the wave.</small>'}</div></section>` : ''}
+      ${squads || '<p class="hint small">Squads go during the wave.</p>'}</section>` : ''}
     <section class="card"><h3>Your attack <span class="count">${sent} sent</span></h3>
       <p class="hint small">${waiting ? `${waiting} still to enter · ` : ''}${live} in the vessels · ${s.killed} destroyed</p>
       ${byEntry.length ? `<p class="hint small">${byEntry.map(([n, k]) => `${esc(n)}: ${k}`).join(' · ')}</p>` : ''}</section>
