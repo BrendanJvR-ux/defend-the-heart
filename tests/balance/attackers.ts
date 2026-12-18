@@ -12,7 +12,7 @@ import { blindBuild } from '../../src/defender';
 import { rng } from './population';
 import { loadLevel, VESSELS, routesOf } from '../../src/level';
 
-type Style = 'swarm' | 'bacteria' | 'mixed' | 'boss';
+export type Style = 'swarm' | 'bacteria' | 'mixed' | 'boss';
 export interface Attacker { u: number; style: Style; spread: number; adapts: boolean }
 
 /** An attacker from the population: skill 0 (new) to 1 (strong) and a favourite style. */
@@ -83,8 +83,9 @@ export interface MatchRecord { level: number; seed: number; u: number; style: St
 
 /** A best-of-three match: after each attack an attacker who adapts moves its weight away from where the defender has
  *  learnt to look; one who doesn't redraws its plan the same way. */
-export function playMatch(level: number, seed: number): MatchRecord {
+export function playMatch(level: number, seed: number, style?: Style): MatchRecord {
   const a = makeAttacker(seed), m: AttackMatch = freshMatch(level);
+  if (style) a.style = style;
   for (let k = 0; k < ATTACK.rounds && !matchWinner(m); k++) {
     const plan = makePlan(level, a, seed * 101 + k * 17, a.adapts ? m.seen : {});
     const offer = matchOffer(m); m.pick = offer[(seed + k) % offer.length];

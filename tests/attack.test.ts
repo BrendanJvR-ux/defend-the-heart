@@ -15,7 +15,8 @@ import { mk } from './players';
 const vessels = (i: number) => attackVessels(i).map((v) => v.id);
 
 /** A test of the rules, run with every budget at its full size (duels scale them all down by `ATTACK.overall`). */
-const fullBudget = <T>(f: () => T): T => { const o = ATTACK.overall; ATTACK.overall = 1; try { return f(); } finally { ATTACK.overall = o; } };
+// the rules at the full budget, with bacteria and viruses priced from their stats alone (the tuning's factors left out)
+const fullBudget = <T>(f: () => T): T => { const o = ATTACK.overall, k = ATTACK.kindPrice; ATTACK.overall = 1; ATTACK.kindPrice = { bacterium: 1, virus: 1 }; try { return f(); } finally { ATTACK.overall = o; ATTACK.kindPrice = k; } };
 
 describe('attack mode: prices and the budget', () => {
   it('prices come from the stats: tougher, faster or more harmful costs more', () => {
@@ -240,7 +241,7 @@ describe('attack mode: what the player is shown', () => {
   });
 
   it("the pathogen card tells a swarm's boost and a lone boss's full harm; a boss-wave boss shows its share", () => {
-    const v = vessels(0)[0], s = launchAttack(0, [{ type: 'virus', vessel: v, count: 20, delay: 0 }, { type: 'colony', vessel: vessels(0)[1], count: 1, delay: 0 }])!;
+    const v = vessels(0)[0], s = fullBudget(() => launchAttack(0, [{ type: 'virus', vessel: v, count: 20, delay: 0 }, { type: 'colony', vessel: vessels(0)[1], count: 1, delay: 0 }]))!;
     while (s.pathogens.length < 2) step(s, 1 / 30);
     const sw = s.pathogens.find((p) => p.type === 'virus')!, boss = s.pathogens.find((p) => p.type === 'colony')!;
     expect(inspectHtml(s, sw)).toMatch(/Swarm<\/b>: 15% faster, and shrugs off 20%/);

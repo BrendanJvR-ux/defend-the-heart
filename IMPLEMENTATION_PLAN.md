@@ -300,3 +300,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Attack combinations (2026-12-18)
 
 - Five combinations for the infection in duels (Superinfection, Biofilm, Pincer, Stealth Rush, Outbreak; src/attackCombos.ts), shown on the map, in the planner and live panel, and on the result. Duel lab: attacker 46% → 52%, AI outbreak against a blind defence 36% → 37%. Details: DEVELOPMENT_PROGRESS.md.
+
+## Attack styles balanced; vessel editor visual (2026-12-18)
+
+- Bacteria 1.35× and small viruses 0.8× the price, bosses' premium 1.4: styles now 47–59% (were 29–79%), attacker 54%, the AI's outbreak 36%. The vessel pop-up rebuilt as picture cards: room pips, budget bar, a kind grid, pathogen pictures, a send slider, stat chips, a swarm bar. Details: DEVELOPMENT_PROGRESS.md.

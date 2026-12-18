@@ -102,12 +102,6 @@ export function outbreakMutationHtml(pick: string | undefined): string {
   return `<p class="hint small"><b>A mutation</b> (optional):</p><div class="mutCards">${PASSIVE_MUTATIONS.map((id) => `<button data-menu="mutPick" data-id="${id}" class="mutCard${pick === id ? ' on' : ''}"><b>${esc(MUTATIONS[id].name)}</b><small>${esc(MUTATIONS[id].text)}</small></button>`).join('')}</div>`;
 }
 
-const typeLabel = (t: PathogenType) => `${CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name} · ${pathogenCost(t)}`;
-function typeSelect(g: AttackGroup, i: number, bossTaken: boolean, level: number): string {
-  const opt = (t: PathogenType) => `<option value="${t}" ${t === g.type ? 'selected' : ''} ${isBoss(t) && bossTaken && !isBoss(g.type) ? 'disabled' : ''}>${esc(typeLabel(t))}</option>`;
-  const can = attackTypesFor(level), viruses = can.filter((t) => !isBoss(t) && !CONFIG.pathogens[t].taxon), bosses = can.filter(isBoss), bacteria = BACTERIA.filter((b) => can.includes(b));
-  return `<select data-ag="type" data-i="${i}" aria-label="Pathogen for group ${i + 1}"><optgroup label="Bacteria">${bacteria.map(opt).join('')}</optgroup><optgroup label="Viruses">${viruses.map(opt).join('')}</optgroup><optgroup label="Bosses (one, alone)">${bosses.map(opt).join('')}</optgroup></select>`;
-}
 /** One line on what a kind of pathogen is like, from its stats. */
 function statLine(t: PathogenType): string {
   const st = CONFIG.pathogens[t];
@@ -126,13 +120,6 @@ export function matchLine(m: AttackMatch): string {
   return `<p class="matchLine"><b>${head}</b>${learnt}</p>`;
 }
 
-/** A virus group's swarm boost, or how many more would make it a swarm. */
-function swarmNote(g: AttackGroup): string {
-  if (CONFIG.pathogens[g.type].taxon || isBoss(g.type)) return '';
-  const sw = swarmOf(g);
-  return sw ? ` · <b>swarm: ${Math.round((sw.speed - 1) * 100)}% faster, shrugs off ${Math.round(sw.guard * 100)}% of each hit</b>` : ` · ${ATTACK.swarm.from - g.count} more make a swarm (faster and tougher)`;
-}
-
 /** A word on timing: which groups up different vessels arrive together, the defender being slow to switch. */
 function timingNote(d: AttackDraft): string {
   const lead = new Map<string, number>();
@@ -143,18 +130,54 @@ function timingNote(d: AttackDraft): string {
   return `<p class="hint small">${close ? `<b>Timed:</b> two or more vessels' leaders arrive within ${ATTACK.switchDelay} s of each other, faster than the defender can answer.` : `Your vessels' leaders arrive more than ${ATTACK.switchDelay} s apart: the defender has time to answer each. Change the delays to bring them together.`}</p>`;
 }
 
-/** One group's controls: pathogen, vessel, how many, when; its arrival, cost and what it is like. */
+/** A pathogen's short name in the planner (bacteria by their plural, as players know them). */
+const kindName = (t: PathogenType) => (CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name);
+
+/** A group's kind as a picture that opens a grid of every kind that can be sent (too dear ones greyed out). */
+function kindPicker(d: AttackDraft, i: number): string {
+  const g = d.groups[i], bossTaken = d.groups.some((x, k) => k !== i && isBoss(x.type));
+  const others = d.groups.reduce((a, x, k) => a + (k === i ? 0 : groupCost(x)), 0), left = attackBudget(d.level) - others;
+  const can = attackTypesFor(d.level);
+  const tile = (t: PathogenType) => {
+    const why = isBoss(t) && bossTaken ? 'Only one boss an attack' : pathogenCost(t) > left ? 'Over the budget' : '';
+    return `<button data-menu="agType" data-i="${i}" data-type="${t}" class="kindTile${t === g.type ? ' on' : ''}" ${why ? `disabled title="${why}"` : `title="${esc(statLine(t))}"`}>${pic(t, 30)}<b>${esc(kindName(t))}</b><small>${pathogenCost(t)}</small></button>`;
+  };
+  const sect = (label: string, ts: PathogenType[]) => (ts.length ? `<p class="kindHead">${label}</p><div class="kindGrid">${ts.map(tile).join('')}</div>` : '');
+  return `<details class="agKind"><summary aria-label="Change the pathogen of group ${i + 1}">${pic(g.type, 44)}<span><b>${esc(kindName(g.type))}</b><small>${pathogenCost(g.type)} each · tap to change</small></span></summary>
+    ${sect('Bacteria', BACTERIA.filter((b) => can.includes(b)))}${sect('Viruses', can.filter((t) => !isBoss(t) && !CONFIG.pathogens[t].taxon))}${sect('Bosses (one an attack, alone)', can.filter(isBoss))}</details>`;
+}
+
+/** The group's pathogens as pictures, one each. */
+const countPics = (g: AttackGroup) => (typeof document === 'undefined' ? '' : Array.from({ length: Math.min(g.count, ATTACK.maxCount) }, () => pic(g.type, 18)).join(''));
+
+/** What a kind is like, as chips: health, speed, harm on arrival, and its tricks. */
+function statChips(t: PathogenType): string {
+  const st = CONFIG.pathogens[t], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
+  const tricks = [st.infects ? 'infects white cells' : '', st.jumps ? 'jumps vessel' : '', st.lodges ? 'lodges' : '', st.slowImmune ? 'IgA can\'t slow it' : ''].filter(Boolean);
+  return `<div class="agChips"><span class="chip" title="Health">♥ ${Math.round(st.hp * share)}</span><span class="chip" title="Speed">» ${st.speed}</span><span class="chip" title="Harm to the organ when it arrives">✶ ${Math.round(st.heartDamage * share)}</span>${tricks.map((x) => `<span class="chip trick">${esc(x)}</span>`).join('')}</div>${describeBug(t) ? `<small class="agInfo">${esc(describeBug(t))}</small>` : ''}`;
+}
+
+/** A virus group's progress to a swarm, as a bar. */
+function swarmMeter(g: AttackGroup): string {
+  if (CONFIG.pathogens[g.type].taxon || isBoss(g.type)) return '';
+  const sw = swarmOf(g), pct = Math.min(100, (g.count / ATTACK.swarm.from) * 100);
+  return `<div class="swarmMeter${sw ? ' on' : ''}"><i style="width:${pct}%"></i><span>${sw ? `Swarm: ${Math.round((sw.speed - 1) * 100)}% faster, shrugs off ${Math.round(sw.guard * 100)}% of each hit` : `${ATTACK.swarm.from - g.count} more make a swarm (faster and tougher)`}</span></div>`;
+}
+
+/** One group as a card: its picture (tap to change kind), how many as pictures, when it sets off (a slider) and
+ *  arrives, what it costs, what it is like, and where else it could go. */
 function groupRow(d: AttackDraft, i: number): string {
-  const g = d.groups[i], vs = attackVessels(d.level), bossTaken = d.groups.some((x) => isBoss(x.type));
+  const g = d.groups[i], vs = attackVessels(d.level), max = maxCount(d, i), boss = isBoss(g.type);
   return `<li class="agroup">
-      <div class="agTop">${typeSelect(g, i, bossTaken, d.level)}
-        <select data-ag="vessel" data-i="${i}" aria-label="Vessel for group ${i + 1}">${vs.map((v) => `<option value="${v.id}" ${v.id === g.vessel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+      <div class="agHead">${kindPicker(d, i)}<span class="agCost" title="What this group costs">${groupCost(g)}</span>
         <button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}">×</button></div>
-      <div class="agBottom">
-        <span class="stepper" aria-label="How many"><button data-menu="agStep" data-i="${i}" data-f="count" data-d="-1" ${g.count > 1 ? '' : 'disabled'} aria-label="One fewer">−</button><b>${g.count}</b><button data-menu="agStep" data-i="${i}" data-f="count" data-d="1" ${g.count < maxCount(d, i) ? '' : 'disabled'} aria-label="One more">+</button><button data-menu="agMax" data-i="${i}" class="small" ${g.count < maxCount(d, i) ? '' : 'disabled'}>Max</button></span>
-        <span class="stepper" aria-label="Send delay"><small>after</small><button data-menu="agStep" data-i="${i}" data-f="delay" data-d="-2" ${g.delay > 0 ? '' : 'disabled'} aria-label="Send sooner">−</button><b>${g.delay} s</b><button data-menu="agStep" data-i="${i}" data-f="delay" data-d="2" ${g.delay < ATTACK.maxDelay ? '' : 'disabled'} aria-label="Send later">+</button></span>
-        <span class="agArrive" title="When the first of them reaches the organ, if nothing slows it">arrives ≈ ${Math.round(arrivalOf(d.level, g))} s</span><span class="agCost">${groupCost(g)}</span></div>
-      <small class="agInfo">${esc(statLine(g.type))}${swarmNote(g)}</small></li>`;
+      ${boss ? '' : `<div class="agCount"><div class="agPics" aria-hidden="true">${countPics(g)}</div>
+        <span class="stepper" aria-label="How many"><button data-menu="agStep" data-i="${i}" data-f="count" data-d="-1" ${g.count > 1 ? '' : 'disabled'} aria-label="One fewer">−</button><b>${g.count}</b><button data-menu="agStep" data-i="${i}" data-f="count" data-d="1" ${g.count < max ? '' : 'disabled'} aria-label="One more">+</button><button data-menu="agMax" data-i="${i}" class="small" ${g.count < max ? '' : 'disabled'} title="As many as the budget and the vessel allow">Max</button></span></div>`}
+      <label class="agWhen"><span class="agWhenTop"><span>Sets off at <b class="agSet">${g.delay} s</b></span><span class="agArrive" title="When the first of them reaches the organ, if nothing slows it">reaches the organ ≈ <b class="agArr">${Math.round(arrivalOf(d.level, g))} s</b></span></span>
+        <input type="range" data-ag="delay" data-i="${i}" min="0" max="${ATTACK.maxDelay}" step="2" value="${g.delay}" aria-label="When group ${i + 1} sets off, in seconds"></label>
+      ${swarmMeter(g)}
+      ${statChips(g.type)}
+      ${vs.length > 1 ? `<label class="agMove"><small>Send up another vessel:</small><select data-ag="vessel" data-i="${i}" aria-label="Vessel for group ${i + 1}">${vs.map((v) => `<option value="${v.id}" ${v.id === g.vessel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}</li>`;
 }
 
 const budgetBar = (d: AttackDraft) => {
@@ -166,12 +189,19 @@ const budgetBar = (d: AttackDraft) => {
 export function vesselPopHtml(d: AttackDraft, entry: string): string {
   const v = attackVessels(d.level).find((x) => x.id === entry)!, chk = checkPlan(d.level, d.groups);
   const mine = d.groups.map((g, i) => [g, i] as const).filter(([g]) => g.vessel === entry);
-  const roomUsed = perVessel(d.groups, entry), full = roomUsed >= ATTACK.maxPerVessel;
+  const roomUsed = perVessel(d.groups, entry), full = roomUsed >= ATTACK.maxPerVessel, left = chk.budget - chk.cost;
   const canAdd = d.groups.length < ATTACK.maxGroups && chk.cost < chk.budget && !full;
+  // the vessel's places as pips (a virus fills half of one), the budget as a bar
+  const pips = Array.from({ length: ATTACK.maxPerVessel }, (_, k) => `<i class="${roomUsed >= k + 1 ? 'full' : roomUsed > k ? 'half' : ''}"></i>`).join('');
+  const can = attackTypesFor(d.level), cheapest = (ts: PathogenType[]) => Math.min(...ts.map(pathogenCost));
+  const bact = BACTERIA.filter((b) => can.includes(b)), vir = can.filter((t) => !isBoss(t) && !CONFIG.pathogens[t].taxon), bosses = can.filter(isBoss).sort((x, y) => pathogenCost(y) - pathogenCost(x));
+  const boss = bosses.find((t) => pathogenCost(t) <= left) ?? bosses[bosses.length - 1];
+  const add = (type: string, t: PathogenType | undefined, label: string, from: number) => (t ? `<button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="${type}" class="addTile" ${from > left ? 'disabled' : ''}>${pic(t, 32)}<b>+ ${label}</b><small>from ${from}</small></button>` : '');
   return `<button class="x" data-act="close" aria-label="Close">×</button><h3>Up the ${esc(v.name.toLowerCase())}</h3>
-    <p class="sub">${roomUsed} of ${ATTACK.maxPerVessel} places used (a virus takes half) · ${chk.budget - chk.cost} of ${chk.budget} budget left</p>
-    ${mine.length ? `<ol class="attackGroups">${mine.map(([, i]) => groupRow(d, i)).join('')}</ol>` : '<p class="hint small">Nothing is coming up this vessel yet.</p>'}
-    <p class="agAdds">${canAdd ? `<button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="saureus">+ Bacteria</button><button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="virus">+ Viruses</button>${d.groups.some((g) => isBoss(g.type)) ? '' : `<button data-menu="agAdd" data-vessel="${esc(entry)}" data-type="boss">+ A boss</button>`}` : `<small>${full ? 'This vessel is full.' : d.groups.length >= ATTACK.maxGroups ? `At most ${ATTACK.maxGroups} groups.` : 'The budget is spent.'}</small>`}</p>`;
+    <div class="vpMeters"><div class="vpMeter"><small>Room on this vessel</small><span class="pips" title="${roomUsed} of ${ATTACK.maxPerVessel} places: a small virus takes half a place">${pips}</span></div>
+      <div class="vpMeter"><small>Budget left</small><span class="vpBudget"><span class="bar"><i style="width:${Math.max(0, Math.min(100, (left / chk.budget) * 100))}%"></i></span><b>${left}</b></span></div></div>
+    ${mine.length ? `<ol class="attackGroups">${mine.map(([, i]) => groupRow(d, i)).join('')}</ol>` : '<p class="hint small">Nothing is coming up this vessel yet: add a group below.</p>'}
+    ${canAdd ? `<div class="agAdds">${add('saureus', 'saureus', 'Bacteria', cheapest(bact))}${add('virus', 'virus', 'Viruses', cheapest(vir))}${d.groups.some((g) => isBoss(g.type)) ? '' : add('boss', boss, 'A boss', cheapest(bosses))}</div>` : `<p class="hint small">${full ? 'This vessel is full.' : d.groups.length >= ATTACK.maxGroups ? `At most ${ATTACK.maxGroups} groups.` : 'The budget is spent.'}</p>`}`;
 }
 
 /** The side panel while planning on the map: the match, the budget, the groups (tap one to open its vessel), timing

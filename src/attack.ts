@@ -36,7 +36,9 @@ export const ATTACK = {
   /** Health is priced a little more than in proportion (a tough pathogen outlasts several hits): (health / 10) to this power. */
   toughness: 1.25,
   /** A boss's traits make it dearer than its stats alone, by this factor. */
-  bossPremium: 1.1,
+  bossPremium: 1.4,
+  /** Bacteria and the small viruses priced apart (tuned so each attack style wins about as often in simulated duels). */
+  kindPrice: { bacterium: 1.35, virus: 0.8 },
   /** What infecting white cells adds to a price (a hijacker's lead takes the defender's cells for the rest). */
   infectCost: 3,
   /** Each organ's budget, scaled to give an attack an even chance against it (tuned on simulated matches). */
@@ -85,7 +87,7 @@ export function pathogenCost(t: PathogenType): number {
   if (st.infects) c += ATTACK.infectCost;
   if (st.jumps) c += 1;
   if (st.lodges) c += 2 * st.lodges.perWave;
-  if (st.boss) c *= ATTACK.bossPremium;
+  c *= st.boss ? ATTACK.bossPremium : st.taxon ? ATTACK.kindPrice.bacterium : ATTACK.kindPrice.virus;
   return Math.max(1, Math.round(c));
 }
 

@@ -459,6 +459,26 @@ map at most once every 2 s (counted every time), and a biofilm once a clump.
 Tests: `tests/attackCombos.test.ts` (6): each combination doing what it says within its bounds, counted once where it
 should be. Full suite 540 passed, 8 skipped. In the browser: each one set off in a live duel, screenshots shared.
 
+## Attack styles balanced; the vessel editor made visual (2026-12-18)
+
+**Styles.** Measured alone (`tests/balance/styleProbe.ts`, 264 matches, each style forced), bacteria-heavy plans
+took 79% of matches and virus swarms 29% (mixed 41%, a boss with escort 70%). Prices now carry a factor by kind
+(`ATTACK.kindPrice`): bacteria 1.35×, the small viruses 0.8×, and bosses' premium 1.1 → 1.4. With it: swarm 47%,
+bacteria 59%, mixed 58%, boss 53% (attacker 54% overall). The duel lab (110 matches): attacker 54% (was 52%), the
+AI's outbreak against a blind defence 36% (was 37%). A closer mix (bacteria 1.4×, bosses 1.5) evened the styles a
+little more (47–56%) but dropped the AI's outbreak to 29%, making defending easier, so it was not taken. The rules
+tests price from stats alone (the factors are tuning).
+
+**Vessel editor.** The pop-up beside a vessel while planning: the vessel's room as twelve pips (a virus half of one)
+and the budget left as a bar; each group a card with its picture, tapped to open a grid of every kind that can be
+sent (with its price; too dear ones, or a second boss, greyed out and saying why), one picture per pathogen beside
+−/+/Max, a slider for when it sets off (the plan's timeline and the map's ghosts follow while dragging) with when it
+reaches the organ, its health, speed and harm as chips with its tricks, a swarm bar for viruses, and a "send up
+another vessel" choice. The add buttons are tiles with a picture and the cheapest price.
+
+Tests: `tests/attackEditor.test.ts` (2). Full suite 542 passed, 8 skipped. In the browser: kinds changed from the
+grid, groups added, the slider dragged, on desktop and phone landscape; the save restored.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

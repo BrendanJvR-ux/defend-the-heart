@@ -38,7 +38,7 @@ import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, 
 import { activationLevel, activationOf } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { menuModes, MODES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
-import { launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
+import { launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
@@ -885,6 +885,7 @@ function attackMenu(a: string, el: HTMLElement) {
     if (pathogenCost(want) > left || room < per) { toast('That does not fit: check the budget and the vessel\'s room.'); return; }
     adraft.groups.push({ type: want, vessel, count, delay: 0 }); keep();
   }
+  else if (a === 'agType' && g && el.dataset.type) { g.type = el.dataset.type as PathogenType; g.count = Math.min(g.count, maxCount(adraft, i)); keep(); }
   else if (a === 'agRemove' && g) { adraft.groups.splice(i, 1); keep(); }
   else if (a === 'agMax' && g) { g.count = maxCount(adraft, i); keep(); }
   else if (a === 'agStep' && g) {
@@ -1592,10 +1593,20 @@ popover.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement;
   const i = Number(el.dataset.i), g = adraft?.groups[i];
   if (!planVessel || !g || !adraft) return;
-  if (el.dataset.ag === 'type') { g.type = el.value as PathogenType; g.count = Math.min(g.count, maxCount(adraft, i)); }
-  else if (el.dataset.ag === 'vessel') g.vessel = el.value;
+  if (el.dataset.ag === 'vessel') g.vessel = el.value;
+  else if (el.dataset.ag === 'delay') g.delay = Math.max(0, Math.min(ATTACK.maxDelay, Number(el.value) || 0));
   planChanged();
   (popover.querySelector(`[data-ag="${el.dataset.ag}"][data-i="${i}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+});
+// dragging a group's send slider: the plan, its times and the map's ghosts follow at once; the pop-up is redrawn on release
+popover.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  const i = Number(el.dataset.i), g = adraft?.groups[i];
+  if (el.dataset.ag !== 'delay' || !planVessel || !g || !adraft) return;
+  g.delay = Math.max(0, Math.min(ATTACK.maxDelay, Number(el.value) || 0)); lastSig = '';
+  const row = el.closest('.agroup'), set = row?.querySelector('.agSet'), arr = row?.querySelector('.agArr');
+  if (set) set.textContent = `${g.delay} s`;
+  if (arr) arr.textContent = `${Math.round(arrivalOf(adraft.level, g))} s`;
 });
 cellBar.addEventListener('click', onAct);
 cellSqs.addEventListener('mouseover', hoverCell); cellSqs.addEventListener('focusin', hoverCell);
