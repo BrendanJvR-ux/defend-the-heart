@@ -902,9 +902,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'It makes white cells: your white cell comes out stronger every wave, with 25% more health and damage for each wave cleared.',
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
-    toughness: 1.05,
     iggPerTarget: { mtb: 3 },
-    hp: 24, startEnergy: 180, cells: 1, income: 1.36,
+    hp: 24, startEnergy: 200, cells: 1, income: 1.36,
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],

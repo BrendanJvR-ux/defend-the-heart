@@ -493,6 +493,14 @@ and 4 stages (were 13, 13 and 4); the endless test's guard is now four stages.
 
 Tests: the IgG match tests rewritten; `tests/iggLimit.test.ts` (2).
 
+## The bone marrow eased slightly (2026-12-19)
+
+After the IgG rework the bone marrow was the wall (cleared in 30% of careers). At the owner's request, a slight ease:
+its pathogens lose their 5% extra toughness, and it starts with 200 energy (was 180). Career lab (80 careers):
+the marrow cleared 30% → 53% (first try 3% → 9%, careers stuck there 54 → 36), careers finished 19% → 25%. The skin
+is now the next hardest (63% cleared, 14 careers stuck). The sweep tool's fixed player lost the marrow at every
+setting tried, so the career lab was used to judge it.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

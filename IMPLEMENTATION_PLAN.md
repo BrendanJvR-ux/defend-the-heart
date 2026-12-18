@@ -308,3 +308,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## IgG reworked (2026-12-18)
 
 - IgG ×2 on its target, ×0.5 on every other bacterium (was ×3, with ×2–2.5 on look-alikes); the bone marrow allows a third IgG at TB. Career lab: finished careers 71% → 9%, then 19% with the marrow's third TB IgG (the marrow cleared in 30% of careers). Kept at the owner's choice. Details: DEVELOPMENT_PROGRESS.md.
+
+## The bone marrow eased (2026-12-19)
+
+- No extra toughness (was 1.05) and 200 starting energy (was 180): cleared in 53% of careers (was 30%), careers finished 25% (was 19%).
