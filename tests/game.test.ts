@@ -112,20 +112,20 @@ describe('Defend the Heart: placing lymph nodes', () => {
 const ALL_TARGETS: Perks = { ...NO_PERKS, targets: [...BACTERIA] };
 
 describe('Defend the Heart: the IgG match', () => {
-  it('species ×3, shape ×2.5, Gram ×2, unrelated bacterium ×0.5, not a bacterium ×0.25', () => {
-    expect(iggMultiplier(['spneumo'], 'spneumo')).toBe(3);
-    expect(iggMultiplier(['spneumo'], 'saureus')).toBe(2.5);
-    expect(iggMultiplier(['spneumo'], 'listeria')).toBe(2);
+  it('×2 on the species it is aimed at (its boss too), ×0.5 on every other bacterium (look-alikes included), ×0.25 on anything else', () => {
+    expect(iggMultiplier(['spneumo'], 'spneumo')).toBe(2);
+    expect(iggMultiplier(['spneumo'], 'saureus')).toBe(0.5); // same shape: no more than any other bacterium
+    expect(iggMultiplier(['spneumo'], 'listeria')).toBe(0.5); // same wall
     expect(iggMultiplier(['spneumo'], 'ecoli')).toBe(0.5);
-    expect(iggMultiplier(['spneumo'], 'nmening')).toBe(2.5);
+    expect(iggMultiplier(['spneumo'], 'nmening')).toBe(0.5);
     for (const x of ['virus', 'hijacker', 'infected', 'flu', 'hepatitis', 'sepsis'] as PathogenType[]) expect(iggMultiplier(['spneumo'], x)).toBe(0.25);
-    expect(iggMultiplier(['saureus'], 'colony')).toBe(3);
-    expect(iggMultiplier(['nmening'], 'meningo')).toBe(3);
+    expect(iggMultiplier(['saureus'], 'colony')).toBe(2);
+    expect(iggMultiplier(['nmening'], 'meningo')).toBe(2);
   });
-  it('a dual target uses the better match, never the product', () => {
-    expect(iggMultiplier(['ecoli', 'saureus'], 'spneumo')).toBe(2.5);
-    expect(iggMultiplier(['ecoli', 'saureus'], 'kpneumo')).toBe(2.5);
-    expect(iggMultiplier(['ecoli', 'listeria'], 'listeria')).toBe(3);
+  it('a dual target hits either of its species at ×2, never the product', () => {
+    expect(iggMultiplier(['ecoli', 'saureus'], 'spneumo')).toBe(0.5);
+    expect(iggMultiplier(['ecoli', 'saureus'], 'kpneumo')).toBe(0.5);
+    expect(iggMultiplier(['ecoli', 'listeria'], 'listeria')).toBe(2);
   });
   it('the bacteria, with their Gram stain and shape', () => {
     expect(BACTERIA).toEqual(['saureus', 'spneumo', 'listeria', 'nmening', 'ecoli', 'kpneumo', 'mtb', 'hpylori', 'salmonella', 'spyogenes', 'paeruginosa', 'chlamydia']);
@@ -172,8 +172,8 @@ describe('Defend the Heart: lymph nodes', () => {
     expect(oneShot('iga', 'virus').p.slow).toBeLessThan(1);
     expect(oneShot('igm', 'virus').p.slow).toBe(1);
   });
-  it('IgG damage is 10 × its match', () => {
-    expect(oneShot('igg', 'spneumo', ['spneumo']).dmg).toBe(30);
+  it('IgG damage is 10 × its match: 20 on its target, 5 on other bacteria, 2.5 on viruses', () => {
+    expect(oneShot('igg', 'spneumo', ['spneumo']).dmg).toBe(20);
     expect(oneShot('igg', 'ecoli', ['spneumo']).dmg).toBe(5);
     expect(oneShot('igg', 'virus', ['spneumo']).dmg).toBe(2.5);
     expect(oneShot('igg', 'virus', ['spneumo']).p.slow).toBe(1);
@@ -732,11 +732,11 @@ describe('Defend the Heart: upgrades in play', () => {
     expect(hitOnce(newGame(0, perks({ dmg: { igm: 1.3 } as Perks['dmg'] })), 'igm', 'ecoli')).toBeCloseTo(13);
     expect(hitOnce(newGame(0, perks({ dmg: { igm: 1.3 } as Perks['dmg'] })), 'iga', 'ecoli')).toBeCloseTo(5.25);
   });
-  it('an IgG node aims at one target; the shape and Gram stain still count without it', () => {
+  it('an IgG node aims at one target, and hits only that species hard', () => {
     const n = newGame(0), site = M.SITES.find((x) => !nodeAt(n, x.id))!;
     expect(buildCheck(n, site.id, 'igg', ['saureus', 'ecoli']).reason).toBe('An IgG node aims at one target.');
-    // E. coli is a Gram− rod: N. meningitidis (Gram− coccus) shares its stain, S. aureus (Gram+ coccus) neither
-    expect(iggMultiplier(['ecoli'], 'ecoli')).toBe(3); expect(iggMultiplier(['ecoli'], 'nmening')).toBe(2); expect(iggMultiplier(['ecoli'], 'saureus')).toBe(0.5);
+    // E. coli is a Gram− rod: N. meningitidis shares its stain and S. aureus neither, and both take half
+    expect(iggMultiplier(['ecoli'], 'ecoli')).toBe(2); expect(iggMultiplier(['ecoli'], 'nmening')).toBe(0.5); expect(iggMultiplier(['ecoli'], 'saureus')).toBe(0.5);
   });
   it('a node placed since the last wave can be cancelled for everything paid; older nodes and the free IgMs cannot', () => {
     const s = newGame(0, perks({ targets: ['saureus', 'ecoli'], cheapFirst: true })); s.energy = 300;
@@ -897,7 +897,7 @@ describe('Defend the Heart: endless mode', () => {
     const t = newGame(0, NO_PERKS, undefined, 3); startWave(t); tick(t, 4);
     const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp * (LEVELS[0].toughness ?? 1) * CONFIG.waveLength.hp));
   });
-  it('with the career\'s upgrades, endless runs on three seeds clear at least eight stages (the middle one), and end', { timeout: 120000 }, () => {
+  it('with the career\'s upgrades, endless runs on three seeds clear at least four stages (the middle one), and end', { timeout: 120000 }, () => {
     const perks = careerRun().at(-1)!.perks, cleared: number[] = [];
     for (const seed of [undefined, 104729, 209458]) {
       let stage = 1, s = newGame(stageLevel(1), perks, seed, 1);
@@ -909,7 +909,8 @@ describe('Defend the Heart: endless mode', () => {
       console.log(`endless: fell on stage ${stage} (${LEVELS[s.level].id}), ${stage - 1} cleared`);
       cleared.push(stage - 1); expect(stage).toBeLessThanOrEqual(30);
     }
-    expect([...cleared].sort((a, b) => a - b)[1]).toBeGreaterThanOrEqual(8);
+    // (eight before IgG was cut to ×2 on its target and ×0.5 on other bacteria, 2026-12-18: the runs now clear 8, 4 and 4)
+    expect([...cleared].sort((a, b) => a - b)[1]).toBeGreaterThanOrEqual(4);
   });
   it('an endless stage is saved and continued as that stage', () => {
     const s = newGame(2, NO_PERKS, undefined, 14); s.wave = 3;

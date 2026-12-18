@@ -791,17 +791,12 @@ export function covers(route: VesselId, p: Pathogen, stemSite = false): boolean 
   return p.vessel === route || !p.committed || stemSite;
 }
 
-/** IgG match: the best single match between any of the node's targets and the pathogen (never multiplied together). */
+/** IgG match: ×`target` on a bacterium of a species it is aimed at, ×`other` on every other bacterium, ×`nonBacterium`
+ *  on anything else (look-alikes of the same shape or wall get no more than any other bacterium). */
 export function iggMultiplier(targets: BacteriumType[], type: PathogenType): number {
   const M = CONFIG.iggMatch, tx = CONFIG.pathogens[type].taxon;
   if (!tx) return M.nonBacterium;
-  let best = M.unrelated;
-  for (const g of targets) {
-    const gt = CONFIG.pathogens[g].taxon!;
-    const m = gt.species === tx.species ? M.species : gt.shape === tx.shape ? M.shape : gt.gram === tx.gram ? M.gram : M.unrelated;
-    best = Math.max(best, m);
-  }
-  return best;
+  return targets.some((g) => CONFIG.pathogens[g].taxon!.species === tx.species) ? M.target : M.other;
 }
 
 /** One antibody's damage from a node of `type` (aimed at `targets`) against a pathogen of `ptype`. */
@@ -809,9 +804,9 @@ export function antibodyDamage(type: NodeType, targets: BacteriumType[], ptype: 
   return CONFIG.nodes[type].damage * (type === 'igg' ? iggMultiplier(targets, ptype) : 1);
 }
 export function nodeDamage(s: State, n: LymphNode, ptype: PathogenType): number { return antibodyDamage(n.type, n.targets, ptype) * s.perks.dmg[n.type] * aimed(s, n.type, n.targets, ptype) * (1 + boostOf(s, n)); }
-/** IgG's training: × on what it is aimed at (its target's species, shape or wall), 1 on anything else. */
+/** IgG's training: × on what it is aimed at, 1 on anything else. */
 export const aimed = (s: State, type: NodeType, targets: BacteriumType[], ptype: PathogenType) =>
-  type === 'igg' && s.perks.iggAimed && iggMultiplier(targets, ptype) > CONFIG.iggMatch.unrelated ? s.perks.iggAimed : 1;
+  type === 'igg' && s.perks.iggAimed && iggMultiplier(targets, ptype) >= CONFIG.iggMatch.target ? s.perks.iggAimed : 1;
 
 export function pathogenPos(p: Pathogen): Vec & { angle: number } {
   const q = pointAt(VESSELS[p.vessel], p.s);
@@ -847,13 +842,13 @@ export function iggBuildCheck(s: State, siteId: string): { ok: boolean; reason: 
   const mine = selectableTargets(s);
   const checks = mine.map((b) => buildCheck(s, siteId, 'igg', [b]));
   const first = checks.find((c) => c.ok) ?? checks[0];
-  if (first.ok || !mine.every((b) => aimedAt(s, b) >= CONFIG.iggPerTarget)) return first;
+  if (first.ok || !mine.every((b) => aimedAt(s, b) >= iggLimit(s, b))) return first;
   // every target you have is full: only that stops it (the phase, site and unlock are checked before the target)?
   if (first.reason !== targetsCheck(s, [mine[0]])) return first;
   const more = (Object.keys(CONFIG.pathogens) as PathogenType[]).filter((b) => CONFIG.pathogens[b].taxon && !hasTarget(s, b as BacteriumType));
   if (!more.length) return first;
   const fee = CONFIG.borrowTargetEnergy, need = nodeCost(s, 'igg') + fee;
-  if (s.energy < need) return { ok: false, reason: `Every IgG target you have has ${CONFIG.iggPerTarget} IgG aimed at it: borrow another (${fee} energy) for more. Needs ${need} energy in all (you have ${s.energy}).` };
+  if (s.energy < need) return { ok: false, reason: `Every IgG target you have has its full number of IgG aimed at it: borrow another (${fee} energy) for more. Needs ${need} energy in all (you have ${s.energy}).` };
   return { ok: true, reason: '' };
 }
 
@@ -880,12 +875,14 @@ export function borrowTarget(s: State, b: BacteriumType): boolean {
 /** How many IgG nodes are aimed at this bacterium (leaving out the one on `except`). */
 export const aimedAt = (s: State, b: BacteriumType, except?: string) => s.nodes.filter((n) => n.type === 'igg' && n.site !== except && n.targets.includes(b)).length;
 
+/** How many IgG nodes may aim at this bacterium on this organ (the bone marrow allows a third at TB). */
+export const iggLimit = (s: State, b: BacteriumType): number => levelDef(s).iggPerTarget?.[b] ?? CONFIG.iggPerTarget;
 function targetsCheck(s: State, targets: BacteriumType[], except?: string): string {
   if (!targets.length) return 'Choose what this IgG targets.';
   if (targets.length > 1) return 'An IgG node aims at one target.';
   if (targets.some((b) => !hasTarget(s, b))) return 'Borrow this target for this organ first.';
-  const full = targets.find((b) => aimedAt(s, b, except) >= CONFIG.iggPerTarget);
-  if (full) return `Already ${CONFIG.iggPerTarget} IgG nodes aimed at ${CONFIG.pathogens[full].plural} on this organ.`;
+  const full = targets.find((b) => aimedAt(s, b, except) >= iggLimit(s, b));
+  if (full) return `Already ${iggLimit(s, full)} IgG nodes aimed at ${CONFIG.pathogens[full].plural} on this organ.`;
   return '';
 }
 
@@ -1552,7 +1549,7 @@ export function leakSummary(s: State): LeakSummary | null {
   const name = st.taxon ? CONFIG.pathogens[st.taxon.species].plural : st.name;
   let advice: string;
   if (type === 'sepsis') advice = 'The sepsis hijacker infects every white cell it touches: keep your cells off its vessel and let IgM and IgE nodes kill it.';
-  else if (st.taxon) advice = `An IgG aimed at ${name} hits it three times as hard${st.boss ? '' : ', and other bacteria of the same shape two and a half times'}.`
+  else if (st.taxon) advice = `An IgG aimed at ${name} hits it twice as hard; IgG aimed at any other bacterium hits it only half as hard.`
     + (hasTarget(s, st.taxon.species) ? '' : ` Borrow the ${name} target for this organ with energy: you don't have it yet.`);
   else if (type === 'necrotizer') advice = 'The flesh-eating strep speeds up with every hit: slow it with IgA where it enters, and finish it with IgE before it gets going.';
   else if (type === 'herpes') advice = 'Herpes goes dormant twice and comes back healed: keep enough IgM and IgE on its vessel to finish it after it wakes.';
@@ -1773,12 +1770,12 @@ export function step(s: State, dtRaw: number) {
       if (sh.type === 'igg') {
         // show how well the IgG matched: big and bright for a good match, small and grey for a poor one
         const m = iggMultiplier(sh.targets, p.type), q = pathogenPos(p);
-        if (m >= 2.5) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}!`, t: 0, color: '#1e5fa8', size: 25, dmg: true }); // a strong match: the critical hit
-        else if (m <= 0.5) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14, dmg: true });
+        if (m >= CONFIG.iggMatch.target) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}!`, t: 0, color: '#1e5fa8', size: 25, dmg: true }); // a strong match: the critical hit
+        else if (m <= CONFIG.iggMatch.other) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14, dmg: true });
       }
       { const q = pathogenPos(p);
         if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
-        else if (sh.type === 'igg') { const good = iggMultiplier(sh.targets, p.type) >= 2.5; strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good, lv: sh.level }); if (s.wt) { s.wt.iggHits++; if (good) s.wt.iggGood++; } }
+        else if (sh.type === 'igg') { const good = iggMultiplier(sh.targets, p.type) >= CONFIG.iggMatch.target; strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good, lv: sh.level }); if (s.wt) { s.wt.iggHits++; if (good) s.wt.iggGood++; } }
         else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
         else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
       { const h0 = p.hp, from = s.nodes.find((n) => n.id === sh.nodeId); hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, from, h0 - Math.max(0, p.hp)); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, h0 - Math.max(0, p.hp)); }

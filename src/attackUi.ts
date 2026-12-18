@@ -342,7 +342,7 @@ function nextTry(s: State, d: AttackDraft, m: AttackMatch): string {
   const ts = [...lead.values()].sort((a, b) => a - b);
   if (ts.length < 2 || !ts.some((t, i) => i > 0 && t - ts[i - 1] <= ATTACK.switchDelay)) return 'send groups up two or more vessels timed to arrive together (the planner shows when): the defender is slow to decide where its white cell goes.';
   const aimed = new Set<PathogenType>(['saureus', ...organBacteria(d.level), ...learntKinds(d.level, m.kinds)]);
-  if (d.groups.some((g) => aimed.has(g.type))) return 'send bacteria it is not aiming at: an IgG aimed at a kind hits it three times as hard.';
+  if (d.groups.some((g) => aimed.has(g.type))) return 'send bacteria it is not aiming at: an IgG aimed at a kind hits it twice as hard, and other bacteria only half as hard.';
   return 'come up the vessels it has not learnt to watch, and mass your toughest there.';
 }
 

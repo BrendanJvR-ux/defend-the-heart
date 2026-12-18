@@ -86,7 +86,7 @@ export function guideEntry(t: PathogenType): GuideEntry {
     : st.frenzy ? 'Each hit speeds it up: slow it with IgA where it enters and finish it fast with IgE.'
     : st.jumps ? 'It leaps to another vessel partway in: guard the inner sites of more than one vessel.'
     : st.dormant ? 'It comes back healed: keep enough on its vessel to finish it after it wakes.'
-    : tx ? `IgG aimed at ${species} hits it three times as hard; other bacteria of its shape take two and a half times.`
+    : tx ? `IgG aimed at ${species} hits it twice as hard; IgG aimed at anything else hits it half as hard.`
     : 'Fast and fragile: IgM and IgE finish it in a hit or two, and IgA slows the group so they land.';
   const second = st.boss ? 'Annotated: the boss comes up every vessel in its wave, each carrying a share of its health; a neutrophil takes a quarter of one, a basophil doubles the damage it takes, and the matching antibiotic (bacterial bosses only) works on it at reduced strength.'
     : tx ? `Annotated: it is ${tx?.gram === '+' ? 'thick-walled (Gram-positive), so vancomycin' : 'thin-walled (Gram-negative), so gentamicin'} is the antibiotic for it; a dose works on every ${species === '' ? 'bacterium' : species} in its vessel for its whole course, so it is best spent where a group is about to arrive.`

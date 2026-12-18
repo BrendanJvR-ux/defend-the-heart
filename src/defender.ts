@@ -3,7 +3,7 @@
 import { CONFIG, type BacteriumType, type NodeType, type VesselId } from './config';
 import * as M from './level';
 import { organBacteria } from './career';
-import { covers, placeNode, hasTarget, aimedAt, borrowTarget, nodeAt, levelUpNode, nodeLevel, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, nodeHp, repairCheck, repairNode, type State } from './sim';
+import { covers, placeNode, hasTarget, aimedAt, iggLimit, borrowTarget, nodeAt, levelUpNode, nodeLevel, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, nodeHp, repairCheck, repairNode, type State } from './sim';
 
 /** The sites that guard route r: its own, and its fork's shared stem sites. */
 export const guarding = (r: VesselId) => M.SITES.filter((x) => x.vessel === r || (x.stem && M.entryOf(x.vessel) === M.entryOf(r)));
@@ -78,7 +78,7 @@ export function buildOn(s: State, v: VesselId, bugs: BacteriumType[] = organBact
   const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
   const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
   if (!site) return false;
-  const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
+  const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < iggLimit(s, b));
   const want: NodeType = guardsOn(s, v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
   return placeNode(s, site.id, want, want === 'igg' ? [aims[0]] : undefined) || placeNode(s, site.id, 'igm')
     || (want !== 'igg' && placeNode(s, site.id, 'iga')); // an IgA in place of an IgM it can't afford (but it saves up for an IgG)

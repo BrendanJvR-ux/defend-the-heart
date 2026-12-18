@@ -479,6 +479,20 @@ another vessel" choice. The add buttons are tiles with a picture and the cheapes
 Tests: `tests/attackEditor.test.ts` (2). Full suite 542 passed, 8 skipped. In the browser: kinds changed from the
 grid, groups added, the slider dragged, on desktop and phone landscape; the save restored.
 
+## IgG: double on its target, half on every other bacterium (2026-12-18)
+
+At the owner's request, IgG hits the bacterium it is aimed at (its boss too) ×2 and every other bacterium ×0.5; the
+look-alike bonuses (×2.5 same shape, ×2 same wall) are gone and its target was ×3. Viruses and the rest stay ×0.25
+(`CONFIG.iggMatch: { target, other, nonBacterium }`). Every text giving IgG's numbers now says so.
+
+The career lab (80 careers) measured it before it was kept: finished careers 71% → 9%, 67 of 80 stuck at the bone
+marrow (1% first try, 13% ever). The owner chose to keep it, and to allow a third IgG aimed at TB on the bone marrow
+(`iggPerTarget` on a level; `iggLimit(s, b)`): careers finished 19%, the marrow cleared in 30% of careers (stuck there
+54 of 80). The other organs reached: heart to spleen as before, skin 77% cleared, eye 88%. Endless runs clear 8, 4
+and 4 stages (were 13, 13 and 4); the endless test's guard is now four stages.
+
+Tests: the IgG match tests rewritten; `tests/iggLimit.test.ts` (2).
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

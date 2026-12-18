@@ -5,7 +5,7 @@ import { chooseCard } from '../../src/experiments';
 import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from '../../src/config';
 import * as M from '../../src/level';
 import {
-  type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, sendUnit, aliveCells, abxAvailable, abxCheck,
+  type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, iggLimit, sendUnit, aliveCells, abxAvailable, abxCheck,
   deployAntibiotic, levelUpNode, isVirus, boostersOf,
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
@@ -83,7 +83,7 @@ function build(s: State, k: Skill, r: () => number) {
       const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
       const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
       if (!site) continue;
-      const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < CONFIG.iggPerTarget);
+      const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < iggLimit(s, b));
       let want: NodeType = guards(v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
       if (want !== 'igm' && r() < k.slips) want = 'igm';
       // complement in place of a plain IgM against thin-walled bacteria

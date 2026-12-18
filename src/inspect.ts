@@ -33,8 +33,8 @@ export function inspectHtml(s: State, q: Pathogen): string {
   // how hard your IgG hits it: the best match among the targets you can aim at
   if (tx) {
     const best = selectableTargets(s).map((b) => iggMultiplier([b], q.type)).reduce((a, b) => Math.max(a, b), 0);
-    rows.push(`<p><b>IgG</b> ×${best} at best with your targets${hasTarget(s, tx.species) ? '' : ` (×3 once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
-  } else rows.push('<p><b>IgG</b> ×0.25: not a bacterium. IgM and IgE are best.</p>');
+    rows.push(`<p><b>IgG</b> ×${best} at best with your targets${hasTarget(s, tx.species) ? '' : ` (×${CONFIG.iggMatch.target} once you aim at <i>${esc(CONFIG.pathogens[tx.species].plural)}</i>)`}</p>`);
+  } else rows.push(`<p><b>IgG</b> ×${CONFIG.iggMatch.nonBacterium}: not a bacterium. IgM and IgE are best.</p>`);
   // once complement is open to build (from the liver), say which of the newer nodes suits it
   if (s.endless || s.level >= (CONFIG.nodes.cmp.from ?? 0)) rows.push(`<p class="sub">${esc(nodeFit(q.type))}</p>`);
   const traits: string[] = [];

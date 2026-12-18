@@ -7,7 +7,7 @@ import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
   type State, type Unit, UNITS, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpPrice, levelDef, totalWaves, surging,
-  hasTarget, borrowCheck, selectableTargets, aimedAt, pathogenPos, cancelCheck, sellCheck, sellValue, igeLife,
+  hasTarget, borrowCheck, selectableTargets, aimedAt, iggLimit, pathogenPos, cancelCheck, sellCheck, sellValue, igeLife,
   lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverCost,
   STEP, abxAvailable, abxCheck, abxCost, play, nodeRange, prioritiesFor, PRIORITIES, type Priority,
 } from './sim';
@@ -256,7 +256,7 @@ function targetButtons(act: string, disabled: (b: BacteriumType) => string): str
   const awayNote = (b: BacteriumType) => (away(b) ? 'Not in this organ · ' : '');
   // the look the node will take on, aimed at this bacterium
   const look = (b: BacteriumType) => { const sk = IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
-  // grouped by Gram stain, each group headed and each button marked, so the stain a target shares is plain
+  // grouped by Gram stain, each group headed and each button marked
   const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Thick-walled <small>(Gram-positive: stains purple)</small>' : 'Thin-walled <small>(Gram-negative: stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
     const st = CONFIG.pathogens[b];
     if (!hasTarget(s, b)) {
@@ -265,7 +265,7 @@ function targetButtons(act: string, disabled: (b: BacteriumType) => string): str
       return `<button data-act="borrow" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(why || `${awayNote(b)}Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc([shapeName(st.taxon!.shape), st.short].filter(Boolean).join(', '))}</em><small>${awayNote(b)}Borrow · ${fee} energy</small></span></button>`;
     }
     const why = disabled(b), n = aimedAt(s, b, view.selectedSite ?? undefined);
-    const count = `${n} of ${CONFIG.iggPerTarget} aimed`;
+    const count = `${n} of ${iggLimit(s, b)} aimed`;
     return `<button data-act="${act}" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(awayNote(b) + why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc([shapeName(st.taxon!.shape), st.short].filter(Boolean).join(', '))}</em><small>${esc(awayNote(b))}${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
   }).join('')}</div>`;
   return group('+') + group('-');
@@ -280,10 +280,12 @@ function borrow(b: BacteriumType): boolean {
   lastSig = '';
   return true;
 }
+/** This organ's exceptions to the IgG limit, as a clause (the bone marrow: ", and 3 at TB here"). */
+const iggExtra = () => Object.entries(levelDef(s).iggPerTarget ?? {}).map(([b, n]) => `, and ${n} at ${CONFIG.pathogens[b as BacteriumType].plural} here`).join('');
 /** Bacteria names in italics, joined. */
 const bugNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(', ');
 const targetNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(' and ');
-const MULT_LINE = '×3 on its target, ×2.5 on the same shape, ×2 on the same kind of wall (thick or thin), ×0.5 on other bacteria, ×0.25 on viruses.';
+const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatch.other} on every other bacterium, ×${CONFIG.iggMatch.nonBacterium} on viruses.`;
 
 function openSite(id: string, mode: View['popMode'] = 'main') {
   if (s.phase !== 'prep') { toast('Lymph nodes can only be placed between waves.'); return; }
@@ -2158,7 +2160,7 @@ function renderPanel() {
         <div class="levels">${LEVELS.map((l, i) => `<button data-act="level" data-level="${i}" class="${i === s.level ? 'on' : ''}" ${i < unlocked ? '' : 'disabled'} title="${i < unlocked ? (i === s.level ? 'Restart this organ' : `Play ${esc(l.title)}`) : 'Locked: clear the previous organ'}">${i + 1}<small>${i < unlocked ? esc(organTitle(i)) : 'locked'}</small></button>`).join('')}</div></section>
       <h2><small>Prepare · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2>
       <p class="hint">What comes, and up which vessels, you will see once the wave begins: build for anything. Building locks once the wave begins.</p>
-      ${s.borrowed.length ? `<p class="hint small">Borrowed for this organ: ${bugNames(s.borrowed)}. At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium.</p>` : `<p class="hint small">At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium on an organ.</p>`}
+      ${s.borrowed.length ? `<p class="hint small">Borrowed for this organ: ${bugNames(s.borrowed)}. At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium${iggExtra()}.</p>` : `<p class="hint small">At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium on an organ${iggExtra()}.</p>`}
       <section class="card"><h3>Lymph nodes</h3>
         <p class="hint">Click a + site beside a vessel to place a node. Each fires its antibodies at pathogens on its own vessel.</p>
         <ul class="key">${shown().nodes.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${CONFIG.nodes[t].short}</b>${newTag(t)} · ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('')}</ul>
@@ -2507,7 +2509,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the hint at the top says which). An IgA slows the viruses so your other nodes can hit them. A free white cell waits every wave.' },
   { id: 'heart3', when: () => heartWave(3), title: 'Aim an IgG',
-    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at staph: it hits staph three times as hard as an IgM, but barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
+    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
     body: 'A virus swarm on every side. Sites are few, so make nodes stronger: click one and Level up (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
   { id: 'heart5', when: () => heartWave(5), title: 'Hijackers',

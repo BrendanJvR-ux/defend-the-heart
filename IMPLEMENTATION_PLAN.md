@@ -304,3 +304,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Attack styles balanced; vessel editor visual (2026-12-18)
 
 - Bacteria 1.35× and small viruses 0.8× the price, bosses' premium 1.4: styles now 47–59% (were 29–79%), attacker 54%, the AI's outbreak 36%. The vessel pop-up rebuilt as picture cards: room pips, budget bar, a kind grid, pathogen pictures, a send slider, stat chips, a swarm bar. Details: DEVELOPMENT_PROGRESS.md.
+
+## IgG reworked (2026-12-18)
+
+- IgG ×2 on its target, ×0.5 on every other bacterium (was ×3, with ×2–2.5 on look-alikes); the bone marrow allows a third IgG at TB. Career lab: finished careers 71% → 9%, then 19% with the marrow's third TB IgG (the marrow cleared in 30% of careers). Kept at the owner's choice. Details: DEVELOPMENT_PROGRESS.md.

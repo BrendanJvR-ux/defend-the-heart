@@ -10,7 +10,7 @@ export type VesselId = string;
 export type BacteriumType = 'saureus' | 'spneumo' | 'listeria' | 'nmening' | 'ecoli' | 'kpneumo' | 'mtb' | 'hpylori' | 'salmonella' | 'spyogenes' | 'paeruginosa' | 'chlamydia';
 export const BACTERIA: BacteriumType[] = ['saureus', 'spneumo', 'listeria', 'nmening', 'ecoli', 'kpneumo', 'mtb', 'hpylori', 'salmonella', 'spyogenes', 'paeruginosa', 'chlamydia'];
 export type PathogenType = BacteriumType | 'virus' | 'hijacker' | 'jumper' | 'infected' | BossType;
-/** What an IgG antibody recognises: Gram stain, shape and species. */
+/** A bacterium's taxonomy: Gram stain, shape and species (IgG recognises the species; antibiotics the stain). */
 export interface Taxon { gram: '+' | '-'; shape: 'coccus' | 'rod'; species: BacteriumType }
 /** One boss per organ, met in that organ's last wave. */
 export type BossType = 'colony' | 'flu' | 'meningo' | 'hepatitis' | 'sepsis' | 'plasmodium' | 'granuloma' | 'burrower' | 'hiv' | 'necrotizer' | 'herpes' | ArchetypeType;
@@ -168,7 +168,7 @@ export const CONFIG = {
   nodes: {
     igm: { name: 'IgM lymph node', short: 'IgM', role: 'all-rounder', cost: 70, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
     igg: { name: 'IgG lymph node', short: 'IgG', role: 'sniper', cost: 45, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
-      blurb: 'Cheap and aimed at one bacterium you pick: ×3 on it, ×2–2.5 on its look-alikes, but weak on other bacteria and almost useless on viruses.' },
+      blurb: 'Cheap and aimed at one bacterium you pick: double damage on it, but half on every other bacterium and almost nothing on viruses.' },
     iga: { name: 'IgA lymph node', short: 'IgA', role: 'slower', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
@@ -250,8 +250,9 @@ export const CONFIG = {
    *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's
    *  speed × `igaSlow` more, for `igaSlowTime` × as long. */
   nodeLevels: { energy: [0, 35, 85], damage: [1, 1.1, 1.2], range: [1, 1, 1.1], igaSlow: [1, 0.8, 0.62], igaSlowTime: [1, 1.25, 1.5] },
-  /** IgG damage multipliers: the single best match applies. */
-  iggMatch: { species: 3, shape: 2.5, gram: 2, unrelated: 0.5, nonBacterium: 0.25 },
+  /** IgG damage multipliers: `target` on the bacterium it is aimed at (its boss too), `other` on every other bacterium,
+   *  `nonBacterium` on viruses and the rest. */
+  iggMatch: { target: 2, other: 0.5, nonBacterium: 0.25 },
   /** Energy to re-aim a placed IgG node between waves. */
   iggRetarget: 20,
   /** Endless (once the career is complete, every organ cleared): organ after organ, from the heart round again, each a stage. Every stage
@@ -422,11 +423,11 @@ export const CONFIG = {
     infected: { name: 'Infected white cell', plural: 'Infected white cells', hp: 55, speed: 46, heartDamage: 3, contactDps: 4, bounty: 6,
       ability: 'Goes for your lymph nodes: it knocks out the first one it reaches.' },
     colony: { name: 'Staph colony', plural: 'Staph colonies', hp: 435, speed: 30, heartDamage: 6, contactDps: 3, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
-      splitInto: { type: 'saureus', count: 3, hpFactor: 0.5 }, blurb: 'A grape-bunch of staph. Burst it and three weakened staph spill out. IgG aimed at staph hits it three times as hard.' },
+      splitInto: { type: 'saureus', count: 3, hpFactor: 0.5 }, blurb: 'A grape-bunch of staph. Burst it and three weakened staph spill out. IgG aimed at staph hits it twice as hard.' },
     flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 485, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       sheds: { type: 'virus', every: 2.4 }, blurb: 'Releases a new virus every few seconds as it travels. Kill it fast: IgM and IgE do it best.' },
     meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 460, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
-      slowImmune: true, blebs: { every: 2.5 }, phase2: { text: 'septic shock: it races on, a fifth faster', speed: 1.2 }, blurb: 'A giant meningococcus. IgA cannot slow it, and every few seconds it sheds a decoy bleb that soaks up an antibody strike whole; IgG aimed at meningococci hits it three times as hard.' },
+      slowImmune: true, blebs: { every: 2.5 }, phase2: { text: 'septic shock: it races on, a fifth faster', speed: 1.2 }, blurb: 'A giant meningococcus. IgA cannot slow it, and every few seconds it sheds a decoy bleb that soaks up an antibody strike whole; IgG aimed at meningococci hits it twice as hard.' },
     hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 600, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       regen: 9, blurb: 'Heals itself as it travels. Damage must outpace its regrowth: IgM and IgE, not IgG.' },
     sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
@@ -528,6 +529,8 @@ export interface LevelDef {
   /** How tough this organ's pathogens are: health × this (absent: 1), and its bosses' × `bossToughness` on top; set
    *  from the balance simulation so each organ is a little harder than the one before. */
   toughness?: number; bossToughness?: number;
+  /** More IgG nodes than `iggPerTarget` may aim at these bacteria on this organ. */
+  iggPerTarget?: Partial<Record<BacteriumType, number>>;
   /** Gold for clearing it × this (absent: 1); an organ easier than its place in the career pays less. */
   goldMul?: number;
   /** Kidney: on the last `fraction` of every vessel, pathogens are filtered to ×`factor` speed. */
@@ -624,7 +627,7 @@ export const LEVELS: LevelDef[] = [
       },
       {
         title: 'Staph clusters',
-        hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph three times as hard as an IgM.',
+        hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph twice as hard as an IgM, and other bacteria half as hard.',
         groups: [
           { type: 'saureus', vessel: 'upper', count: 7, start: 1, interval: 3.4 },
           { type: 'saureus', vessel: 'left', count: 5, start: 8, interval: 3.5 },
@@ -704,7 +707,7 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'First breath', hint: 'Pneumococci come up the left vessel: an IgG aimed at them hits three times as hard. On every inhale, pathogens surge forward.',
+      { title: 'First breath', hint: 'Pneumococci come up the left vessel: an IgG aimed at them hits twice as hard. On every inhale, pathogens surge forward.',
         groups: [g('spneumo', 'left', 6, 1, 3.4), g('virus', 'right', 8, 6, 0.35), g('virus', 'upperRight', 6, 12, 0.35)] },
       { title: 'Deep breaths', hint: 'Viral clusters on both sides, bacteria from below.',
         groups: [g('virus', 'left', 8, 2, 0.3), g('saureus', 'lower', 5, 1, 3.2), g('virus', 'right', 8, 14, 0.3), g('kpneumo', 'upperLeft', 4, 8, 3.2)] },
@@ -900,6 +903,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
     toughness: 1.05,
+    iggPerTarget: { mtb: 3 },
     hp: 24, startEnergy: 180, cells: 1, income: 1.36,
     cellBoost: { perWave: 0.25 },
     map: {
@@ -990,7 +994,7 @@ export const LEVELS: LevelDef[] = [
     waves: [
       { title: 'Something it ate', hint: 'Salmonella: fast, in groups. The acid sloshes from vessel to vessel, pooling on the last third of whichever it lies in: it wears down everything that gets that far, so slow them before they arrive.',
         groups: [g('salmonella', 'left', 4, 1, 1.8), g('salmonella', 'bottomLeft', 3, 5, 1.8), g('saureus', 'right', 5, 4, 3), g('virus', 'top', 7, 8, 0.35)] },
-      { title: 'Acid-proof', hint: 'H. pylori shrugs off acid and does double harm to the stomach: kill it before it arrives. An IgG aimed at H. pylori (borrow the target) hits it three times as hard.',
+      { title: 'Acid-proof', hint: 'H. pylori shrugs off acid and does double harm to the stomach: kill it before it arrives. An IgG aimed at H. pylori (borrow the target) hits it twice as hard.',
         groups: [g('hpylori', 'topLeft', 2, 1, 3.2), g('hpylori', 'bottomRight', 2, 4, 3.2), g('hpylori', 'top', 1, 7, 3.2), g('salmonella', 'right', 5, 3, 1.8), g('salmonella', 'bottomLeft', 4, 8, 1.8), g('saureus', 'left', 5, 6, 3), g('virus', 'top', 9, 10, 0.3)] },
       { title: 'Ulcer', hint: 'H. pylori from both upper sides, hijackers from above, and jumping viruses: a third of the way in, each leaps once to another vessel.',
         groups: [g('hpylori', 'topRight', 3, 1, 3), g('hpylori', 'topLeft', 3, 5, 3.2), g('hpylori', 'bottomLeft', 2, 3, 3.2), g('hpylori', 'left', 3, 8, 3.2), g('salmonella', 'left', 9, 3, 1.8), g('salmonella', 'bottomLeft', 11, 9, 1.6), g('hijacker', 'top', 10, 9, 1), g('saureus', 'right', 14, 2, 3), g('jumper', 'bottomRight', 15, 14, 0.4)] },
