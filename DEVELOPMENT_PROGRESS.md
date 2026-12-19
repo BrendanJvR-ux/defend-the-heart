@@ -612,8 +612,15 @@ tutorial's steps; callouts inside the map and clear of the build pop-up; Escape 
 new step, the "Not now" and skip cases, and the immune row (tutorial.test.ts, livingVisuals.test.ts); the full suite
 558 passed, 8 skipped.
 
-Left for later: the message strip above the panel still pushes the panel down when a note appears (Start wave moves
-by a line); the callout on a phone covers part of the heart on some steps, the map being small.
+**The panel no longer jumps when a message comes or goes.** The message strip above the side panel (boss bar, wave
+hint, notes, the organ's label) took only the room its messages needed, so every note that came or faded moved the
+whole panel, Start wave included, by a line or more (34 px at 1211×908 when a two-second note faded under the organ's
+label). The strip now has a slot of its own, the same height empty or full: 96 px beside the map, 72 px on a tablet's
+one column, 14% of the height on a phone held sideways (53 px at 375). More than fits scrolls inside it with its foot
+faded; the boss bar and then the newest note come first. Checked at 1211×908, 667×375, 812×375 and 800×1000: the
+panel's top stayed put through notes, the organ's label and the wave hint coming and going.
+
+Left for later: the callout on a phone covers part of the heart on some steps, the map being small.
 
 ## Next step
 
