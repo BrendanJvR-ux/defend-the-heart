@@ -2,11 +2,11 @@
 // offered after an organ is lost, and the short feedback card. Pure, so it is tested; main.ts shows it.
 
 /** The menu's modes that open up as the career goes. */
-export type Mode = 'daily' | 'rogue' | 'outbreak' | 'endless' | 'duels' | 'creator' | 'collection';
-export const MODES: Mode[] = ['daily', 'rogue', 'outbreak', 'endless', 'duels', 'creator', 'collection'];
+export type Mode = 'daily' | 'rogue' | 'outbreak' | 'endless' | 'duels' | 'infect' | 'creator' | 'collection';
+export const MODES: Mode[] = ['daily', 'rogue', 'outbreak', 'endless', 'duels', 'infect', 'creator', 'collection'];
 export const MODE_NAMES: Record<Mode, string> = {
   daily: 'the daily challenge', rogue: 'One Body, One Life', outbreak: 'the Daily Outbreak', endless: 'Endless',
-  duels: 'Duels', creator: 'Make a challenge', collection: 'the Atlas, Field Guide, Stats and Replays',
+  duels: 'Duels', infect: 'Infect a Friend', creator: 'Make a challenge', collection: 'the Atlas, Field Guide, Stats and Replays',
 };
 
 export interface MenuState {
@@ -15,6 +15,7 @@ export interface MenuState {
   /** Anything has been played (the collection pages have something in them). */ started: boolean;
   /** Modes the player has opened before (no longer new). */ seen: string[];
   /** Has used a duel or a challenge already (from a link, say): those stay shown. */ usedDuels?: boolean; usedCreator?: boolean;
+  /** Has sent or opened an infection link (Infect a Friend stays shown). */ usedInfect?: boolean;
 }
 
 /** Which modes the main menu shows, which of them are new (open, never visited), and the line saying what opens
@@ -22,18 +23,18 @@ export interface MenuState {
 export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: Record<Mode, boolean>; next: string } {
   const open: Record<Mode, boolean> = {
     daily: m.heartCleared, rogue: m.heartCleared, outbreak: m.heartCleared, endless: m.careerDone,
-    duels: m.heartCleared || !!m.usedDuels, creator: m.heartCleared || !!m.usedCreator, collection: m.started,
+    duels: m.heartCleared || !!m.usedDuels, infect: m.heartCleared || !!m.usedDuels || !!m.usedInfect, creator: m.heartCleared || !!m.usedCreator, collection: m.started,
   };
   // (new: opened, and the player has been playing a while, so it is not the whole menu at once on a first visit)
   const fresh = Object.fromEntries(MODES.map((k) => [k, open[k] && m.started && !m.seen.includes(k) && k !== 'collection'])) as Record<Mode, boolean>;
-  const next = !m.heartCleared ? 'Clear the heart to open the daily challenge, One Body, One Life, the Daily Outbreak, Duels and your own challenges.'
+  const next = !m.heartCleared ? 'Clear the heart to open the daily challenge, One Body, One Life, the Daily Outbreak, Duels, Infect a Friend and your own challenges.'
     : !m.careerDone ? 'Clear every organ to open Endless.' : '';
   return { show: open, fresh, next };
 }
 
 /** The menu pages that belong under the main menu's Play button: Back (and Escape) from them returns to the Play
  *  list, not the main menu. */
-export const PLAY_PAGES = ['organs', 'endless', 'daily', 'rogue', 'rogueRoute', 'outbreak', 'duels', 'creator', 'difficulty'] as const;
+export const PLAY_PAGES = ['organs', 'endless', 'daily', 'rogue', 'rogueRoute', 'outbreak', 'duels', 'infect', 'infectOpen', 'infectBad', 'infectReady', 'creator', 'difficulty'] as const;
 /** Where Back (or Escape) goes from a menu page: the Play list for a mode's page, the main menu for the rest
  *  (the Play list itself included). */
 export const menuParent = (page: string): 'play' | 'main' => ((PLAY_PAGES as readonly string[]).includes(page) ? 'play' : 'main');

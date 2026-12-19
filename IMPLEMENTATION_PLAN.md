@@ -324,3 +324,8 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## The skin eased; live panel clicks; phone fine-tuning (2026-12-19)
 
 - The skin starts with 200 energy (was 180): cleared in 82% of careers that reach it (was 63%), careers finished 31% (was 25%). The live attack panel is now patched in place, not rebuilt, so a tap on a squad or ability is no longer lost while the numbers update. On a phone held sideways: the top bar's four figures and four buttons fit (Gold was cut off, "Resume" spilled), the cell bar's hint stops short of Zoom, key hints are hidden on touch screens, and the attack's combinations card starts folded and stays as the player leaves it. Details: DEVELOPMENT_PROGRESS.md.
+
+## Infect a Friend (2026-12-19)
+
+- A loop under Play: draw up an outbreak on an organ (the attack planner) and send its link; the friend defends against exactly that outbreak; their result goes back as a link of their own, with a Revenge option that infects the sender back (the next link carries the result and the revenge outbreak). Every link carries the exchange's id, round and score; everything travels in the URL as a versioned, fully checked code (`?infect=I1.…`), and bad, cut, older-version, newer-version and against-the-rules links are refused with a reason. Reachable from the Play list and from every result screen. `src/infect.ts`, `src/infectUi.ts`; details: DEVELOPMENT_PROGRESS.md.
+- Tests run: `tsc --noEmit` clean; `vitest run` 571 passed, 8 skipped (new: tests/infect.test.ts, 13; tests/firstHour.test.ts, 1). Round trip checked in the browser with two separate saves, and at 812×375.

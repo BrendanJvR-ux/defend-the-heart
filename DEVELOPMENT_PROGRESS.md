@@ -588,6 +588,56 @@ finger at release.
 Tests: the full suite (557 passed, 8 skipped). The morph is not unit-tested (the tests run without a DOM); it was
 checked in the browser as above.
 
+## Infect a Friend (2026-12-19)
+
+A sharing loop built on Duels' outbreak codes, without a server. **The loop:**
+1. Play → **Infect a Friend**: sign a name (optional, kept on the device), choose an organ, draw up an outbreak in
+   the attack planner (budget, vessels, timing, one optional mutation, the ready-made plans), then **Make the link**.
+   The link-ready page shows the message and link (the name can be changed there and the link follows it) and
+   shares it through the device's share sheet, or copies it.
+2. The friend opens the link: "Sam infected your heart", the outbreak's groups, **Defend the heart**. They build with
+   the organ's standard energy (no career upgrades) and play the one wave; the outbreak is in the panel and the top
+   bar says "Infected by Sam".
+3. At the end: **Revenge: infect Sam back** (first, highlighted) or **Send Sam your result**. Revenge opens the organ
+   list ("Revenge on Sam", the score so far) and the planner; its link carries both the result and the new outbreak.
+4. Sam opens it: "Ana infected your lungs · their revenge", how Ana did against Sam's outbreak, the round and the
+   score, and the outbreak to defend. A link with a result alone offers **Revenge: infect Ana back**. It goes on as
+   long as they like.
+
+**The link** is `?infect=I1.<base64url JSON>`: the sender's name (letters, digits, spaces and . ' _ -, at most 16),
+the exchange's id (6 base-36 characters), the round, the score in the sender's eyes, the outbreak (organ, mutation,
+groups) and the result (organ, held, health kept of the organ's health, pathogens destroyed). About 190 characters
+for a two-group outbreak. Every field is checked when read (`readInfection`): the outbreak against the current
+rules (`checkOutbreak`: budget, vessels, room, mutation), the result against what the organ could have had (held
+with 1 to all of its health, fallen with none), the round and score as small whole numbers, and a link with no
+result must be the first. Refused with a reason: a link cut short or altered ("damaged … ask your friend to send it
+again"), an older version ("cannot be played any more"), a newer version ("reload the game"), an outbreak the rules
+no longer allow ("the rules may have changed"), and pasted text that is no infection link. A link opened on the
+device that sent it is shown as such (to try the outbreak) and not counted as received.
+
+**Kept on the device only** (`dth-infect-v1`): the name and the last 30 links sent and opened; the Infect a Friend
+page lists each exchange with its friend, round and score. The defence also goes into the duel record
+(`dth-duels-v1`, "Survived a shared outbreak", with a rematch), and its replay is kept. Play data counts links made
+and opened under shares (local only). Nothing is sent anywhere: the player sends the link themselves.
+
+**Where it is:** the Play list (it opens with Duels, after the heart, and stays shown once a link has been sent or
+opened, so a new player who opened a friend's link finds it); every organ's result screen and an attack's result
+("Infect a friend"); the defence's result (Revenge, Send your result). How to play describes it under Duels.
+
+**Checked in the browser** (two separate saves: localhost and 127.0.0.1 on one dev server): Sam made a heart link;
+a fresh tab opened it, defended (12 of 20 kept), took revenge on Sam's lungs; Sam's tab opened that (score 0–1),
+defended (14 of 20), sent the result alone (1–1); Ana's tab opened it and was offered revenge (1–1 shown, the
+exchange listed). Bad links: an I0 link, a cut link, an I2 code, plain text and an over-budget outbreak each gave
+their message. At 812×375 (a phone held sideways): the opened link, the result screen (Revenge and Send in the
+first screen), the revenge organ list (scrolls) and the link-ready page fit. The "Infect a friend" button on an
+organ's defeat screen opens the page. No console errors; both test saves restored afterwards.
+
+Tests: `tests/infect.test.ts` (13: every organ's outbreak round-trips and plays; mutation, result and score travel;
+codes read from a bare code, a link or a message; each refusal and its reason; every field checked; a full
+three-link exchange with the score in each player's eyes; the device record read back, noted once, own links
+known), `tests/firstHour.test.ts` (Infect a Friend on the Play list and when it shows).
+Full suite: 571 passed, 8 skipped; `tsc --noEmit` clean.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
