@@ -11,6 +11,7 @@ export default defineConfig({
       input: { main: 'index.html', play3d: 'play3d.html' },
     },
   },
+  // (.claude/ holds side sessions' worktrees: their copies of the tests are not this checkout's)
   // the game's tests play whole simulated games; under a full parallel run they need more than vitest's 5 s default
-  test: { environment: 'node', testTimeout: 30000 },
+  test: { environment: 'node', testTimeout: 30000, exclude: ['**/node_modules/**', '.claude/**'] },
 } as never);
