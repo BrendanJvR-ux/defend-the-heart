@@ -588,6 +588,50 @@ finger at release.
 Tests: the full suite (557 passed, 8 skipped). The morph is not unit-tested (the tests run without a DOM); it was
 checked in the browser as above.
 
+## The battlefield's bigger moments, and a room for the sound (2026-12-19)
+
+Played the heart in the dev server (waves 1 and 2, and wave 7 with the staph colony), stepping 1/60 s at a time and
+stopping on each moment to look. The weakest, in order:
+
+1. **The organ struck.** A leak drew a faint dashed ring round the whole organ (plus the recoil and red flash); at a
+   glance the blow had no place on the organ.
+2. **A boss arriving.** It slid in from beyond the map's edge; only the horn and the BOSS tags on the other vessels
+   marked it.
+3. **A wave's start and end.** Nothing on the map itself: the DOM banner and summary only.
+4. **The sound.** Every voice a bare oscillator, dry, each in its own space; the boss horn and wave start thin.
+
+Kills, node shots, combinations, a boss's second phase and death were already rich and were left alone.
+
+What changed (src/battleFx.ts, a new module, and four calls in src/draw.ts; src/sound.ts):
+- **A leak's bruise:** where the vessel meets the organ (on its rim, facing in), a three-layer watercolour bruise
+  blooms and soaks out, a short crack is scored inward, ink is spattered in a fan along the way the pathogen came in,
+  and a pale flash marks the instant. It starts as the leak's red ripple reaches the organ and lasts 1.8 s; several
+  leaks on one route bruise wider. Graphics quality thins the drops (high all, medium 70%, low 45%).
+- **A boss's arrival:** a dark violet-red wash spreads at the vessel's mouth with two ink rings ringing out, and a dark
+  band rolls down the vessel ahead of it to the organ (2.2 s of game time).
+- **A wave beginning:** a dark ink tide runs in along every vessel from its mouth to the organ, each mouth ringed
+  (1.8 s of wave time).
+- **A wave cleared:** a gold halo and two soft gold rings breathe out from the organ (1.9 s; it keeps the screen's
+  clock, since the build phase may stand still).
+- **Reduced motion:** nothing travels or grows: the bruise shows at full size and fades, the boss's wash and one ring
+  fade where they are, the tide is only the rings at the mouths, the wave cleared one still ring.
+- **The simulation is untouched:** these read the state and never write it; their clocks are the game's own (the
+  breach's ripple, the wave's time, the game's time), so they pause and speed up with the game.
+- **Sound:** a short room reverb made on the fly (two channels of softened noise dying away, 1.6 s) that the effects
+  (22%) and the music (30%) send into, the heartbeat and alarm kept dry; a gentle limiter last, so busy moments swell
+  instead of clipping. A boss: two timpani-like drum strokes and a brass horn (detuned sawtooths through an opening
+  low-pass). A wave's start: two drum strokes and a rising horn. The organ's hit: a sub and a wet bruise under the
+  thud. Each kill: a short ink splat with the pluck. A wave cleared: a bell left ringing over the phrase. All through
+  the existing effects bus, so the Sound button, M, and Settings' effects and music levels govern them as before.
+
+Checked in the browser at desktop (1211×908) and on a phone held sideways (812×375): the bruise on the heart, the
+boss's wash and shadow on the right vessel, the tide on all four vessels, the gold rings; with reduced motion, the
+still versions. The new sounds were built and played in the browser with no errors, but not listened to.
+
+Tests: tests/battleFx.test.ts (7): when each moment shows; a blow lands inside the organ's outline facing in; drawing
+all four every frame through a whole wave, moving and still, leaves the game's state byte-for-byte the same; the boss's
+arrival and the wave-cleared bloom draw once and end.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
