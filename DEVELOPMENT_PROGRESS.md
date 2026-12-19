@@ -796,9 +796,20 @@ with a leak (the bruise where the left vessel meets the heart), the wave-cleared
 heart is cleared, the build line), no console errors; at 667x375 nothing past the screen's edge. Infect a Friend's
 round trip was not replayed in the browser after the merge (its tests pass).
 
-Found and not fixed: at 1024 px wide the top bar is 86 px wider than the screen during a wave (the page scrolls
-sideways); the interface branch's fix hides "N left" there, which is not enough at that width. It does not come from
-the merge.
+Found: at 1024 px wide the top bar was 86 px wider than the screen during a wave (the page scrolled sideways). Fixed
+below.
+
+## The top bar on narrow laptops (2026-12-20)
+
+In a wave the top bar's last button (Restart) ran past the screen's edge at the bottom of each width band: 86 px at
+1024, 16 at 981, 14 at 1101, 2 at 1181 (where the figures' icons come back). Now (src/style.css, the end): up to
+1120 px the buttons take the phone's short labels ("×1", "🔊 on"; Speed got a title, "Game speed", for its short form);
+up to 1200 px the bar's gaps and the buttons' padding close up; under 1024 px the title is 19 px. Also: a replay's
+Speed button showed the game's own speed, not the replay's (the line that set it was overwritten a few lines later):
+one line now sets it from whichever is playing.
+
+Checked in a wave (paused) at 981, 1000, 1024, 1101, 1121, 1140, 1181, 1201, 1250, 1280, 1321 and 1441 px: nothing
+past the screen's edge, the page never scrolls sideways. `tsc --noEmit` clean; 585 tests passed, 8 skipped.
 
 ## Next step
 

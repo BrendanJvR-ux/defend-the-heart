@@ -345,4 +345,4 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 ## The four side branches merged (2026-12-20)
 
-- Battlefield moments, interface and onboarding, the combinations audit and Infect a Friend merged into main; "1 pathogen destroyed" singular everywhere. 585 tests pass; checked in the browser at desktop width and 667×375. Open: the top bar overflows by 86 px at 1024 px wide during a wave. Details: DEVELOPMENT_PROGRESS.md.
+- Battlefield moments, interface and onboarding, the combinations audit and Infect a Friend merged into main; "1 pathogen destroyed" singular everywhere. 585 tests pass; checked in the browser at desktop width and 667×375. The top bar's overflow at 981-1200 px in a wave fixed (short button labels up to 1120 px, tighter gaps up to 1200); a replay's Speed button shows the replay's speed. Details: DEVELOPMENT_PROGRESS.md.

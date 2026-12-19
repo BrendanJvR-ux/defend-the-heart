@@ -1245,3 +1245,17 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 #notices > #toast { order: -1; }
 @media (max-width: 980px) and (min-height: 541px) { #layout > #notices { --strip-h: 72px; } }
 @media (orientation: landscape) and (max-height: 540px) { #layout > #notices { --strip-h: calc(var(--app-h, 100dvh) * 0.14); } }
+/* narrow laptops: in a wave the top bar ran past the screen's edge (86 px at 1024). Up to 1120 px its buttons take the
+   phone's short labels ("×1", "🔊 on"; their titles keep the long ones); up to 1200 px the gaps close up (from 1181 px
+   the figures' icons come back); under 1024 px the title is a little smaller */
+@media (min-width: 981px) and (max-width: 1120px) {
+  .hud-buttons .wide { display: none; }
+  .hud-buttons .narrow { display: inline; }
+}
+@media (min-width: 981px) and (max-width: 1200px) {
+  #hud { gap: 6px 10px; padding: 7px 10px; }
+  #hud .stats { gap: 4px 9px; }
+  .hud-buttons { gap: 4px; }
+  .hud-buttons button { padding: 3px 7px; }
+}
+@media (min-width: 981px) and (max-width: 1023px) { .brand h1 { font-size: 19px; } #hud .stats { gap: 4px 7px; } }

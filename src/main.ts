@@ -2522,12 +2522,11 @@ function renderHud() {
     toast(s.spent.length === 1 ? `IgE spent: the site beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their sites are free again.`);
   }
   $('btnPause').textContent = (watching ? watching.paused : s.paused) ? 'Resume' : 'Pause';
-  if (watching) $('btnSpeed').textContent = `Speed ×${watching.speed}`;
   ($('btnRestart') as HTMLButtonElement).hidden = !!s.rogue || !!watching; // one body, one life: a run's organ is never restarted
   ($('btnPause') as HTMLButtonElement).disabled = watching ? playbackOver(watching.p) : s.phase !== 'combat';
   $('btnPause').title = s.phase === 'combat' ? `Pause (${keyLabel(settings.keys.pause)})` : 'Nothing moves between waves: pause during a wave';
   // on a phone the words in .wide go and the note in .narrow shows, so the four buttons fit one row
-  setHtml($('btnSpeed'), `<span class="wide">Speed </span>×${s.speed}`);
+  setHtml($('btnSpeed'), `<span class="wide">Speed </span>×${watching ? watching.speed : s.speed}`); // (a replay plays at its own speed)
   setHtml($('btnSound'), `<span class="wide">Sound: </span><span class="narrow" aria-hidden="true">${isMuted() ? '🔇' : '🔊'}</span> ${isMuted() ? 'off' : 'on'}`);
   $('btnSound').setAttribute('aria-pressed', String(!isMuted()));
   document.body.dataset.phase = s.phase;
