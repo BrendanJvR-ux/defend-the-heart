@@ -638,6 +638,13 @@ three-link exchange with the score in each player's eyes; the device record read
 known), `tests/firstHour.test.ts` (Infect a Friend on the Play list and when it shows).
 Full suite: 571 passed, 8 skipped; `tsc --noEmit` clean.
 
+**Defending duels' panel ending fixed.** At the end of any defending duel the side panel showed the career's block
+("Level complete · Next: <organ>", Play again, Restart), whose buttons left the duel for the career. It now shows the
+duel's own: what it was (Hold against the AI, Survive this outbreak, Testing a defence, or Sam's infection), whether
+the organ held or fell, and Rematch and Duels, or, against a friend's infection, Revenge and Send your result.
+Checked in the browser (a friend's infection held, the AI's outbreak lost, Rematch from the panel); suite 571 passed,
+8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

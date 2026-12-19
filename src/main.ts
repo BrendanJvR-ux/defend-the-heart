@@ -1054,6 +1054,12 @@ function showInfectReady() {
   note('shares', x.outbreak ? (x.reply ? 'infect: revenge made' : 'infect: infection made') : 'infect: result made', true);
   openMenu({ page: 'infectReady' });
 }
+/** The end of a defence against a friend's infection: revenge (the organ list), or the result sent alone. */
+function infectEndAct(a: string) {
+  if (!inInfectDefence() || (s.phase !== 'victory' && s.phase !== 'defeat')) return;
+  if (a === 'infectRevenge') { infectRevenge = { thread: infectDefence!.thread, strike: strikeOf(s) }; openMenu({ page: 'infect' }); }
+  else infectReplyOnly();
+}
 /** Back to the Infect a Friend page, leaving any exchange being carried on. */
 function infectHome() { infectOpened = null; infectRevenge = null; infectReady = null; openMenu({ page: 'infect' }); }
 const infectShown = () => menuModes({ heartCleared: !!career.cleared[0], careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 }).show.infect;
@@ -1673,6 +1679,7 @@ function onAct(e: MouseEvent) {
   if (a === 'duelsPage') { if (inAttack()) settleAttack(); openMenu({ page: 'duels' }); return; }
   if (a === 'duelShare') { shareDuel(); return; }
   if (a === 'duelRematch') { rematchDefend(); return; }
+  if (a === 'infectRevenge' || a === 'infectReply') { infectEndAct(a); return; }
   if (a === 'defenceShare') { shareDefence(); return; }
   if (a === 'reinforce' && inAttack()) {
     const t = el.dataset.type as PathogenType, v = (el.dataset.vessel as VesselId | undefined) ?? aim ?? attackVessels(s.level)[0].id;
@@ -1882,8 +1889,7 @@ overlay.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
   if (a && DUEL_ACTS.has(a.dataset.act ?? '')) { onAct(e); return; } // the duel's result screens: handled with the panel's
   if (a?.dataset.act === 'infectPage') { if (inAttack()) settleAttack(); infectRevenge = null; infectError = ''; openMenu({ page: 'infect' }); return; }
-  if (a?.dataset.act === 'infectRevenge' && inInfectDefence()) { infectRevenge = { thread: infectDefence!.thread, strike: strikeOf(s) }; openMenu({ page: 'infect' }); return; }
-  if (a?.dataset.act === 'infectReply') { infectReplyOnly(); return; }
+  if (a?.dataset.act === 'infectRevenge' || a?.dataset.act === 'infectReply') { infectEndAct(a.dataset.act); return; }
   if (a?.dataset.act === 'restart') restart();
   if (a?.dataset.act === 'assistRestart') { career.assist = s.level; const id = levelDef(s).id; if (recording()) { (telemetry.assists ??= {})[id] = (telemetry.assists[id] ?? 0) + 1; saveTelemetryNow(); } restart(); }
   if (a?.dataset.act === 'retry') retryWave();
@@ -2343,6 +2349,12 @@ function renderPanel() {
   } else {
     const L = levelDef(s), next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     if (s.rogue && career.rogue) { const r = career.rogue; h = `<h2><small>${r.outbreak ? 'Daily Outbreak' : 'One Body, One Life'}</small>${r.over ? (r.over.won ? 'The body is saved' : 'The run is over') : `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe`}</h2><div class="start">${r.over ? (r.outbreak ? '<button data-act="outbreakPage" class="primary">Daily Outbreak</button>' : '<button data-act="rogueNew" class="primary">A new run</button>') : r.offer ? '<p class="hint">Choose a reward card on the map.</p>' : '<button data-act="rogueRoute" class="primary">On to the next organ</button>'}</div>`; }
+    else if (inDefend()) {
+      // a defending duel's end: its own result and ways on (never the career's next organ or restart)
+      const held = s.phase === 'victory', kind = inInfectDefence() ? `${esc(shownName(infectDefence!.thread.friend))}'s infection` : defend!.building ? 'Testing a defence' : defend!.outbreak ? 'Survive this outbreak' : 'Hold against the AI';
+      const ways = inInfectDefence() ? infectResultButtons(infectDefence!.thread.friend) : '<button data-act="duelRematch" class="primary">Rematch</button> <button data-act="duelsPage">Duels</button>';
+      h = `<h2><small>${kind}</small>${held ? `The ${esc(organTitle(s.level).toLowerCase())} held` : `The ${esc(L.organ.toLowerCase())} has fallen`}</h2><div class="start">${ways}</div>`;
+    }
     else if (s.endless && s.phase === 'victory') h = `<h2><small>Stage ${s.stage} cleared</small>The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe</h2><div class="start"><button data-act="nextStage" class="primary">Stage ${s.stage + 1}: ${esc(LEVELS[stageLevel(s.stage + 1)].title)}</button></div>`;
     else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : s.level >= unlocked ? `Back to the ${esc(organTitle(Math.max(0, unlocked - 1)).toLowerCase())}` : 'Restart'}</button></div>`;
   }
