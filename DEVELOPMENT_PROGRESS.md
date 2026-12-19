@@ -501,6 +501,40 @@ the marrow cleared 30% → 53% (first try 3% → 9%, careers stuck there 54 → 
 is now the next hardest (63% cleared, 14 careers stuck). The sweep tool's fixed player lost the marrow at every
 setting tried, so the career lab was used to judge it.
 
+## AI attacker tuned per organ; help for weaker attackers; tutorial callouts placed clear (2026-12-19)
+
+**The AI's outbreak, organ by organ.** Against the scripted defender's blind build it took the lungs, stomach and
+knee 0% of the time and the liver 90%. Its budget share (`ATTACK.aiShare`) is now tuned per organ with
+`tests/balance/aiShareProbe.ts`: lungs 0.55, liver 0.53, kidney 0.9, marrow 0.7, stomach 0.705, lymph node 0.83,
+knee 0.61 (the rest unchanged). On 60 seeds each organ now falls 43–63% of the time. The outcome jumps between
+neighbouring shares (a whole pathogen more or less fits), so each is the share nearest half.
+
+**Help for weaker attackers.** The ready-made plans won no first attack when left alone, and played live as the AI
+plays they won 43–100%. Two changes (measured with `tests/balance/presetProbe.ts`, every mutation, every organ):
+- The ready-made plans send bacteria the defender's IgG is least likely aimed at (not S. aureus, not the organ's
+  own), and the virus swarm fills the vessel's room.
+- A **Next move** card leads the live attack panel: the one thing most worth doing now, with a button that does it.
+  An ability when it pays (`abilityPays`, the same rule the AI uses: Provoke with a boss out, Surge with 4 past
+  halfway, Cloak with 6 a third in, Divide with 4 in good health), else a squad as soon as infection pays for one,
+  of a kind the IgG is not aimed at, up the least guarded vessel with room. A player who only does what it says
+  wins with the ready-made plans: pincer 69%, swarm 84%, spread 67%, boss 57% (left alone, all 0%). The AI
+  attacker's play is unchanged (it now calls the same `abilityPays`); the replay tests still match.
+Duel lab: attacker 58% of matches (weak 25%, mid 89%, strong 71%: the lab's weak attackers don't play live).
+
+**Tutorial callouts away from the action** (open since Phase 2). Seen in the browser: "Reading the screen" covered
+half the heart's health beads it describes, "Place a lymph node" and "Watch them come" covered the heart, and the
+panel steps sat bottom-left over the left vessel. Now `placeCallout` (src/callout.ts) tries each side of what the
+callout is about and the corners and edges of the map, and takes the spot covering least of what the tutorial keeps
+clear (`tutorialKeepClear`: the heart and its bead ring, the left vessel and its lymph nodes, every pathogen),
+nearest its target; a callout about a panel control sits on the side of the map nearest it. It keeps its spot unless
+another is clearly better, so it doesn't hop as pathogens pass. The callout is 280 px wide (was 300) so it fits
+beside the heart on a laptop screen, and the compact callout now applies to short screens too (a phone on its
+side). Checked in the browser at 1211×908 through every step, and at 812×375.
+
+Also: tests/phase7.test.ts passes its timeouts as Vitest 4 expects (no deprecation warning).
+
+Tests: `tests/nextMove.test.ts` (3), `tests/callout.test.ts` (5).
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

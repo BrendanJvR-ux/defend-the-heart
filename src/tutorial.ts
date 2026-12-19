@@ -1,6 +1,6 @@
 // The guided first wave on the heart: nine steps, each waiting for the player. No DOM here: the screen
 // asks what to show (tutorialText, tutorialTarget) and whether time should stop (tutorialHolds).
-import { VESSELS, SITES, HEART, type Vec } from './level';
+import { VESSELS, SITES, HEART, pointAt, type Vec } from './level';
 import { nodeAt, type State } from './sim';
 import { CONFIG, type VesselId } from './config';
 
@@ -46,7 +46,7 @@ export function tutorialHolds(t: Tutorial, s: State): boolean {
   return t.step === 'send' && !sent(s) && halfwayIn(s);
 }
 
-export type TutTarget = { site?: string; at?: Vec; side?: 'left' | 'right'; panel?: 'start' | 'cells' | 'energy' };
+export type TutTarget = { site?: string; at?: Vec; panel?: 'start' | 'cells' | 'energy' };
 
 /** What the callout points at. */
 export function tutorialTarget(t: Tutorial, s: State): TutTarget | null {
@@ -56,7 +56,7 @@ export function tutorialTarget(t: Tutorial, s: State): TutTarget | null {
         ?? SITES.find((x) => !nodeAt(s, x.id));
       return site ? { site: site.id, at: { x: site.x, y: site.y } } : null;
     }
-    case 'map': return { at: { x: HEART.x - 90, y: HEART.y }, side: 'left' }; // the callout sits to its left, leaving the heart in view
+    case 'map': return { at: { x: HEART.x - 90, y: HEART.y } }; // (the callout keeps clear of the heart and its beads)
     case 'nodes': return { panel: 'energy' };
     case 'start': return { panel: 'start' };
     case 'send': {
@@ -70,6 +70,18 @@ export function tutorialTarget(t: Tutorial, s: State): TutTarget | null {
     case 'cells': return { panel: 'cells' };
     default: return null;
   }
+}
+
+/** What the callout should leave in view, in map units: the heart and its ring of health beads (with a little air
+ *  round it), the vessel the tutorial teaches on (every stretch of it) and the lymph nodes guarding it, and the
+ *  pathogens on the map. */
+export function tutorialKeepClear(s: State): { x: number; y: number; r: number }[] {
+  const out = [{ x: HEART.x, y: HEART.y + 4, r: 185 }];
+  for (const x of SITES) if (x.vessel === VESSEL && nodeAt(s, x.id)) out.push({ x: x.x, y: x.y, r: 30 });
+  const v = VESSELS[VESSEL];
+  if (v) for (let d = 0; d <= v.length; d += 45) { const q = pointAt(v, d); out.push({ x: q.x, y: q.y, r: 26 }); }
+  for (const p of s.pathogens) if (p.hp > 0 && VESSELS[p.vessel]) { const q = pointAt(VESSELS[p.vessel], p.s); out.push({ x: q.x, y: q.y, r: 30 }); }
+  return out;
 }
 
 /** The callout's words for each step. */

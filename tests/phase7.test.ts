@@ -88,7 +88,7 @@ describe('saves from earlier versions load, keep everything and play on', () => 
     const kv2 = memory(); saveCareer(kv2, c); expect(loadCareer(kv2)).toEqual(c);
   });
 
-  it('replays recorded by Phase 5 still load and play to an end, marked as recorded under earlier rules', () => {
+  it('replays recorded by Phase 5 still load and play to an end, marked as recorded under earlier rules', { timeout: 60000 }, () => {
     // (the rules have changed since: viruses are tougher, so these need not end as they did, and the viewer says so)
     for (const r of fixture('replays-008c2e5') as unknown[]) {
       const rp = readReplay(r);
@@ -97,8 +97,8 @@ describe('saves from earlier versions load, keep everything and play on', () => 
       playTo(p, Infinity);
       expect(['victory', 'defeat']).toContain(p.s.phase);
     }
-  }, { timeout: 60000 });
-  it('a replay recorded under today\'s rules is stamped with them and plays back to the same end, also from a file', () => {
+  });
+  it('a replay recorded under today\'s rules is stamped with them and plays back to the same end, also from a file', { timeout: 60000 }, () => {
     const s = newGame(0, perksOf(freshCareer()), 7);
     beginRecording(s, 'The heart', '2026-12-17');
     for (const x of M.SITES.slice(0, 4)) act(s, 'place', x.id, 'igm');
@@ -110,5 +110,5 @@ describe('saves from earlier versions load, keep everything and play on', () => 
     expect(sameRules(rp)).toBe(true);
     const p = startPlayback(rp); playTo(p, Infinity);
     expect([p.s.phase, p.s.heartHp, p.s.killed, p.s.ticks]).toEqual([rec.end!.phase, rec.end!.heartHp, rec.end!.killed, rec.end!.ticks]);
-  }, { timeout: 60000 });
+  });
 });

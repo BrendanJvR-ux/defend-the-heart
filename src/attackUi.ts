@@ -3,7 +3,7 @@
 // the results. HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the panel and result screens).
 import { CONFIG, LEVELS, BACTERIA, describeBug, type PathogenType } from './config';
 import { organBacteria } from './career';
-import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, nextCards, type AttackGroup, type AttackMatch } from './attack';
+import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, nextMove, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, nextCards, type AttackGroup, type AttackMatch } from './attack';
 import { aliveCells, type State } from './sim';
 import { VESSELS, entryOf } from './level';
 import { esc } from './text';
@@ -300,8 +300,12 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch, aim: s
   const bact = types.filter((t) => CONFIG.pathogens[t].taxon), vir = types.filter((t) => !CONFIG.pathogens[t].taxon);
   const squads = types.length ? `${vir.length ? `<p class="squadHead">Viruses: fast, small, cheap</p><div class="flist squads">${vir.map(squadBtn).join('')}</div>` : ''}${bact.length ? `<p class="squadHead">Bacteria: tougher, slower</p><div class="flist squads">${bact.map(squadBtn).join('')}</div>` : ''}` : '';
   const abilities = du && combat ? ABILITY_IDS.map((a, i) => { const c = abilityCheck(s, a), cd = Math.ceil(du.cd[a] ?? 0); return `<button data-act="ability" data-ability="${a}" ${c.ok ? '' : 'disabled'} title="${esc(c.ok ? ABILITIES[a].text : c.reason)}"><b>${i + 1}. ${ABILITIES[a].name}</b><span class="abTxt">${esc(ABILITIES[a].text)}</span><small>${cd ? `ready in ${cd} s` : c.ok ? `ready · every ${st![a].cooldown} s` : esc(c.reason)}</small></button>`; }).join('') : '';
+  const nx = nextMove(s);
+  const nudge = nx ? `<section class="card nextMove"><h3>Next move</h3><p class="hint small">${esc(nx.text)}</p>
+      ${'ability' in nx ? `<button data-act="ability" data-ability="${nx.ability}" class="primary">${esc(ABILITIES[nx.ability].name)}</button>`
+        : `<button data-act="reinforce" data-type="${nx.squad}" data-vessel="${nx.vessel}" class="primary squad">${pic(nx.squad)}<span>Send ${squadOf(nx.squad)}<small>${squadCost(nx.squad)} infection</small></span></button>`}</section>` : '';
   return `<h2><small>${m.defence ? 'Break this defence' : 'Attack mode'}</small>Attacking the ${esc(organName(s.level).toLowerCase())}</h2>
-    ${matchLine(m)}
+    ${matchLine(m)}${nudge}
     <section class="card pressureCard"><h3>Infection pressure <span class="count">${pressure}%</span></h3><p class="pressure"><i style="width:${pressure}%"></i></p>
       <p class="hint small">Bring the organ's ${L.hp} health to 0 to win this attack; if your pathogens are all destroyed first, it holds.</p></section>
     ${du && combat ? atkCombosCard(s, true) : ''}

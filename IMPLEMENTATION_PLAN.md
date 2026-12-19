@@ -89,7 +89,7 @@ Audited against the brief. The code is the source of truth. README.md was rewrit
 | Pathogens left | ✅ | the HUD's wave reads "N/6 · K left" in a wave |
 | Progressive reveal on the heart | ✅ | `src/reveal.ts`: a first time on the heart (nothing cleared, not endless or daily), the build menu and cell list open wave by wave as the waves teach them: IgM and the white cell; IgA (wave 2); IgG and the neutrophil (3); IgE, lymphocyte and mast cell (4); basophil (6). Each is tagged NEW on its wave. Display only: the sim, and the balance lab, are untouched. The tutorial's two steps that listed every kind are reworded for it |
 | Early wave call | ➖ not applicable | the build phase has no timer: a wave starts when the player presses Start, so there is nothing to call early |
-| Tutorial positioning away from the action | ⬜ not done | not yet reviewed: the callouts sit by the panel or site they point at |
+| Tutorial positioning away from the action | ✅ | `src/callout.ts`: each callout takes the spot (beside its target, or a corner or edge) covering least of the heart and its beads, the left vessel and its nodes, and the pathogens; one about a panel control sits on the map's side nearest it; steady as pathogens pass. Checked on every step at 1211×908 and 812×375 |
 
 ## Phase 3: campaign quality (✅, branch polish-phase3)
 | Item | Status | Notes |
@@ -180,7 +180,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 ## Outstanding issues
 - The difficulty ladder (shipped earlier, a75bde8): mid first-try wins are knee 67% (target 50) and eye 37% (target 45). Both organs are cliffs for the scripted players. After Phase 2's run the eye read 31%.
-- Phase 2's "tutorial positioning away from the action" was not reviewed and is still open.
+- Phase 2's "tutorial positioning away from the action" is done (2026-12-19).
 - With events switched on (Phase 4), the knee's mid first-try wins are 56% against 71% with them off; the others are within about 10 points. Events are experimental and off by default.
 - Phase 4's browser check had one coordinate click on a research card that did nothing (the same card clicked by its element worked). Not reproduced.
 
@@ -312,3 +312,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## The bone marrow eased (2026-12-19)
 
 - No extra toughness (was 1.05) and 200 starting energy (was 180): cleared in 53% of careers (was 30%), careers finished 25% (was 19%).
+
+## AI attacker per organ; Next move; tutorial callouts (2026-12-19)
+
+- The AI's outbreak share tuned per organ: each now falls 43–63% against a blind build (was 0–100%). The live attack panel's Next move card (an ability when it pays, else a squad) and ready-made plans that avoid the IgG's targets: the plans win 57–84% for a player who only follows Next move (0% left alone). Tutorial callouts placed clear of the heart, its beads, the left vessel and the pathogens. Details: DEVELOPMENT_PROGRESS.md.

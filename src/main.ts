@@ -18,7 +18,8 @@ import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
 import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, TRAIN, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
   starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, PATIENT_IDS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, COSMETIC_SLOTS } from './career';
-import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, manualStep, type Tutorial } from './tutorial';
+import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
+import { placeCallout, type Spot } from './callout';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
@@ -38,7 +39,7 @@ import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, 
 import { activationLevel, activationOf } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { menuModes, MODES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
-import { launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
+import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
@@ -565,28 +566,37 @@ coachEl.addEventListener('click', (e) => {
   tutorialNext(tut); coachSig = '';
   if (!tut.step) endTutorial('done');
 });
-/** Draw the coach: the callout box beside what it points at, and a highlight on panel controls. */
+/** Draw the coach: the callout box near what it is about but leaving the action in view (src/callout.ts), and a
+ *  highlight on panel controls. */
+let coachSpot: Spot | null = null, coachStep: string | null = null;
 function renderCoach() {
   const text = tut && !menuPage ? tutorialText(tut, s, shown().nodes.length < NODE_TYPES.length) : null;
   const target = tut && text ? tutorialTarget(tut, s) : null;
   view.coachAt = target?.at ?? null;
-  const sig = JSON.stringify([tut?.step, text?.title, target, panel.innerHTML.length]);
-  if (sig === coachSig) return;
-  coachSig = sig;
-  document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
-  if (!tut || !text) { coachEl.hidden = true; return; }
-  const sel = target?.panel === 'start' ? '[data-act=start]' : target?.panel === 'cells' ? '#cellBar' : target?.panel === 'energy' ? '.nodesCard' : '';
-  if (sel) (sel === '#cellBar' ? cellBar : panel.querySelector(sel))?.classList.add('coach-hl');
-  coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
-  coachEl.hidden = false;
-  // beside the map point it is about, else at the bottom of the map
-  const fw = canvas.clientWidth, fh = canvas.clientHeight, cw = coachEl.offsetWidth, ch = coachEl.offsetHeight;
-  if (target?.at) {
-    const x = (target.at.x / W) * fw, y = (target.at.y / H) * fh;
-    const left = (target.side ? target.side === 'left' : target.at.x > W * 0.5) ? x - cw - 40 : x + 40;
-    coachEl.style.left = `${Math.max(6, Math.min(fw - cw - 6, left))}px`;
-    coachEl.style.top = `${Math.max(6, Math.min(fh - ch - 6, y - ch / 2))}px`;
-  } else { coachEl.style.left = '12px'; coachEl.style.top = `${Math.max(6, fh - ch - 12)}px`; }
+  // the words and the highlight change only with the step (or when the panel is redrawn); the place, every frame
+  const sig = JSON.stringify([tut?.step, text?.title, text?.body, target?.panel, panel.innerHTML.length]);
+  if (sig !== coachSig) {
+    coachSig = sig;
+    document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
+    if (!tut || !text) { coachEl.hidden = true; coachSpot = null; coachStep = null; return; }
+    const hl = target?.panel === 'start' ? panel.querySelector('[data-act=start]') : target?.panel === 'cells' ? cellBar : target?.panel === 'energy' ? panel.querySelector('.nodesCard') : null;
+    hl?.classList.add('coach-hl');
+    coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
+    coachEl.hidden = false;
+  }
+  if (!tut || !text) return;
+  if (coachStep !== tut.step) { coachStep = tut.step; coachSpot = null; }
+  const fw = canvas.clientWidth, fh = canvas.clientHeight, kx = fw / W, ky = fh / H;
+  // what it is about: a point on the map, or the side of the map nearest the panel control it highlights
+  let at: { x: number; y: number } | null = target?.at ? { x: target.at.x * kx, y: target.at.y * ky } : null;
+  const hl = document.querySelector('.coach-hl');
+  if (!at && hl) {
+    const r = hl.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+    at = { x: Math.max(0, Math.min(fw, r.left + r.width / 2 - c.left)), y: Math.max(0, Math.min(fh, r.top + r.height / 2 - c.top)) };
+  }
+  const keep = tutorialKeepClear(s).map((q) => ({ x: q.x * kx, y: q.y * ky, r: q.r * kx }));
+  coachSpot = placeCallout(coachEl.offsetWidth, coachEl.offsetHeight, fw, fh, at, keep, coachSpot);
+  coachEl.style.left = `${coachSpot.left}px`; coachEl.style.top = `${coachSpot.top}px`;
 }
 
 /** Leaving an endless run still in play (for another organ, a new run, or Restart): it goes on the board, as if it
@@ -1537,7 +1547,7 @@ function onAct(e: MouseEvent) {
   if (a === 'duelRematch') { rematchDefend(); return; }
   if (a === 'defenceShare') { shareDefence(); return; }
   if (a === 'reinforce' && inAttack()) {
-    const t = el.dataset.type as PathogenType, v = aim ?? attackVessels(s.level)[0].id;
+    const t = el.dataset.type as PathogenType, v = (el.dataset.vessel as VesselId | undefined) ?? aim ?? attackVessels(s.level)[0].id;
     if (act(s, 'reinforce', t, v)) { sfx.coin(); lastSig = ''; } else toast(reinforceCheck(s, t, v).reason);
     return;
   }
@@ -1989,6 +1999,8 @@ window.addEventListener('pointerdown', unlockAudio, { capture: true });
 window.addEventListener('keydown', unlockAudio, { capture: true });
 // Restart mid-way through an endless run would throw the run away: ask first, and put it on the board if it goes
 $('btnRestart').addEventListener('click', () => { const live = s.phase === 'prep' || s.phase === 'combat'; if (s.endless && live && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else restart(); });
+/** The live panel's "Next move" by what it suggests (not its counts), so the card changes when the suggestion does. */
+const nextMoveKey = (g: State) => { const nx = nextMove(g); return nx ? ('ability' in nx ? nx.ability : `${nx.squad}:${nx.vessel}`) : ''; };
 /** Settings: the action waiting for its new key (the next key pressed is assigned to it). */
 let keyWaiting: KeyAction | null = null;
 window.addEventListener('keydown', (e) => {
@@ -2043,7 +2055,7 @@ window.addEventListener('keydown', (e) => {
 let lastSig = '';
 function signature() {
   const du = s.duel;
-  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length, aim, s.stats.atkCombos] : 0, du ? [Math.floor(du.infection), ...ABILITY_IDS.map((a) => Math.ceil(du.cd[a] ?? 0)), du.sent, s.phase === 'combat' ? Math.round(pressureOf(s) * 20) : 0, ABILITY_IDS.map((a) => abilityCheck(s, a).ok)] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
+  return JSON.stringify([inAttack() ? [s.spawns.length, s.pathogens.length, s.killed, s.heartHp, s.stock.white, aliveCells(s).length, aim, s.stats.atkCombos, nextMoveKey(s)] : 0, du ? [Math.floor(du.infection), ...ABILITY_IDS.map((a) => Math.ceil(du.cd[a] ?? 0)), du.sent, s.phase === 'combat' ? Math.round(pressureOf(s) * 20) : 0, ABILITY_IDS.map((a) => abilityCheck(s, a).ok)] : 0, view.target, s.abxUsed, s.abx ? Math.ceil(s.abx.t) : 0, progress.abxProfile, career.gold, s.stock, s.lymphoLevel, settings.keys, lodgeCost(s), s.feverUsed, Math.ceil(s.feverT), s.stage, s.level, unlocked, s.phase, s.paused, s.wave, s.phase === 'combat' && surging(s), s.energy, s.nodes.length, aliveCells(s).length, s.infections, s.offer, s.research, s.challenges, s.phase === 'combat' ? eventHtml() : '']);
 }
 
 

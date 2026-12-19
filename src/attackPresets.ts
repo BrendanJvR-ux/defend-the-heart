@@ -4,7 +4,8 @@
 // Pure, so it is tested; the planner offers them and the player adjusts from there.
 
 import { CONFIG, type PathogenType } from './config';
-import { attackBudget, attackTypesFor, attackVessels, arrivalOf, checkPlan, isBoss, pathogenCost, ATTACK, type AttackGroup } from './attack';
+import { attackBudget, attackTypesFor, attackVessels, arrivalOf, checkPlan, isBoss, pathogenCost, room, ATTACK, type AttackGroup } from './attack';
+import { organBacteria } from './career';
 
 export interface Preset { id: string; name: string; text: string; groups: AttackGroup[]; cost: number }
 
@@ -34,7 +35,10 @@ function fit(level: number, groups: AttackGroup[]): AttackGroup[] | null {
 export function presetPlans(level: number): Preset[] {
   const types = attackTypesFor(level), vs = attackVessels(level).map((v) => v.id);
   if (!vs.length) return [];
-  const bacterium = (['saureus', ...types] as PathogenType[]).find((t) => types.includes(t) && !!CONFIG.pathogens[t].taxon && !isBoss(t));
+  // bacteria the defender's IgG is least likely aimed at: not S. aureus (any IgG can aim at it) and not the organ's own
+  const own = new Set<PathogenType>(['saureus', ...organBacteria(level)]);
+  const bacteria = types.filter((t) => !!CONFIG.pathogens[t].taxon && !isBoss(t));
+  const bacterium = bacteria.find((t) => !own.has(t)) ?? bacteria[0];
   const virus = types.includes('virus') ? 'virus' as PathogenType : undefined;
   const boss = types.find((t) => isBoss(t));
   // vessels by how quickly the organ is reached up them (the shortest first)
@@ -49,7 +53,7 @@ export function presetPlans(level: number): Preset[] {
       together(level, [{ type: bacterium, vessel: quick[0], count: 5, delay: 0 }, { type: bacterium, vessel: quick[1], count: 5, delay: 0 }]));
   if (virus)
     add('swarm', 'Virus swarm', 'A big group of viruses up the quickest vessel: from eight in a group they swarm, faster and shrugging off part of every hit.',
-      [{ type: virus, vessel: quick[0], count: 12, delay: 0 }]);
+      [{ type: virus, vessel: quick[0], count: Math.min(ATTACK.maxCount, Math.floor(ATTACK.maxPerVessel / room(virus))), delay: 0 }]);
   if (boss && bacterium && vs.length >= 2)
     add('boss', 'Boss with an escort', 'A boss up one vessel, and bacteria up another timed to arrive with it, so the defence is split between them.',
       together(level, [{ type: boss, vessel: quick[1], count: 1, delay: 0 }, { type: bacterium, vessel: quick[0], count: 4, delay: 0 }]));

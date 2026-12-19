@@ -46,8 +46,9 @@ export const ATTACK = {
   /** Every budget, by this: tuned on simulated matches with the wave played live (squads, abilities, mutations). */
   overall: 0.55,
   /** The AI's outbreak (defending against it) has this share of the budget, by organ: it sees the defence before it
-   *  strikes (tuned so it takes about half its games against the scripted defender's blind build). */
-  aiShare: { heart: 1.0, lungs: 0.53, liver: 0.85, kidney: 0.85, spleen: 1.05, marrow: 0.68, stomach: 0.5, lymphnode: 0.8, skin: 0.68, knee: 0.52, eye: 0.55 } as Record<string, number>,
+   *  strikes (tuned so it takes about half its games against the scripted defender's blind build, organ by organ:
+   *  tests/balance/aiShareProbe.ts). */
+  aiShare: { heart: 1.0, lungs: 0.55, liver: 0.53, kidney: 0.9, spleen: 1.05, marrow: 0.7, stomach: 0.705, lymphnode: 0.83, skin: 0.68, knee: 0.61, eye: 0.55 } as Record<string, number>,
   /** The budget: this much per point of the organ's health and per point of its defender's starting energy. */
   budget: { perHp: 8, perEnergy: 0.5 },
   /** A match is the best of three attacks on one organ. */
@@ -421,24 +422,63 @@ export function duelTick(s: State, dt: number) {
   else if (d.ai) { d.infection = Math.min(reserveCap(s.level), d.infection + income(s) * dt); aiAttackerTick(s); }
 }
 
+/** Whether an ability pays now (the moment the AI uses it, and the planner's nudge suggests it): Provoke whenever a
+ *  boss is out; Surge with 4 or more past halfway up their vessels; Cloak with 6 or more (not bosses) a third of the way
+ *  in; Divide with 4 or more (not bosses) still in good health. Null if it doesn't, else how many of yours it helps. */
+export function abilityPays(s: State, a: Ability): number | null {
+  if (!abilityCheck(s, a).ok) return null;
+  const live = mine(s), len = (p: { vessel: VesselId; s: number }) => p.s / VESSELS[p.vessel].length;
+  const n = a === 'provoke' ? 1
+    : a === 'surge' ? live.filter((p) => len(p) > 0.55).length
+      : a === 'cloak' ? live.filter((p) => len(p) > 0.3 && !isBoss(p.type)).length
+        : live.filter((p) => !isBoss(p.type) && p.hp > 0.6 * p.maxHp).length;
+  return n >= { provoke: 1, surge: 4, cloak: 6, divide: 4 }[a] ? n : null;
+}
+/** Kinds worth sending live: not the bacteria the organ's IgG is likely aimed at (its own, and S. aureus). */
+const unaimedLive = (level: number) => liveTypesFor(level).filter((t) => !organBacteria(level).includes(t as BacteriumType) && t !== 'saureus');
+/** The vessels with room for this squad, the fewest nodes guarding them first. */
+const squadVessels = (s: State, t: PathogenType) => attackVessels(s.level).map((x) => x.id).sort((a, b) => guardsOn(s, a) - guardsOn(s, b) || a.localeCompare(b))
+  .filter((v) => reinforceCheck(s, t, v).ok);
+
 /** The AI playing the infection's wave: abilities when they pay, and its infection on squads up the vessel with the
  *  fewest nodes guarding it. Deterministic (it reads only the game). */
 export function aiAttackerTick(s: State) {
   const d = s.duel;
   if (!d || s.phase !== 'combat') return;
-  const live = mine(s), len = (p: { vessel: VesselId; s: number }) => p.s / VESSELS[p.vessel].length;
-  if (abilityCheck(s, 'provoke').ok) useAbility(s, 'provoke');
-  if (abilityCheck(s, 'surge').ok && live.filter((p) => len(p) > 0.55).length >= 4) useAbility(s, 'surge');
-  if (abilityCheck(s, 'cloak').ok && live.filter((p) => len(p) > 0.3 && !isBoss(p.type)).length >= 6) useAbility(s, 'cloak');
-  if (abilityCheck(s, 'divide').ok && live.filter((p) => !isBoss(p.type) && p.hp > 0.6 * p.maxHp).length >= 4) useAbility(s, 'divide');
+  for (const a of ['provoke', 'surge', 'cloak', 'divide'] as Ability[]) if (abilityPays(s, a) !== null) useAbility(s, a);
   // a squad every few seconds, when it can pay for one
   if (Math.floor(s.waveTime / 3) !== Math.floor((s.waveTime - STEP) / 3)) {
-    const kinds = liveTypesFor(s.level).filter((t) => !organBacteria(s.level).includes(t as BacteriumType) && t !== 'saureus');
+    const kinds = unaimedLive(s.level);
     const t = kinds[Math.floor(s.waveTime / 3) % kinds.length] ?? 'virus';
-    const v = attackVessels(s.level).map((x) => x.id).sort((a, b) => guardsOn(s, a) - guardsOn(s, b) || a.localeCompare(b))
-      .find((v) => reinforceCheck(s, t, v).ok);
+    const v = squadVessels(s, t)[0];
     if (v) reinforce(s, t, v);
   }
+}
+
+/** For a player attacking: the one thing most worth doing now, or null. An ability that pays (as the AI judges it);
+ *  else, as soon as infection pays for one, a squad (the dearest it can pay for) of a kind the organ's IgG is not
+ *  likely aimed at, up the vessel with room and the fewest nodes. (Measured with tests/balance/presetProbe.ts: the
+ *  ready-made plans, which win no first attack left alone, win 57-84% for a player who only does what it says.) */
+export type NextMove = { ability: Ability; text: string } | { squad: PathogenType; vessel: VesselId; text: string };
+export function nextMove(s: State): NextMove | null {
+  const d = s.duel;
+  if (!d || d.side !== 'attack' || s.phase !== 'combat') return null;
+  for (const a of ['provoke', 'surge', 'cloak', 'divide'] as Ability[]) {
+    const n = abilityPays(s, a);
+    if (n === null) continue;
+    const why = a === 'provoke' ? 'your boss is on the map' : a === 'surge' ? `${n} of yours are past halfway` : a === 'cloak' ? `${n} of yours are well in` : `${n} of yours are in good health`;
+    return { ability: a, text: `${ABILITIES[a].name} now: ${why}.` };
+  }
+  const cap = reserveCap(s.level);
+  const kinds = unaimedLive(s.level).length ? unaimedLive(s.level) : liveTypesFor(s.level);
+  for (const t of [...kinds].sort((a, b) => squadCost(b) - squadCost(a))) {
+    const v = squadVessels(s, t)[0];
+    if (!v) continue;
+    const name = CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name;
+    const vn = (attackVessels(s.level).find((x) => x.id === v)?.name ?? v).toLowerCase();
+    return { squad: t, vessel: v, text: `${d.infection >= cap ? 'Your infection is full and has stopped growing' : 'Infection to spend'}: send ${squadOf(t)} × ${name} up the ${vn}, the least guarded vessel with room.` };
+  }
+  return null;
 }
 
 /** The AI's outbreak against a defence it can see: most of its budget up the two vessels with the fewest nodes on them
