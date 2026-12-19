@@ -137,10 +137,12 @@ export function checkPlan(level: number, plan: AttackGroup[]): { ok: boolean; re
 
 /** The plan as the wave's spawns (the organ's map must be loaded: a forked vessel sends them up its first branch). */
 /** A group's swarm boost (null below the swarm size, or for anything but the small viruses). */
-export function swarmOf(g: AttackGroup, cards: string[] = []): { speed: number; guard: number } | null {
+export function swarmOf(g: AttackGroup, cards: string[] = []): { speed: number; guard: number; hp?: number } | null {
   const S = ATTACK.swarm, k = g.count - swarmFrom(cards) + 1;
   if (CONFIG.pathogens[g.type].taxon || isBoss(g.type) || k <= 0) return null;
-  return { speed: 1 + Math.min(S.speedMax, S.speedPer * k), guard: Math.min(S.guardMax, S.guardPer * k) };
+  // (Quorum sensing: a swarm's viruses also have more health)
+  const hp = cards.reduce((a, c) => a * (MUTATIONS[c]?.swarmHp ?? 1), 1);
+  return { speed: 1 + Math.min(S.speedMax, S.speedPer * k), guard: Math.min(S.guardMax, S.guardPer * k), ...(hp !== 1 ? { hp } : {}) };
 }
 
 export function attackSpawns(plan: AttackGroup[], cards: string[] = []): Spawn[] {
@@ -284,15 +286,15 @@ export function simulateAttack(level: number, plan: AttackGroup[], learnt: Learn
 
 // ── Mutation cards: one taken before each attack of a match (of three offered), in force for the rest of it. Game
 // mechanics only: fictional, abstract traits. ──
-export interface Mutation { name: string; text: string; hp?: number; speed?: number; harm?: number; income?: number; cloak?: { for: number; cooldown: number }; divide?: { n: number; cooldown: number }; swarmFrom?: number; passive: boolean }
+export interface Mutation { name: string; text: string; hp?: number; speed?: number; harm?: number; income?: number; cloak?: { for: number; cooldown: number }; divide?: { n: number; cooldown: number }; swarmFrom?: number; swarmHp?: number; passive: boolean }
 export const MUTATIONS: Record<string, Mutation> = {
   capsule: { name: 'Thick capsule', text: 'Every pathogen has 12% more health.', hp: 1.12, passive: true },
   flagella: { name: 'Whip tails', text: 'Every pathogen moves 10% faster.', speed: 1.1, passive: true },
   toxin: { name: 'Potent toxin', text: 'Every pathogen that reaches the organ does 20% more harm.', harm: 1.2, passive: true },
-  quorum: { name: 'Quorum sensing', text: 'Viruses form a swarm from 6 in a group, not 8.', swarmFrom: 6, passive: true },
-  drift: { name: 'Antigen drift', text: 'Cloak lasts 1.5 s longer and is ready 8 s sooner.', cloak: { for: 1.5, cooldown: -8 }, passive: false },
-  spores: { name: 'Spore bank', text: 'Infection grows half as fast again during the wave.', income: 1.5, passive: false },
-  binary: { name: 'Rapid division', text: 'Divide splits 3 more, and is ready 10 s sooner.', divide: { n: 3, cooldown: -10 }, passive: false },
+  quorum: { name: 'Quorum sensing', text: 'Viruses form a swarm from 4 in a group, not 8, and a swarm\'s viruses have 25% more health.', swarmFrom: 4, swarmHp: 1.25, passive: true },
+  drift: { name: 'Antigen drift', text: 'Cloak lasts 1 s longer and is ready 4 s sooner.', cloak: { for: 1, cooldown: -4 }, passive: false },
+  spores: { name: 'Spore bank', text: 'Infection grows 75% faster during the wave.', income: 1.75, passive: false },
+  binary: { name: 'Rapid division', text: 'Divide splits 2 more, and is ready 2 s sooner.', divide: { n: 2, cooldown: -2 }, passive: false },
 };
 export const MUTATION_IDS = Object.keys(MUTATIONS);
 /** The cards a shared outbreak may carry (the ones that work without an attacker playing the wave). */

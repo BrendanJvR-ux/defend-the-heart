@@ -101,7 +101,7 @@ describe('Patients', () => {
     const with_ = (id: keyof typeof PATIENTS) => { const c = freshCareer(); c.patient = id; return perksOf(c); };
     const plain = newGame(1, with_('adult'));
     expect(newGame(1, with_('athlete')).energy).toBe(plain.energy + 20);
-    const smoke = newGame(1, with_('smoker')); expect(nodeRange(smoke, smoke.nodes[0])).toBeCloseTo(nodeRange(plain, plain.nodes[0]) * 0.9);
+    const smoke = newGame(1, with_('smoker')); expect(nodeRange(smoke, smoke.nodes[0])).toBeCloseTo(nodeRange(plain, plain.nodes[0]) * 0.95);
     const imm = newGame(1, with_('immuno')); startWave(imm); expect(imm.stock.white).toBe(0);
     const adult = newGame(1, with_('adult')); startWave(adult); expect(adult.stock.white).toBe(1);
     expect(with_('elderly').cellSpeed).toBe(0.75); expect(with_('diabetic').whiteBoost).toBe(0.75); expect(with_('child').pathogenHp).toBe(0.9);

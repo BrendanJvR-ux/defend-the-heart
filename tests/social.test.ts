@@ -69,7 +69,7 @@ describe('custom challenges', () => {
     const p = customPerks(NO_PERKS, c), s = newGame(c.level, p);
     const plain = newGame(c.level, { ...NO_PERKS, mode: 'hard' });
     applyCustom(s, c);
-    expect(s.perks.mode).toBe('hard'); expect(s.perks.range).toBeCloseTo(0.9, 6); // a smoker's shorter reach
+    expect(s.perks.mode).toBe('hard'); expect(s.perks.range).toBeCloseTo(0.95, 6); // a smoker's shorter reach
     expect(s.energy).toBe(Math.round(plain.energy / 2)); // a lean start
     expect(s.vary).toBe(12345); expect(s.custom).toBe(customCode(c));
     expect(customName(c)).toContain(LEVELS[2].title);

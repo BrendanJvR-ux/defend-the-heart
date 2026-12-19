@@ -180,8 +180,8 @@ export type PatientId = 'adult' | 'athlete' | 'child' | 'smoker' | 'diabetic' | 
 export const PATIENTS: Record<PatientId, { name: string; short: string; text: string; gold: number }> = {
   adult: { name: 'A healthy adult', short: 'Healthy adult', text: 'The game as it is.', gold: 1 },
   athlete: { name: 'An athlete', short: 'Athlete', text: 'Fit and strong: 20 more energy at the start of every organ.', gold: 0.9 },
-  child: { name: 'A child', short: 'Child', text: 'Infections are milder (pathogens 10% weaker), but a small body yields 10% less energy.', gold: 1 },
-  smoker: { name: 'A smoker', short: 'Smoker', text: 'Inflamed, clogged vessels: lymph nodes reach 10% less far.', gold: 1.15 },
+  child: { name: 'A child', short: 'Child', text: 'Infections are milder (pathogens 10% weaker), but a small body yields 10% less energy.', gold: 0.9 },
+  smoker: { name: 'A smoker', short: 'Smoker', text: 'Inflamed, clogged vessels: lymph nodes reach 5% less far.', gold: 1.15 },
   diabetic: { name: 'A diabetic', short: 'Diabetic', text: 'High blood sugar dulls the immune response: white cells fight 25% weaker.', gold: 1.2 },
   elderly: { name: 'An elderly patient', short: 'Elderly', text: 'An ageing immune system: cells walk 25% slower and white cells fight 15% weaker.', gold: 1.25 },
   immuno: { name: 'An immunocompromised patient', short: 'Immunocompromised', text: 'Few white cells to spare: no free white cell comes each wave.', gold: 1.35 },
@@ -193,7 +193,7 @@ export function withPatientPerks(p: Perks, pt: PatientId): Perks {
   p.patient = pt;
   if (pt === 'athlete') p.startEnergy = (p.startEnergy ?? 0) + 20;
   if (pt === 'child') { p.pathogenHp = 0.9; p.income = Math.round((p.income ?? 1) * 0.9 * 100) / 100; }
-  if (pt === 'smoker') p.range = 0.9;
+  if (pt === 'smoker') p.range = 0.95;
   if (pt === 'diabetic') p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.75 * 100) / 100;
   if (pt === 'elderly') { p.cellSpeed = Math.round((p.cellSpeed ?? 1) * 0.75 * 100) / 100; p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.85 * 100) / 100; }
   if (pt === 'immuno') p.noFreeWhite = true;

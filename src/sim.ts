@@ -37,8 +37,9 @@ export interface Pathogen {
   wallHits?: number;
   /** A frenzied boss: its speed multiplier, raised by every strike. */
   frenzy?: number;
-  /** A duel's virus swarm: a speed multiplier, and the share of each hit it shrugs off. */
-  swarm?: { speed: number; guard: number };
+  /** A duel's virus swarm: a speed multiplier, and the share of each hit it shrugs off (and, with Quorum sensing, a
+   *  health multiplier, taken when it enters). */
+  swarm?: { speed: number; guard: number; hp?: number };
   /** A duel's lone boss: a multiplier on the harm it does on arrival. */
   harm?: number;
   /** A boss that goes dormant: seconds of dormancy left, and how many times it has gone dormant. */
@@ -264,8 +265,8 @@ export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
   /** Liver: breaking out of the gut where it passes under this route, this far along it. */
   gut?: number;
-  /** A duel: a big swarm of viruses moves faster and shrugs off part of each hit. */
-  swarm?: { speed: number; guard: number };
+  /** A duel: a big swarm of viruses moves faster and shrugs off part of each hit (with Quorum sensing, more health). */
+  swarm?: { speed: number; guard: number; hp?: number };
   /** A duel: a boss sent alone does this times the harm a boss-wave share would on arrival. */
   harm?: number;
   /** A boss whose coming has been announced. */
@@ -1637,7 +1638,7 @@ export function step(s: State, dtRaw: number) {
   while (s.spawns.length && s.spawns[0].at <= s.waveTime) {
     const sp = s.spawns.shift()!, at = sp.gut ?? (sp.pos ? woundAt(sp.vessel, sp.pos) : 0);
     const np = newPathogen(s, sp.type, sp.vessel, at);
-    if (sp.swarm) np.swarm = sp.swarm;
+    if (sp.swarm) { np.swarm = sp.swarm; if (sp.swarm.hp) np.hp = np.maxHp = Math.round(np.hp * sp.swarm.hp); }
     if (sp.harm) np.harm = sp.harm;
     if (sp.gut != null) {
       // the gut gives way under the vessel: a tear, and the bacterium spills out onto it
