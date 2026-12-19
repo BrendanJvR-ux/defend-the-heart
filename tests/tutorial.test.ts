@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as M from '../src/level';
 import { newGame, placeNode, nodeAt, startWave, step, sendUnit, type State } from '../src/sim';
-import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, type Tutorial } from '../src/tutorial';
+import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, otherFront, type Tutorial } from '../src/tutorial';
 import { freshCareer, loadCareer, saveCareer, SAVE_KEY, type KV } from '../src/career';
 
 /** Step the game the way the screen does: time stops while the tutorial holds. */
@@ -10,7 +10,7 @@ function play(s: State, t: Tutorial, seconds: number, each?: () => void) {
 }
 
 describe('Tutorial: the guided first wave', () => {
-  it('walks through welcome, map, build, nodes, start, send, cells and done, waiting for each', () => {
+  it('walks through welcome, map, build, nodes, start, send, more, cells and done, waiting for each', () => {
     const s = newGame(0); const t = startTutorial(s);
     expect(t.step).toBe('welcome');
     tutorialTick(t, s); expect(t.step).toBe('welcome'); // waits for Next
@@ -27,6 +27,12 @@ describe('Tutorial: the guided first wave', () => {
     expect(tutorialHolds(t, s)).toBe(true); // held: on its way in, the white cell still waiting
     const before = s.waveTime; play(s, t, 2); expect(s.waveTime).toBe(before); // time stopped
     expect(sendUnit(s, 'white', 'left')).toBe(true); tutorialTick(t, s);
+    // the wave sends staph up the lower vessel too: the tutorial turns to it, and holds when they are on their way in
+    expect(t.step).toBe('more'); expect(t.other).toBe('lower'); expect(tutorialText(t, s)!.body).toContain('lower vessel');
+    expect(tutorialTarget(t, s)!.at).toBeTruthy();
+    play(s, t, 60); expect(tutorialHolds(t, s)).toBe(true);
+    const held = s.waveTime; play(s, t, 2); expect(s.waveTime).toBe(held);
+    expect(sendUnit(s, 'white', 'lower')).toBe(true); tutorialTick(t, s);
     expect(t.step).toBe('cells'); expect(tutorialHolds(t, s)).toBe(false);
     tutorialNext(t); expect(t.step).toBe('done');
     tutorialNext(t); expect(t.step).toBeNull();
@@ -39,7 +45,18 @@ describe('Tutorial: the guided first wave', () => {
     expect(t.step).toBe('done');
   });
 
-  it('only the send step ever holds the game', () => {
+  it('the second front can be passed over, and is skipped when nothing comes up another vessel', () => {
+    const s = newGame(0); const t = startTutorial(s); t.step = 'send'; startWave(s);
+    expect(otherFront(s)).toBe('lower');
+    expect(sendUnit(s, 'white', 'left')).toBe(true); tutorialTick(t, s); expect(t.step).toBe('more');
+    tutorialNext(t); expect(t.step).toBe('cells'); // Not now
+    const s2 = newGame(0); const t2 = startTutorial(s2); t2.step = 'send'; startWave(s2);
+    s2.spawns = s2.spawns.filter((x) => x.vessel === 'left');
+    expect(otherFront(s2)).toBeNull();
+    expect(sendUnit(s2, 'white', 'left')).toBe(true); tutorialTick(t2, s2); expect(t2.step).toBe('cells');
+  });
+
+  it('only the send steps ever hold the game', () => {
     const s = newGame(0); const t = startTutorial(s); startWave(s);
     for (const st of ['welcome', 'map', 'build', 'nodes', 'start', 'cells', 'done'] as const) { t.step = st; expect(tutorialHolds(t, s)).toBe(false); }
     t.step = null; expect(tutorialHolds(t, s)).toBe(false);

@@ -174,6 +174,13 @@ body.title #menu .plate h2 { font-size: 30px; }
 
 #coach { position: absolute; z-index: 4; max-width: 280px; background: var(--paper); border: 2px solid var(--ink); border-left: 6px solid #d8a040; padding: 10px 14px; }
 #coach h3 { margin: 0 0 4px; font-size: 17px; color: var(--red-dark); }
+/* the dashed leader from the callout to what it is about, with a ring on the spot */
+#coach.under, #coach.under + #coachLink { visibility: hidden; }
+#coachLink { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 3; }
+#coachLink line { stroke: #d8a040; stroke-width: 3; stroke-dasharray: 7 5; stroke-linecap: round; }
+#coachLink circle { fill: none; stroke: #d8a040; stroke-width: 3; }
+@media (prefers-reduced-motion: no-preference) { #coachLink line { animation: coachDash 0.8s linear infinite; } }
+@keyframes coachDash { to { stroke-dashoffset: -12; } }
 #coach p { margin: 0 0 8px; font-size: 14px; line-height: 1.38; }
 .coachButtons { display: flex; gap: 8px; flex-wrap: wrap; }
 .coach-hl { outline: 4px solid #e8a028 !important; outline-offset: 3px; animation: coachPulse 0.9s ease-in-out infinite alternate; }
@@ -937,7 +944,8 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .notice.danger { background: var(--wash-red); border-color: var(--red-dark); color: var(--red-dark); }
 .newBest { margin: 4px 0; font-size: 14px; } .newBest .bossTag { font-size: 12px; }
 .card.fever { border-left: 4px solid #c8501a; }
-.feverBtn { width: 100%; display: flex; flex-direction: column; align-items: center; font-weight: 700; min-height: 48px; background: var(--hatch), #f6d2b4; }
+/* a last resort that costs health: a plain button, not the hatched look of the panel's main action */
+.feverBtn { width: 100%; display: flex; flex-direction: column; align-items: center; font-weight: 700; min-height: 42px; background: #f7e7d6; }
 .feverBtn small { display: block; font-size: 11px; color: var(--soft); font-weight: 400; }
 .feverBtn kbd { font-size: 11px; margin-left: 4px; }
 .resistNote { font-size: 13px; margin: 4px auto; max-width: 380px; text-align: left; background: #f2e4bc; border-left: 4px solid #8a6a20; padding: 4px 8px; border-radius: var(--sketch-sm); }
@@ -1222,3 +1230,8 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 @media (hover: none) and (pointer: coarse) { kbd:not(.keyList kbd) { display: none; } }
 /* phones on their side: the top bar's buttons sized to their words (not equal shares), so "Resume" fits */
 @media (orientation: landscape) and (max-height: 540px) { #hud .hud-buttons button { flex: 1 1 auto; min-width: 28px; padding: 1px 2px; } }
+
+/* laptop widths: the top bar keeps to one row in a wave too. How many are left and how many white cells are out go
+   (the panel's "Still to come" and the map say both), so Sound and Restart stay on the screen */
+@media (min-width: 981px) and (max-width: 1320px) { #wave .waveLeft, #cells .cellsOut { display: none; } }
+#panel .buildHow { margin: 2px 0 4px; }

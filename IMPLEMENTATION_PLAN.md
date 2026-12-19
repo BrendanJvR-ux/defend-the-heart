@@ -324,3 +324,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## The skin eased; live panel clicks; phone fine-tuning (2026-12-19)
 
 - The skin starts with 200 energy (was 180): cleared in 82% of careers that reach it (was 63%), careers finished 31% (was 25%). The live attack panel is now patched in place, not rebuilt, so a tap on a squad or ability is no longer lost while the numbers update. On a phone held sideways: the top bar's four figures and four buttons fit (Gold was cut off, "Resume" spilled), the cell bar's hint stops short of Zoom, key hints are hidden on touch screens, and the attack's combinations card starts folded and stays as the player leaves it. Details: DEVELOPMENT_PROGRESS.md.
+
+## The interface and a new player's onboarding (2026-12-19)
+
+- Played as a new player and fixed the worst of it: the top bar no longer runs off a laptop screen in a wave; a brand-new career skips the patient choice (the healthy adult; patients come when a run ends); the tutorial's callouts cut to a sentence or two each, with a dashed leader to what they are about; a new "second front" step sends a white cell up the lower vessel, where every new player used to lose 3 health unexplained; no fever card in the tutorial's wave and a plainer fever button; between waves no empty immune meter, no Mastery before the heart is cleared, and a "how to build" line. On a phone the callout steps aside for the build pop-up. Details: DEVELOPMENT_PROGRESS.md.
