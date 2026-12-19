@@ -761,6 +761,8 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .menuButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 6px; margin: 8px 0 2px; }
   .menuButtons button { min-height: 40px; padding: 2px 6px; font-size: 14px; line-height: 1.15; }
   .menuButtons button small { font-size: 10.5px; }
+  /* a mode's "new" tag sits on the button's top edge, clear of its name (two to a row leaves no room beside it) */
+  .menuButtons .newMode { top: -6px; right: 4px; z-index: 1; padding: 0 4px; font-size: 9px; line-height: 1.25; }
   #menu .kicker { font-size: 11px; }
 }
 /* the shortest phones: the menu drops its tagline and a little padding, so its choices need less scrolling */

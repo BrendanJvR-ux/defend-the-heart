@@ -535,6 +535,29 @@ Also: tests/phase7.test.ts passes its timeouts as Vitest 4 expects (no deprecati
 
 Tests: `tests/nextMove.test.ts` (3), `tests/callout.test.ts` (5).
 
+## The main menu tidied: every way to play under Play (2026-12-19)
+
+The main menu had grown to as many as sixteen buttons. Now it shows **Play** (highlighted, with a line saying where
+it leads: the game to continue, the next organ, or the career to start), Shop, the Anatomy Atlas, Field Guide,
+Stats and Replays (once anything has been played), How to play, Settings, and Back to the game in a game. **Play**
+opens a list of every way to play: Continue (or Start playing), Organs, Endless, the daily challenge, One Body, One
+Life, the Daily Outbreak, Duels, Make a challenge and the Tutorial, then Back to the main menu, and under it the line
+saying what clearing the heart (or every organ) opens.
+
+- Unlocking is unchanged: modes appear only once open, each marked new until visited, and the Play button carries the
+  new tag while any mode under it is new (`playHasNew`, src/firstHour.ts).
+- Back, Escape and a tap on the shade step back one level: from a mode's page (Organs, Endless, the daily challenge,
+  One Body, One Life and its route, the Daily Outbreak, Duels, Make a challenge, the difficulty choice) to the Play
+  list, from the Play list and every other page to the main menu (`PLAY_PAGES`, `menuParent`). The focus returns to
+  the button that opened the page left.
+- On a phone held sideways (two buttons to a row) a mode's new tag sits on its button's top edge instead of over its
+  name (it covered "One Body, One Life", "Daily Outbreak" and "Make a challenge" at 812×375).
+- How to play and the last-try page now say the Tutorial, Make a challenge and Continue are under Play.
+
+Checked in the browser at 1211×908 (a fresh career, and one with the heart cleared, with Enter, Tab, Back and Escape)
+and at 812×375 (both lists fit without scrolling). Tests: 5 in `tests/firstHour.test.ts` (the buttons on each list,
+each one handled, where Back goes, the Play button's new tag).
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

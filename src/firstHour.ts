@@ -31,6 +31,17 @@ export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: R
   return { show: open, fresh, next };
 }
 
+/** The menu pages that belong under the main menu's Play button: Back (and Escape) from them returns to the Play
+ *  list, not the main menu. */
+export const PLAY_PAGES = ['organs', 'endless', 'daily', 'rogue', 'rogueRoute', 'outbreak', 'duels', 'creator', 'difficulty'] as const;
+/** Where Back (or Escape) goes from a menu page: the Play list for a mode's page, the main menu for the rest
+ *  (the Play list itself included). */
+export const menuParent = (page: string): 'play' | 'main' => ((PLAY_PAGES as readonly string[]).includes(page) ? 'play' : 'main');
+/** The modes listed under Play (the collection pages stay on the main menu). */
+export const PLAY_MODES: Mode[] = MODES.filter((k) => k !== 'collection');
+/** Is a mode under Play new (so the Play button on the main menu carries the "new" marker too)? */
+export const playHasNew = (fresh: Record<Mode, boolean>) => PLAY_MODES.some((k) => fresh[k]);
+
 /** Help for a struggling player: after a loss on the next organ to clear, its following tries start with a share
  *  more energy and an extra white cell, until it is cleared. */
 export const ASSIST = { energy: 0.25, white: 1 };

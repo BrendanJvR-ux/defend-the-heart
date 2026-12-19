@@ -316,3 +316,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## AI attacker per organ; Next move; tutorial callouts (2026-12-19)
 
 - The AI's outbreak share tuned per organ: each now falls 43–63% against a blind build (was 0–100%). The live attack panel's Next move card (an ability when it pays, else a squad) and ready-made plans that avoid the IgG's targets: the plans win 57–84% for a player who only follows Next move (0% left alone). Tutorial callouts placed clear of the heart, its beads, the left vessel and the pathogens. Details: DEVELOPMENT_PROGRESS.md.
+
+## The main menu tidied under Play (2026-12-19)
+
+- Every way to play (Continue or Start playing, Organs, Endless, the daily challenge, One Body, One Life, the Daily Outbreak, Duels, Make a challenge, the Tutorial) moved into a Play list opened from the main menu, with Back; the main menu keeps Play, the Shop, the collection, How to play and Settings. Unlocks, new tags and the "what opens next" line unchanged (the line now under Play). Back and Escape from a mode return to the Play list. Details: DEVELOPMENT_PROGRESS.md.
