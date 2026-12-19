@@ -336,3 +336,9 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Combinations and adaptations audited (2026-12-19)
 
 - A new probe (`tests/balance/auditProbe.ts`) measured every combination, card, patient and adaptation. Toned down: Antigen drift (+15 → +9 points of attacks won), Rapid division (+16 → +6), Rapid response (+14 → +9), Cytokine storm (+20 → +15), Thymic education (+23 → +15). Raised: Quorum sensing (+1 → +5, swarm viruses get 25% more health), Spore bank (+4 → +7). Patients: smoker 5% less reach (was 10%; wins × gold 0.43 → 0.71), child gold ×0.9 (0.80 → 0.72). Immune and infection combinations, endless adaptation and resistance measured: none dominant, left alone. Career lab identical; duel lab attacker 57% → 57%, AI outbreak 51% → 52%. Details: DEVELOPMENT_PROGRESS.md.
+
+## Infect a Friend (2026-12-19)
+
+- A loop under Play: draw up an outbreak on an organ (the attack planner) and send its link; the friend defends against exactly that outbreak; their result goes back as a link of their own, with a Revenge option that infects the sender back (the next link carries the result and the revenge outbreak). Every link carries the exchange's id, round and score; everything travels in the URL as a versioned, fully checked code (`?infect=I1.…`), and bad, cut, older-version, newer-version and against-the-rules links are refused with a reason. Reachable from the Play list and from every result screen. `src/infect.ts`, `src/infectUi.ts`; details: DEVELOPMENT_PROGRESS.md.
+- Tests run: `tsc --noEmit` clean; `vitest run` 571 passed, 8 skipped (new: tests/infect.test.ts, 13; tests/firstHour.test.ts, 1). Round trip checked in the browser with two separate saves, and at 812×375.
+- A defending duel's side panel no longer ends on the career's "Level complete · Next organ": it shows the duel's result with Rematch and Duels (Revenge and Send your result against a friend's infection).

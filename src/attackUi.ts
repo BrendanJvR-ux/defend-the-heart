@@ -225,7 +225,7 @@ export function planTimelineHtml(level: number, plan: AttackGroup[], cards: stri
     <div class="tlCtl"><button data-menu="planPlay" aria-pressed="${playing}">${playing ? 'Pause' : 'Play'}</button><input type="range" id="planScrub" min="0" max="${tl.length}" step="0.1" value="${at.toFixed(1)}" aria-label="Seconds into the attack"><span id="planClock">${Math.floor(at)} s</span></div></section>`;
 }
 
-export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: string }, preview: { at: number; playing: boolean } = { at: 0, playing: true }, presetsOpen = false): string {
+export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: string; infect?: { to: string } }, preview: { at: number; playing: boolean } = { at: 0, playing: true }, presetsOpen = false): string {
   const cards = build ? (build.pick ? [build.pick] : []) : nextCards(m), time = planTimelineHtml(d.level, d.groups, cards, preview.at, preview.playing);
   const L = LEVELS[d.level], chk = checkPlan(d.level, d.groups), vs = attackVessels(d.level);
   const name = (id: string) => vs.find((v) => v.id === id)?.name.toLowerCase() ?? id;
@@ -234,7 +234,8 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
     return `<li><button data-menu="planOpen" data-vessel="${esc(g.vessel)}" class="planGroup"><b>${g.count} × ${esc(CONFIG.pathogens[g.type].taxon ? CONFIG.pathogens[g.type].plural : CONFIG.pathogens[g.type].name)}</b>${sw ? ' <i class="swarmTag">swarm</i>' : ''}<small>${esc(name(g.vessel))} · after ${g.delay} s · arrives ≈ ${Math.round(arrivalOf(d.level, g))} s · ${groupCost(g)}</small></button><button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}">×</button></li>`;
   }).join('');
   const held = Math.min(Math.max(0, chk.budget - chk.cost), reserveCap(d.level)), offer = matchOffer(m), needPick = !build && offer.length > 0 && !m.pick;
-  if (build) return `<h2><small>Survive my outbreak</small>An outbreak for the ${esc(organName(d.level).toLowerCase())}</h2>
+  const inf = build?.infect;
+  if (build) return `<h2><small>${inf ? `Infect ${inf.to ? esc(inf.to) : 'a friend'}` : 'Survive my outbreak'}</small>An outbreak for the ${esc(organName(d.level).toLowerCase())}</h2>
     ${time}
     <section class="card"><p class="hint small"><b>Tap a vessel on the map</b> to send pathogens up it. Whoever takes this on builds with the organ's ${L.startEnergy} energy, seeing what you send, and has ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health.</p>
     ${budgetBar(d)}
@@ -242,7 +243,8 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
     ${d.groups.length ? timingNote(d) : ''}
     ${outbreakMutationHtml(build.pick)}
     ${chk.ok ? '' : `<p class="needs small">${esc(chk.reason)}</p>`}</section>
-    <div class="flist"><button data-menu="outbreakShare" class="primary" ${chk.ok ? '' : 'disabled'}>Share this outbreak<small>a code and a link</small></button><button data-menu="duelFor" data-for="buildOutbreak">Another organ</button><button data-menu="duels">Duels</button></div>`;
+    ${inf ? `<div class="flist"><button data-menu="infectSend" class="primary" ${chk.ok ? '' : 'disabled'}>Make the link<small>to send ${inf.to ? esc(inf.to) : 'your friend'}</small></button><button data-menu="infectOrgans">Another organ</button></div>`
+    : `<div class="flist"><button data-menu="outbreakShare" class="primary" ${chk.ok ? '' : 'disabled'}>Share this outbreak<small>a code and a link</small></button><button data-menu="duelFor" data-for="buildOutbreak">Another organ</button><button data-menu="duels">Duels</button></div>`}`;
   // what to do first, at the top: the mutation to choose (if one is owed), the budget and Launch; then how it will
   // play out and the plan itself; the rules folded away below
   const launchLabel = matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`;

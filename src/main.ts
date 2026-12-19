@@ -40,7 +40,9 @@ import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, 
 import { activationLevel, activationOf } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { menuModes, MODES, menuParent, playHasNew, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
-import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
+import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
+import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
+import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, infectCardLine, strikeToSender } from './infectUi';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
@@ -688,7 +690,7 @@ function shareOrgan(image = false) {
   const link = c ? customLink(siteLink(), c, won ? { hp: s.heartHp, of } : undefined) : siteLink();
   shareOut(organShareText({ title: organShareTitle(), won, hp: s.heartHp, of, killed: s.killed, extra: c ? (won ? (s.heartHp >= of ? 'Can you keep it at full health too?' : `Can you keep more than ${s.heartHp}?`) : 'Can you save it?') : undefined }, link));
 }
-const shareBtn = () => (!watching && (s.phase === 'victory' || s.phase === 'defeat') ? '<button data-act="shareOrgan">Share</button> <button data-act="shareOrganImage">Picture</button> ' : '');
+const shareBtn = () => (!watching && (s.phase === 'victory' || s.phase === 'defeat') ? `<button data-act="shareOrgan">Share</button> <button data-act="shareOrganImage">Picture</button> ${infectBtn()}` : '');
 
 // the Daily Outbreak
 const todaysOutbreak = () => career.outbreaks?.find((x) => x.date === today()) ?? null;
@@ -729,7 +731,9 @@ let pendingCustom: { c: Custom; vs: { hp: number; of: number } | null } | null =
 let challenge: Challenge | null = readChallenge(location.search);
 /** A duel's code from the address the page was opened at (read once, then taken off it), or one typed in. */
 let duelCodeOpen: { code: DuelCode; raw: string; vs: string } | null = readDuelLink(location.search);
-if (challenge || duelCodeOpen || /[?&]duel=/.test(location.search)) try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* the address stays */ }
+/** An infection link the page was opened at (Infect a Friend), read once the page is ready. */
+const infectAtLoad = /[?&]infect=/.test(location.search) ? location.search : null;
+if (challenge || duelCodeOpen || infectAtLoad || /[?&]duel=/.test(location.search)) try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* the address stays */ }
 function acceptChallenge() {
   const ch = challenge;
   if (!ch) return;
@@ -781,7 +785,7 @@ let match: AttackMatch | null = null;
 /** The plan being drawn up (kept for a re-plan after the attack). */
 let adraft: AttackDraft | null = null;
 /** Drawing up an outbreak to share (the planner without a launch), and its mutation. */
-let outbreakBuild: { pick?: string } | null = null;
+let outbreakBuild: { pick?: string; infect?: { to: string } } | null = null;
 /** Attacking: the vessel squads go up. */
 let aim: VesselId | null = null;
 /** A defending duel: its outbreak (null: the AI's), the code it came from, the challenger's result, building to share. */
@@ -909,6 +913,8 @@ function attackMenu(a: string, el: HTMLElement) {
     keep();
   }
   else if (a === 'outbreakShare') shareOutbreak();
+  else if (a === 'infectSend') infectSend();
+  else if (a === 'infectOrgans') openMenu({ page: 'infect' });
   else if (a === 'agAdd') {
     const vessel = el.dataset.vessel ?? adraft.groups[adraft.groups.length - 1]?.vessel ?? attackVessels(adraft.level)[0].id;
     const left = attackBudget(adraft.level) - planCost(adraft.groups), room = ATTACK.maxPerVessel - perVessel(adraft.groups, vessel);
@@ -962,7 +968,9 @@ function takeDuelCode() {
 }
 function rematchDefend() {
   if (!defend) return;
-  const d = defend; startDefend(d.state.level, d.outbreak, { code: d.code, vs: d.vs, building: d.building });
+  const d = defend, inf = infectDefence && infectDefence.state === d.state ? infectDefence : null;
+  startDefend(d.state.level, d.outbreak, { code: d.code, vs: d.vs, building: d.building });
+  if (inf && defend && defend !== d) inf.state = defend.state;
 }
 function shareDefence() {
   const code = defenceCode(defenceOf(s));
@@ -987,6 +995,98 @@ function shareDuel() {
     void shareOut(defend.code ? `${what} Can you do better?\n${duelLink(siteLink(), defend.code, res)}` : `${what}\n${siteLink()}`);
   }
 }
+// ── Infect a Friend (infect.ts, infectUi.ts): an outbreak sent as a link, the friend's defence, their result sent
+// back as a link (with their revenge in it, if they take it). Played as duels are (standard conditions, nothing
+// touches the career); the player's name and the links sent and opened are kept on the device only. ──
+const INFECT_KEY = 'dth-infect-v1';
+let infectSave: InfectSave = (() => { try { return readInfectSave(JSON.parse(localStorage.getItem(INFECT_KEY) ?? 'null')); } catch { return readInfectSave(null); } })();
+function saveInfect() { try { localStorage.setItem(INFECT_KEY, JSON.stringify(infectSave)); } catch { /* storage full: kept for this visit */ } }
+/** The link opened, shown before it is taken on. */
+let infectOpened: Infection | null = null;
+/** The link opened is one this device sent. */
+let infectOwn = false;
+/** Revenge being drawn up: the exchange, and the result against the friend's outbreak if one was just defended. */
+let infectRevenge: { thread: Thread; strike?: Strike } | null = null;
+/** The defence under way against a friend's infection, and its exchange. */
+let infectDefence: { state: State; thread: Thread } | null = null;
+/** The next link, ready to send: the exchange, the outbreak in it (if any) and the result in it (if any). */
+let infectReady: { thread: Thread; outbreak?: Outbreak; reply?: Strike } | null = null;
+/** Why a pasted link could not be opened (shown on the Infect a Friend page). */
+let infectError = '';
+const inInfectDefence = () => !!infectDefence && inDefend() && defend!.state === infectDefence.state;
+/** A defence's result against a friend's outbreak, as it travels. */
+function strikeOf(g: State): Strike {
+  const of = LEVELS[g.level].hp, held = g.phase === 'victory';
+  return { level: g.level, held, hp: held ? Math.max(1, Math.min(of, g.heartHp)) : 0, of, killed: g.killed };
+}
+/** Open an infection link (the page's own address, or one pasted): what it holds, or why it cannot be played. */
+function openInfection(text: string, pasted = false) {
+  const r = readInfection(text);
+  if (!r.ok) { if (pasted) { infectError = r.why; openMenu({ page: 'infect' }); } else openMenu({ page: 'infectBad', why: r.why }); return; }
+  const x = r.infection;
+  infectError = ''; infectOpened = x; infectRevenge = null; infectReady = null;
+  // a link this device sent, opened here: shown (to try the outbreak), but not counted as received
+  infectOwn = sentHere(infectSave, x);
+  if (!infectOwn) infectSave = noteInfection(infectSave, { date: new Date().toISOString(), id: x.id, friend: x.from, dir: 'got', round: x.round, level: x.outbreak?.level ?? x.reply!.level, score: threadOf(x).score, outbreak: !!x.outbreak, ...(x.reply ? { reply: { held: x.reply.held, hp: x.reply.hp, of: x.reply.of } } : {}) });
+  saveInfect();
+  note('shares', x.outbreak ? 'infect: opened an infection' : 'infect: opened a result', true);
+  openMenu({ page: 'infectOpen' });
+}
+/** Defend against the outbreak in the link opened. */
+function infectDefend() {
+  const x = infectOpened;
+  if (!x?.outbreak) return;
+  startDefend(x.outbreak.level, x.outbreak, { code: outbreakCode(x.outbreak) });
+  if (inDefend() && !infectOwn) infectDefence = { state: defend!.state, thread: threadOf(x) };
+  infectOpened = null;
+}
+/** The planner, drawing up an outbreak to send (to the friend whose exchange it is, for revenge). */
+function infectOrgan(level: number) {
+  if (!LEVELS[level]) return;
+  adraft = freshDraft(level); match = freshMatch(level, newSeed());
+  outbreakBuild = { infect: { to: infectRevenge?.thread.friend ?? '' } };
+  planOnMap();
+}
+/** The outbreak drawn up, made into the next link of the exchange (a new exchange if none). */
+function infectSend() {
+  if (!adraft || !outbreakBuild?.infect) return;
+  const o: Outbreak = { level: adraft.level, cards: outbreakBuild.pick ? [outbreakBuild.pick] : [], plan: adraft.groups.map((g) => ({ ...g })) };
+  const chk = checkOutbreak(o);
+  if (!chk.ok) { toast(chk.reason); return; }
+  infectReady = { thread: infectRevenge?.thread ?? newThread(threadId(Math.random())), outbreak: o, ...(infectRevenge?.strike ? { reply: infectRevenge.strike } : {}) };
+  showInfectReady();
+}
+/** The result alone sent back (no revenge this time). */
+function infectReplyOnly() {
+  if (!inInfectDefence() || (s.phase !== 'victory' && s.phase !== 'defeat')) return;
+  infectReady = { thread: infectDefence!.thread, reply: strikeOf(s) };
+  showInfectReady();
+}
+const infectNext = () => nextInfection(infectReady!.thread, infectSave.name, { outbreak: infectReady!.outbreak, reply: infectReady!.reply });
+/** The message to send: what the link holds, in words, and the link. */
+function infectText(): string {
+  const r = infectReady!, link = infectLink(siteLink(), infectNext()), res = r.reply ? strikeToSender(r.reply) : '';
+  return r.outbreak ? `${res ? `${res} ` : ''}Now I've infected your ${organWord(r.outbreak.level)}: can you survive my outbreak in Defend the Heart?\n${link}`
+    : `${res} Your move in Defend the Heart: open it to see how, and infect me again.\n${link}`;
+}
+function showInfectReady() {
+  if (!infectReady) return;
+  const x = infectNext();
+  infectSave = noteInfection(infectSave, { date: new Date().toISOString(), id: x.id, friend: infectReady.thread.friend, dir: 'sent', round: x.round, level: x.outbreak?.level ?? x.reply!.level, score: x.score, outbreak: !!x.outbreak, ...(x.reply ? { reply: { held: x.reply.held, hp: x.reply.hp, of: x.reply.of } } : {}) });
+  saveInfect();
+  note('shares', x.outbreak ? (x.reply ? 'infect: revenge made' : 'infect: infection made') : 'infect: result made', true);
+  openMenu({ page: 'infectReady' });
+}
+/** The end of a defence against a friend's infection: revenge (the organ list), or the result sent alone. */
+function infectEndAct(a: string) {
+  if (!inInfectDefence() || (s.phase !== 'victory' && s.phase !== 'defeat')) return;
+  if (a === 'infectRevenge') { infectRevenge = { thread: infectDefence!.thread, strike: strikeOf(s) }; openMenu({ page: 'infect' }); }
+  else infectReplyOnly();
+}
+/** Back to the Infect a Friend page, leaving any exchange being carried on. */
+function infectHome() { infectOpened = null; infectRevenge = null; infectReady = null; openMenu({ page: 'infect' }); }
+const infectShown = () => menuModes({ heartCleared: !!career.cleared[0], careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 }).show.infect;
+const infectBtn = () => (infectShown() ? '<button data-act="infectPage">Infect a friend</button> ' : '');
 function useAbilityUi(a: Ability) {
   if (!inAttack() || planning()) return;
   if (act(s, 'ability', a)) { sfx.burst(); lastSig = ''; } else toast(abilityCheck(s, a).reason);
@@ -1253,7 +1353,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; custom?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'rogue' } | { page: 'roguePatient' } | { page: 'rogueRoute' } | { page: 'replays' } | { page: 'outbreak'; confirm?: boolean } | { page: 'share'; text: string } | { page: 'creator' } | { page: 'challenge' } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'feedback'; rating?: Rating };
+type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; custom?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'rogue' } | { page: 'roguePatient' } | { page: 'rogueRoute' } | { page: 'replays' } | { page: 'outbreak'; confirm?: boolean } | { page: 'share'; text: string } | { page: 'creator' } | { page: 'challenge' } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -1338,7 +1438,7 @@ function renderMenu() {
     const next = LEVELS.findIndex((_, i) => i < unlocked && !career.cleared[i]), open = endlessOpen(career);
     const lead = run ? 'continue' : next >= 0 && careerStarted() ? 'next' : open ? 'endless' : 'new';
     // a new player sees only what they can play: locked modes appear as they open, marked new until visited
-    const mm = menuModes({ heartCleared: !!career.cleared[0], careerDone: open, started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedCreator: false });
+    const mm = menuModes({ heartCleared: !!career.cleared[0], careerDone: open, started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedCreator: false, usedInfect: infectSave.log.length > 0 });
     const isNew = (k: Mode) => (mm.fresh[k] ? ' <span class="newMode">new</span>' : '');
     const nb = (k: Mode) => (mm.fresh[k] ? ' isNew' : '');
     const runLine = run ? `${run.daily ? 'daily challenge · ' : run.rogue ? 'One Body, One Life · ' : ''}${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}` : '';
@@ -1371,6 +1471,7 @@ function renderMenu() {
         ${!mm.show.rogue ? '' : (() => { const r = liveRun(), best = career.rogueBoard?.[0]; return `<button data-menu="rogue" class="${nb('rogue')}" ${rogueOpen() ? '' : 'disabled'}>One Body, One Life${isNew('rogue')}<small>${!rogueOpen() ? 'clear the heart first' : r ? `a run under way: organ ${stepOf(r) + 1} of ${r.steps}, body ${r.body}%` : best ? `a roguelike run · best: ${best.won ? 'won' : `${best.steps} organs`}` : 'a roguelike run through one patient\'s body'}</small></button>`; })()}
         ${!mm.show.outbreak ? '' : (() => { const o = outbreakFor(today()), done = todaysOutbreak(), live = liveRun(); return `<button data-menu="outbreak" class="${nb('outbreak')}" ${rogueOpen() ? '' : 'disabled'}>Daily Outbreak${isNew('outbreak')}<small>${!rogueOpen() ? 'clear the heart first' : done ? `today's: ${done.grid} · streak ${outbreakStreak(career.outbreaks ?? [], today())}` : live?.outbreak === today() ? `under way: organ ${stepOf(live) + 1} of ${live.steps}` : `today: ${o.steps} organs in ${esc(PATIENTS[o.patient].short.toLowerCase())} · the same for everyone`}</small></button>`; })()}
         ${mm.show.duels ? `<button data-menu="duels" class="${nb('duels')}">Duels${isNew('duels')}<small>play the infection or the defence, against the AI or a friend's code</small></button>` : ''}
+        ${mm.show.infect ? `<button data-menu="infect" class="${nb('infect')}">Infect a Friend${isNew('infect')}<small>send an outbreak as a link: their result comes back, with their revenge</small></button>` : ''}
         ${mm.show.creator ? `<button data-menu="creator" class="${nb('creator')}">Make a challenge${isNew('creator')}<small>an organ, a twist and a patient, to play or send as a link</small></button>` : ''}
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
         <button data-menu="back">Back<small>to the main menu</small></button>
@@ -1435,6 +1536,14 @@ function renderMenu() {
     h = organPickerHtml(menuPage.for);
   } else if (menuPage.page === 'duelCode') {
     h = duelCodeOpen ? duelCodeHtml(duelCodeOpen.code, duelCodeOpen.vs) : '<h2>No challenge</h2><div class="menuButtons"><button data-menu="duels" class="primary">Duels</button></div>';
+  } else if (menuPage.page === 'infect') {
+    h = infectHtml(infectSave, infectRevenge, infectError);
+  } else if (menuPage.page === 'infectOpen') {
+    h = infectOpened ? infectOpenHtml(infectOpened, infectOwn) : infectBadHtml('There is no infection link open.');
+  } else if (menuPage.page === 'infectBad') {
+    h = infectBadHtml(menuPage.why);
+  } else if (menuPage.page === 'infectReady') {
+    h = infectReady ? infectReadyHtml(infectSave.name, infectText(), { friend: infectReady.thread.friend, outbreak: !!infectReady.outbreak, reply: infectReady.reply }) : infectBadHtml('There is no link ready to send.');
   } else if (menuPage.page === 'replays') {
     h = `<h2>Replays</h2><p class="sub">Every organ you play is recorded, from the moment it is on screen to its end; the last ${KEEP_REPLAYS} are kept here. Watch one again, jump to its highlights, or save it as a file to keep or send: a replay file opens here on any device.</p>
       ${replays.length ? `<table class="board"><tr><th>Game</th><th>Date</th><th>Result</th><th>Length</th><th></th></tr>${replays.map((r, i) => `<tr><td>${esc(r.title)}</td><td>${esc(r.date)}</td><td>${resultOf(r)}</td><td>${clock((r.end?.ticks ?? 0) - ((JSON.parse(r.start) as State).ticks ?? 0))}</td><td><button data-menu="watchReplay" data-i="${i}">Watch</button> <button data-menu="saveReplay" data-i="${i}">Save file</button></td></tr>`).join('')}</table>` : '<p>No replays yet: play an organ to the end.</p>'}
@@ -1593,6 +1702,7 @@ function onAct(e: MouseEvent) {
   if (a === 'duelsPage') { if (inAttack()) settleAttack(); openMenu({ page: 'duels' }); return; }
   if (a === 'duelShare') { shareDuel(); return; }
   if (a === 'duelRematch') { rematchDefend(); return; }
+  if (a === 'infectRevenge' || a === 'infectReply') { infectEndAct(a); return; }
   if (a === 'defenceShare') { shareDefence(); return; }
   if (a === 'reinforce' && inAttack()) {
     const t = el.dataset.type as PathogenType, v = (el.dataset.vessel as VesselId | undefined) ?? aim ?? attackVessels(s.level)[0].id;
@@ -1801,6 +1911,8 @@ overlay.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('[data-act="watchLast"]') && lastReplay) { startWatching(lastReplay); return; }
   const a = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
   if (a && DUEL_ACTS.has(a.dataset.act ?? '')) { onAct(e); return; } // the duel's result screens: handled with the panel's
+  if (a?.dataset.act === 'infectPage') { if (inAttack()) settleAttack(); infectRevenge = null; infectError = ''; openMenu({ page: 'infect' }); return; }
+  if (a?.dataset.act === 'infectRevenge' || a?.dataset.act === 'infectReply') { infectEndAct(a.dataset.act); return; }
   if (a?.dataset.act === 'restart') restart();
   if (a?.dataset.act === 'assistRestart') { career.assist = s.level; const id = levelDef(s).id; if (recording()) { (telemetry.assists ??= {})[id] = (telemetry.assists[id] ?? 0) + 1; saveTelemetryNow(); } restart(); }
   if (a?.dataset.act === 'retry') retryWave();
@@ -1827,6 +1939,14 @@ overlay.addEventListener('click', (e) => {
   if (a?.dataset.act === 'guide') openMenu({ page: 'guide' });
 });
 $('btnMenu').addEventListener('click', () => { if (watching) { stopWatching(); openMenu({ page: 'replays' }); return; } if (menuPage) closeMenu(); else openMenu(); });
+// Infect a Friend: the name a link is signed with, kept as it is typed (the link waiting to be sent follows it)
+menuEl.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.id !== 'infectName') return;
+  infectSave = { ...infectSave, name: cleanName(el.value) }; saveInfect();
+  const box = menuEl.querySelector('#infectText') as HTMLTextAreaElement | null;
+  if (box && infectReady) box.value = infectText();
+});
 menuEl.addEventListener('change', (e) => {
   const sel = e.target as HTMLSelectElement;
   if (sel.dataset.draft) {
@@ -1866,6 +1986,14 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'duelOpen') openDuelCode((menuEl.querySelector('#duelCodeIn') as HTMLInputElement | null)?.value ?? '');
   else if (a === 'duelAgain') openDuelCode(el.dataset.code ?? '');
   else if (a === 'duelCodeYes') takeDuelCode();
+  else if (a === 'infect') { infectError = ''; infectRevenge = null; openMenu({ page: 'infect' }); }
+  else if (a === 'infectHome') { infectError = ''; infectHome(); }
+  else if (a === 'infectCancel') infectHome();
+  else if (a === 'infectOrgan') infectOrgan(Number(el.dataset.level));
+  else if (a === 'infectPaste') openInfection((menuEl.querySelector('#infectIn') as HTMLInputElement | null)?.value ?? '', true);
+  else if (a === 'infectDefend') infectDefend();
+  else if (a === 'infectRevengeOpen') { if (infectOpened) { infectRevenge = { thread: threadOf(infectOpened) }; infectOpened = null; openMenu({ page: 'infect' }); } }
+  else if (a === 'infectShare') { if (infectReady) void shareOut(infectText()); }
   else if (a === 'rogue') openMenu({ page: 'rogue' });
   else if (a === 'replays') openMenu({ page: 'replays' });
   else if (a === 'watchReplay') { const r = replays[Number(el.dataset.i)]; if (r) startWatching(r); }
@@ -2250,12 +2378,18 @@ function renderPanel() {
   } else {
     const L = levelDef(s), next = s.level + 1 < LEVELS.length ? s.level + 1 : -1;
     if (s.rogue && career.rogue) { const r = career.rogue; h = `<h2><small>${r.outbreak ? 'Daily Outbreak' : 'One Body, One Life'}</small>${r.over ? (r.over.won ? 'The body is saved' : 'The run is over') : `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe`}</h2><div class="start">${r.over ? (r.outbreak ? '<button data-act="outbreakPage" class="primary">Daily Outbreak</button>' : '<button data-act="rogueNew" class="primary">A new run</button>') : r.offer ? '<p class="hint">Choose a reward card on the map.</p>' : '<button data-act="rogueRoute" class="primary">On to the next organ</button>'}</div>`; }
+    else if (inDefend()) {
+      // a defending duel's end: its own result and ways on (never the career's next organ or restart)
+      const held = s.phase === 'victory', kind = inInfectDefence() ? `${esc(shownName(infectDefence!.thread.friend))}'s infection` : defend!.building ? 'Testing a defence' : defend!.outbreak ? 'Survive this outbreak' : 'Hold against the AI';
+      const ways = inInfectDefence() ? infectResultButtons(infectDefence!.thread.friend) : '<button data-act="duelRematch" class="primary">Rematch</button> <button data-act="duelsPage">Duels</button>';
+      h = `<h2><small>${kind}</small>${held ? `The ${esc(organTitle(s.level).toLowerCase())} held` : `The ${esc(L.organ.toLowerCase())} has fallen`}</h2><div class="start">${ways}</div>`;
+    }
     else if (s.endless && s.phase === 'victory') h = `<h2><small>Stage ${s.stage} cleared</small>The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe</h2><div class="start"><button data-act="nextStage" class="primary">Stage ${s.stage + 1}: ${esc(LEVELS[stageLevel(s.stage + 1)].title)}</button></div>`;
     else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : s.level >= unlocked ? `Back to the ${esc(organTitle(Math.max(0, unlocked - 1)).toLowerCase())}` : 'Restart'}</button></div>`;
   }
   // the foot: Mastery (between waves) and Info, side by side
   const mastery = s.phase === 'prep' && !s.endless && !s.attack && (s.level > 0 || career.cleared[0]) ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
-  if (inDefend()) h = defendCardHtml(s, defend!.outbreak, defend!.building) + h;
+  if (inDefend()) h = (inInfectDefence() ? infectCardLine(infectDefence!.thread.friend, infectDefence!.thread.round) : '') + defendCardHtml(s, defend!.outbreak, defend!.building) + h;
   panel.innerHTML = forTouch(h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : ''));
   infoBody.innerHTML = forTouch(info);
   const bar = cellBarHtml(); if (cellSqs.innerHTML !== bar) cellSqs.innerHTML = bar; cellBar.hidden = !bar; showCellInfo();
@@ -2341,7 +2475,8 @@ function renderHud() {
   const L = levelDef(s);
   $('title').textContent = `Defend the ${organTitle(s.level)}`;
   if (watching) $('levelName').textContent = `Replay · ${watching.p.r.date}`;
-  else if (inAttack()) { $('title').textContent = `Attack the ${organTitle(s.level)}`; $('levelName').textContent = planning() ? (outbreakBuild ? 'Duel · drawing up an outbreak to share' : 'Duel · planning the attack') : 'Duel · you are the infection'; }
+  else if (inAttack()) { $('title').textContent = `Attack the ${organTitle(s.level)}`; $('levelName').textContent = planning() ? (outbreakBuild?.infect ? 'Infect a Friend · drawing up an outbreak to send' : outbreakBuild ? 'Duel · drawing up an outbreak to share' : 'Duel · planning the attack') : 'Duel · you are the infection'; }
+  else if (inInfectDefence()) $('levelName').textContent = `Infected by ${shownName(infectDefence!.thread.friend)} · standard conditions`;
   else if (inDefend()) $('levelName').textContent = `Duel · ${defend!.building ? 'a defence to share' : defend!.outbreak ? 'a shared outbreak' : 'against the AI'} · standard conditions`;
   else if (s.custom) $('levelName').textContent = `Custom challenge · ${CONFIG.difficulty[s.perks.mode ?? 'normal'].name}`;
   else if (s.rogue && career.rogue) $('levelName').textContent = `Run · organ ${career.rogue.path.length} of ${career.rogue.steps} · ${CONFIG.difficulty[career.rogue.difficulty].name}`;
@@ -2438,14 +2573,16 @@ function renderOverlay() {
   if (planning()) { overlay.hidden = true; overlay.innerHTML = ''; return; }
   if (inAttack()) {
     const out = attackOutcome(s);
-    if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, replayBtn() ? ` ${replayBtn()}` : ''); lastSig = ''; }
+    if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, ` ${replayBtn()}${infectBtn()}`); lastSig = ''; }
     else if (s.paused) { overlay.hidden = false; overlay.className = 'paused'; overlay.innerHTML = '<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> <button data-act="attackReplan">Give up this attack (it counts as held)</button></div>'; }
     else { overlay.hidden = true; overlay.innerHTML = ''; }
     return;
   }
   if (inDefend() && (s.phase === 'victory' || s.phase === 'defeat')) {
     overlay.hidden = false; overlay.className = s.phase;
-    overlay.innerHTML = defendResultHtml(s, defend!.outbreak, s.phase === 'victory', defend!.vs, replayBtn() ? ` ${replayBtn()}` : '');
+    const res = defendResultHtml(s, defend!.outbreak, s.phase === 'victory', defend!.vs, ` ${replayBtn()}${inInfectDefence() ? '' : infectBtn()}`);
+    // (against a friend's infection, revenge and the reply come first: the rematch steps back)
+    overlay.innerHTML = inInfectDefence() ? res.replace('<button data-act="duelRematch" class="primary">', `${infectResultButtons(infectDefence!.thread.friend)} <button data-act="duelRematch">`) : res;
     return;
   }
   const L = levelDef(s), org = organTitle(s.level).toLowerCase(), plural = s.level === 1 ? 'are' : 'is';
@@ -2727,7 +2864,8 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 resize();
-openMenu(challenge ? { page: 'challenge' } : duelCodeOpen ? { page: 'duelCode' } : /[?&]duel=/.test(location.search) ? { page: 'duels', bad: true } : { page: 'main' });
+if (infectAtLoad) openInfection(infectAtLoad);
+else openMenu(challenge ? { page: 'challenge' } : duelCodeOpen ? { page: 'duelCode' } : /[?&]duel=/.test(location.search) ? { page: 'duels', bad: true } : { page: 'main' });
 // the game in progress is what Continue opens: make it ready while the menu is up
 if (career.run) prepareOrgan(career.run.level);
 refresh(performance.now());

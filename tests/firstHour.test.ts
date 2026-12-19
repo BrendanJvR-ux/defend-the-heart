@@ -26,6 +26,12 @@ describe('the main menu opens up as the career goes', () => {
   it('a duel already played (from a friend\'s link, say) keeps Duels on the menu', () => {
     expect(menuModes({ heartCleared: false, careerDone: false, started: true, seen: [], usedDuels: true }).show.duels).toBe(true);
   });
+  it('Infect a Friend opens with the heart, and stays shown once a link has been sent or opened', () => {
+    expect(menuModes({ heartCleared: false, careerDone: false, started: true, seen: [] }).show.infect).toBe(false);
+    expect(menuModes({ heartCleared: true, careerDone: false, started: true, seen: [] }).show.infect).toBe(true);
+    expect(menuModes({ heartCleared: false, careerDone: false, started: false, seen: [], usedInfect: true }).show.infect).toBe(true);
+    expect(menuParent('infect')).toBe('play');
+  });
 });
 
 describe('every way to play sits under Play', () => {
@@ -39,7 +45,7 @@ describe('every way to play sits under Play', () => {
     expect(main).not.toContain('nextOpens');
   });
   it('the Play list has the career, every mode and the tutorial, then Back, with the line on what opens next', () => {
-    expect(actions(play)).toEqual(['continue', 'level', 'new', 'organs', 'endless', 'daily', 'rogue', 'outbreak', 'duels', 'creator', 'tutorial', 'back']);
+    expect(actions(play)).toEqual(['continue', 'level', 'new', 'organs', 'endless', 'daily', 'rogue', 'outbreak', 'duels', 'infect', 'creator', 'tutorial', 'back']);
     for (const k of PLAY_MODES) expect(play).toContain(`isNew('${k}')`);
   });
   it('every button on both lists is handled by the menu', () => {
