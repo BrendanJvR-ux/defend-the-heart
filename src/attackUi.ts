@@ -6,7 +6,7 @@ import { organBacteria } from './career';
 import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, nextMove, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, nextCards, type AttackGroup, type AttackMatch } from './attack';
 import { aliveCells, type State } from './sim';
 import { VESSELS, entryOf } from './level';
-import { esc } from './text';
+import { esc, destroyed } from './text';
 import { timeline } from './attackPreview';
 import { presetPlans } from './attackPresets';
 import { ATTACK_COMBOS, ATTACK_COMBO_IDS } from './attackCombos';
@@ -371,7 +371,7 @@ export function defendResultHtml(s: State, o: Outbreak | null, won: boolean, vs:
   const L = LEVELS[s.level];
   return `<div class="plate"><p class="kicker">${o ? 'Survive this outbreak' : 'Hold against the AI'}</p><div class="flourish${won ? '' : ' lost'}"></div>
     <h2>${won ? `The ${esc(organName(s.level).toLowerCase())} held` : `The ${esc(L.organ.toLowerCase())} has fallen`}</h2>
-    <p>${won ? `${s.heartHp} of ${L.hp} health kept` : `It fell after ${Math.round(s.waveTime)} s`} · ${s.killed} pathogens destroyed${s.duel?.cards.length ? ` · the outbreak's mutation: ${esc(MUTATIONS[s.duel.cards[0]].name)}` : ''}</p>
+    <p>${won ? `${s.heartHp} of ${L.hp} health kept` : `It fell after ${Math.round(s.waveTime)} s`} · ${destroyed(s.killed)}${s.duel?.cards.length ? ` · the outbreak's mutation: ${esc(MUTATIONS[s.duel.cards[0]].name)}` : ''}</p>
     ${vs ? `<p class="vs">Your challenger: <b>${esc(vs)}</b></p>` : ''}
     <button data-act="duelRematch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button> <button data-act="duelsPage">Duels</button>${extra}</div>`;
 }

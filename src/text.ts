@@ -14,3 +14,6 @@ export function forTouch(x: string, touch = touchScreen): string {
     .replace(/ or press its key/g, '')
     .replace(/ Space bar works too\./g, '');
 }
+
+/** "1 pathogen destroyed", "12 pathogens destroyed". */
+export const destroyed = (n: number) => `${n} pathogen${n === 1 ? '' : 's'} destroyed`;

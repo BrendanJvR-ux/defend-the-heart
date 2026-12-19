@@ -782,6 +782,24 @@ the organ held or fell, and Rematch and Duels, or, against a friend's infection,
 Checked in the browser (a friend's infection held, the AI's outbreak lost, Rematch from the panel); suite 571 passed,
 8 skipped.
 
+## The four side branches merged and tested together (2026-12-20)
+
+Merged into main: the battlefield's bigger moments, the interface and onboarding, the combinations audit and Infect a
+Friend. Conflicts: only the two doc files (every branch added its section; all kept) and one line of src/main.ts (the
+side panel's foot: the interface branch's Mastery condition, hidden before the heart is cleared, kept together with
+Infect a Friend's line above a defending duel's card). A result of one pathogen now says "1 pathogen destroyed", not
+"1 pathogens" (`destroyed()` in src/text.ts, used by every result line and share text).
+
+Checks: `tsc --noEmit` clean; `vitest run` (the side sessions' worktree copies under .claude/worktrees left out) 585
+passed, 8 skipped. In the browser on a fresh save: a new career skips the patient choice, the tutorial's skip, wave 1
+with a leak (the bruise where the left vessel meets the heart), the wave-cleared rings and panel (no Mastery before the
+heart is cleared, the build line), no console errors; at 667x375 nothing past the screen's edge. Infect a Friend's
+round trip was not replayed in the browser after the merge (its tests pass).
+
+Found and not fixed: at 1024 px wide the top bar is 86 px wider than the screen during a wave (the page scrolls
+sideways); the interface branch's fix hides "N left" there, which is not enough at that width. It does not come from
+the merge.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

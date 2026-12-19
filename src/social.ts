@@ -7,6 +7,7 @@ import { PATIENT_IDS, PATIENTS, withPatientPerks, type Perks, type PatientId } f
 import { DAILY_MODS, hash, modPerks, applyMod, type DailyMod } from './daily';
 import { newRun, type RogueRun } from './rogue';
 import { woundsFor, type State } from './sim';
+import { destroyed } from './text';
 
 // ── The Daily Outbreak ──
 export interface Outbreak { date: string; seed: number; patient: PatientId; difficulty: Difficulty; steps: number }
@@ -49,7 +50,7 @@ export function runShareText(r: RogueRun, link: string): string {
 /** An organ's result: which, won or lost, health left, and a link. */
 export function organShareText(o: { title: string; won: boolean; hp: number; of: number; killed: number; stars?: number; extra?: string }, link: string): string {
   const st = o.stars !== undefined ? ` ${'★'.repeat(o.stars)}${'☆'.repeat(3 - o.stars)}` : '';
-  return `Defend the Heart · ${o.title}${st}\n${o.won ? `Safe, ${o.hp}/${o.of} health left` : 'Lost'} · ${o.killed} pathogens destroyed${o.extra ? `\n${o.extra}` : ''}\n${link}`;
+  return `Defend the Heart · ${o.title}${st}\n${o.won ? `Safe, ${o.hp}/${o.of} health left` : 'Lost'} · ${destroyed(o.killed)}${o.extra ? `\n${o.extra}` : ''}\n${link}`;
 }
 
 // ── Custom challenges (creator mode) ──

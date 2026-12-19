@@ -27,7 +27,7 @@ import { timeline, ghostsAt } from './attackPreview';
 import { presetPlans } from './attackPresets';
 import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
-import { esc, forTouch } from './text';
+import { esc, forTouch, destroyed } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, type Telemetry, type EventGroup } from './telemetry';
@@ -673,7 +673,7 @@ function shareImage(title: string, lines: string[], name: string) {
   }, 'image/png');
 }
 /** A run's lines for its picture. */
-const runImageLines = (r: RogueRun) => [runGrid(r), `${PATIENTS[r.patient].short} · ${CONFIG.difficulty[r.difficulty].name}`, r.over?.won ? 'The body is saved.' : `${r.log.filter((x) => x.left > 0).length} of ${r.steps} organs · body ${r.body}%`, `${r.kills} pathogens destroyed`];
+const runImageLines = (r: RogueRun) => [runGrid(r), `${PATIENTS[r.patient].short} · ${CONFIG.difficulty[r.difficulty].name}`, r.over?.won ? 'The body is saved.' : `${r.log.filter((x) => x.left > 0).length} of ${r.steps} organs · body ${r.body}%`, `${destroyed(r.kills)}`];
 function shareRun(r: RogueRun, image = false) {
   if (image) shareImage(r.outbreak ? `Daily Outbreak ${r.outbreak}` : 'One Body, One Life', runImageLines(r), `defend-the-heart-${r.outbreak ? `outbreak-${r.outbreak}` : 'run'}`);
   else shareOut(runShareText(r, r.outbreak ? siteLink() : runLink(siteLink(), r)));
@@ -686,7 +686,7 @@ function organShareTitle(): string {
 }
 function shareOrgan(image = false) {
   const won = s.phase === 'victory', of = LEVELS[s.level].hp, c = s.custom ? readCustom(s.custom) : null;
-  if (image) { shareImage(organShareTitle(), [won ? `Safe, ${s.heartHp}/${of} health left` : 'Lost', `${s.killed} pathogens destroyed`], `defend-the-heart-${organTitle(s.level).toLowerCase().replace(/\s+/g, '-')}`); return; }
+  if (image) { shareImage(organShareTitle(), [won ? `Safe, ${s.heartHp}/${of} health left` : 'Lost', `${destroyed(s.killed)}`], `defend-the-heart-${organTitle(s.level).toLowerCase().replace(/\s+/g, '-')}`); return; }
   const link = c ? customLink(siteLink(), c, won ? { hp: s.heartHp, of } : undefined) : siteLink();
   shareOut(organShareText({ title: organShareTitle(), won, hp: s.heartHp, of, killed: s.killed, extra: c ? (won ? (s.heartHp >= of ? 'Can you keep it at full health too?' : `Can you keep more than ${s.heartHp}?`) : 'Can you save it?') : undefined }, link));
 }
@@ -1163,7 +1163,7 @@ function renderWatchOverlay() {
   overlaySig = sig;
   if (!over) { overlay.hidden = true; overlay.innerHTML = ''; return; }
   overlay.hidden = false; overlay.className = w.p.s.phase === 'victory' ? 'victory' : 'defeat';
-  overlay.innerHTML = `<div class="plate"><p class="kicker">Replay · ${esc(w.p.r.date)}</p><div class="flourish${w.p.s.phase === 'victory' ? '' : ' lost'}"></div><h2>${esc(w.p.r.title)}</h2><p>${resultOf(w.p.r)} · ${w.p.s.killed} pathogens destroyed</p>
+  overlay.innerHTML = `<div class="plate"><p class="kicker">Replay · ${esc(w.p.r.date)}</p><div class="flourish${w.p.s.phase === 'victory' ? '' : ' lost'}"></div><h2>${esc(w.p.r.title)}</h2><p>${resultOf(w.p.r)} · ${destroyed(w.p.s.killed)}</p>
     <button data-act="replayJump" data-tick="${w.t0}" class="primary">Watch again</button> <button data-act="replaySave">Save as a file</button> <button data-act="replayExit">Back to your game</button></div>`;
 }
 /** The replay's own buttons (in the panel and on its end screen). */
@@ -1229,7 +1229,7 @@ const cardHtml = (id: string, act = '') => { const c = cardOf(id); return c ? `<
 /** A finished run, in a few lines: how far, the organs, the cards, and what it paid. */
 function runSummaryHtml(r: RogueRun): string {
   const cleared = r.log.filter((x) => x.left > 0).length;
-  return `<p>${esc(PATIENTS[r.patient].short)} · ${esc(CONFIG.difficulty[r.difficulty].name)} · ${cleared} of ${r.steps} organs · body ${r.body}% · ${r.kills} pathogens destroyed · ${r.leaks} got through</p>
+  return `<p>${esc(PATIENTS[r.patient].short)} · ${esc(CONFIG.difficulty[r.difficulty].name)} · ${cleared} of ${r.steps} organs · body ${r.body}% · ${destroyed(r.kills)} · ${r.leaks} got through</p>
     <ol class="runPath">${r.log.map((x) => `<li class="${x.left > 0 ? '' : 'lost'}">${esc(organTitle(x.level))} <small>${x.left}/${x.of}${x.card ? ` · ${esc(cardOf(x.card)?.name ?? '')}` : ''}</small></li>`).join('')}</ol>
     <p class="gold">+${r.gold} gold · ${career.gold} in all${lastRunPlace === 1 ? ' · <b>a new best run</b>' : lastRunPlace ? ` · #${lastRunPlace} on your record` : ''}</p>`;
 }
@@ -2593,13 +2593,13 @@ function renderOverlay() {
     if (r.over) overlay.innerHTML = `<div class="plate"><p class="kicker">${r.outbreak ? `Daily Outbreak · ${esc(r.outbreak)}` : 'One Body, One Life'}</p><div class="flourish${r.over.won ? '' : ' lost'}"></div><h2>${r.over.won ? 'The body is saved' : `The ${esc(L.organ.toLowerCase())} has failed: the run is over`}</h2>${r.over.won ? `<p>${esc(CONFIG.pathogens[CONFIG.finalBoss.type].name)} is beaten, and ${esc(PATIENTS[r.patient].short.toLowerCase())} lives.</p>` : defeatAdvice()}${runSummaryHtml(r)}${vsResult(r)}${organSummaryHtml(s, vesselName)}
       <p class="outbreakGrid">${runGrid(r)}</p><p><button data-act="shareRun" class="primary">Share the result</button> <button data-act="shareRunImage">Picture</button>${r.outbreak ? '' : ' <button data-act="challengeLink">Challenge a friend</button>'}</p>
       ${r.outbreak ? '<button data-act="outbreakPage">Daily Outbreak</button>' : '<button data-act="rogueNew">A new run</button> <button data-act="rogueBoard">Your runs</button>'} <button data-act="shop">Shop</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button></div>`;
-    else if (won) overlay.innerHTML = `<div class="plate"><p class="kicker">One Body, One Life · organ ${r.path.length} of ${r.steps}</p><div class="flourish"></div><h2>${safe}</h2><p>${esc(L.organ)} health ${s.heartHp}/${startHp(r, s.level)} · ${s.killed} pathogens destroyed · ${bodyBar(r)}</p>${organSummaryHtml(s, vesselName)}
+    else if (won) overlay.innerHTML = `<div class="plate"><p class="kicker">One Body, One Life · organ ${r.path.length} of ${r.steps}</p><div class="flourish"></div><h2>${safe}</h2><p>${esc(L.organ)} health ${s.heartHp}/${startHp(r, s.level)} · ${destroyed(s.killed)} · ${bodyBar(r)}</p>${organSummaryHtml(s, vesselName)}
       ${r.offer?.length ? `<h3>Choose a reward</h3><div class="runCards">${r.offer.map((id) => cardHtml(id, `data-act="rogueCard" data-id="${id}"`)).join('')}</div><p><button data-act="rogueCard">No card</button></p>` : '<button data-act="rogueRoute" class="primary">On to the next organ</button>'}${replayBtn() ? `<p>${replayBtn()}</p>` : ''}</div>`;
   } else if (s.custom && (s.phase === 'victory' || s.phase === 'defeat')) {
     const won = s.phase === 'victory', c = readCustom(s.custom);
     overlay.hidden = false; overlay.className = won ? 'victory' : 'defeat';
     overlay.innerHTML = `<div class="plate"><p class="kicker">Custom challenge</p><div class="flourish${won ? '' : ' lost'}"></div><h2>${won ? `The ${esc(org)} ${plural} safe` : `The ${esc(L.organ.toLowerCase())} has failed`}</h2>
-      <p>${c ? esc(customName(c)) : ''}${won ? ` · ${s.heartHp}/${L.hp} health left` : ''} · ${s.killed} pathogens destroyed</p>
+      <p>${c ? esc(customName(c)) : ''}${won ? ` · ${s.heartHp}/${L.hp} health left` : ''} · ${destroyed(s.killed)}</p>
       ${customVs ? `<p class="vs"><b>${won && s.heartHp > customVs.hp ? 'You beat your challenger.' : won && s.heartHp === customVs.hp ? 'A tie with your challenger.' : 'Your challenger did better.'}</b> They kept ${customVs.hp} of ${customVs.of}.</p>` : ''}
       ${won ? '' : defeatAdvice()}${organSummaryHtml(s, vesselName)}
       ${!won && canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button> ` : ''}<button data-act="restart" ${won || !canRetry() ? 'class="primary"' : ''}>Play it again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button></div>`;
@@ -2616,7 +2616,7 @@ function renderOverlay() {
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
     const st = organStars(career, s.level);
-    overlay.innerHTML = `<div class="plate">${feedbackAskHtml()}<p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastBests.length ? `<p class="newBest"><span class="bossTag">NEW BEST</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${s.killed} pathogens destroyed</p>${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>`}</div>`;
+    overlay.innerHTML = `<div class="plate">${feedbackAskHtml()}<p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastBests.length ? `<p class="newBest"><span class="bossTag">NEW BEST</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${destroyed(s.killed)}</p>${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
