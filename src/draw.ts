@@ -16,6 +16,7 @@ import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, d
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { conditionOf, beatStrength, type Condition } from './vitals';
+import { drawOrganImpacts, drawBossArrivals, drawWaveTide, drawWaveCleared } from './battleFx';
 import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
 
 /** Reduced motion (a setting, or the system's): no shaking, throbbing, flashing or breathing of the organ. */
@@ -1888,6 +1889,8 @@ export const display = { damageNumbers: true, shake: true, quality: 'high' as Qu
 /** The newest `n` of a list of passing effects (all of them if fewer): what this quality draws. */
 export function capped<T>(list: T[], n: number): T[] { return list.length > n ? list.slice(list.length - n) : list; }
 const cap = () => QUALITY[display.quality] ?? QUALITY.high;
+/** How many of a bruise's ink drops each quality draws (a share of all of them). */
+const IMPACT_DETAIL: Record<Quality, number> = { high: 1, medium: 0.7, low: 0.45 };
 
 // ── Shake: a short, small tremor of the whole map when a mast cell bursts or the organ is struck; never with reduced
 // motion or with shake turned off. Each burst or blow is felt once.
@@ -1960,6 +1963,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   for (const v of VESSEL_IDS) drawVessel(ctx, s, v, view, t, flowT);
   for (const v of VESSEL_IDS) if (isFinite(forkAt(v)) && routesOf(entryOf(v))[0] === v) drawJunction(ctx, s, v);
   drawTreatment(ctx, s, view, t);
+  drawWaveTide(ctx, s, motion.reduced); // a wave beginning: ink running in along every vessel (battleFx.ts)
   // skin wounds: a dark cut across the vessel where this wave's pathogens come in (they move every wave)
   for (const w of s.wounds) {
     if (!VESSELS[w.vessel]) continue;
@@ -1988,6 +1992,9 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   // (planning an attack: no sites, since the defender builds only once it launches)
   if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);
+  // a leak's bruise on the organ, and the gold bloom of a wave cleared (battleFx.ts)
+  drawOrganImpacts(ctx, s, motion.reduced, IMPACT_DETAIL[display.quality] ?? 1);
+  drawWaveCleared(ctx, s, t, motion.reduced);
   if (LEVEL.intoOrgan) for (const v of VESSEL_IDS) drawVesselTip(ctx, s, v);
   drawBossWarnings(ctx, s, t);
   drawEvent(ctx, s, t);
@@ -2070,6 +2077,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   }
 
   drawFxUnder(ctx, s);
+  drawBossArrivals(ctx, s, motion.reduced); // a boss coming in (battleFx.ts)
   drawStrikesUnder(ctx, s);
   for (const p of s.pathogens) {
     const q = pathogenPos(p);

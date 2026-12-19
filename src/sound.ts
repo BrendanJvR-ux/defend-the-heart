@@ -1,5 +1,6 @@
-// Sound, made on the fly with the Web Audio API (no sound files): soft plucks for
-// kills, a thud when the organ is hit, a chime when a white cell gives its life, a low horn for a boss, a heartbeat
+// Sound, made on the fly with the Web Audio API (no sound files), in a small shared room reverb behind a gentle
+// limiter: soft plucks for
+// kills, a thud when the organ is hit, a chime when a white cell gives its life, a drum and brass horn for a boss, a heartbeat
 // that quickens as the organ weakens, a few notes for winning and losing, and background music (music.ts). Silent until the player
 // has touched the page (browsers require it), and mutable with the HUD button or M.
 
@@ -20,17 +21,49 @@ export function setFxLevels(fx: FxLevel, beat: FxLevel, alarm: FxLevel = alarmLe
   if (ac && sfxBus && beatBus && alarmBus) { sfxBus.gain.setTargetAtTime(FX_GAIN[fx], ac.currentTime, 0.05); beatBus.gain.setTargetAtTime(FX_GAIN[beat], ac.currentTime, 0.05); alarmBus.gain.setTargetAtTime(FX_GAIN[alarm], ac.currentTime, 0.05); }
 }
 
+/** How much of the effects and the music is sent into the room, and how long the room rings (seconds). */
+export const ROOM = { sfx: 0.22, music: 0.3, length: 1.6, decay: 3.2 };
+let room: AudioNode | null = null;
+/** A short room reverb made on the fly: a convolver whose impulse is two channels of noise dying away, softened (each
+ *  sample half the last's), so the tail is warm rather than hissy. Null where the browser can't make one. */
+function makeRoom(a: AudioContext, to: AudioNode): AudioNode | null {
+  try {
+    const n = Math.floor(a.sampleRate * ROOM.length), buf = a.createBuffer(2, n, a.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c); let prev = 0;
+      for (let i = 0; i < n; i++) { const white = Math.random() * 2 - 1; prev = prev * 0.55 + white * 0.45; d[i] = prev * Math.pow(1 - i / n, ROOM.decay); }
+    }
+    const conv = a.createConvolver(); conv.buffer = buf;
+    const back = a.createGain(); back.gain.value = 0.8; conv.connect(back); back.connect(to);
+    return conv;
+  } catch { return null; }
+}
+
 /** Start the audio (call from a user gesture). */
 export function unlockAudio() {
   // (older Safari has only the prefixed constructor; a browser with neither plays silently)
   const Ctx = typeof AudioContext !== 'undefined' ? AudioContext : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (ac || !Ctx) { void ac?.resume(); return; }
   try { ac = new Ctx(); } catch { return; /* audio not allowed here: the game plays silently */ }
-  master = ac.createGain(); master.gain.value = muted ? 0 : 0.4; master.connect(ac.destination);
+  master = ac.createGain(); master.gain.value = muted ? 0 : 0.4;
+  // a gentle limiter last, so a busy moment (a boss falling amid a combination) swells rather than clips
+  let out: AudioNode = ac.destination;
+  try {
+    const lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -16; lim.knee.value = 10; lim.ratio.value = 4; lim.attack.value = 0.004; lim.release.value = 0.25;
+    lim.connect(ac.destination); out = lim;
+  } catch { /* no compressor here: straight out */ }
+  master.connect(out);
+  // a small room: the effects and the music each send a little into a short, soft reverb, so they sit in one space
+  // instead of sounding dry and apart (the heartbeat and the alarm stay dry and close)
+  room = makeRoom(ac, master);
   sfxBus = ac.createGain(); sfxBus.gain.value = FX_GAIN[sfxLevel]; sfxBus.connect(master);
+  if (room) { const send = ac.createGain(); send.gain.value = ROOM.sfx; sfxBus.connect(send); send.connect(room); }
   beatBus = ac.createGain(); beatBus.gain.value = FX_GAIN[beatLevel]; beatBus.connect(master);
   alarmBus = ac.createGain(); alarmBus.gain.value = FX_GAIN[alarmLevel]; alarmBus.connect(master);
-  music = new Music(ac, master, musicLevel);
+  let musicOut: AudioNode = master;
+  if (room) { musicOut = ac.createGain(); musicOut.connect(master); const send = ac.createGain(); send.gain.value = ROOM.music; musicOut.connect(send); send.connect(room); }
+  music = new Music(ac, musicOut, musicLevel);
   music.setMood(musicLevel === 'off' ? 'off' : musicMood);
 }
 
@@ -67,13 +100,30 @@ function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: nu
   o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-function noise(dur: number, freq: number, q: number, vol: number) {
+function noise(dur: number, freq: number, q: number, vol: number, delay = 0) {
   if (!ac || !master || muted) return;
   const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
-  src.connect(f); f.connect(g); g.connect(sfxBus ?? master); src.start();
+  src.connect(f); f.connect(g); g.connect(sfxBus ?? master); src.start(ac.currentTime + delay);
+}
+
+/** A horn: two slightly detuned sawtooths through a low-pass that opens as the note swells and closes as it dies, so
+ *  it blooms like brass rather than buzzing. */
+function brass(freq: number, dur: number, vol: number, delay = 0) {
+  if (!ac || !master || muted) return;
+  const t0 = ac.currentTime + delay, f = ac.createBiquadFilter(), g = ac.createGain();
+  f.type = 'lowpass'; f.Q.value = 2; f.frequency.setValueAtTime(freq * 1.5, t0);
+  f.frequency.exponentialRampToValueAtTime(freq * 7, t0 + Math.min(0.25, dur * 0.4)); f.frequency.exponentialRampToValueAtTime(freq * 1.2, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  f.connect(g); g.connect(sfxBus ?? master);
+  for (const d of [1, 1.006]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq * d; o.connect(f); o.start(t0); o.stop(t0 + dur + 0.05); }
+}
+/** A drum: a low sine falling in pitch with a burst of muffled noise, like a timpani struck once. */
+function drum(freq: number, vol: number, delay = 0) {
+  tone(freq, 0.55, { vol, slide: 0.55, delay, attack: 0.003 });
+  noise(0.18, freq * 3, 0.8, vol * 0.7, delay);
 }
 
 let lastPop = 0, lastAnyFire = 0;
@@ -86,6 +136,7 @@ export const sfx = {
     // in a combo, each kill a little higher than the last (up to an octave), so a streak is heard climbing
     const up = Math.pow(2, Math.min(combo, 24) / 24);
     tone((520 + Math.random() * 120) * up, 0.09, { type: 'triangle', vol: 0.08 });
+    noise(0.045, 2600 + Math.random() * 600, 1.4, 0.06); // the ink's splat
   },
   /** An immune combination: each its own short figure. */
   combo(kind: string) {
@@ -104,13 +155,13 @@ export const sfx = {
   /** A rare announcement: a low bell under a bright chord. */
   announce() { tone(131, 1.2, { type: 'sine', vol: 0.12, attack: 0.02 }); [523, 659, 784].forEach((f) => tone(f, 1, { type: 'triangle', vol: 0.05, attack: 0.03 })); },
   /** The organ is hit: a low thud. */
-  hit() { tone(80, 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, 200, 1, 0.25); },
+  hit() { tone(80, 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, 200, 1, 0.25); tone(46, 0.4, { vol: 0.22, slide: 0.7, delay: 0.02 }); noise(0.3, 700, 0.7, 0.12, 0.05); }, // a blow, its sub, and a wet bruise
   /** A neutrophil engulfs a bacterium: a bright chime. */
   sacrifice() { tone(880, 0.9, { vol: 0.12 }); tone(1320, 0.7, { vol: 0.07, delay: 0.03 }); tone(1760, 0.5, { vol: 0.04, delay: 0.06 }); },
   /** A white cell lost or infected: a falling note. */
   cellLost() { tone(420, 0.35, { type: 'triangle', vol: 0.12, slide: 0.5 }); },
   /** A boss arrives: a low horn. */
-  boss() { tone(98, 0.9, { type: 'sawtooth', vol: 0.06, attack: 0.08 }); tone(147, 0.9, { type: 'sawtooth', vol: 0.04, attack: 0.1 }); },
+  boss() { drum(62, 0.3); drum(58, 0.22, 0.32); brass(98, 1.4, 0.09, 0.05); brass(147, 1.3, 0.06, 0.1); brass(92.5, 0.9, 0.05, 0.75); },
   /** The heart's two sounds, timed to its drawn beat: a low 'lub' as it contracts, a shorter, higher 'dub' as the
    *  valves shut. Quiet. */
   lub(vol: number) { tone(58, 0.13, { vol: 0.16 * vol, slide: 0.72, beat: true }); },
@@ -174,7 +225,7 @@ export const sfx = {
   /** A lymph node placed: a pen set down on paper, and a soft knock. */
   place() { noise(0.05, 2200, 2, 0.18); tone(300, 0.1, { type: 'triangle', vol: 0.07, slide: 0.8, delay: 0.02 }); },
   /** A wave cleared: a short rising phrase, gentler than the win. */
-  waveClear() { [523, 659, 784].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.07, delay: i * 0.09 })); },
+  waveClear() { [523, 659, 784].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.07, delay: i * 0.09 })); tone(1047, 1.3, { vol: 0.05, delay: 0.27, attack: 0.01 }); tone(1568, 0.9, { vol: 0.025, delay: 0.3 }); }, // and a bell left ringing
   /** A wave begins. */
-  wave() { tone(330, 0.25, { type: 'triangle', vol: 0.1 }); tone(440, 0.3, { type: 'triangle', vol: 0.1, delay: 0.12 }); },
+  wave() { drum(82, 0.24); drum(82, 0.16, 0.18); brass(220, 0.45, 0.06, 0.02); brass(330, 0.7, 0.06, 0.2); },
 };
