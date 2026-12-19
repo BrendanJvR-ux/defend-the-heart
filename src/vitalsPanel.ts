@@ -63,8 +63,9 @@ export function vitalsHtml(x: VitalsIn): string {
   const frac = x.hp / Math.max(1, x.max), band = bandOf(frac), beat = x.bpm > 0 ? (60 / x.bpm).toFixed(2) : '0';
   const rows = [
     `<div class="vrow"><span>Health</span><span class="vbar vhp band-${band}"><i style="width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%"></i></span><b>${Math.max(0, x.hp)}/${x.max}</b></div>`,
-    `<div class="vrow"><span>Immune</span><span class="vbar act act-${x.actLevel}"><i style="width:${Math.round(Math.max(0, Math.min(100, x.act)))}%"></i></span><b>${ACT_WORD[x.actLevel]}</b></div>`,
   ];
+  // immune activation: in a wave, or while some is left over (between waves an empty "calm" meter only adds words)
+  if (x.inWave || x.act > 0) rows.push(`<div class="vrow"><span>Immune</span><span class="vbar act act-${x.actLevel}"><i style="width:${Math.round(Math.max(0, Math.min(100, x.act)))}%"></i></span><b>${ACT_WORD[x.actLevel]}</b></div>`);
   if (x.inWave && x.combo >= 2) rows.push(`<div class="vrow"><span>Combo</span><b class="combo">×${x.combo}</b></div>`);
   let coming = '';
   if (x.comingCount > 0) {

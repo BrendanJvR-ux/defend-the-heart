@@ -559,6 +559,7 @@ function endTutorial(how: 'done' | 'skipped' | null = null) {
   if (how) note('tutorial', how, true);
   tut = null; coachSig = ''; career.tutorialSeen = true; saveNow();
   coachEl.hidden = true; document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
+  drawCoachLink(null, null, 0, 0);
 }
 coachEl.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-coach]') as HTMLElement | null;
@@ -579,13 +580,16 @@ function renderCoach() {
   if (sig !== coachSig) {
     coachSig = sig;
     document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
-    if (!tut || !text) { coachEl.hidden = true; coachSpot = null; coachStep = null; return; }
+    if (!tut || !text) { coachEl.hidden = true; coachSpot = null; coachStep = null; drawCoachLink(null, null, 0, 0); return; }
     const hl = target?.panel === 'start' ? panel.querySelector('[data-act=start]') : target?.panel === 'cells' ? cellBar : target?.panel === 'energy' ? panel.querySelector('.nodesCard') : null;
     hl?.classList.add('coach-hl');
-    coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next" class="primary">${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
+    coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(view.touch ? text.body.replace(' (or press its number)', '') : text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next"${tut.step === 'more' ? '' : ' class="primary"'}>${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
     coachEl.hidden = false;
   }
   if (!tut || !text) return;
+  // a build or node pop-up open is what the callout asked for: the callout steps aside until it closes (on a phone
+  // the two would overlap)
+  coachEl.classList.toggle('under', !popover.hidden);
   if (coachStep !== tut.step) { coachStep = tut.step; coachSpot = null; }
   const fw = canvas.clientWidth, fh = canvas.clientHeight, kx = fw / W, ky = fh / H;
   // what it is about: a point on the map, or the side of the map nearest the panel control it highlights
@@ -595,9 +599,28 @@ function renderCoach() {
     const r = hl.getBoundingClientRect(), c = canvas.getBoundingClientRect();
     at = { x: Math.max(0, Math.min(fw, r.left + r.width / 2 - c.left)), y: Math.max(0, Math.min(fh, r.top + r.height / 2 - c.top)) };
   }
-  const keep = tutorialKeepClear(s).map((q) => ({ x: q.x * kx, y: q.y * ky, r: q.r * kx }));
+  const keep = tutorialKeepClear(s, tut).map((q) => ({ x: q.x * kx, y: q.y * ky, r: q.r * kx }));
   coachSpot = placeCallout(coachEl.offsetWidth, coachEl.offsetHeight, fw, fh, at, keep, coachSpot);
   coachEl.style.left = `${coachSpot.left}px`; coachEl.style.top = `${coachSpot.top}px`;
+  drawCoachLink(at, coachSpot, coachEl.offsetWidth, coachEl.offsetHeight);
+}
+/** A dashed leader from the callout's nearest edge to what it is about (a point on the map, or the map's edge
+ *  nearest the panel control it highlights), so the eye goes from the words to the place. Hidden when they touch. */
+const coachLink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+coachLink.id = 'coachLink'; coachLink.setAttribute('aria-hidden', 'true');
+coachLink.innerHTML = '<line/><circle r="5"/>';
+coachEl.after(coachLink);
+function drawCoachLink(at: { x: number; y: number } | null, box: Spot | null, w: number, h: number) {
+  const show = !!at && !!box && !coachEl.hidden;
+  const ex = show ? Math.max(box!.left, Math.min(box!.left + w, at!.x)) : 0, ey = show ? Math.max(box!.top, Math.min(box!.top + h, at!.y)) : 0;
+  const len = show ? Math.hypot(at!.x - ex, at!.y - ey) : 0;
+  coachLink.style.display = show && len > 14 ? '' : 'none';
+  if (!show || len <= 14) return;
+  const k = (len - 8) / len; // (stops short of the point, where the ring is drawn)
+  const ln = coachLink.querySelector('line')!, c = coachLink.querySelector('circle')!;
+  ln.setAttribute('x1', String(ex)); ln.setAttribute('y1', String(ey));
+  ln.setAttribute('x2', String(ex + (at!.x - ex) * k)); ln.setAttribute('y2', String(ey + (at!.y - ey) * k));
+  c.setAttribute('cx', String(at!.x)); c.setAttribute('cy', String(at!.y));
 }
 
 /** Leaving an endless run still in play (for another organ, a new run, or Restart): it goes on the board, as if it
@@ -771,7 +794,7 @@ const planning = () => inAttack() && !!attack!.planning;
 const inDefend = () => !!defend && s === defend.state;
 const newSeed = () => 1 + Math.floor(Math.random() * 999_999_999);
 const organWord = (level: number) => organTitle(level).toLowerCase();
-function stopTutorialForDuel() { if (tut) { tut = null; coachSig = ''; coachEl.hidden = true; document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl')); } }
+function stopTutorialForDuel() { if (tut) { tut = null; coachSig = ''; coachEl.hidden = true; drawCoachLink(null, null, 0, 0); document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl')); } }
 function showDuelGame(g: State) {
   stopTutorialForDuel();
   const sp = s.speed; s = g; s.speed = sp;
@@ -1737,7 +1760,7 @@ function adaptHtml(): string {
 }
 /** Fever, once an organ during a wave: what it does, its price in health, and the key. */
 function feverHtml(): string {
-  if (s.phase !== 'combat') return '';
+  if (s.phase !== 'combat' || tut) return ''; // (not in the tutorial's wave: it costs health, and comes with a note later)
   const chk = feverCheck(s), F = CONFIG.fever;
   return `<section class="card fever"><h3>Fever <span class="count">${s.feverT > 0 ? `${Math.ceil(s.feverT)} s left` : s.feverUsed ? 'used' : `−${feverCost(s)} health`}</span></h3>
     <button data-act="fever" class="feverBtn" ${chk.ok ? '' : 'disabled'} title="${esc(chk.reason)}">Raise a fever <kbd>${keyLabel(settings.keys.fever)}</kbd><small>${F.dur} s: every pathogen slows to ${Math.round(F.slow * 100)}% and burns; once an organ</small></button></section>`;
@@ -1995,6 +2018,11 @@ function startCareer(mode: Difficulty = 'normal') {
   if (careerStarted()) { closeMenu(); return; }
   const seen = career.tutorialSeen; career = freshCareer(); career.tutorialSeen = seen; career.difficulty = mode; unlocked = unlockedCount(career);
   offerPatients(career, true); saveNow(); // the first patient: the healthy adult among them
+  if (!seen) { // a brand-new player starts on the healthy adult, without a choice they can't weigh yet: harder patients are offered when a run ends
+    choosePatient(career, 'adult'); saveNow(); gameShown = true; pausedBeforeMenu = false; playLevel(0, true); s.paused = false;
+    toast(`A new career on ${CONFIG.difficulty[mode].name.toLowerCase()}. Your patient: a healthy adult.`);
+    return;
+  }
   toast(`A new career on ${CONFIG.difficulty[mode].name.toLowerCase()}: choose your patient.`);
   openMenu({ page: 'patient', level: 0 });
 }
@@ -2191,6 +2219,7 @@ function renderPanel() {
         <details class="borrow"><summary>Borrow a target for this organ · ${CONFIG.borrowTargetEnergy} energy each</summary><div class="flist">${miss.map((b) => `<button data-act="borrow" data-target="${b}" ${borrowCheck(s, b).ok ? '' : 'disabled'}><i>${esc(CONFIG.pathogens[b].plural)}</i></button>`).join('')}</div></details>` : ''; })()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
+        ${s.level === 0 && !career.cleared[0] && !s.attack ? '<p class="hint small buildHow">Click a + beside a vessel, then a kind.</p>' : ''}
         <ul class="key compact">${shown().nodes.map((t) => `<li title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${CONFIG.nodes[t].short}</b>${newTag(t)} <i class="role">${esc(CONFIG.nodes[t].role)}</i> <span class="cost">${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}</span></li>`).join('')}</ul>
       </section>
       ${abxHtml()}
@@ -2225,7 +2254,7 @@ function renderPanel() {
     else h = `<h2><small>${s.phase === 'victory' ? 'Level complete' : s.endless ? 'Endless run over' : `The ${L.organ.toLowerCase()} has failed`}</small>${s.phase === 'victory' ? `The ${esc(organTitle(s.level).toLowerCase())} ${s.level === 1 ? 'are' : 'is'} safe` : s.endless ? `${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared` : 'Defeat'}</h2><div class="start">${s.phase === 'victory' && next >= 0 ? `<button data-act="level" data-level="${next}" class="primary">Next: ${esc(LEVELS[next].title)}</button> ` : ''}<button data-act="restart" ${s.phase === 'victory' && next >= 0 ? '' : 'class="primary"'}>${s.phase === 'victory' ? 'Play again' : s.endless ? 'Again' : s.level >= unlocked ? `Back to the ${esc(organTitle(Math.max(0, unlocked - 1)).toLowerCase())}` : 'Restart'}</button></div>`;
   }
   // the foot: Mastery (between waves) and Info, side by side
-  const mastery = s.phase === 'prep' && !s.endless && !s.attack ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
+  const mastery = s.phase === 'prep' && !s.endless && !s.attack && (s.level > 0 || career.cleared[0]) ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
   if (inDefend()) h = defendCardHtml(s, defend!.outbreak, defend!.building) + h;
   panel.innerHTML = forTouch(h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : ''));
   infoBody.innerHTML = forTouch(info);
@@ -2349,7 +2378,7 @@ function renderHud() {
     }
   }
   $('gold').textContent = String(career.gold);
-  $('cells').textContent = unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? ` · ${aliveCells(s).filter((c) => c.kind === 'white').length} out` : ''}` : 'none';
+  setHtml($('cells'), unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? `<span class="cellsOut"> · ${aliveCells(s).filter((c) => c.kind === 'white').length} out</span>` : ''}` : 'none');
   attackerHud();
   // IgE nodes that burnt out: say so once, and close a popover left open on their site
   if (s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
@@ -2547,7 +2576,7 @@ const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
 const TIPS: { id: string; when: () => boolean; title: string; body: string }[] = [
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
-    body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the hint at the top says which). An IgA slows the viruses so your other nodes can hit them. A free white cell waits every wave.' },
+    body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the tags where the vessels enter the map show which). An IgA slows the viruses so your other nodes can hit them. A free white cell waits every wave.' },
   { id: 'heart3', when: () => heartWave(3), title: 'Aim an IgG',
     body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
@@ -2563,7 +2592,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   { id: 'hidden', when: () => s.phase === 'prep' && s.level > 0, title: 'You won\'t see what is coming',
     body: 'A wave\'s pathogens, and the vessels they take, show only once it starts. After each wave, the side panel lists what came up each vessel and what it cost: build for the next from that.' },
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',
-    body: 'Click or tap any pathogen (or press I) to see its details: its health, speed, how hard your IgG hits it, and its tricks.' },
+    body: 'Click or tap any pathogen (or press I) to see its details: its health, its speed and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
     body: `Bacteria come here that your IgG can't aim at yet. IgG always knows staph; borrow any other target for this organ for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
   { id: 'boss', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss), title: 'Mark the boss',

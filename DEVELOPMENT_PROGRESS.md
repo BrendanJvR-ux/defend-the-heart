@@ -632,6 +632,40 @@ Tests: tests/battleFx.test.ts (7): when each moment shows; a blow lands inside t
 all four every frame through a whole wave, moving and still, leaves the game's state byte-for-byte the same; the boss's
 arrival and the wave-cleared bloom draw once and end.
 
+## The in-game interface and a new player's onboarding (2026-12-19)
+
+Played as a brand-new player in the dev server (cleared save, Normal, the tutorial, the heart's first waves) at
+1211×908 and on a phone held sideways (667×375, 812×375). Where a newcomer got lost or overloaded, and what changed:
+
+| Found | Changed |
+|---|---|
+| A wave's first second pushed the top bar past the right edge at laptop widths ("1 waiting · 1 out" and "10 left": Sound and Restart off screen, the page 1286 px wide at 1211) | Between 981 and 1320 px wide, "· N left" and "· N out" go in a wave (the panel's "Still to come" and the map say both): the bar fits at 1211 |
+| Start playing asked for a difficulty and then a patient ("every run is fought inside one patient… Endless and the daily have no patient") before the player had placed a node | A brand-new career (tutorial never seen) starts on the healthy adult without the patient page; patients are offered as before when a run ends, and for any later new career |
+| The tutorial's callouts were paragraphs: the screen-reading step named five things, the first-node step four node kinds the player did not have, the cells step four cells, mid-wave while time ran; the last step sent the player to "the wave hint at the top", which is not there between waves | Each step is a sentence or two about what is on the screen now; the last points at the vessel-mouth tags, which do show what comes up each vessel. The second-wave note ("the hint at the top says which") and the pathogen tip (IgG, which the player does not have yet) corrected the same way |
+| The first wave sends staph up the lower vessel too (3 of 10 on Normal); the tutorial only ever spoke of the left vessel, its hint (which says so) is not shown in the tutorial, and every new player lost 3 health without being told why (17/20) | A new step, "A second front", after the first white cell: it points at the lower vessel, says what a white cell costs there, and holds time when those staph are a third of the way in, like the first. "Not now" passes it; it is skipped when nothing else comes or no cell can be afforded. Played through: the wave ends 20/20 |
+| Callouts often sat far from what they were about (Start wave: the callout on the map, the button in the panel), joined only by a ring | A dashed leader runs from the callout's nearest edge to the ring on its target (or to the map's edge nearest the panel control) |
+| On a phone the build pop-up opened over the tutorial callout | The callout steps aside while a build or node pop-up is open, and comes back when it closes (Escape included) |
+| The side panel between waves: health, the heart rate and energy each said twice or three times; an empty "Immune · calm" meter; "Mastery · 0 of 3" before anything is cleared; the build card did not say how to build | The empty immune meter is left out between waves (shown in a wave, or while activation is left over); Mastery shows on the heart once it is cleared (on every other organ as before); the lymph node card says "Click a + beside a vessel, then a kind" on a first heart |
+| In the tutorial's wave the biggest thing in the panel was "Raise a fever" (hatched like Start wave), which costs health and is explained only on later organs | No fever card during the tutorial's wave; the fever button is plain, not hatched like the panel's main action |
+
+Kept as they were: the order of the panel (Start wave, the vitals card with what is coming, warnings, nodes, last
+wave), every menu page, the Play list, the keys (Escape closes a pop-up, the menu and its pages as before).
+
+Checked in the browser at 1211×908, 667×375 and 812×375: nothing past the screen's edge in building, a wave and the
+tutorial's steps; callouts inside the map and clear of the build pop-up; Escape and the menu. Tests: the tutorial's
+new step, the "Not now" and skip cases, and the immune row (tutorial.test.ts, livingVisuals.test.ts); the full suite
+558 passed, 8 skipped.
+
+**The panel no longer jumps when a message comes or goes.** The message strip above the side panel (boss bar, wave
+hint, notes, the organ's label) took only the room its messages needed, so every note that came or faded moved the
+whole panel, Start wave included, by a line or more (34 px at 1211×908 when a two-second note faded under the organ's
+label). The strip now has a slot of its own, the same height empty or full: 96 px beside the map, 72 px on a tablet's
+one column, 14% of the height on a phone held sideways (53 px at 375). More than fits scrolls inside it with its foot
+faded; the boss bar and then the newest note come first. Checked at 1211×908, 667×375, 812×375 and 800×1000: the
+panel's top stayed put through notes, the organ's label and the wave hint coming and going.
+
+Left for later: the callout on a phone covers part of the heart on some steps, the map being small.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

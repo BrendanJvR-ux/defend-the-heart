@@ -144,6 +144,8 @@ describe('the vitals card', () => {
     expect(vitalsHtml(base({ coming: null, comingCount: 9 }))).toContain('hidden');
     expect(vitalsHtml(base({ open: { coming: false, combos: false }, coming: [{ type: 'ecoli', n: 1, boss: false }], comingCount: 1 }))).toContain('<details data-v="coming">');
     expect(vitalsHtml(base({ comingCount: 0 }))).not.toContain('data-v="coming"');
+    // between waves, an empty immune meter is left out; in a wave (or with activation left over) it shows
+    expect(vitalsHtml(base({ act: 0 }))).not.toContain('Immune'); expect(vitalsHtml(base({ act: 0, inWave: true }))).toContain('Immune');
   });
   it('flags the critical band and a stopped pulse', () => {
     const h = vitalsHtml(base({ hp: 2, bpm: 0 }));
