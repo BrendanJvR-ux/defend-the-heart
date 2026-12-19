@@ -558,6 +558,36 @@ Checked in the browser at 1211×908 (a fresh career, and one with the heart clea
 and at 812×375 (both lists fit without scrolling). Tests: 5 in `tests/firstHour.test.ts` (the buttons on each list,
 each one handled, where Back goes, the Play button's new tag).
 
+## The skin eased; live panel clicks; phone fine-tuning (2026-12-19)
+
+**The skin** starts with 200 energy (was 180; toughness, boss toughness and handicap unchanged). Career lab, 80
+careers: the skin cleared in 82% of careers that reach it (was 63%), 37% at the first try; careers stuck there 7 (was
+14); careers finished 31% (was 25%). The bone marrow is still the hardest (53% cleared, 36 careers stuck there).
+
+**Live panel clicks.** The live attack panel was rebuilt with `innerHTML` several times a second (infection,
+cooldowns, pressure), so a button could be replaced between the press and the release of a click and the click was
+lost. It is now patched in place (`morph`, src/morph.ts): only changed text and attributes are written, and a button
+stays the same element while its action is the same. A fold-out (`<details>`) keeps the open or closed state the
+player left it in. Checked in the browser: 21 of 21 panel buttons stayed the same elements over 4 s of updates; a real
+click on a squad sent it (20 → 24 sent, infection 82 → 70); an element held for 700 ms was still the one under the
+finger at release.
+
+**Phone fine-tuning** (a phone held sideways, 667×375 and 812×375; held upright the game asks to be turned):
+- The folded top bar: its gap and the figures' icons (set for wider screens) pushed Gold off the edge; during a wave
+  "1/7 · 10 left" pushed Energy off too. The gap is 4 px, the icons 11 px, and "· N left" is hidden there (the panel
+  says how many are still to come).
+- The top bar's buttons size to their words (28 px at least) instead of equal shares, so "Resume" fits.
+- The cell bar's hint stopped under the map's Zoom button on narrow screens; it now stops short of it.
+- Key hints on buttons (the fever's F) are hidden on touch screens; the key list in How to play keeps them.
+- The attack's combinations card (527 px open) starts folded on short screens: the first squad button moved from
+  1309 px down the column to about 750, and Next move's one-tap squad is in the first screen. Before, the card could
+  not be closed at all during an attack (each rebuild reopened it).
+- Checked with no element past the screen's edge and no button's text spilling, in a defence (building, a wave,
+  paused) and an attack, and on the Play list, Organs, Shop, How to play and Settings.
+
+Tests: the full suite (557 passed, 8 skipped). The morph is not unit-tested (the tests run without a DOM); it was
+checked in the browser as above.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

@@ -1208,3 +1208,17 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 .nextMove { border: 2px solid var(--red); background: var(--wash-gold); }
 .nextMove h3 { margin-bottom: 2px; }
 .nextMove button { margin-top: 4px; }
+
+/* Phones on their side: the four figures in the folded top bar fit the column (the bar's own gap and the figures'
+   icons, set above for wider screens, pushed Gold off the edge at 667 px) */
+@media (orientation: landscape) and (max-height: 540px) {
+  #hud .stats { gap: 0 4px; }
+  .stat dd::before { width: 11px; height: 11px; margin-right: -2px; }
+}
+@media (orientation: landscape) and (max-height: 540px) { #wave .waveLeft { display: none; } }
+/* the cell bar's hint stops short of the map's Zoom button (shown on narrow screens), not under it */
+@media (max-width: 760px) { #cellBar { padding-right: 70px; } }
+/* a touch screen with no keyboard to hand: key hints on buttons go (the key list in How to play keeps them) */
+@media (hover: none) and (pointer: coarse) { kbd:not(.keyList kbd) { display: none; } }
+/* phones on their side: the top bar's buttons sized to their words (not equal shares), so "Resume" fits */
+@media (orientation: landscape) and (max-height: 540px) { #hud .hud-buttons button { flex: 1 1 auto; min-width: 28px; padding: 1px 2px; } }

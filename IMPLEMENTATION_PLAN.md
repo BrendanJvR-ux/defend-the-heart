@@ -320,3 +320,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## The main menu tidied under Play (2026-12-19)
 
 - Every way to play (Continue or Start playing, Organs, Endless, the daily challenge, One Body, One Life, the Daily Outbreak, Duels, Make a challenge, the Tutorial) moved into a Play list opened from the main menu, with Back; the main menu keeps Play, the Shop, the collection, How to play and Settings. Unlocks, new tags and the "what opens next" line unchanged (the line now under Play). Back and Escape from a mode return to the Play list. Details: DEVELOPMENT_PROGRESS.md.
+
+## The skin eased; live panel clicks; phone fine-tuning (2026-12-19)
+
+- The skin starts with 200 energy (was 180): cleared in 82% of careers that reach it (was 63%), careers finished 31% (was 25%). The live attack panel is now patched in place, not rebuilt, so a tap on a squad or ability is no longer lost while the numbers update. On a phone held sideways: the top bar's four figures and four buttons fit (Gold was cut off, "Resume" spilled), the cell bar's hint stops short of Zoom, key hints are hidden on touch screens, and the attack's combinations card starts folded and stays as the player leaves it. Details: DEVELOPMENT_PROGRESS.md.

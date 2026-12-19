@@ -278,6 +278,8 @@ function atkCombosLine(s: State): string {
   const got = ATTACK_COMBO_IDS.filter((id) => (s.stats.atkCombos?.[id] ?? 0) > 0);
   return got.length ? `<p class="atkCombos"><b>Combinations:</b> ${got.map((id) => `<span style="color:${ATTACK_COMBOS[id].color}">${esc(ATTACK_COMBOS[id].name)}</span> ×${s.stats.atkCombos![id]}`).join(' · ')}</p>` : '';
 }
+/** A phone on its side (or any short window): the live panel's reference cards start folded, so the squads are in reach. */
+const shortScreen = () => typeof matchMedia === 'function' && matchMedia('(max-height: 540px)').matches;
 /** The infection's combinations: how to set each off, and (in an attack) how often each has gone off. */
 export function atkCombosCard(s: State | null, open = false): string {
   return `<details class="card atkComboCard"${open ? ' open' : ''}><summary>Attack combinations</summary><ul class="combos">${ATTACK_COMBO_IDS.map((id) => {
@@ -308,7 +310,7 @@ export function attackPanelHtml(s: State, d: AttackDraft, m: AttackMatch, aim: s
     ${matchLine(m)}${nudge}
     <section class="card pressureCard"><h3>Infection pressure <span class="count">${pressure}%</span></h3><p class="pressure"><i style="width:${pressure}%"></i></p>
       <p class="hint small">Bring the organ's ${L.hp} health to 0 to win this attack; if your pathogens are all destroyed first, it holds.</p></section>
-    ${du && combat ? atkCombosCard(s, true) : ''}
+    ${du && combat ? atkCombosCard(s, !shortScreen()) : ''}
     ${du ? `<section class="card"><h3>Abilities</h3><div class="flist abilities">${abilities || '<small>Ready when the wave is on.</small>'}</div>
       ${du.cards.length ? `<p class="hint small">Mutations: ${du.cards.map((c) => esc(MUTATIONS[c].name)).join(', ')}</p>` : ''}</section>
     <section class="card"><h3>Infection <span class="count">${Math.floor(du.infection)} of ${reserveCap(s.level)}</span></h3>

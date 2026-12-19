@@ -1066,7 +1066,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
     toughness: 0.78, bossToughness: 0.88,
-    hp: 20, startEnergy: 180, cells: 1, income: 0.87,
+    hp: 20, startEnergy: 200, cells: 1, income: 0.87,
     wounds: { from: 0.2, to: 0.5 },
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,

@@ -20,6 +20,7 @@ import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, l
   starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, PATIENT_IDS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, COSMETIC_SLOTS } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
 import { placeCallout, type Spot } from './callout';
+import { morph } from './morph';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
@@ -2166,7 +2167,8 @@ function renderOrganTag() {
 
 function renderPanel() {
   if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview, presetsOpen)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
-  if (inAttack()) { panel.innerHTML = forTouch(attackPanelHtml(s, attack!.draft, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : '')); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
+  // (patched in place, not rebuilt: it changes several times a second, and a rebuilt button loses the click on it)
+  if (inAttack()) { morph(panel, forTouch(attackPanelHtml(s, attack!.draft, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : ''))); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
   const def = wave(s);
   let h = '', info = '';
   if (s.phase === 'prep') {
@@ -2323,7 +2325,8 @@ function renderHud() {
   renderVitals(); renderVitalsCard();
   $('btnMenu').classList.toggle('badge', !s.attack && canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
-    $('wave').textContent = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? ` · ${left} left` : ''); }
+    const wv = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? `<span class="waveLeft"> · ${left} left</span>` : ''); // (how many are left goes on a phone: the panel says it)
+    if ($('wave').innerHTML !== wv) $('wave').innerHTML = wv; }
   $('energy').textContent = String(s.energy);
   { // the energy readout at the head of the cells bar, where the eye is during a wave: bold while one is on, and a
     // brief green or amber flash as energy comes in or is spent
