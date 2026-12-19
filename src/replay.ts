@@ -1,7 +1,7 @@
 // Replays: a game recorded as where it began (a copy of the whole state) and the player's actions, each stamped with the
 // simulation step it came on. The simulation is deterministic, so playing the actions back on the copy, step for step,
 // plays the same game again. Pure: no page, no randomness. Highlights are found by playing a replay through once.
-import { reinforce, useAbility } from './attack';
+import { reinforce, useAbility, ATTACK, MUTATIONS } from './attack';
 import { CONFIG, LEVELS } from './config';
 import { loadLevel } from './level';
 import {
@@ -25,11 +25,11 @@ type Args<K extends Op> = (typeof OPS)[K] extends (s: State, ...a: infer A) => u
 type Ret<K extends Op> = ReturnType<(typeof OPS)[K]>;
 export type Action = [tick: number, op: Op, ...args: unknown[]];
 
-/** A fingerprint of the game's rules (every number, id and short name in CONFIG and the organs; long descriptions left
- *  out, so rewording one changes nothing). A replay keeps the one it was recorded under: played back under different
+/** A fingerprint of the game's rules (every number, id and short name in CONFIG, the organs, a duel's ATTACK and the
+ *  mutation cards; long descriptions left out, so rewording one changes nothing). A replay keeps the one it was recorded under: played back under different
  *  rules (a later balance change), it may not end as it did, and the viewer says so. */
 export const RULES: string = (() => {
-  const json = JSON.stringify([CONFIG, LEVELS], (_k, v) => (typeof v === 'string' && v.length > 24 ? undefined : v));
+  const json = JSON.stringify([CONFIG, LEVELS, ATTACK, MUTATIONS], (_k, v) => (typeof v === 'string' && v.length > 24 ? undefined : v));
   let h = 0x811c9dc5;
   for (let i = 0; i < json.length; i++) { h ^= json.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);

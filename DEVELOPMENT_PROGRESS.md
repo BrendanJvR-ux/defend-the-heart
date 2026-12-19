@@ -666,6 +666,65 @@ panel's top stayed put through notes, the organ's label and the wave hint coming
 
 Left for later: the callout on a phone covers part of the heart on some steps, the map being small.
 
+## Combinations and adaptations audited: the dominant cards toned down (2026-12-19)
+
+Every combination, card and adaptation was measured with a new probe, `tests/balance/auditProbe.ts`. It plays the
+same simulated players, organs and seeds, and changes one thing at a time. Its modes: `combos` switches each immune
+combination off in turn; `research` takes each research card at the organ's start; `runcards` tries One Body, One
+Life's cards; `patients` plays each patient; `mutations` and `duelcombos` cover the infection's side. The defender
+side uses mid-career players (every upgrade three times), 6 players a kind × 11 organs. The infection side uses the
+simulated attackers' first attacks, 10 an organ, played live.
+
+**What was overpowered, what changed, and the effect** (points: wins with the card minus wins without it):
+
+| | Before | After | Change |
+|---|---|---|---|
+| Antigen drift (mutation) | +15 | +9 | Cloak +1 s and 4 s sooner (was +1.5 s, 8 s sooner) |
+| Rapid division (mutation) | +16 | +6 | Divide splits 2 more, 2 s sooner (was 3 more, 10 s sooner) |
+| Spore bank (mutation) | +4 | +7 | infection grows 75% faster (was 50%) |
+| Quorum sensing (mutation) | +1 | +5 | a swarm from 4 viruses (was 6), and a swarm's viruses have 25% more health (new, `swarmHp`; a bigger swarm guard did nothing, since swarm viruses die to one hit either way) |
+| Thick capsule, Whip tails, Potent toxin | +9, +5, +5 | unchanged | |
+| Rapid response (research) | +14 (Class switching +8) | +9 | fire 5% more often (was 8%) |
+| Cytokine storm (rare research) | +20 (other rares +15, +17) | +15 | fire 10% more often (was 15%) |
+| Thymic education (legendary run card) | +23, every organ won (Memory B cells +15) | +15 | fire 10% more often and levelling costs 10% less (was 20% more often and 10% further reach; reach is the strongest perk there is: 3% more reach alone added 6 points) |
+| Smoker (patient) | 37% wins × gold 1.15 = 0.43 (adult 0.72) | 61% → 0.71 | nodes reach 5% less far (was 10%) |
+| Child (patient) | 80% wins × gold 1 = 0.80, best of all | 0.72 | gold ×0.9 (was 1), as the athlete |
+
+Patients after the change, wins × gold: adult 0.72, athlete 0.65, child 0.72, smoker 0.71, diabetic 0.76, elderly 0.84,
+immunocompromised 0.66 (was 0.43–0.89). 132 games each.
+
+**Left as they are (measured, none dominant):**
+- *The immune combinations* (the combination player, 132 games a variant: 67% with all of them). Switching one off
+  costs 2 points at most: cascade −2, agglutination −2, net +1, antiviral +2, degranulation +5; all off −2. None
+  carries a game. Mass Degranulation is a net loss for the player who builds for it (its 14 activation tips waves
+  into the cytokine storm), which is a weakness to look at, not a dominance.
+- *The infection's combinations* (110 attacks): switching off Superinfection +1, Biofilm 0, Pincer −1, Stealth Rush −1.
+  Superinfection goes off most (1.15 an attack) but none decides an attack.
+- *The other research cards*: from −3 to +12. IgM's own card (+12) is above the other node cards because IgM is
+  what the lab's players build most, not because the card is stronger. Controlled inflammation (legendary) does
+  nothing for a player who never raises activation (−2).
+- *Endless adaptation*: it falls on IgM (55–66% of kills), taking up to 36% of its damage from stage 4, so it works
+  as the counter to an IgM-only defence. Runs fall on stages 5–10, as before. The superbug's and final boss's own
+  adaptation, and antibiotic resistance, were left alone: the antibiotic cards measured −3 and +3.
+
+**Labs, before → after:**
+- *Career lab* (80 careers): identical in every figure, which is expected because none of the changed cards or
+  patients is in a career's organs without a patient. Careers finished 31%; every organ's clear rate the same
+  (marrow 53%, skin 82%).
+- *Duel lab* (110 matches): attacker 57% → 57%. The AI's outbreak falls 51% → 52%. A stronger Quorum sensing (1.5×
+  swarm health) had taken the AI's outbreak to 62% on 330 games, because the AI carries a passive card. At 1.25× it
+  falls 55% (was 54.5%).
+- *Styles alone* (264 matches): swarm 44% → 44%, bacteria 64% → 62%, mixed 58% → 58%, boss 55% → 52%; attacker 55% → 54%.
+
+**Replays.** The replay rules stamp (`RULES`, src/replay.ts) fingerprinted only CONFIG and the organs. A duel
+replay with one of the changed mutation cards would have played out differently without being flagged. The stamp now
+takes in `ATTACK` and the mutation cards too, so every earlier replay is shown as recorded under earlier rules, which
+is true. Research and run cards still aren't fingerprinted: their perks are functions, which the stamp can't hash.
+
+Tests: `tests/cardBalance.test.ts` (6 tests) pins every new value, including a swarm's 25% more health in a wave. The
+smoker's reach in `body`, `rogue` and `social` tests is now 0.95. Full suite: 563 passed, 8 skipped.
+`tests/balance/attackers.ts` takes `MUT_SET` to try other mutation values.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, BACTERIA, foundIn, type PathogenType, type VesselId } f
 import { organBacteria } from '../../src/career';
 import {
   ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, isBoss, pathogenCost, perVessel, planCost, room, freshMatch, matchWinner,
-  recordAttack, simulateAttack, matchOffer, nextCards, launchDefence, aiAttackerTick, type AttackGroup, type AttackMatch,
+  recordAttack, simulateAttack, matchOffer, nextCards, launchDefence, aiAttackerTick, MUTATIONS, type AttackGroup, type AttackMatch,
 } from '../../src/attack';
 import { startWave, step, STEP } from '../../src/sim';
 import { blindBuild } from '../../src/defender';
@@ -112,6 +112,8 @@ void CONFIG;
 if (process.env.ATTACK_SET) Object.assign(ATTACK, JSON.parse(process.env.ATTACK_SET));
 if (process.env.ATTACK_TOUGH) ATTACK.toughness = Number(process.env.ATTACK_TOUGH);
 if (process.env.ATTACK_SCALE) Object.assign(ATTACK.scale, JSON.parse(process.env.ATTACK_SCALE));
+// MUT_SET='{"quorum":{"swarmHp":1.3}}': try other values for the mutation cards
+if (process.env.MUT_SET) for (const [id, v] of Object.entries(JSON.parse(process.env.MUT_SET))) Object.assign(MUTATIONS[id], v);
 
 /** The AI's outbreak against a defender who builds blind with all its energy and sends its white cells as the
  *  scripted defender does: how often the organ falls (a rough check that the AI attacker is a fair opponent). */

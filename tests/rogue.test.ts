@@ -64,7 +64,7 @@ describe('One Body, One Life: the body, cards and the end', () => {
     const base = perksOf(freshCareer(), {}, false), p = runPerks(base, r);
     expect(p.dmg.igm).toBeCloseTo(base.dmg.igm * 1.2, 6); expect(p.patient).toBeUndefined(); // the healthy adult changes nothing
     const ath = runPerks(base, { ...r, patient: 'athlete' }); expect(ath.patient).toBe('athlete'); expect(ath.startEnergy).toBe((base.startEnergy ?? 0) + 20);
-    expect(runPerks(base, { ...r, patient: 'smoker' }).range).toBeCloseTo((base.range ?? 1) * 0.9, 6);
+    expect(runPerks(base, { ...r, patient: 'smoker' }).range).toBeCloseTo((base.range ?? 1) * 0.95, 6);
     // rarities: over many offers, commons come most, legendaries least
     const n = { common: 0, rare: 0, legendary: 0 };
     for (let seed = 0; seed < 300; seed++) for (const id of offerCards({ ...newRun(seed, 'adult', 'normal', D), path: [1] })) n[cardOf(id)!.rarity]++;
