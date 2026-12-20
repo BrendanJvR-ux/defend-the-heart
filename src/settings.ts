@@ -4,7 +4,10 @@ import { setMusicLevel, setFxLevels, setAmbientVolume, FX_GAIN, type FxLevel } f
 import { haptics, canVibrate } from './haptics';
 import { experiments, EVENTS, type EventKind } from './experiments';
 
-export type TextSize = 'normal' | 'large' | 'larger';
+export type TextSize = 'compact' | 'normal' | 'large' | 'larger';
+/** The Graphics setting: one of the qualities, or Automatic (it settles on one by how the game is drawing). */
+export type Graphics = Quality | 'auto';
+export type Particles = 'full' | 'some' | 'few';
 export type Motion = 'system' | 'reduced' | 'full';
 /** The actions a key can be assigned to (the vessels keep their number keys, 1–9, 0, - and =). */
 export type KeyAction = 'start' | 'pause' | 'speed' | 'sound' | 'inspect' | 'white' | 'neutrophil' | 'basophil' | 'lymphocyte' | 'mast' | 'fever';
@@ -44,16 +47,20 @@ export interface Settings { text: TextSize; motion: Motion; vibrate: Vibrate; ke
   alarm: FxLevel; screenFx: OnOff;
   /** Experimental systems (experiments.ts), all off at first; and the event kinds left out. */
   research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[];
-  /** Graphics quality: High as the game always was; Medium and Low draw fewer passing effects at a lower resolution. */
-  graphics: Quality;
+  /** Graphics quality: High as the game always was; Medium and Low draw fewer passing effects at a lower resolution;
+   *  Ultra more of them, sharper on a large screen; Automatic settles on one by how smoothly the game is drawing. */
+  graphics: Graphics;
+  /** How many pieces each cosmetic burst throws (all, most, few); whether the tissue's own life is drawn. */
+  particles: Particles; ambient: OnOff;
   /** Play data (telemetry.ts), kept in this browser only: recorded unless Off. */
   telemetry: OnOff }
 
 const KEY = 'dth-settings';
-const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: FxLevel[] = ['on', 'quiet', 'off'];
+export const QUALITY_NAME: Record<Quality, string> = { ultra: 'Ultra', high: 'High', medium: 'Medium', low: 'Low' };
+const TEXT: TextSize[] = ['compact', 'normal', 'large', 'larger'], GRAPHICS: Graphics[] = ['auto', 'ultra', 'high', 'medium', 'low'], PARTICLES: Particles[] = ['full', 'some', 'few'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: FxLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', telemetry: 'on' };
+  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', particles: 'full', ambient: 'on', telemetry: 'on' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
@@ -70,7 +77,9 @@ export function loadSettings(): Settings {
     if (raw?.numbers === 'on' || raw?.numbers === 'off') out.numbers = raw.numbers;
     if (raw?.shake === 'on' || raw?.shake === 'off') out.shake = raw.shake;
     if (raw?.telemetry === 'on' || raw?.telemetry === 'off') out.telemetry = raw.telemetry;
-    if (raw?.graphics === 'high' || raw?.graphics === 'medium' || raw?.graphics === 'low') out.graphics = raw.graphics;
+    if (GRAPHICS.includes(raw?.graphics)) out.graphics = raw.graphics;
+    if (PARTICLES.includes(raw?.particles)) out.particles = raw.particles;
+    if (raw?.ambient === 'on' || raw?.ambient === 'off') out.ambient = raw.ambient;
     for (const k of ['research', 'events', 'challenges'] as const) if (raw?.[k] === 'on' || raw?.[k] === 'off') out[k] = raw[k];
     if (Array.isArray(raw?.eventsOff)) out.eventsOff = [...new Set(raw.eventsOff as string[])].filter((k): k is EventKind => k in EVENTS);
     // keys: each a string that can be assigned, and no key twice (a clash keeps the defaults)
@@ -91,6 +100,7 @@ export function applySettings(x: Settings) {
   const b = document.body;
   b.classList.toggle('text-large', x.text === 'large');
   b.classList.toggle('text-larger', x.text === 'larger');
+  b.classList.toggle('ui-compact', x.text === 'compact');
   motion.reduced = x.motion === 'reduced' || (x.motion === 'system' && systemReduced.matches);
   b.classList.toggle('reduce-motion', motion.reduced);
   setMusicLevel(x.musicVol / 100);
@@ -99,10 +109,24 @@ export function applySettings(x: Settings) {
   display.damageNumbers = x.numbers !== 'off';
   display.shake = x.shake !== 'off';
   display.screenEffects = x.screenFx !== 'off';
-  display.quality = x.graphics;
+  display.quality = x.graphics === 'auto' ? autoGraphics.now : x.graphics;
+  display.particles = PARTICLE_SHARE[x.particles] ?? 1;
+  display.ambient = x.ambient !== 'off';
   haptics.on = x.vibrate !== 'off';
   experiments.research = x.research === 'on'; experiments.events = x.events === 'on'; experiments.challenges = x.challenges === 'on';
   for (const k of Object.keys(EVENTS) as EventKind[]) experiments.eventKinds[k] = !x.eventsOff.includes(k);
+}
+/** The share of a cosmetic burst's pieces drawn at each Particles setting. */
+export const PARTICLE_SHARE: Record<Particles, number> = { full: 1, some: 0.6, few: 0.3 };
+/** Automatic graphics: the quality it has settled on this visit (it starts at High), and how often it has stepped down. */
+export const autoGraphics = { now: 'high' as Quality, downs: 0 };
+/** Automatic's next quality, from how a stretch of play drew: a step down once a quarter of at least 600 frames were
+ *  slow; a step back up (never past High, and not once it has had to step down twice) after 3600 frames with under
+ *  2% of them slow; null for no change yet. */
+export function autoStep(now: Quality, frames: number, slow: number, downs: number): Quality | null {
+  if (frames >= 600 && slow / frames >= 0.25) return now === 'ultra' ? 'high' : now === 'high' ? 'medium' : now === 'medium' ? 'low' : null;
+  if (frames >= 3600 && slow / frames < 0.02 && downs < 2) return now === 'low' ? 'medium' : now === 'medium' ? 'high' : null;
+  return null;
 }
 /** Follow the system's reduced-motion setting while the player leaves it to the system. */
 export function watchSystemMotion(get: () => Settings) { systemReduced.addEventListener('change', () => applySettings(get())); }
@@ -117,7 +141,7 @@ const slider = (key: string, label: string, v: number, sub = '') =>
 export function settingsHtml(x: Settings, waiting: KeyAction | null = null): string {
   return `<h2>Settings</h2>
     <div class="settings">
-      <h3>Text size</h3><div class="choice3">${choice('text', 'normal', x.text, 'Normal')}${choice('text', 'large', x.text, 'Large')}${choice('text', 'larger', x.text, 'Larger')}</div>
+      <h3>Interface and text size</h3><div class="choice3">${choice('text', 'compact', x.text, 'Compact', 'more of the map; in a full window')}${choice('text', 'normal', x.text, 'Normal')}${choice('text', 'large', x.text, 'Large')}${choice('text', 'larger', x.text, 'Larger')}</div>
       <h3>Motion</h3><div class="choice3">${choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now')}${choice('motion', 'reduced', x.motion, 'Reduced', 'no shaking or flashing')}${choice('motion', 'full', x.motion, 'Full')}</div>
       <h3>Volume</h3><div class="volumes">${slider('musicVol', 'Music', x.musicVol)}${slider('sfxVol', 'Sound effects', x.sfxVol, 'the alarm too')}${slider('ambientVol', 'Ambience', x.ambientVol, 'the heartbeat and the blood flow')}</div>
       <h3>Heartbeat</h3><div class="choice3">${choice('heartbeat', 'on', x.heartbeat, 'On', 'quickens as the organ weakens')}${choice('heartbeat', 'quiet', x.heartbeat, 'Quiet')}${choice('heartbeat', 'off', x.heartbeat, 'Off')}</div>
@@ -126,7 +150,9 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'IgG hits, bursts, bosses')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
       <h3>Screen movement</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'a small shake for mast cells and organ hits; the view leans in on a big combination')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never moves with reduced motion.</p>
       <h3>Screen effects</h3><div class="choice3">${choice('screenFx', 'on', x.screenFx, 'On', 'a red edge at low health, greying when critical')}${choice('screenFx', 'off', x.screenFx, 'Off')}</div>
-      <h3>Graphics</h3><div class="choice3">${choice('graphics', 'high', x.graphics, 'High')}${choice('graphics', 'medium', x.graphics, 'Medium', 'fewer effects at once')}${choice('graphics', 'low', x.graphics, 'Low', 'for slower devices')}</div><p class="sub">Only the drawing changes: the game plays the same at every level.</p>
+      <h3>Graphics</h3><div class="choice3">${choice('graphics', 'auto', x.graphics, 'Automatic', x.graphics === 'auto' ? `now ${QUALITY_NAME[autoGraphics.now]}` : 'lowers itself if drawing is slow')}${choice('graphics', 'ultra', x.graphics, 'Ultra', 'sharpest on a large screen')}${choice('graphics', 'high', x.graphics, 'High')}${choice('graphics', 'medium', x.graphics, 'Medium', 'fewer effects at once')}${choice('graphics', 'low', x.graphics, 'Low', 'for slower devices')}</div><p class="sub">Only the drawing changes: the game plays the same at every level.</p>
+      <h3>Particles</h3><div class="choice3">${choice('particles', 'full', x.particles, 'All', 'every burst in full')}${choice('particles', 'some', x.particles, 'Fewer')}${choice('particles', 'few', x.particles, 'Fewest')}</div>
+      <h3>Living tissue</h3><div class="choice3">${choice('ambient', 'on', x.ambient, 'On', 'drifting cells, flowing blood, the tissue moving')}${choice('ambient', 'off', x.ambient, 'Off', 'a still background')}</div>
       ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}
       <h3>Play data</h3><div class="choice3">${choice('telemetry', 'on', x.telemetry, 'Record', 'organs, research, smoothness')}${choice('telemetry', 'off', x.telemetry, 'Off')}<button data-menu="telemetry">See it<small>copy or clear</small></button><button data-menu="feedbackPage">Give feedback<small>how the game is going</small></button></div><p class="sub">Kept in this browser only, never sent anywhere.</p>
       <h3>Experimental</h3><p class="sub">New systems still being tuned, all off at first. Each takes effect from the next build phase or organ; what you have already chosen is kept.</p>
@@ -138,6 +164,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>
       <h3>Colour</h3><p class="sub">Every lymph node carries its letter (M, G, A, E, I, C, D) as well as its colour, and each pathogen has its own shape, so the game can be played without telling colours apart.</p>
+      <h3>About</h3><p class="sub">Defend the Heart, an anatomy tower defence. Its drawings, music and sounds are made by the game itself as it runs. <a href="https://github.com/BrendanJvR-ux/defend-the-heart" target="_blank" rel="noopener">Source code</a>.</p>
       <h3>Your career</h3><p class="sub">Kept in this browser only. Back it up as a code to move it to another device or browser.</p>
       <div class="menuButtons"><button data-menu="backup">Back up or restore</button></div>
     </div>
@@ -148,5 +175,5 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
  *  setting to suggest instead of `now`, or null (too few frames yet, smooth enough, or already Low). */
 export function slowerQuality(now: Quality, frames: number, slow: number): Quality | null {
   if (now === 'low' || frames < 600 || slow / frames < 0.25) return null;
-  return now === 'high' ? 'medium' : 'low';
+  return now === 'ultra' ? 'high' : now === 'high' ? 'medium' : 'low';
 }

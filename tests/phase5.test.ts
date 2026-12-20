@@ -75,7 +75,9 @@ describe('Graphics quality', () => {
   it('High unless chosen; an unknown level is not trusted', () => {
     withStored({}); expect(loadSettings().graphics).toBe('high');
     withStored({ graphics: 'low' }); expect(loadSettings().graphics).toBe('low');
-    withStored({ graphics: 'ultra' }); expect(loadSettings().graphics).toBe('high');
+    withStored({ graphics: 'extreme' }); expect(loadSettings().graphics).toBe('high');
+    withStored({ graphics: 'ultra' }); expect(loadSettings().graphics).toBe('ultra');
+    withStored({ graphics: 'auto' }); expect(loadSettings().graphics).toBe('auto');
   });
   it('High draws as the game always did (sharpness 2, every strike the game keeps); lower levels draw less', () => {
     expect(QUALITY.high.dpr).toBe(2); expect(QUALITY.high.strikes).toBeGreaterThanOrEqual(60);

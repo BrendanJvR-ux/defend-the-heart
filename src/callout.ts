@@ -2,7 +2,8 @@
 // frame, so it is tested; the screen supplies the box's size, what to keep clear and what the callout is about.
 
 export interface Spot { left: number; top: number }
-export interface Circle { x: number; y: number; r: number }
+/** Something to keep clear: a circle, or (with `ry`) a box of half-width `r` and half-height `ry`. */
+export interface Circle { x: number; y: number; r: number; ry?: number }
 
 const MARGIN = 6, GAP = 36;
 /** Distance counts for this many square pixels of covered map per pixel: near what it is about, but never on top. */
@@ -14,7 +15,7 @@ const STAY = 0.75, SLACK = 0.015;
 /** The area of the box that covers a circle (by the square round it: close enough, and cheap). */
 function covered(s: Spot, w: number, h: number, c: Circle): number {
   const dx = Math.min(s.left + w, c.x + c.r) - Math.max(s.left, c.x - c.r);
-  const dy = Math.min(s.top + h, c.y + c.r) - Math.max(s.top, c.y - c.r);
+  const ry = c.ry ?? c.r, dy = Math.min(s.top + h, c.y + ry) - Math.max(s.top, c.y - ry);
   return dx > 0 && dy > 0 ? dx * dy : 0;
 }
 /** How far the box is from a point (0 if the point is inside it). */
@@ -44,5 +45,15 @@ export function placeCallout(w: number, h: number, fw: number, fh: number, targe
   let best = clamp(spots[0]), bestScore = score(best);
   for (const s of spots.slice(1).map(clamp)) { const k = score(s); if (k < bestScore) { best = s; bestScore = k; } }
   if (was) { const s = clamp(was); if (score(s) * STAY <= bestScore + SLACK * w * h) return s; }
+  return best;
+}
+
+/** Of some spots for a box of w × h, the one that covers least of `keep` (the first of equals); the spot it has
+ *  (`was`) is kept unless another covers clearly less, so a box never hops about as the map changes under it. */
+export function pickSpot(spots: Spot[], w: number, h: number, keep: Circle[], was?: Spot | null): Spot {
+  const score = (s: Spot) => keep.reduce((a, c) => a + covered(s, w, h, c), 0);
+  let best = spots[0], bestScore = score(best);
+  for (const s of spots.slice(1)) { const k = score(s); if (k < bestScore) { best = s; bestScore = k; } }
+  if (was && spots.some((s) => s.left === was.left && s.top === was.top) && score(was) * STAY <= bestScore + SLACK * w * h) return was;
   return best;
 }

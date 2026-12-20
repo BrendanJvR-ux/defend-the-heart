@@ -18,21 +18,26 @@
     <canvas id="titleScene" hidden aria-hidden="true"></canvas>
     <div id="app">
       <header id="hud" aria-label="Status">
-        <span id="hudOrgan" aria-hidden="true"></span><div class="brand"><h1 id="title">Defend the Heart</h1><span id="levelName">Level 1</span></div>
-        <dl class="stats">
+        <div class="hud-id"><span id="hudOrgan" aria-hidden="true"></span><div class="brand"><h1 id="title">Defend the Heart</h1><span id="levelName">Level 1</span></div></div>
+        <dl class="stats stats-vital">
           <div class="stat stat-hp"><dt id="hpLabel">Heart health</dt><dd><span id="hp"></span><span class="bar"><i id="hpbar"></i></span></dd></div>
           <div class="stat stat-vitals" title="The patient's ECG: it races, falters and turns irregular as the organ weakens"><dt>Vitals <span id="bpm"></span></dt><dd><canvas id="ecg" aria-hidden="true"></canvas><span id="hpBand" role="status" aria-live="polite"></span></dd></div>
           <div class="stat stat-wave"><dt>Wave</dt><dd><span id="wave"></span><span class="waveTrack" aria-hidden="true"><i id="waveFill"></i><b id="bossMark" title="The boss comes in the last wave">☠</b></span><span id="threats" title="The next wave's pathogens"></span></dd></div>
+        </dl>
+        <div class="hud-own">
+        <dl class="stats stats-own">
           <div class="stat stat-energy"><dt id="energyLabel">Energy</dt><dd id="energy"></dd></div>
           <div class="stat stat-gold"><dt>Gold</dt><dd id="gold" class="gold"></dd></div>
           <div class="stat stat-cells"><dt id="cellsLabel">White cells</dt><dd id="cells"></dd></div>
         </dl>
         <div class="hud-buttons">
-          <button id="btnMenu" type="button">Menu</button>
-          <button id="btnPause" type="button" title="Pause (P)">Pause</button>
           <button id="btnSpeed" type="button" title="Game speed">Speed ×1</button>
+          <button id="btnPause" type="button" title="Pause (P)">Pause</button>
           <button id="btnSound" type="button" title="Sound on or off (M)">Sound</button>
+          <button id="btnFull" type="button" title="Full screen" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><span class="vh">Full screen</span></button>
+          <button id="btnMenu" type="button" title="Menu"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 5.4h13.2M3.4 10h13.2M3.4 14.6h13.2"/></svg><span class="lbl">Menu</span></button>
           <button id="btnRestart" type="button" class="danger">Restart</button>
+        </div>
         </div>
       </header>
       <main id="layout">
@@ -45,6 +50,7 @@
           </div>
           <div id="cellBar" hidden><div id="cellEnergy" role="status" aria-live="off" title="Energy: builds and levels nodes between waves, and sends cells during a wave"><i aria-hidden="true"></i><b id="cellEnergyN">0</b><small>energy</small></div><div id="immune" hidden role="status" aria-live="off" title="Immune activation: immune combinations and fever raise it. Past the first line nodes and cells hit harder; past the red line a cytokine storm hits harder still, but costs the organ health."><span class="lab">Immune</span><i class="meter"><b id="immuneFill"></b><u class="m1"></u><u class="m2"></u></i><small id="immuneWord">calm</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
           <button id="btnPanel" type="button" aria-pressed="false" title="Hide the side panel: the map takes its room">Panel ▸</button>
+          <button id="btnPin" type="button" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3h6l-1 5 3 3H5l3-3z"/><path d="M10 11v6"/></svg><span class="vh">Pin the panel open</span></button>
           <button id="fieldStart" type="button" class="primary" hidden>Start wave</button>
           <button id="btnZoom" type="button" aria-pressed="false" title="Zoom the map in: swipe to move around it">Zoom</button>
           <div id="tip" hidden role="status" aria-live="polite"></div>

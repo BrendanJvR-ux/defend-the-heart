@@ -1,0 +1,82 @@
+// How the play is staged on the map: how much larger than its footprint the organ is drawn, where its ring of health
+// beads stands, how much larger each kind of pathogen is drawn, and where across its vessel each one is shown.
+// Drawing only: the game's own geometry (the organ's footprint, the vessels' ends, the build sites, every pathogen's
+// place, speed and reach) is read here and never changed, so targeting, ranges, replays and saves are untouched.
+// Pure, so the drawing (draw.ts), the pointer (inspect.ts, main.ts) and the tests share one answer.
+
+import { CONFIG, type PathogenType } from './config';
+import { pathogenPos, type Pathogen } from './sim';
+
+type Vec = { x: number; y: number };
+export interface OrganFootprint { id: string; map: { center: Vec; rx: number; ry: number } }
+
+/** The room a build site needs from the ring of beads: its own radius, a bead's, and a little air. */
+export const SITE_ROOM = 34;
+/** The most an organ's drawing may grow. */
+const SHOW_MAX = 1.25;
+/** The heart is small on its map and its vessels end well outside it: it grows the most. */
+const HEART_SHOW = 1.34, HEART_RING = 205;
+
+/** The ring of health beads round an organ drawn `k` times its footprint (half-widths, about the organ's centre). */
+export function beadRing(L: OrganFootprint, k: number): { rx: number; ry: number } {
+  return L.id === 'heart' ? { rx: HEART_RING * (k / HEART_SHOW), ry: HEART_RING * (k / HEART_SHOW) } : { rx: L.map.rx * k + 26, ry: L.map.ry * k + 26 };
+}
+/** How far the nearest of `sites` stands outside that ring (negative: inside it). */
+export function ringRoom(L: OrganFootprint, k: number, sites: readonly Vec[], dy = 4): number {
+  const { rx, ry } = beadRing(L, k), c = L.map.center;
+  let room = Infinity;
+  for (const q of sites) {
+    const dx = q.x - c.x, ddy = q.y - c.y - dy, d = Math.hypot(dx, ddy) || 1;
+    // the ring's radius along the way to this site
+    const along = 1 / Math.hypot(dx / d / rx, ddy / d / ry);
+    room = Math.min(room, d - along);
+  }
+  return room;
+}
+/** How many times its footprint an organ is drawn: as large as its build sites allow (each keeps SITE_ROOM clear of
+ *  the beads), and no more than its vessels' ends can bear (they end at its footprint: a larger organ covers their
+ *  last stretch, 40 map units of it at most). The heart, whose vessels end well outside it, grows by a third. An
+ *  endless stage with more sites round the organ may leave it less room: it is then drawn nearer its footprint. */
+export function organShow(L: OrganFootprint, sites: readonly Vec[]): number {
+  const want = L.id === 'heart' ? HEART_SHOW : Math.min(SHOW_MAX, 1 + 40 / Math.max(L.map.rx, L.map.ry));
+  // (stepped down a hundredth at a time until every site has its room; at its footprint's own size they always do)
+  for (let i = Math.round(want * 100); i > 100; i--) if (ringRoom(L, i / 100, sites) >= SITE_ROOM) return i / 100;
+  return 1;
+}
+/** A point on the map, as the organ's own footprint sees it when it is drawn `k` times larger (for the pointer: a
+ *  click on the drawn organ is a click on the organ). */
+export function intoFootprint(L: OrganFootprint, k: number, p: Vec): Vec {
+  const c = L.map.center;
+  return { x: c.x + (p.x - c.x) / k, y: c.y + (p.y - c.y) / k };
+}
+
+// ── Pathogens ──
+export type PathogenClass = 'small' | 'standard' | 'cell' | 'boss';
+/** Which class a pathogen is drawn as: the small free ones (viruses, hijackers, jumpers), bacteria, a taken cell, a boss. */
+export function classOf(type: PathogenType): PathogenClass {
+  const st = CONFIG.pathogens[type];
+  return st.boss ? 'boss' : st.taxon ? 'standard' : type === 'infected' ? 'cell' : 'small';
+}
+/** How much larger than before each class is drawn (its place, speed, reach and health are the game's, unchanged). */
+export const PATHOGEN_SHOW: Record<PathogenClass, number> = { small: 1.28, standard: 1.26, cell: 1.24, boss: 1.3 };
+export const shownSize = (type: PathogenType) => PATHOGEN_SHOW[classOf(type)];
+
+/** How much further across its vessel a pathogen is drawn than the game places it (× its own seeded side, ±7 units):
+ *  a crowd then reads as bodies side by side, not a string of beads. A boss keeps the middle. */
+export const SPREAD = 1.1;
+/** The furthest a pathogen is ever drawn from where the game has it (map units): well inside its own body. */
+export const SPREAD_MAX = 7 * SPREAD;
+/** Where a pathogen is drawn: the game's place for it, spread across the vessel by its side, never further than
+ *  SPREAD_MAX from it. Targeting, ranges and hits always use the game's place (sim's pathogenPos). */
+export function shownPos(p: Pathogen): Vec & { angle: number } {
+  const q = pathogenPos(p);
+  if (CONFIG.pathogens[p.type].boss) return q;
+  const off = Math.max(-7, Math.min(7, p.side)) * SPREAD;
+  return { x: q.x - Math.sin(q.angle) * off, y: q.y + Math.cos(q.angle) * off, angle: q.angle };
+}
+/** The order pathogens are drawn in, so the dangerous ones lie on top: the ordinary first, then the tougher kinds, a
+ *  boss last; within each, the one nearer the organ later. `progress`: how far along its vessel each is (0 to 1). */
+export function drawOrder<T extends { type: PathogenType; id: number }>(list: readonly T[], progress: (p: T) => number): T[] {
+  const rank = (p: T) => (classOf(p.type) === 'boss' ? 2 : CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 1 : 0);
+  return [...list].sort((a, b) => rank(a) - rank(b) || progress(a) - progress(b) || a.id - b.id);
+}

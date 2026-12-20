@@ -55,7 +55,9 @@ describe('Phase 1 feedback', () => {
     const x = loadSettings();
     expect([x.musicVol, x.sfxVol, x.ambientVol]).toEqual([100, 100, 100]);
     expect([x.heartbeat, x.numbers, x.shake]).toEqual(['on', 'on', 'on']);
-    expect(display).toEqual({ damageNumbers: true, shake: true, quality: 'high', screenEffects: true });
+    // (and the two added with the full-window battlefield: every piece of a burst drawn, the tissue's own life drawn)
+    expect([x.graphics, x.particles, x.ambient]).toEqual(['high', 'full', 'on']);
+    expect(display).toEqual({ damageNumbers: true, shake: true, quality: 'high', screenEffects: true, particles: 1, ambient: true });
     // with no audio started (as here) the sound calls do nothing, and don't throw
     expect(() => { setFxLevels('quiet', 'off'); setFxLevels(0.3, 'on'); setAmbientVolume(0.5); setAmbience(1, 90); setMusicLevel(0); sfx.fire('igm'); sfx.mastBoom(); sfx.place(); sfx.waveClear(); }).not.toThrow();
   });

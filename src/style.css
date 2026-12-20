@@ -1456,3 +1456,182 @@ body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body
 .aimCard b { font-size: 16px; color: var(--red-dark); }
 .aimCard .sub { font-size: 12.5px; }
 .aimCard .gram { align-self: flex-start; margin-top: 2px; }
+
+/* ── The top bar's three groups (who, vitals, yours), and its newer buttons: in the older layouts the groups are not
+   boxes at all, so the bar lays out as it always did ─────────────────────────────────────────────────────────── */
+.hud-id, .hud-own { display: contents; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#btnFull, #btnPin { display: none; }
+#btnFull svg, #btnPin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+body.title #btnPin, body.menu-open #btnPin { display: none !important; }
+/* (a phone on its side: the four figures still stand in one row, though they now come from two lists) */
+@media (orientation: landscape) and (max-height: 540px) {
+  body:not(.shell) #hud { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 3px 4px; }
+  body:not(.shell) #hud .stats { display: contents; }
+  body:not(.shell) #hud .hud-buttons { grid-column: 1 / -1; }
+}
+
+/* ═══ The game shell (body.shell: main.ts sets it for a landscape window of 700 × 480 or more) ═══════════════════
+   The map fills the window; the top bar, the ability tray and the side panel lie over it, and the view (viewport.ts)
+   fits the map into what they leave. Every rule here outranks the older layouts' rules for the same thing. */
+html:has(body.shell), body.shell { height: 100%; overflow: hidden; }
+body.shell { --panel-w: clamp(248px, 19vw, 330px); --dock-r: 0px; }
+body.shell.panel-open { --dock-r: calc(var(--panel-w) + 12px); }
+/* (absolute, not fixed: a fixed box makes a stacking layer of its own, which would put every menu inside the app
+   under the title's picture, a fixed layer of the page itself) */
+body.shell #app { position: absolute; inset: 0; height: auto; height: 100dvh; max-width: none; margin: 0; padding: 0; display: block; overflow: hidden; overflow: clip; }
+/* (clipped: the side panel folded away stands past the right edge, and must not make the page any wider than the window) */
+body.shell #app #layout { display: contents; }
+/* (a positioned box now heeds justify-self and align-self: the older layouts' centring would shrink it to nothing) */
+body.shell #app #field { position: absolute; inset: 0; width: 100%; height: 100%; justify-self: stretch; align-self: stretch; border: 0; border-radius: 0; box-shadow: none !important; background: #eadfca; }
+body.shell #app #mapScroll { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+body.shell #app #board { width: 100%; height: 100%; aspect-ratio: auto; }
+body.shell #app #foot, body.shell #app #btnZoom { display: none; }
+/* the top bar: three plates floating over the map */
+body.shell #app #hud { position: absolute; z-index: 10; top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: start; gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+body.shell #hud .hud-id, body.shell #hud .stats-vital, body.shell #hud .hud-own { display: flex; align-items: center; flex-wrap: nowrap; height: 58px; margin: 0; padding: 0 12px; pointer-events: auto; background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #e9dcc0); border: 2px solid var(--ink); border-radius: var(--sketch); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 3.8px rgba(35, 26, 20, 0.5), 3px 4px 0 rgba(35, 26, 20, 0.3); }
+body.shell #hud .hud-id { justify-self: start; gap: 9px; min-width: 0; max-width: 100%; padding-left: 7px; }
+body.shell #hud #hudOrgan { display: block; width: 44px; height: 44px; }
+body.shell #hud .brand { display: block; min-width: 0; }
+body.shell #hud .brand h1 { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.shell #hud .brand > span { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.shell #hud .stats-vital { justify-self: center; gap: 16px; }
+body.shell #hud .hud-own { justify-self: end; gap: 12px; }
+body.shell #hud .stats-own { display: flex; flex-wrap: nowrap; gap: 12px; margin: 0; }
+body.shell #hud .stat { display: block; }
+body.shell #hud .stat dt { font-size: 10.5px; letter-spacing: 0.08em; white-space: nowrap; }
+body.shell #hud .stat dd { font-size: 20px; font-style: normal; gap: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+body.shell #hud .stat .bar { display: inline-block; }
+body.shell #hud .stat-hp .bar { width: clamp(96px, 12vw, 200px); height: 14px; }
+body.shell #hud .hud-buttons { display: flex; flex-wrap: nowrap; gap: 5px; margin: 0; width: auto; }
+body.shell #hud .hud-buttons button { flex: none; min-height: 0; height: 36px; min-width: 36px; padding: 0 9px; font-size: 14px; box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.8); }
+body.shell #hud .hud-buttons .wide { display: none; }
+body.shell #hud .hud-buttons .narrow { display: inline; }
+body.shell #btnFull:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 1500px) { body.shell #hud .stat-cells { display: none; } body.shell #ecg { width: 92px; } }
+@media (max-width: 1280px) { body.shell #hud .brand > span, body.shell #hud .stat-vitals .band { display: none; } body.shell #hud .stats-vital { gap: 10px; } }
+@media (max-width: 1100px) { body.shell #hud .brand, body.shell #hud .stat-vitals, body.shell #threats { display: none; } body.shell #hud .hud-id { padding: 0 6px; } }
+@media (max-width: 860px) { body.shell #hud .waveTrack { display: none; } body.shell #hud .hud-own { gap: 6px; padding: 0 7px; } body.shell #hud .stats-own { gap: 7px; } body.shell #hud .hud-buttons button { padding: 0 6px; font-size: 13px; } body.shell #hud .stat dd { font-size: 17px; } }
+/* the ability tray: a plate at the foot of the map, in the middle of what the panel leaves; what a cell does shows above it */
+body.shell #app #cellBar { position: absolute; z-index: 6; left: calc((100% - var(--dock-r)) / 2); bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - var(--dock-r) - 20px); gap: 10px; padding: 6px 10px; border: 2px solid var(--ink); border-radius: var(--sketch); background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #e9dcc0); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 3.8px rgba(35, 26, 20, 0.5), 3px 4px 0 rgba(35, 26, 20, 0.3); transition: left 0.2s ease; }
+body.shell #app #cellBar .cellSq { width: 48px; height: 48px; }
+body.shell #app #cellBar .cellSq img { width: 26px; height: 26px; margin-top: 4px; }
+body.shell #app #cellInfo { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: min(480px, 86vw); display: none; padding: 6px 10px; font-size: 13px; line-height: 1.3; background: var(--paper); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); box-shadow: 2px 3px 0 rgba(35, 26, 20, 0.3); }
+body.shell #app #cellInfo.on, body.shell #app #cellBar:hover #cellInfo, body.shell #app #cellBar:focus-within #cellInfo { display: block; }
+/* the side panel: docked at the right, sliding away while a wave is fought (unless pinned) */
+body.shell #app #panel { position: absolute; z-index: 7; top: calc(var(--hud-h, 58px) + 14px); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: var(--panel-w); min-height: 0; overflow-y: auto; display: flex; transform: translateX(calc(100% + 20px)); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s; }
+body.shell.panel-open #app #panel { transform: none; visibility: visible; transition: transform 0.2s ease; }
+body.shell #app #btnPanel { display: block; top: calc(var(--hud-h, 58px) + 14px); right: calc(var(--dock-r) + 8px); transition: right 0.2s ease; }
+body.shell #app #btnPin:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; position: absolute; z-index: 4; top: calc(var(--hud-h, 58px) + 52px); right: calc(var(--dock-r) + 8px); width: 36px; height: 32px; min-height: 0; padding: 0; transition: right 0.2s ease; }
+body.shell #btnPin[aria-pressed="true"] { background: var(--hatch), var(--wash-blue); }
+/* the notes, and the boss's bar apart from them: main.ts (placeNotices) stands each where it covers least of the play */
+body.shell #app #notices { position: absolute; z-index: 8; left: 8px; top: calc(var(--hud-h, 58px) + 14px); width: min(290px, 38vw); height: auto; max-height: 42vh; overflow-y: auto; pointer-events: none; }
+body.shell #app #bossBar { position: fixed; z-index: 9; left: 30%; top: calc(var(--hud-h, 58px) + 14px); width: min(460px, 44vw); box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.3); }
+body.shell #app #notices > * { pointer-events: auto; }
+body.shell #app #fieldStart { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+body.shell #app #tip { left: 10px; bottom: calc(var(--bar-h, 0px) + 22px); max-height: calc(100% - var(--hud-h, 58px) - var(--bar-h, 0px) - 50px); }
+body.shell #app #waveSummary, body.shell #app #discovery { top: calc(var(--hud-h, 58px) + 16px); }
+body.shell:not(.title) #app #menu { padding-top: calc(var(--hud-h, 58px) + 18px); }
+body.shell.reduce-motion #app #panel, body.shell.reduce-motion #app #cellBar, body.shell.reduce-motion #app #btnPanel, body.shell.reduce-motion #app #btnPin { transition: none; }
+
+/* the top bar's buttons: in the older layouts their words; in the full-window layout an inked picture each (the word
+   stays for a screen reader), Restart gone into the menu, the energy figure flashing as energy comes and goes */
+.hud-buttons .ic { display: none; }
+body.shell #hud .hud-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+body.shell #hud .hud-buttons .ic { display: block; flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.shell #hud .hud-buttons .ic .fill { fill: currentColor; stroke-width: 1.3; }
+body.shell #btnPause .lbl, body.shell #btnSound .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.shell #btnSpeed .ic { width: 14px; height: 14px; }
+body.shell #btnSpeed b { font-size: 16px; font-variant-numeric: tabular-nums; }
+body.shell #app #btnRestart { display: none; }
+@media (max-width: 1380px) { body.shell #btnMenu .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+body.shell #hud .stat dt { font-size: 11.5px; letter-spacing: 0.07em; line-height: 1.15; }
+body.shell #hud .stat dd { font-size: 21px; line-height: 1.15; }
+body.shell #hud .stat dd::before { display: block; width: 19px; height: 19px; margin-right: -2px; }
+body.shell #hud .stat-vitals dd::before { display: none; }
+body.shell #hud .stat-hp .bar { width: clamp(110px, 14vw, 230px); height: 16px; border-width: 2px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+body.shell #hud .waveLeft { font-size: 14px; font-style: normal; font-weight: 700; color: var(--soft); }
+body.shell #hud .stats-own { padding-right: 12px; border-right: 1.5px solid rgba(35, 26, 20, 0.3); }
+body.shell #hud .stats-own .stat dd { font-size: 22px; }
+body.shell #energy.up { animation: hudUp 0.6s ease-out; }
+body.shell #energy.down { animation: hudDown 0.45s ease-out; }
+@keyframes hudUp { 0% { color: #2f7a2f; transform: scale(1.16); } 100% { color: inherit; transform: none; } }
+@keyframes hudDown { 0% { color: #b06a10; transform: scale(0.92); } 100% { color: inherit; transform: none; } }
+/* the tray: no energy figure of its own here (the top bar has it); larger portraits, the chosen one lifted */
+body.shell #app #cellEnergy { display: none; }
+body.shell #app #cellBar .cellSq { width: 56px; height: 56px; transition: transform 0.12s ease; }
+body.shell #app #cellBar .cellSq img { width: 31px; height: 31px; margin-top: 6px; }
+body.shell #app #cellBar .cellSq small { font-size: 12px; font-weight: 700; color: var(--ink); }
+body.shell #app #cellBar .cellSq kbd { font-size: 10.5px; top: 2px; left: 4px; opacity: 0.75; }
+body.shell #app #cellBar .cellSq.on { transform: translateY(-4px); }
+body.shell #app #cellBar .cellSq.off small { color: var(--soft); }
+body.shell #app #cellBar .cellSq.feverSq .feverGlyph { font-size: 25px; margin-top: 5px; }
+body.shell.reduce-motion #app #cellBar .cellSq { transition: none; }
+
+/* the full-window layout's interface scale (Settings: Compact, Normal, Large, Larger): the plates' contents are scaled,
+   not the plates' places, so nothing drifts from the edge it is fixed to */
+body.shell { --ui-pref: 1; --ui: calc(var(--ui-pref) * var(--ui-auto, 1)); --panel-w: calc(clamp(248px, 19vw, 330px) * var(--ui)); }
+body.shell.ui-compact { --ui-pref: 0.88; }
+body.shell.text-large { --ui-pref: 1.12; }
+body.shell.text-larger { --ui-pref: 1.24; }
+body.shell #app :is(#hud, #panel, #notices) { zoom: 1; }
+body.shell #app :is(#hud, #panel, #notices, #cellBar) > * { zoom: var(--ui); }
+/* the organ's name alone where the top bar is short of room (the heading keeps its words for a screen reader) */
+@media (max-width: 1560px) { body.shell #title .pre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+body.shell #hud .brand h1 { font-size: 20px; }
+
+/* the wave-cleared card's verdict, stamped above its figures */
+#waveSummary .verdict { margin: -2px 0 3px; font: 900 21px/1.1 Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red-dark); }
+#waveSummary .verdict::before, #waveSummary .verdict::after { content: ""; display: inline-block; vertical-align: middle; width: 22px; height: 0; margin: 0 9px; border-top: 1.5px solid currentColor; opacity: 0.7; }
+#waveSummary .verdict.perfect { color: #7a5a10; }
+#waveSummary .verdict.close { color: #8a2420; }
+#waveSummary.go .verdict { animation: verdictIn 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes verdictIn { 0% { transform: scale(1.5); opacity: 0; } 100% { transform: none; opacity: 1; } }
+body.reduce-motion #waveSummary.go .verdict { animation: none; }
+body.shell #waveSummary h4 { font-size: 15px; font-style: normal; font-variant: small-caps; letter-spacing: 0.08em; color: var(--soft); }
+body.shell #waveSummary li b { font-size: 18px; }
+/* the boss's bar in the full-window layout: a ruled plate, its name large, its health a broad hatched bar marked in quarters */
+body.shell #app #bossBar { grid-template-columns: auto 1fr auto; gap: 3px 10px; padding: 7px 14px 10px; border: 2px solid var(--ink); border-left-width: 2px; border-radius: var(--sketch); background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #ead9bf); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 3.8px rgba(110, 38, 34, 0.6), 3px 4px 0 rgba(35, 26, 20, 0.3); }
+body.shell #app #bossBar > b { font-size: 11.5px; letter-spacing: 0.16em; color: var(--red-dark); }
+body.shell #app #bossBar > i { font-size: 19px; font-weight: 900; font-style: italic; color: var(--red-dark); }
+body.shell #app #bossBar > span:not(.bar) { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+body.shell #app #bossBar .bar { position: relative; height: 15px; border: 2px solid var(--ink); border-radius: 3px; background: #efe3c9; overflow: hidden; }
+body.shell #app #bossBar .bar i { background: var(--hatch-x), linear-gradient(#d0463c, #9a2824); transition: width 0.25s ease; }
+body.shell #app #bossBar .bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(35, 26, 20, 0.55) calc(25% - 1px) 25%); pointer-events: none; }
+body.shell.reduce-motion #app #bossBar .bar i { transition: none; }
+
+/* the top bar's plates: the organ's name and the player's own figures take the width they need; the vitals in the
+   middle take what is left, and the health bar gives way first when that is short */
+body.shell #hud .stats-vital { min-width: 0; max-width: 100%; }
+body.shell #hud .stats-vital > .stat { flex: 0 0 auto; }
+body.shell #hud .stats-vital > .stat-hp { flex: 0 1 auto; min-width: 0; }
+body.shell #hud .stat-hp dd { min-width: 0; }
+body.shell #hud .stat-hp .bar { flex: 0 1 auto; min-width: 56px; }
+
+/* the interface's scale (the player's choice times the window's own: main.ts sets --ui-auto, 1 at 1440 x 900 and more
+   on a larger window) reaches the plates' own measures too, and the few controls that float alone over the map */
+body.shell #app #hud { grid-template-columns: fit-content(calc(340px * var(--ui))) minmax(0, 1fr) max-content; }
+body.shell #app #notices { width: calc(min(290px, 38vw) * var(--ui)); }
+body.shell #app #notices > #bossBar { zoom: 1; width: calc(min(460px, 44vw) * var(--ui)); }
+body.shell #app #bossBar > * { zoom: var(--ui); }
+body.shell #app #btnPanel { font-size: calc(13px * var(--ui)); min-height: calc(32px * var(--ui)); padding: calc(2px * var(--ui)) calc(10px * var(--ui)); }
+body.shell #app #btnPin:not([hidden]) { top: calc(var(--hud-h, 58px) + 14px + 38px * var(--ui)); width: calc(36px * var(--ui)); height: calc(32px * var(--ui)); }
+body.shell #app #fieldStart { font-size: calc(18px * var(--ui)); padding: calc(8px * var(--ui)) calc(22px * var(--ui)); }
+body.shell #app #tip:not(.inPlate) { width: calc(min(360px, 70%) * var(--ui)); }
+body.shell #app #tip:not(.inPlate) > * { zoom: var(--ui); }
+/* the cards over the map only show: a click on one goes through to the map (a site or a node may lie under it), and
+   the one under the pointer fades so what it covers can be seen (main.ts: peekCards) */
+body.shell #app #notices > :is(#bossBar, #waveHint, #toast, #organTag) { pointer-events: none; transition: opacity 0.14s ease; }
+body.shell #app #notices > .peek { opacity: 0.16; }
+/* a wave's title stands clear of the boss's bar on a short window */
+body.shell:has(#bossBar:not([hidden])) #app #waveBanner { top: max(22%, calc(var(--hud-h, 58px) + 30px + 70px * var(--ui))); }
+/* in a game the menu lies over everything on the map (the cell tray, the notes, the side panel), under the top bar,
+   which stays in sight with its Menu button; the title's own menu keeps its place over the title's picture */
+body.shell:not(.title) #app #menu { z-index: 11; padding-top: calc(var(--hud-h, 58px) + 18px); }
+body.shell:not(.title).menu-open #app #hud { z-index: 12; }
+
+/* a tip while the side panel is open: over the panel's foot, never over the map (the panel gains that much room at its
+   end, so its last rows can still be scrolled into sight); with the panel folded it floats over the map where it
+   covers least */
+body.shell #app #tip.onPanel { left: auto; top: auto; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: var(--panel-w); max-height: calc(100% - var(--hud-h, 58px) - 70px); z-index: 8; box-shadow: 0 -10px 16px -8px rgba(35, 26, 20, 0.45); }
+body.shell #app #panel.tipped::after { content: ''; flex: none; height: var(--tip-h, 0px); }
