@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as M from '../src/level';
 import { newGame, startWave, step, placeNode, nodeAt, type State } from '../src/sim';
 import { loadSettings } from '../src/settings';
 import { display } from '../src/draw';
-import { setFxLevels, sfx } from '../src/sound';
+import { setFxLevels, setAmbientVolume, setAmbience, setMusicLevel, sfx } from '../src/sound';
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -42,11 +42,21 @@ describe('Phase 1 feedback', () => {
     expect(nums.length).toBeGreaterThan(0);
     expect(nums.every((f) => /^\d+!?$/.test(f.text))).toBe(true); // a strong match ends in "!": the critical hit
   });
+  it('the volumes: older On, Quiet or Off choices carry over, and nonsense falls back', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    const old = (v: object) => { localStorage.setItem('dth-settings', JSON.stringify(v)); return loadSettings(); };
+    expect([old({ music: 'quiet', sfx: 'off' }).musicVol, old({ music: 'quiet', sfx: 'off' }).sfxVol]).toEqual([45, 0]);
+    expect([old({ musicVol: 37, sfxVol: 250, ambientVol: 'loud' }).musicVol, old({ sfxVol: 250 }).sfxVol, old({ ambientVol: 'loud' }).ambientVol]).toEqual([37, 100, 100]);
+    expect(old({ musicVol: 60, music: 'off' }).musicVol).toBe(60); // (the slider wins over the old choice)
+    vi.unstubAllGlobals();
+  });
   it('the new settings start on, and are put into effect', () => {
     const x = loadSettings();
-    expect([x.sfx, x.heartbeat, x.numbers, x.shake]).toEqual(['on', 'on', 'on', 'on']);
+    expect([x.musicVol, x.sfxVol, x.ambientVol]).toEqual([100, 100, 100]);
+    expect([x.heartbeat, x.numbers, x.shake]).toEqual(['on', 'on', 'on']);
     expect(display).toEqual({ damageNumbers: true, shake: true, quality: 'high', screenEffects: true });
     // with no audio started (as here) the sound calls do nothing, and don't throw
-    expect(() => { setFxLevels('quiet', 'off'); sfx.fire('igm'); sfx.mastBoom(); sfx.place(); sfx.waveClear(); }).not.toThrow();
+    expect(() => { setFxLevels('quiet', 'off'); setFxLevels(0.3, 'on'); setAmbientVolume(0.5); setAmbience(1, 90); setMusicLevel(0); sfx.fire('igm'); sfx.mastBoom(); sfx.place(); sfx.waveClear(); }).not.toThrow();
   });
 });

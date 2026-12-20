@@ -927,6 +927,20 @@ Checked in the browser (on the test career, through the dev hooks): the discover
 
 Checked in the browser on the test career (backed up and restored): the cell bar and Fever by wave (white only at 2; neutrophil at 7; Fever at 8; meter at 9), "Neutrophil, the devourer", the practice tutorial (starts at wave 1 while the saved run stays at wave 2; Skip and a lost practice both return to the run, paused; 50 gold earned in it not kept), the heart's waves saved. Tests: the ten waves and what they teach, the reveal schedule, the unlock schedule, `heartWaves` load checks, the names. 598 passed, 8 skipped.
 
+## Overhaul phase 5: the end screens say more, three volumes and an ambience (2026-12-20)
+
+Audited first: the wave-cleared card, the victory screen (stars, bests, seals, gold, the organ's summary) and the defeat screen (where the damage came in and what did it, help on offer) were in place, and so was the sound (effects for every event, music that follows the pressure, the heartbeat and the alarm). Added:
+
+- **Defeat: "Try next time"**, up to three recommendations read from the game just lost (src/advice.ts, tested): the advice for what did the most harm; a vessel barely guarded against the best-guarded one ("The right vessel had no nodes to the upper vessel's 2"); IgG nodes aimed at another bacterium; energy left unspent ("299 energy unspent: 7 more nodes"); cells still waiting; a fever never raised (only where Fever is offered); health a cytokine storm cost. Shown on every defeat screen that gave advice before.
+- **The wave-cleared card** ends with the next wave: its number, its name and its pathogens as icons (a boss first); it stays a second longer to be read.
+- **Victory on the heart's first clear** says what is now open: the kinds it held back (IgE, lymphocytes, mast cells, basophils), the nodes later organs bring (Interferon from the lungs, Complement from the liver, IgD from the kidney, read from the config), and the modes on the title page.
+- **Three volume sliders** in Settings: Music, Sound effects (the alarm with them) and Ambience (the heartbeat and the blood flow), 0 to 100%, heard while dragged and kept when let go; the effects play a sound to judge by. Older settings carry over (On 100%, Quiet 45%, Off 0%). The heartbeat and the alarm keep their own On/Quiet/Off.
+- **The ambience**: a low bed of blood flow (looped brown noise, low-passed) that swells with each beat of the organ at its real rate, fuller in a wave, faint in menus, fading as the organ fails. Muted with everything by the Sound button.
+- **The heart's between-wave notes** rewritten for its ten waves (IgA at 3, levelling up at 4, IgG at 5, the neutrophil and the Immune Net at 6, activation at 9, the boss at 10, no basophil before it opens); the hijackers' note moved to the lungs, where they now first come. (Found in the browser: the IgG note still came at wave 3.)
+- Complement's role word is now "weakener", leaving "amplifier" to the basophil.
+
+Checked in the browser on the test career (backed up and restored): the sliders (Music to 40%, saved), the wave-cleared card with "Next · wave 3 of 10 · Fast viruses" and its icons, a defeat with its three tips (the vessel, the unguarded vessel, energy unspent), the heart's victory with "Now open", Infect open and Challenges locked on the title at heart wave 2. Not checked by ear: how the ambience and the sliders sound. Tests: the recommendations (tests/advice.test.ts), the volumes' migration. 603 passed, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

@@ -5,7 +5,7 @@
 
 /** What the music is doing: calm (building, the menu), a wave, a boss on the map, or nothing. */
 export type Mood = 'calm' | 'wave' | 'boss' | 'off';
-/** How loud the music is, as Settings chooses it. */
+/** How loud the music was, as Settings chose it before the volume sliders (still read from older settings). */
 export type MusicLevel = 'on' | 'quiet' | 'off';
 export const MUSIC_GAIN: Record<MusicLevel, number> = { on: 1, quiet: 0.45, off: 0 };
 
@@ -79,13 +79,14 @@ export class Music {
   private pressure = 0;
   private target = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
-  constructor(private ac: AudioContext, out: AudioNode, level: MusicLevel) {
-    this.bus = ac.createGain(); this.bus.gain.value = MUSIC_GAIN[level];
+  constructor(private ac: AudioContext, out: AudioNode, gain: number) {
+    this.bus = ac.createGain(); this.bus.gain.value = gain;
     // a gentle low-pass takes the edge off every voice
     const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3200;
     this.bus.connect(soft); soft.connect(out); this.soft = soft;
   }
-  setLevel(level: MusicLevel) { this.bus.gain.setTargetAtTime(MUSIC_GAIN[level], this.ac.currentTime, 0.3); }
+  /** How loud (0 to 1, Settings' music volume). */
+  setLevel(gain: number) { this.bus.gain.setTargetAtTime(gain, this.ac.currentTime, 0.3); }
   /** The pressure on the defence now (0 to 1, see pressureOf): the music opens up and thickens as it rises. */
   setPressure(p: number) { this.target = Math.max(0, Math.min(1, p)); }
   /** Change the mood: the new one starts at the next bar. */

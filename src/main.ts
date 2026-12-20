@@ -1,4 +1,5 @@
 import './style.css';
+import { defeatTips } from './advice';
 import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from './reveal';
 import { cardById, CHALLENGES, CHALLENGE_IDS, challengeCheck, challengeGold, EVENTS, eventOn, type EventKind, type ChallengeId } from './experiments';
 import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
@@ -22,7 +23,7 @@ import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, l
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
 import { placeCallout, type Spot } from './callout';
 import { morph } from './morph';
-import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure } from './sound';
+import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
 import { presetPlans } from './attackPresets';
@@ -130,6 +131,19 @@ const toastEl = $('toast');
 const popover = $('popover');
 fadeWhenMore(popover); // a long list of nodes or targets scrolls: its foot fades while there is more below
 const menuEl = $('menu');
+// the volume sliders (Settings): heard at once while dragged, kept when let go; the effects play a sound to judge by
+menuEl.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement, k = el.dataset?.vol as 'musicVol' | 'sfxVol' | 'ambientVol' | undefined;
+  if (!k) return;
+  settings = { ...settings, [k]: Math.round(Number(el.value)) }; applySettings(settings);
+  const out = el.nextElementSibling; if (out) out.textContent = `${settings[k]}%`;
+});
+menuEl.addEventListener('change', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (!el.dataset?.vol) return;
+  saveSettings(settings);
+  if (el.dataset.vol === 'sfxVol') sfx.place();
+});
 
 const noticesEl = $('notices');
 const notices = createNotices(noticesEl, toastEl, $('bossBar'));
@@ -1388,11 +1402,17 @@ function showWaveSummary() {
   el.innerHTML = `<h4>Wave ${w.wave} cleared</h4>${top ? `<div class="dist">${esc(top.name)}</div>` : ''}
     <ul><li>Destroyed</li><li><b>${w.kills}</b></li><li>Organ damage</li><li><b>${w.loss}</b></li>${w.mvp ? `<li>Most valuable</li><li><b>${esc(w.mvp)}</b></li>` : ''}
     <li>Energy</li><li><b>+${w.energy}</b>${w.bonus ? ` and <b>+${w.bonus}</b> for distinctions` : ''}</li></ul>
-    ${w.distinctions.length ? `<div class="tags">${w.distinctions.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}`;
+    ${w.distinctions.length ? `<div class="tags">${w.distinctions.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}${nextWaveHtml()}`;
   el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
-  clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { el.hidden = true; }, 3000 + 900 * w.distinctions.length);
+  clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { el.hidden = true; }, 4200 + 900 * w.distinctions.length); // (a little longer: it shows the next wave too)
 }
 let summaryTimer: ReturnType<typeof setTimeout> | undefined;
+/** The wave-cleared card's last line: the next wave's name and what it brings (unless the organ hides its waves). */
+function nextWaveHtml(): string {
+  if (s.phase !== 'prep' || s.wave > totalWaves(s) || waveHidden(s) || s.attack) return '';
+  const L = levelDef(s), w = s.endless ? null : L.waves[s.wave - 1];
+  return `<div class="nextWave"><small>Next · wave ${s.wave} of ${totalWaves(s)}</small>${w ? `<b>${esc(w.title)}</b>` : ''}<span class="threatRow">${threatIcons(5, 22)}</span></div>`;
+}
 /** Bosses introduced this visit (a boss is introduced until it has been met: then the Field Guide has it). */
 const bossesIntroduced = new Set<PathogenType>();
 /** Before a wave with a boss never met, a card introduces it: its picture, what it does and how to fight it. */
@@ -2626,12 +2646,16 @@ function renderHudWave() {
   $('bossMark').hidden = !!s.endless || !!s.attack;
   let h = '';
   if (!waveHidden(s) && !s.attack && !watching) {
-    const n = new Map<PathogenType, number>();
-    for (const sp of comingSpawns()) n.set(sp.type, (n.get(sp.type) ?? 0) + 1);
-    h = [...n].sort((a, b) => Number(isBoss(b[0])) - Number(isBoss(a[0])) || b[1] - a[1]).slice(0, 4)
-      .map(([t, k]) => `<span class="th${isBoss(t) ? ' boss' : ''}" title="${esc(`${k} × ${CONFIG.pathogens[t].plural ?? CONFIG.pathogens[t].name}`)}">${icon(t, 20)}${k > 1 ? `×${k}` : ''}</span>`).join('');
+    h = threatIcons(4, 20);
   }
   setHtml($('threats'), h);
+}
+/** The coming wave's pathogens as icons, a boss first, then the most numerous. */
+function threatIcons(max: number, size: number): string {
+  const n = new Map<PathogenType, number>();
+  for (const sp of comingSpawns()) n.set(sp.type, (n.get(sp.type) ?? 0) + 1);
+  return [...n].sort((a, b) => Number(isBoss(b[0])) - Number(isBoss(a[0])) || b[1] - a[1]).slice(0, max)
+    .map(([t, k]) => `<span class="th${isBoss(t) ? ' boss' : ''}" title="${esc(`${k} × ${CONFIG.pathogens[t].plural ?? CONFIG.pathogens[t].name}`)}">${icon(t, size)}${k > 1 ? `×${k}` : ''}</span>`).join('');
 }
 function vitalsCardHtml(): string {
   if (inAttack() || planning() || (s.phase !== 'prep' && s.phase !== 'combat')) return '';
@@ -2762,11 +2786,14 @@ let overlaySig = '';
 /** The defeat screen's explanation: where the damage came from, and what would have helped. */
 function defeatAdvice(): string {
   const sum = leakSummary(s), organ = esc(levelDef(s).organ.toLowerCase());
-  if (!sum) return `<p>Too many pathogens reached the ${organ}.</p>`;
-  if (sum.kind === 'remake') return `<p>${Math.round(sum.share * 100)}% of the damage was the ${organ} remaking lost white cells.</p><p class="tip"><b>Next time:</b> ${esc(sum.advice)}</p>`;
+  // what to try next, from what happened here (src/advice.ts): where it came in, how it was guarded, what went unused
+  const tips = defeatTips(s, map.entryOf, vesselName, feverShown() && !s.attack && !tut);
+  const list = tips.length ? `<div class="tip tips"><b>Try next time</b><ol>${tips.map((t) => `<li data-tip="${t.id}">${esc(t.text)}</li>`).join('')}</ol></div>` : '';
+  if (!sum) return `<p>Too many pathogens reached the ${organ}.</p>${list}`;
+  if (sum.kind === 'remake') return `<p>${Math.round(sum.share * 100)}% of the damage was the ${organ} remaking lost white cells.</p>${list}`;
   const st = CONFIG.pathogens[sum.type], who = st.boss ? `the ${esc(st.name.toLowerCase())}` : st.taxon ? `<i>${esc(st.plural)}</i>` : esc(st.plural.toLowerCase());
   const where = `${Math.round(sum.share * 100)}% of the damage came up the ${esc(map.entryDef(sum.vessel).name.toLowerCase())}`;
-  return `<p>${where}, and ${who} did the most harm.</p><p class="tip"><b>Next time:</b> ${esc(sum.advice)}</p>`;
+  return `<p>${where}, and ${who} did the most harm.</p>${list}`;
 }
 /** The defeat card's offer of help (src/firstHour.ts): after a loss on the next organ to clear, with tries left. */
 function assistHtml(triesLeftNow: number): string {
@@ -2786,6 +2813,12 @@ function feedbackAskHtml(): string {
     feedbackOfferFor = s; career.feedbackAsked = true; saveNow();
   }
   return `<div class="feedbackAsk"><p>Three organs cleared. <b>How is the game going?</b> A quick word helps.</p><button data-act="feedback">Tell us</button></div>`;
+}
+/** The heart cleared for the first time: what opens now, the kinds it held back and the modes. */
+function heartOpensHtml(): string {
+  if (s.level !== 0 || !lastFirstClear || s.attack || s.endless || s.daily || s.custom) return '';
+  const later = (['ifn', 'cmp', 'igd'] as const).map((t) => `${CONFIG.nodes[t].short} from ${LEVELS[CONFIG.nodes[t].from ?? 0]?.title.toLowerCase() ?? 'later organs'}`);
+  return `<div class="opens"><b>Now open</b><p>IgE (the heavy hitter), lymphocytes, mast cells and basophils (the amplifiers) join your defences; then ${esc(later.join(', '))}.</p><p>One Body, One Life, the Daily Outbreak and your own challenges are on the title page.</p></div>`;
 }
 function renderOverlay() {
   if (watching) { renderWatchOverlay(); return; }
@@ -2840,7 +2873,7 @@ function renderOverlay() {
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
     const st = organStars(career, s.level);
-    overlay.innerHTML = `<div class="plate">${feedbackAskHtml()}<p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastBests.length ? `<p class="newBest"><span class="bossTag">NEW BEST</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${destroyed(s.killed)}</p>${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>`}</div>`;
+    overlay.innerHTML = `<div class="plate">${feedbackAskHtml()}<p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastBests.length ? `<p class="newBest"><span class="bossTag">NEW BEST</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${destroyed(s.killed)}</p>${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}${heartOpensHtml()}<p><button data-act="atlasPage">Atlas page</button></p><p class="gold">+${lastPaid} gold · ${career.gold} in all <button data-act="shop">Shop</button></p>${lastExtras.length || lastStarsGained ? `<p class="extras">${lastExtras.map(esc).join(' · ')}${lastStarsGained ? `${lastExtras.length ? ' · ' : ''}<b>+${lastStarsGained} ★</b> (${starsOf(career)} in all)` : ''}</p>` : ''}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p><button data-act="level" data-level="${next}" class="primary">Next organ</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p><button data-act="endlessStart" class="primary">Start endless</button> <button data-act="restart">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p><button data-act="restart" class="primary">Play again</button> ${replayBtn()}${shareBtn()}<button data-act="mainMenu">Main menu</button>`}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
@@ -2896,6 +2929,9 @@ function refresh(now: number) {
   // the music follows the game: calm between waves and in the menu, quicker in a wave, darker under a boss
   setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
   setMusicPressure(menuPage ? 0 : musicPressure());
+  // the ambience: blood flow pulsing with the organ's beat, fuller in a wave, faint in the menus, fading as it fails
+  const ambience = !gameShown ? 0.5 : watching ? 0.4 : s.phase === 'defeat' ? 0.12 : menuPage ? 0.35 : s.phase === 'combat' ? 1 : s.phase === 'prep' ? 0.6 : 0.3;
+  setAmbience(ambience, gameShown && !inAttack() ? ecgRate(s) : 66);
   const k = canvas.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   view.levelGold = s.phase === 'prep' && !tut ? s.energy : 0;
@@ -2937,15 +2973,21 @@ const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
 const TIPS: { id: string; when: () => boolean; title: string; body: string }[] = [
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
-    body: 'Kills paid you energy: spend it before you start. Fast viruses and staph come up two vessels this time (the tags where the vessels enter the map show which). An IgA slows the viruses so your other nodes can hit them. A free white cell waits every wave.' },
-  { id: 'heart3', when: () => heartWave(3), title: 'Aim an IgG',
-    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy) and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
+    body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: a free white cell waits every wave, so send it up the other.' },
+  { id: 'heart3', when: () => heartWave(3), title: 'IgA, the binder',
+    body: `Fast viruses next. An IgA (${CONFIG.nodes.iga.cost} energy) is quick and light, and every hit slows what it strikes, so your other nodes can land theirs. Put one where the viruses come in.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
-    body: 'A virus swarm on every side. Sites are few, so make nodes stronger: click one and Level up (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
-  { id: 'heart5', when: () => heartWave(5), title: 'Hijackers',
+    body: 'Two fronts this time. Sites are few, so make nodes stronger: click one and Level up (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
+  { id: 'heart5', when: () => heartWave(5), title: 'Aim an IgG',
+    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy), the sniper, and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
+  { id: 'heart6', when: () => heartWave(6), title: 'The neutrophil',
+    body: `A new cell in the bar under the map: the neutrophil, the devourer (${CONFIG.cells.neutrophil.energy} energy). Sent up a vessel, it engulfs the first bacterium it meets. Where an IgA has just hit a bacterium, it casts an Immune Net that catches two more.` },
+  { id: 'heart9', when: () => heartWave(9), title: 'Immune activation',
+    body: 'The meter beside your energy climbs with every combination. Past its first line your defences hit harder; past the red line a cytokine storm hits harder still but hurts the heart. Let it fall before it gets there.' },
+  { id: 'heart10', when: () => heartWave(10), title: 'The boss',
+    body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. A neutrophil sent up its vessel takes a quarter of its health, and a fever slows it. It bursts into three bacteria: keep nodes further in to catch them.` },
+  { id: 'hijackers', when: () => s.phase === 'prep' && levelDef(s).id === 'lungs' && comingSpawns().some((x) => x.type === 'hijacker'), title: 'Hijackers',
     body: 'A hijacker virus takes over any white cell it touches, and the cell goes for your nearest lymph node. Kill hijackers far out, and do not send a white cell up a vessel until its hijackers are dead.' },
-  { id: 'heart6', when: () => heartWave(6), title: 'The boss',
-    body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. A basophil sent up its vessel clings to it so everything does it double damage, and a neutrophil takes a quarter of its health. It bursts into three bacteria: keep nodes further in to catch them.` },
   { id: 'antibiotics', when: () => abxAvailable(s) && s.phase === 'combat', title: 'Two antibiotics',
     body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is for thick-walled (Gram-positive) bacteria, gentamicin for thin-walled (Gram-negative): click a pathogen to see its wall, then pick the drug that matches what is coming.` },
   { id: 'shop', when: () => s.phase === 'victory' || s.phase === 'defeat', title: 'The shop',

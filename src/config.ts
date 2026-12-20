@@ -175,7 +175,7 @@ export const CONFIG = {
     // ── the newer three, unlocked one an organ from the lungs ──
     ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 6, cooldown: 1, range: 150, shotSpeed: 1,
       blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 6 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
-    cmp: { name: 'Complement node', short: 'Complement', role: 'amplifier', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
+    cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 300, shotSpeed: 1,
       blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage (25% at level 2, 30% at level 3). Several IgDs add up, to +60% at most.' },

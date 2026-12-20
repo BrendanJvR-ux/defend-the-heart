@@ -1,7 +1,6 @@
 // Player settings, kept in this browser apart from the career: text size, motion and music. Applied to the page at once.
 import { motion, display, type Quality } from './draw';
-import { setMusicLevel, setFxLevels, type FxLevel } from './sound';
-import type { MusicLevel } from './music';
+import { setMusicLevel, setFxLevels, setAmbientVolume, FX_GAIN, type FxLevel } from './sound';
 import { haptics, canVibrate } from './haptics';
 import { experiments, EVENTS, type EventKind } from './experiments';
 
@@ -36,9 +35,11 @@ export function bindKey(keys: Record<KeyAction, string>, action: KeyAction, key:
 
 export type Vibrate = 'on' | 'off';
 export type OnOff = 'on' | 'off';
-export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; vibrate: Vibrate; keys: Record<KeyAction, string>;
-  /** Sound effects and the heartbeat, each On, Quiet or Off; damage numbers and the map's movement (its shake, and the view leaning in on a combination), On or Off. */
-  sfx: FxLevel; heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
+export interface Settings { text: TextSize; motion: Motion; vibrate: Vibrate; keys: Record<KeyAction, string>;
+  /** The three volumes, 0 to 100: the music, the sound effects, the ambience (the heartbeat and the blood flow under it). */
+  musicVol: number; sfxVol: number; ambientVol: number;
+  /** The heartbeat On, Quiet or Off (within the ambience); damage numbers and the map's movement (its shake, and the view leaning in on a combination), On or Off. */
+  heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
   /** The critical-condition alarm, On, Quiet or Off; the red edge and greying at low health, On or Off. */
   alarm: FxLevel; screenFx: OnOff;
   /** Experimental systems (experiments.ts), all off at first; and the event kinds left out. */
@@ -49,17 +50,20 @@ export interface Settings { text: TextSize; motion: Motion; music: MusicLevel; v
   telemetry: OnOff }
 
 const KEY = 'dth-settings';
-const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: MusicLevel[] = ['on', 'quiet', 'off'];
+const TEXT: TextSize[] = ['normal', 'large', 'larger'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: FxLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', music: 'on', vibrate: 'on', keys: { ...DEFAULT_KEYS }, sfx: 'on', heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', telemetry: 'on' };
+  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', telemetry: 'on' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
     if (MOTION.includes(raw?.motion)) out.motion = raw.motion;
-    if (MUSIC.includes(raw?.music)) out.music = raw.music;
+    // the volumes; settings from before the sliders kept On, Quiet or Off for the music and the effects
+    const vol = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(0, Math.min(100, x))) : null);
+    out.musicVol = vol(raw?.musicVol) ?? (MUSIC.includes(raw?.music) ? Math.round(FX_GAIN[raw.music as FxLevel] * 100) : 100);
+    out.sfxVol = vol(raw?.sfxVol) ?? (MUSIC.includes(raw?.sfx) ? Math.round(FX_GAIN[raw.sfx as FxLevel] * 100) : 100);
+    out.ambientVol = vol(raw?.ambientVol) ?? 100;
     if (raw?.vibrate === 'on' || raw?.vibrate === 'off') out.vibrate = raw.vibrate;
-    if (MUSIC.includes(raw?.sfx)) out.sfx = raw.sfx;
     if (MUSIC.includes(raw?.heartbeat)) out.heartbeat = raw.heartbeat;
     if (MUSIC.includes(raw?.alarm)) out.alarm = raw.alarm;
     if (raw?.screenFx === 'on' || raw?.screenFx === 'off') out.screenFx = raw.screenFx;
@@ -89,8 +93,9 @@ export function applySettings(x: Settings) {
   b.classList.toggle('text-larger', x.text === 'larger');
   motion.reduced = x.motion === 'reduced' || (x.motion === 'system' && systemReduced.matches);
   b.classList.toggle('reduce-motion', motion.reduced);
-  setMusicLevel(x.music);
-  setFxLevels(x.sfx, x.heartbeat, x.alarm);
+  setMusicLevel(x.musicVol / 100);
+  setFxLevels(x.sfxVol / 100, x.heartbeat, x.alarm);
+  setAmbientVolume(x.ambientVol / 100);
   display.damageNumbers = x.numbers !== 'off';
   display.shake = x.shake !== 'off';
   display.screenEffects = x.screenFx !== 'off';
@@ -105,14 +110,16 @@ export function watchSystemMotion(get: () => Settings) { systemReduced.addEventL
 const choice = (key: string, value: string, now: string, label: string, sub = '') =>
   `<button data-menu="set" data-key="${key}" data-value="${value}" aria-pressed="${value === now}" class="${value === now ? 'on' : ''}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
 
+/** A volume slider, 0 to 100 in fives, with its value beside it. */
+const slider = (key: string, label: string, v: number, sub = '') =>
+  `<label class="vol"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="0" max="100" step="5" value="${v}" data-vol="${key}" aria-label="${label} volume"><output>${v}%</output></label>`;
 /** The Settings page of the menu. `waiting`: the action whose new key is being pressed. */
 export function settingsHtml(x: Settings, waiting: KeyAction | null = null): string {
   return `<h2>Settings</h2>
     <div class="settings">
       <h3>Text size</h3><div class="choice3">${choice('text', 'normal', x.text, 'Normal')}${choice('text', 'large', x.text, 'Large')}${choice('text', 'larger', x.text, 'Larger')}</div>
       <h3>Motion</h3><div class="choice3">${choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now')}${choice('motion', 'reduced', x.motion, 'Reduced', 'no shaking or flashing')}${choice('motion', 'full', x.motion, 'Full')}</div>
-      <h3>Music</h3><div class="choice3">${choice('music', 'on', x.music, 'On')}${choice('music', 'quiet', x.music, 'Quiet')}${choice('music', 'off', x.music, 'Off')}</div>
-      <h3>Sound effects</h3><div class="choice3">${choice('sfx', 'on', x.sfx, 'On')}${choice('sfx', 'quiet', x.sfx, 'Quiet')}${choice('sfx', 'off', x.sfx, 'Off')}</div>
+      <h3>Volume</h3><div class="volumes">${slider('musicVol', 'Music', x.musicVol)}${slider('sfxVol', 'Sound effects', x.sfxVol, 'the alarm too')}${slider('ambientVol', 'Ambience', x.ambientVol, 'the heartbeat and the blood flow')}</div>
       <h3>Heartbeat</h3><div class="choice3">${choice('heartbeat', 'on', x.heartbeat, 'On', 'quickens as the organ weakens')}${choice('heartbeat', 'quiet', x.heartbeat, 'Quiet')}${choice('heartbeat', 'off', x.heartbeat, 'Off')}</div>
       <h3>Alarm</h3><div class="choice3">${choice('alarm', 'on', x.alarm, 'On', 'a soft bell when the organ is critical')}${choice('alarm', 'quiet', x.alarm, 'Quiet')}${choice('alarm', 'off', x.alarm, 'Off')}</div>
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>

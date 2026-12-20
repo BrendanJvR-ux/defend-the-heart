@@ -4,21 +4,62 @@
 // that quickens as the organ weakens, a few notes for winning and losing, and background music (music.ts). Silent until the player
 // has touched the page (browsers require it), and mutable with the HUD button or M.
 
-import { Music, type Mood, type MusicLevel } from './music';
+import { Music, type Mood } from './music';
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
 try { muted = localStorage.getItem('dth-sound') === 'off'; } catch { /* no storage */ }
-let music: Music | null = null, musicMood: Mood = 'off', musicLevel: MusicLevel = 'on';
-/** The sound effects and the heartbeat each have their own level (Settings), under the master. */
+let music: Music | null = null, musicMood: Mood = 'off', musicGain = 1;
+/** Three volumes under the master (Settings' sliders, 0 to 1): the music, the sound effects (the alarm with them), and
+ *  the ambience: the heartbeat and the bed of blood flow under everything. The heartbeat and the alarm also keep
+ *  their own On, Quiet or Off. */
 export type FxLevel = 'on' | 'quiet' | 'off';
-const FX_GAIN: Record<FxLevel, number> = { on: 1, quiet: 0.45, off: 0 };
-let sfxBus: GainNode | null = null, beatBus: GainNode | null = null, alarmBus: GainNode | null = null, sfxLevel: FxLevel = 'on', beatLevel: FxLevel = 'on', alarmLevel: FxLevel = 'on';
-/** How loud the sound effects are, and the heartbeat. */
-export function setFxLevels(fx: FxLevel, beat: FxLevel, alarm: FxLevel = alarmLevel) {
-  sfxLevel = fx; beatLevel = beat; alarmLevel = alarm;
-  if (ac && sfxBus && beatBus && alarmBus) { sfxBus.gain.setTargetAtTime(FX_GAIN[fx], ac.currentTime, 0.05); beatBus.gain.setTargetAtTime(FX_GAIN[beat], ac.currentTime, 0.05); alarmBus.gain.setTargetAtTime(FX_GAIN[alarm], ac.currentTime, 0.05); }
+export const FX_GAIN: Record<FxLevel, number> = { on: 1, quiet: 0.45, off: 0 };
+let sfxBus: GainNode | null = null, beatBus: GainNode | null = null, alarmBus: GainNode | null = null, ambientBus: GainNode | null = null;
+let sfxGain = 1, ambientGain = 1, beatLevel: FxLevel = 'on', alarmLevel: FxLevel = 'on';
+const clamp01 = (x: number) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 1);
+/** How loud the sound effects are (0 to 1), and the heartbeat and the alarm each On, Quiet or Off. */
+export function setFxLevels(fx: number | FxLevel, beat: FxLevel, alarm: FxLevel = alarmLevel) {
+  sfxGain = typeof fx === 'number' ? clamp01(fx) : FX_GAIN[fx]; beatLevel = beat; alarmLevel = alarm;
+  if (ac && sfxBus && beatBus && alarmBus) { sfxBus.gain.setTargetAtTime(sfxGain, ac.currentTime, 0.05); beatBus.gain.setTargetAtTime(FX_GAIN[beat], ac.currentTime, 0.05); alarmBus.gain.setTargetAtTime(FX_GAIN[alarm] * sfxGain, ac.currentTime, 0.05); }
+}
+/** How loud the ambience is (0 to 1): the heartbeat and the blood-flow bed. */
+export function setAmbientVolume(v: number) {
+  ambientGain = clamp01(v);
+  if (ac && ambientBus) ambientBus.gain.setTargetAtTime(ambientGain, ac.currentTime, 0.1);
+}
+
+// ── The ambience: a low bed of blood flow, swelling with each beat of the organ ──
+let bed: { gain: GainNode; depth: GainNode; lfo: OscillatorNode } | null = null, bedWant = { level: 0, bpm: 66 };
+/** How much of it is wanted (0 silent, 1 a wave), and the organ's beats a minute it pulses with. */
+export function setAmbience(level: number, bpm: number) {
+  bedWant = { level: clamp01(level), bpm: bpm > 0 ? bpm : 0 };
+  if (!ac || !bed) return;
+  const t = ac.currentTime, lv = muted ? 0 : bedWant.level;
+  bed.gain.gain.setTargetAtTime(AMBIENCE.base * lv, t, 0.8);
+  bed.depth.gain.setTargetAtTime(bedWant.bpm ? AMBIENCE.swell * lv : 0, t, 0.8);
+  if (bedWant.bpm) bed.lfo.frequency.setTargetAtTime(Math.max(0.4, Math.min(3.5, bedWant.bpm / 60)), t, 0.6);
+}
+/** The bed's loudness, and how far each beat swells it (both at full ambience volume). */
+export const AMBIENCE = { base: 0.16, swell: 0.1, cutoff: 170 };
+function makeBed(a: AudioContext, to: AudioNode) {
+  // four seconds of brown noise, looped: a low rush, like blood heard through a stethoscope
+  const len = Math.floor(a.sampleRate * 4), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  // (cross-fade the loop's ends so it does not click)
+  const fade = Math.floor(a.sampleRate * 0.05);
+  for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[len - fade + i] * (1 - k); }
+  const src = a.createBufferSource(); src.buffer = buf; src.loop = true; src.loopEnd = (len - fade) / a.sampleRate;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = AMBIENCE.cutoff; lp.Q.value = 0.7;
+  const gain = a.createGain(); gain.gain.value = 0;
+  const lfo = a.createOscillator(); lfo.frequency.value = 1.1;
+  const depth = a.createGain(); depth.gain.value = 0;
+  lfo.connect(depth); depth.connect(gain.gain);
+  src.connect(lp); lp.connect(gain); gain.connect(to);
+  src.start(); lfo.start();
+  return { gain, depth, lfo };
 }
 
 /** How much of the effects and the music is sent into the room, and how long the room rings (seconds). */
@@ -57,28 +98,30 @@ export function unlockAudio() {
   // a small room: the effects and the music each send a little into a short, soft reverb, so they sit in one space
   // instead of sounding dry and apart (the heartbeat and the alarm stay dry and close)
   room = makeRoom(ac, master);
-  sfxBus = ac.createGain(); sfxBus.gain.value = FX_GAIN[sfxLevel]; sfxBus.connect(master);
+  sfxBus = ac.createGain(); sfxBus.gain.value = sfxGain; sfxBus.connect(master);
   if (room) { const send = ac.createGain(); send.gain.value = ROOM.sfx; sfxBus.connect(send); send.connect(room); }
-  beatBus = ac.createGain(); beatBus.gain.value = FX_GAIN[beatLevel]; beatBus.connect(master);
-  alarmBus = ac.createGain(); alarmBus.gain.value = FX_GAIN[alarmLevel]; alarmBus.connect(master);
+  ambientBus = ac.createGain(); ambientBus.gain.value = ambientGain; ambientBus.connect(master);
+  beatBus = ac.createGain(); beatBus.gain.value = FX_GAIN[beatLevel]; beatBus.connect(ambientBus);
+  alarmBus = ac.createGain(); alarmBus.gain.value = FX_GAIN[alarmLevel] * sfxGain; alarmBus.connect(master);
+  try { bed = makeBed(ac, ambientBus); setAmbience(bedWant.level, bedWant.bpm); } catch { bed = null; /* no ambience here */ }
   let musicOut: AudioNode = master;
   if (room) { musicOut = ac.createGain(); musicOut.connect(master); const send = ac.createGain(); send.gain.value = ROOM.music; musicOut.connect(send); send.connect(room); }
-  music = new Music(ac, musicOut, musicLevel);
-  music.setMood(musicLevel === 'off' ? 'off' : musicMood);
+  music = new Music(ac, musicOut, musicGain);
+  music.setMood(musicGain === 0 ? 'off' : musicMood);
 }
 
 /** The music's mood, as the game stands (it starts once the audio is unlocked). */
 export function setMusicMood(mood: Mood) {
   musicMood = mood;
-  music?.setMood(musicLevel === 'off' || muted ? 'off' : mood);
+  music?.setMood(musicGain === 0 || muted ? 'off' : mood);
 }
 /** The pressure on the defence (0 to 1), for the music to follow. */
 export function setMusicPressure(p: number) { music?.setPressure(p); }
-/** How loud the music is (Settings). */
-export function setMusicLevel(level: MusicLevel) {
-  musicLevel = level;
-  music?.setLevel(level);
-  music?.setMood(level === 'off' || muted ? 'off' : musicMood);
+/** How loud the music is (Settings' volume, 0 to 1; 0 stops it). */
+export function setMusicLevel(gain: number) {
+  musicGain = clamp01(gain);
+  music?.setLevel(musicGain);
+  music?.setMood(musicGain === 0 || muted ? 'off' : musicMood);
 }
 
 export const isMuted = () => muted;
@@ -86,7 +129,8 @@ export function setMuted(m: boolean) {
   muted = m;
   try { localStorage.setItem('dth-sound', m ? 'off' : 'on'); } catch { /* no storage */ }
   if (master && ac) master.gain.setTargetAtTime(m ? 0 : 0.4, ac.currentTime, 0.05);
-  music?.setMood(musicLevel === 'off' || m ? 'off' : musicMood); // muted, the music stops scheduling notes too
+  music?.setMood(musicGain === 0 || m ? 'off' : musicMood); // muted, the music stops scheduling notes too
+  setAmbience(bedWant.level, bedWant.bpm);
 }
 
 function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; slide?: number; delay?: number; attack?: number; beat?: boolean; alarm?: boolean } = {}) {
