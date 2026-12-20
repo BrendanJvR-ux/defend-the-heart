@@ -5,7 +5,7 @@
 // a wave on its own. Nothing here uses the game's random source, so a game still plays out the same every time.
 
 import { CONFIG, LEVELS, type NodeType } from './config';
-import { type State, type Pathogen, type WhiteCell, type KillMethod, hurt, pathogenPos, hidden, isVirus, isBacterium, nodeRange } from './sim';
+import { type State, type Pathogen, type WhiteCell, type KillMethod, hurt, pathogenPos, hidden, isVirus, isBacterium, nodeRange, unitPrice } from './sim';
 import { entryOf, dist, siteById, alongOwn } from './level';
 
 export type ComboId = 'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut';
@@ -19,7 +19,7 @@ export const COMBOS: Record<ComboId, { name: string; pair: string; text: string;
   antiviral: { name: 'Antiviral Cascade', pair: 'Interferon + Lymphocyte', color: '#2a7a4a',
     text: 'A lymphocyte killing a virus inside an interferon field sends a ripple on to the nearest virus close by, and on again.' },
   degran: { name: 'Mass Degranulation', pair: 'IgE + Mast cell', color: '#a8341e',
-    text: 'A mast cell bursting by a pathogen an IgE has just struck bursts harder and wider, and stuns what it catches.' },
+    text: 'A mast cell bursting by a pathogen an IgE has just struck, or in the reach of an IgE node that has just struck, bursts harder and wider, stuns what it catches, and pays back half its energy.' },
   agglut: { name: 'Agglutination', pair: 'IgM + Complement', color: '#8a6a1a',
     text: 'An IgM strike on a pathogen with two or more complement marks binds the pathogens round it together: they stop for a moment and share the blow.' },
 };
@@ -175,14 +175,20 @@ export function onLymphoKill(s: State, p: Pathogen) {
   if (caught > 1) fired(s, 'antiviral', origin.x, origin.y, V.radius * 0.6, caught);
 }
 
-// ── D. Mass Degranulation: a mast cell bursting by an IgE-struck pathogen ──
+// ── D. Mass Degranulation: a mast cell bursting by an IgE-struck pathogen, or in a striking IgE node's reach ──
 /** How the mast cell's burst is changed (`k` its damage and reach, `stun` seconds to hold what it catches). */
 export function degranulation(s: State, at: { x: number; y: number }, radius: number): { k: number; reach: number; stun: number } {
   const D = CONFIG.synergy.degran, im = immuneOf(s);
   if (im.degranCd > s.time) return { k: 1, reach: 1, stun: 0 };
-  const primed = near(s, at, radius, (p) => (p.igeT ?? 0) > 0);
-  if (!primed.length) return { k: 1, reach: 1, stun: 0 };
+  // primed by a pathogen near it that an IgE has just struck, or armed by bursting in the reach of an IgE node that has
+  // just struck (the pathogen it marked is so often dead by the time a mast cell gets there)
+  const primed = near(s, at, radius, (p) => (p.igeT ?? 0) > 0).length > 0;
+  const armed = s.nodes.some((n) => n.type === 'ige' && n.struckAt !== undefined && s.time - n.struckAt <= D.armed && dist(siteById(n.site), at) <= nodeRange(s, n));
+  if (!primed && !armed) return { k: 1, reach: 1, stun: 0 };
   im.degranCd = s.time + D.cooldown;
+  // the burst pays back part of the mast cell's price, so a player who builds for it is not out of pocket
+  const back = D.refund ? Math.round(unitPrice(s, 'mast') * D.refund) : 0;
+  if (back) { s.energy += back; s.floaters.push({ x: at.x, y: at.y + 26, text: `+${back} energy`, t: 0, color: '#2a5a8a', size: 15, life: 1.3 }); }
   const caught = near(s, at, radius * D.reach, () => true).length;
   fired(s, 'degran', at.x, at.y, radius * D.reach, Math.max(1, caught));
   return { k: D.damage, reach: D.reach, stun: D.stun };

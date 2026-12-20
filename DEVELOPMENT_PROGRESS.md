@@ -69,7 +69,7 @@ plays out the same every time (tested).
 | Complement Cascade (IgG + Complement) | ✅ | an IgG strike on a pathogen with 3+ marks bursts it (9 a mark) and spreads to marked pathogens within 80 (6 a mark), on from any it kills, 3 deep at most; the marks are spent, each pathogen caught once. Drawn as rings of protein pores and torn membrane |
 | Immune Net (IgA + Neutrophil) | ✅ | a neutrophil engulfing an IgA-slowed bacterium takes one more slowed bacterium within 70, free (no bosses). A mesh drawn tight |
 | Antiviral Cascade (Interferon + Lymphocyte) | ✅ | a lymphocyte's kill inside an interferon field ripples 3 hops to the nearest virus in a field within 120 (a boss loses 8%). Green ripples |
-| Mass Degranulation (IgE + Mast cell) | ✅ | a mast cell bursting by a pathogen an IgE struck in the last 3 s does ×1.5 over ×1.25 the reach and stuns for 1 s; once every 5 s. A watercolour bloom and an ink shockwave |
+| Mass Degranulation (IgE + Mast cell) | ✅ | a mast cell bursting by a pathogen an IgE struck in the last 3 s, or in the reach of an IgE node that struck in the last 3 s (2026-12-20), does ×1.5 over ×1.25 the reach, stuns for 1 s and pays back half the mast cell's energy (2026-12-20); once every 5 s. A watercolour bloom and an ink shockwave |
 | Agglutination (IgM + Complement) | ✅ | an IgM strike on a pathogen with 2+ marks binds the clump round it (2 or more, no bosses): held for 0.9 s, each takes half the hit; once a node every 3 s. A web of Y-shaped links |
 | Immune activation and cytokine storm | ✅ | combinations add 7–14, a fever 25; it settles at 3 a second and starts calm each wave. From 40: +10% damage from nodes and cells; from 80, a storm: +25%, and the organ loses 1 health every 4 s, never its last; a warning at 65. A meter beside the energy in a wave, with its two lines |
 | Combo counter and streaks | ✅ | kills within 1 s of each other; "×N combo" on the map from 5; each kill's pluck climbs in pitch with the combo; the best kept |
@@ -810,6 +810,42 @@ one line now sets it from whichever is playing.
 
 Checked in a wave (paused) at 981, 1000, 1024, 1101, 1121, 1140, 1181, 1201, 1250, 1280, 1321 and 1441 px: nothing
 past the screen's edge, the page never scrolls sideways. `tsc --noEmit` clean; 585 tests passed, 8 skipped.
+
+## Mass Degranulation fixed: building for it no longer loses (2026-12-20)
+
+The audit found that a player who builds for Mass Degranulation wins less than one who doesn't (switching it off: +5
+points), and put it down to its 14 activation tipping waves into the cytokine storm. Measured
+(`tests/balance/degranProbe.ts`, the combination player, 88 games), that is not it: the storm cost 0.02 health a game.
+What happens:
+
+- The player sends about 7 mast cells a game (about 210 energy), and only 2.4 bursts degranulate.
+- Of 599 bursts, 134 came while the combination was cooling down, and 256 found no IgE-marked pathogen near them.
+  In 246 of those 256, no pathogen anywhere on the map was marked, though the IgE stood and 12.6 pathogens were
+  alive: IgE is the heavy hitter, so what it marks is mostly dead by the time a mast cell gets there.
+- So making the marks last longer (3 to 9 s), cutting its activation (14 to 5), a bigger burst, or a shorter
+  cooldown changed nothing at all. Even with every burst degranulating, the plan won 57–59%. What it costs is the
+  energy put into mast cells instead of nodes.
+- The probe's "off" switch (marks at 0 s) also stops the simulated player sending mast cells at all, so the +5 was the
+  whole plan's cost, not the combination's.
+
+The change (src/synergy.ts, CONFIG.synergy.degran):
+- **Armed by a striking IgE**: a mast cell bursting in the reach of an IgE node that has struck in the last 3 s
+  (`armed`; the node records `struckAt`) degranulates too, kill or not. Bursts that degranulate: 2.4 → 3.4 a game.
+- **Pays back half the mast cell's energy** (`refund` 0.5, shown as "+15 energy" at the burst).
+- The combination's text (the guide and How to play) says both.
+
+| Combination player | Before | After | Without the combination |
+|---|---|---|---|
+| as the audit plays it (sends a mast cell whenever an IgE has marked something) | 58% | 64% | 67% |
+| sending only when the combination is ready and none is on its way (`SMART_MAST=1`) | 67% | 68% | 67% |
+
+The audit's sweep (every combination, 132 games): wins 67% → 70%, the gap to switching it off +5 → +2. The rest of
+the gap is the audit player sending mast cells while the combination cools down; a player who waits for it gains a
+point. Its 14 activation was left as it is (it made no difference).
+
+Tests: tests/synergy.test.ts (4 new): a burst in a striking IgE's reach degranulates with no marked pathogen; only
+for 3 s and only in its reach; the payback, and none on a plain burst; IgE strikes in a wave record `struckAt`. Full
+suite: 589 passed, 8 skipped. Older replays are shown as made under earlier rules (CONFIG changed).
 
 ## Next step
 

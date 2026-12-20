@@ -225,7 +225,8 @@ export const CONFIG = {
    *  bacterium that is coated, or has coated ones round it, takes up to `extra` more bacteria within `radius` (coated first).
    *  `antiviral`: a lymphocyte's kill inside an interferon field ripples `hops` times to the nearest virus within
    *  `radius` (a boss loses `bossShare` of its health). `degran`: a mast cell bursting by a pathogen struck by
-   *  an IgE in the last `primed` s does ×`damage` over ×`reach`, holding what it catches for `stun` s; once every
+   *  an IgE in the last `primed` s, or in the reach of an IgE node that struck in the last `armed` s, does ×`damage`
+   *  over ×`reach`, holding what it catches for `stun` s, and pays back `refund` of the mast cell's price; once every
    *  `cooldown` s. `activation`: what each combination (`gain`) and fever add, lost at `decay` a second; from
    *  `heightened` nodes and cells do ×`heightenedDamage`; from `storm` ×`stormDamage`, and the organ loses 1 health
    *  every `stormEvery` s (never its last); a warning at `warn`. `combo`: kills within `window` s of each other count
@@ -237,7 +238,7 @@ export const CONFIG = {
     agglut: { marks: 2, radius: 60, hold: 0.08, for: 0.9, share: 0.5, cooldown: 3 },
     net: { extra: 2, radius: 110, coat: 6 },
     antiviral: { hops: 3, radius: 120, bossShare: 0.08 },
-    degran: { primed: 3, damage: 1.5, reach: 1.25, stun: 1.0, cooldown: 5 },
+    degran: { primed: 3, armed: 3, refund: 0.5, damage: 1.5, reach: 1.25, stun: 1.0, cooldown: 5 },
     gain: { cascade: 10, net: 8, antiviral: 7, degran: 14, agglut: 8 } as Record<'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut', number>,
     fever: 25,
     activation: { decay: 3, heightened: 40, heightenedDamage: 1.1, storm: 80, stormDamage: 1.25, stormEvery: 4, warn: 65 },

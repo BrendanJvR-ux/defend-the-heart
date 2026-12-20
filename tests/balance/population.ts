@@ -147,11 +147,13 @@ function comboIge(s: State) {
 /** The combination player in a wave: a mast cell to a vessel where an IgE has just struck, a neutrophil up a vessel
  *  with slowed bacteria (an IgA's), a lymphocyte up a vessel with viruses in an interferon field. One of each at most a
  *  decision, and only with energy to spare after the white cells. */
+const SMART_MAST = typeof process !== 'undefined' && process.env?.SMART_MAST === '1';
 function fightCombos(s: State) {
   const on = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && covers(v, p));
   for (const v of M.VESSEL_IDS) {
     const here = on(v);
     if (!here.length) continue;
+    if (SMART_MAST && ((s.immune?.degranCd ?? 0) > s.time || s.masts.some((m) => M.entryOf(m.vessel) === M.entryOf(v)))) continue;
     if (s.energy >= 60 && s.nodes.some((x) => x.type === 'ige' && guarding(v).some((g) => g.id === x.site)) && here.some((p) => (p.igeT ?? 0) > 0)) { sendUnit(s, 'mast', v); break; }
   }
   for (const v of M.VESSEL_IDS) {

@@ -142,6 +142,33 @@ describe('Mass Degranulation (IgE + Mast cell)', () => {
     const s = bare(), p = mk(s, 'saureus', M.VESSEL_IDS[0], 200);
     expect(degranulation(s, M.pointAt(M.VESSELS[p.vessel], p.s), 90).k).toBe(1);
   });
+  it('a burst in the reach of an IgE node that has just struck degranulates, even with no marked pathogen left (the IgE so often kills what it marks)', () => {
+    const s = bare(), { n } = nodeAt(s, 'ige'), site = M.siteById(n.site), at = { x: site.x + 40, y: site.y };
+    n.struckAt = s.time;
+    expect(degranulation(s, at, 90).k).toBe(S.degran.damage);
+  });
+  it('the IgE arms it only for a few seconds, and only in its reach', () => {
+    const s = bare(), { n } = nodeAt(s, 'ige'), site = M.siteById(n.site);
+    n.struckAt = s.time - S.degran.armed - 0.1;
+    expect(degranulation(s, { x: site.x, y: site.y }, 90).k).toBe(1);
+    n.struckAt = s.time;
+    expect(degranulation(s, { x: site.x + nodeRange(s, n) + 5, y: site.y }, 90).k).toBe(1);
+  });
+  it('a degranulation pays back part of the mast cell\'s price; a plain burst pays nothing', () => {
+    const s = bare(), p = mk(s, 'saureus', M.VESSEL_IDS[0], 200), q = M.pointAt(M.VESSELS[p.vessel], p.s);
+    const e0 = s.energy; degranulation(s, q, 90); expect(s.energy).toBe(e0);
+    p.igeT = 2; degranulation(s, q, 90);
+    expect(s.energy).toBe(e0 + Math.round(CONFIG.mastCell.energy * S.degran.refund));
+    expect(S.degran.refund).toBeGreaterThan(0);
+  });
+  it('IgE strikes in a wave record when the node struck', () => {
+    const s = newGame(0); s.nodes = [];
+    const site = M.SITES.find((x) => x.vessel === M.VESSEL_IDS[0])!;
+    s.nodes.push({ id: s.nextId++, site: site.id, vessel: site.vessel, type: 'ige', cd: 0, flash: 0, targets: [], wavesFought: 0 });
+    startWave(s);
+    for (let t = 0; t < 40 && s.phase === 'combat' && s.nodes[0].struckAt === undefined; t += 1 / 60) step(s, 1 / 60);
+    expect(s.nodes[0].struckAt).toBeDefined();
+  });
 });
 
 describe('Immune activation and the cytokine storm', () => {

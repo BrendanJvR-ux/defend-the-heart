@@ -346,3 +346,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## The four side branches merged (2026-12-20)
 
 - Battlefield moments, interface and onboarding, the combinations audit and Infect a Friend merged into main; "1 pathogen destroyed" singular everywhere. 585 tests pass; checked in the browser at desktop width and 667×375. The top bar's overflow at 981-1200 px in a wave fixed (short button labels up to 1120 px, tighter gaps up to 1200); a replay's Speed button shows the replay's speed. Details: DEVELOPMENT_PROGRESS.md.
+
+## Mass Degranulation fixed (2026-12-20)
+
+- Building for it lost because the IgE kills what it marks before a mast cell gets there (not the cytokine storm). A mast cell bursting in a striking IgE node's reach now degranulates too, and a degranulation pays back half the mast cell's energy. The combination player: 58% → 64% (a player who waits for it to be ready: 67% → 68%; without it 67%). Details: DEVELOPMENT_PROGRESS.md.

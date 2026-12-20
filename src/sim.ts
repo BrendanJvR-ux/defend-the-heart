@@ -181,6 +181,8 @@ export interface LymphNode {
   priority?: Priority;
   /** Damage it has dealt on this organ. */
   dealt?: number;
+  /** An IgE: the game time it last struck (a mast cell bursting in its reach in the seconds after degranulates). */
+  struckAt?: number;
   /** Lymph node organ: its damage this wave (1 = full), worn down by pathogens reaching the organ on its vessel. */
   power?: number;
   /** Silent now (it fires and boosts nothing): knocked out, broken, seized by HIV or trampled (set each step from those). */
@@ -1072,7 +1074,7 @@ function moveMasts(s: State, dt: number) {
     const q = mastPos(m), e = entryOf(m.vessel);
     const near = (r: number) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && entryOf(p.vessel) === e && !hidden(s, p) && dist(pathogenPos(p), q) <= r);
     if (m.s > 0 && !near(M.trigger).length) continue;
-    const k = s.perks.mastBurst ?? 1, D = degranulation(s, q, M.radius * k); // by an IgE-struck pathogen: harder, wider, stunning
+    const k = s.perks.mastBurst ?? 1, D = degranulation(s, q, M.radius * k); // by an IgE-struck pathogen or in a striking IgE's reach: harder, wider, stunning
     for (const p of near(M.radius * k * D.reach)) {
       hurt(s, p, M.damage * k * D.k * (1 - adaptation(s, 'cell')), false, 'cell');
       if (D.stun && p.hp > 0 && !CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, 0.05); p.slowT = Math.max(p.slowT, D.stun); }
@@ -1784,6 +1786,7 @@ export function step(s: State, dtRaw: number) {
       if (p.hp > 0 && sh.type === 'igg') onIggHit(s, p);
       if (p.hp > 0 && sh.type === 'igm') onIgmHit(s, p, dmg, sh.nodeId);
       if (p.hp > 0 && sh.type === 'ige') primeHit(p, 'ige');
+      if (sh.type === 'ige') { const n = s.nodes.find((x) => x.id === sh.nodeId); if (n) n.struckAt = s.time; } // (a kill arms the mast cells too: the IgE's strikes so often kill what they mark)
       // complement marks what it hits, so everything hurts it more while the marks last
       if (sh.type === 'cmp' && p.hp > 0) markWithComplement(s, p, sh.nodeId, s.perks.dmg.cmp * sh.power, sh.level);
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
