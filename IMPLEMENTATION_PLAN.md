@@ -363,3 +363,4 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - 2026-12-20 Overhaul phase 6 done (the last): the title scene follows Graphics quality, a slow device is offered a lower one, performance measured, an accessibility audit, a QA pass with screenshots (docs/qa/2026-12-20). The six-phase overhaul is complete; nothing of it is deployed yet.
 - 2026-12-20 The stomach redrawn to be more anatomically accurate (drawn from the front, not mirrored; the omenta, arteries and duodenal bulb). Not deployed.
 - 2026-12-20 Main menu button in the in-game menu (the game held for Continue), neutrophil 23 → 30 energy, a placed IgG shows its target's picture and name (between waves and during them). Not deployed.
+- 2026-12-20 Fix: in Duels' attack mode the side panel (mutation, Launch) is never folded away. Not deployed.

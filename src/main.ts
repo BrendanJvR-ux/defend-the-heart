@@ -2652,7 +2652,8 @@ let hudOrganLevel = -1;
 let panelSlim = false;
 try { panelSlim = localStorage.getItem('dth-panel') === 'slim'; } catch { /* no storage */ }
 function applyPanel() {
-  document.body.classList.toggle('panel-slim', panelSlim);
+  // (never folded in an attack: the plan, the mutation and Launch live in the panel, and its button is hidden there)
+  document.body.classList.toggle('panel-slim', panelSlim && !document.body.classList.contains('attacking'));
   const b = $('btnPanel');
   b.textContent = panelSlim ? '◂ Panel' : 'Panel ▸';
   b.title = panelSlim ? 'Show the side panel' : 'Hide the side panel: the map takes its room';
@@ -2717,7 +2718,7 @@ panel.addEventListener('toggle', (e) => {
  *  how much harm reached the organ. The defender's cells bar and immune meter go (src/attackUi.ts has your controls). */
 function attackerHud() {
   const on = inAttack();
-  document.body.classList.toggle('attacking', on);
+  if (document.body.classList.contains('attacking') !== on) { document.body.classList.toggle('attacking', on); applyPanel(); }
   const setText = (id: string, t: string) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
   if (!on) { setText('energyLabel', 'Energy'); setText('cellsLabel', 'White cells'); return; }
   cellBar.hidden = true;

@@ -970,6 +970,12 @@ The last phase of the overhaul. The full report and eleven screenshots (desktop,
 
 604 tests pass, 8 skipped.
 
+## Duels: the panel never folded in an attack (2026-12-20)
+
+- With the side panel folded away in a normal game, attack mode (Duels) hid the panel and its Panel button too, so the mutation choice and Launch could not be reached. The panel now always shows while an attack is planned or played, and folds again on returning to a normal game.
+
+604 tests pass, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
