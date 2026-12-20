@@ -200,7 +200,7 @@ export const CONFIG = {
    *  them, passing bacteria by (a boss virus loses `bossShare` of its health, and counts as one). */
   cells: {
     white: { name: 'White cell', energy: 38, max: 5 },
-    neutrophil: { name: 'Neutrophil', role: 'devourer', energy: 23, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4,
+    neutrophil: { name: 'Neutrophil', role: 'devourer', energy: 30, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4,
       /** TB's waxy wall: a neutrophil does it half the harm (half its full health, or half a boss's share). */ tbFactor: 0.5 },
     basophil: { name: 'Basophil', role: 'amplifier', energy: 30, max: 5, speed: 150, trigger: 30, factor: 2 },
     lymphocyte: { name: 'Lymphocyte', role: 'virus killer', energy: 30, max: 5, speed: 150, trigger: 30, bossShare: 1 / 4,

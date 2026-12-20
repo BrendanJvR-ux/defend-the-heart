@@ -962,6 +962,14 @@ The last phase of the overhaul. The full report and eleven screenshots (desktop,
 
 604 tests pass, 8 skipped.
 
+## Main menu button, a dearer neutrophil, the IgG's target shown (2026-12-20)
+
+- The in-game Menu has a Main menu button: back to the title, the game held as it is (mid-wave too), so Continue picks it up at that moment rather than from the last save.
+- The neutrophil costs 30 energy (was 23), as the basophil and lymphocyte do.
+- A placed IgG node's panel opens with a card for its target: the pathogen's picture, name, shape and wall. During a wave a placed node can now be clicked too: a read-only view (its name, the IgG's target card, level and kills) that closes when the wave ends; before, it only said nodes are placed between waves.
+
+604 tests pass, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

@@ -15,7 +15,7 @@ describe('IgE lasts two waves; Long-lived IgE makes it three', () => {
     expect(igeLife(newGame(0, trained({ igeLong: 1 })))).toBe(3);
   });
   it('cells are not bought ahead: sending one pays its energy as it goes, a free one waiting goes first, and cells cost 50% more', () => {
-    expect([CONFIG.cells.white.energy, CONFIG.cells.neutrophil.energy, CONFIG.cells.basophil.energy, CONFIG.cells.lymphocyte.energy, CONFIG.mastCell.energy]).toEqual([38, 23, 30, 30, 30]);
+    expect([CONFIG.cells.white.energy, CONFIG.cells.neutrophil.energy, CONFIG.cells.basophil.energy, CONFIG.cells.lymphocyte.energy, CONFIG.mastCell.energy]).toEqual([38, 30, 30, 30, 30]);
     const s = newGame(0); startWave(s); s.spawns = []; s.pathogens = [];
     const v = M.VESSEL_IDS[0], free = s.stock.white;
     expect(free).toBeGreaterThan(0);

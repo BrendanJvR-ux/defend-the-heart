@@ -61,8 +61,8 @@ describe('every way to play sits under Defend or Infect', () => {
     expect(title).toContain("shelf('atlas', 'atlas'"); expect(title).toContain("shelf('infect', 'infect'"); expect(title).toContain("shelf('stats', 'stats'");
     for (const k of ['atlas', 'shop', 'guide', 'creator', 'infect', 'stats', 'settings', 'howto']) expect(title).toContain(`'${k}', '`);
   });
-  it('the in-game menu has Defend first, then Infect, the shop, the collection, how to play and settings', () => {
-    expect(actions(main)).toEqual(['play', 'infectHub', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings', 'close']);
+  it('the in-game menu has Defend first, then Infect, the shop, the collection, how to play, settings and the main menu', () => {
+    expect(actions(main)).toEqual(['play', 'infectHub', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings', 'mainMenu', 'close']);
     expect(main).not.toContain('nextOpens');
   });
   it('the Defend list has the career, every defending mode and the tutorial, then Back, with the line on what opens next', () => {

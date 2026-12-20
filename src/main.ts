@@ -318,9 +318,25 @@ const bugNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathoge
 const targetNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(' and ');
 const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatch.other} on every other bacterium, ×${CONFIG.iggMatch.nonBacterium} on viruses.`;
 
+/** What an IgG node is aimed at, as a card for each target: the pathogen's picture, its name, its shape and stain. */
+function aimCards(targets: BacteriumType[]): string {
+  return `<div class="aimCards">${targets.map((b) => {
+    const st = CONFIG.pathogens[b], gram = st.taxon?.gram;
+    return `<div class="aimCard"><span class="aimPic">${icon(b, 58)}</span><span><small>Aimed at</small><b><i>${esc(st.plural ?? st.name)}</i></b><span class="sub">${esc([st.taxon ? shapeName(st.taxon.shape) : '', st.short].filter(Boolean).join(' · '))}</span>${gram ? `<em class="gram ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'thick-walled' : 'thin-walled'}</em>` : ''}</span></div>`;
+  }).join('')}</div>`;
+}
 function openSite(id: string, mode: View['popMode'] = 'main') {
-  if (s.phase !== 'prep') { toast('Lymph nodes can only be placed between waves.'); return; }
-  view.selectedSite = id; view.popMode = mode; organCardOpen = false; popover.classList.remove('organCard', 'radial', 'up');
+  if (s.phase !== 'prep') {
+    // during a wave a placed node can be looked at (what it is, and what an IgG is aimed at), not changed
+    const node = nodeAt(s, id);
+    if (!node || s.phase !== 'combat') { toast('Lymph nodes can only be placed between waves.'); return; }
+    const st = CONFIG.nodes[node.type];
+    view.selectedSite = id; view.popMode = 'main'; organCardOpen = false; nodePeek = true; popover.classList.remove('organCard', 'radial', 'up', 'wide');
+    popover.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button><h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3>${node.type === 'igg' ? aimCards(node.targets) : ''}<p class="sub">Level ${nodeLevel(node)} · ${node.kills ?? 0} kill${node.kills === 1 ? '' : 's'} on this organ. It can be changed between waves.</p>`;
+    placePopover(siteById(id));
+    return;
+  }
+  view.selectedSite = id; view.popMode = mode; organCardOpen = false; nodePeek = false; popover.classList.remove('organCard', 'radial', 'up');
   popover.classList.toggle('wide', mode === 'aim' || mode === 'reaim'); // the target list: wide, so all twelve fit without scrolling
   const site = siteById(id);
   const node = nodeAt(s, id);
@@ -337,7 +353,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const left = igeLife(s) - node.wavesFought;
     const life = node.type === 'ige' ? `<p class="notice">Burns out after ${left} more wave${left === 1 ? '' : 's'}.</p>` : '';
     const reaim = selectableTargets(s).length > 1 ? `<button data-act="toreaim">Re-aim (${CONFIG.iggRetarget} energy)</button>` : '';
-    const aim = node.type === 'igg' ? `<p class="sub">Aimed at ${targetNames(node.targets)}.</p>${reaim ? `<p>${reaim}</p>` : ''}` : '';
+    const aim = node.type === 'igg' ? `${aimCards(node.targets)}${reaim ? `<p>${reaim}</p>` : ''}` : '';
     const lv = nodeLevel(node), NL = CONFIG.nodeLevels, kills = node.kills ?? 0, price = levelUpPrice(node, s);
     // what it does now: its level, the shop's upgrades and any IgD boost all counted
     const dmg = st.damage * s.perks.dmg[node.type] * (node.type === 'iga' ? 1 : NL.damage[lv - 1]) * (1 + (node.off ? 0 : boostOf(s, node)));
@@ -374,7 +390,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     // a node placed since the last wave can be taken back, for everything paid for it
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${statTable}${prio}${boostLine}${level}${aim}${life}${cancel}`;
+    popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p>${aim}<p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${statTable}${prio}${boostLine}${level}${life}${cancel}`;
   } else if (!view.touch) {
     // with a pointer: the kinds of node in a ring round the site; pointing at one (or focusing it) previews it on the
     // site, reach and all, and describes it under the ring, with the combinations it would join here
@@ -401,8 +417,12 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
         return `<button data-act="build" data-type="${t}" ${c.ok ? '' : 'disabled'} title="${esc(c.reason)}"><img alt="" src="${nodeIcon(t)}" width="44" height="34"><span><b>${esc(st.short)}</b>${newTag(t)} <i class="role">${esc(st.role)}</i> · ${nodeCost(s, t)} energy<small>${esc(t === 'ige' ? st.blurb.replace('two waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb)}</small></span></button>`;
       }).join('')}</div>${shown().nodes.length < NODE_TYPES.length ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
   }
+  placePopover(site);
+}
+/** Shows the site's popover beside it, on the side with more room, kept wholly inside the map (in the map's own
+ *  coordinates: a zoomed map scrolls). */
+function placePopover(site: ReturnType<typeof siteById>) {
   popover.hidden = false;
-  // beside the site, on the side with more room, kept wholly inside the map (its own coordinates: a zoomed map scrolls)
   const fw = canvas.clientWidth, fh = canvas.clientHeight;
   const pw = popover.offsetWidth, ph = popover.offsetHeight;
   const cx = (site.x / W) * fw, cy = (site.y / H) * fh;
@@ -420,7 +440,10 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
 }
 /** A duel's planner: the vessel whose pop-up is open. */
 let planVessel: VesselId | null = null;
+/** A placed node looked at during a wave (its popover open, read-only). */
+let nodePeek = false;
 function closeSite() {
+  nodePeek = false;
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popover.classList.remove('wide', 'organCard', 'planPop', 'radial', 'up');
 }
@@ -560,7 +583,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (onOrgan(p)) { openOrgan(); return; }
     const v = vesselAt(p);
     if (v) choose(v);
-    else if (siteAt(p)) toast('Lymph nodes can only be placed between waves.');
+    else if (siteAt(p)) openSite(siteAt(p)!);
   }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -1637,7 +1660,7 @@ function renderMenu() {
         <button data-menu="replays">Replays<small>${replays.length ? `your last ${replays.length} game${replays.length === 1 ? '' : 's'}, to watch again` : 'every organ you play is recorded'}</small></button>` : ''}
         <button data-menu="howto">How to play<small>the whole game on one page</small></button>
         <button data-menu="settings">Settings<small>text size, motion, music, back up your career</small></button>
-        ${gameShown ? '<button data-menu="close">Back to the game</button>' : ''}
+        ${gameShown ? `<button data-menu="mainMenu">Main menu<small>${career.run && !s.attack ? 'back to the title: Continue picks up right here' : 'back to the title'}</small></button><button data-menu="close">Back to the game</button>` : ''}
       </div>`;
     } else {
       h = `<h2>Defend</h2><p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : 'Protect the body from invading pathogens.'}</p>
@@ -1861,6 +1884,8 @@ function renderMenu() {
 }
 /** Has the player got a game in front of them (so "Back to the game" makes sense)? */
 let gameShown = false;
+/** The game left for the main menu by its Main menu button, so Continue picks it up as it was (mid-wave too). */
+let heldGame: State | null = null;
 /** Pause or resume the wave. Between waves nothing moves, so there is nothing to pause (the button is off then). */
 function togglePause() {
   if (watching) { watching.paused = !watching.paused; lastSig = ''; return; }
@@ -2169,7 +2194,12 @@ menuEl.addEventListener('click', (e) => {
   if (!el || el.disabled) return;
   const a = el.dataset.menu;
   if (practice && a && !PRACTICE_KEEPS.has(a)) endPractice(false);
-  if (a === 'continue' && career.run) {
+  if (a === 'mainMenu') { heldGame = s; gameShown = false; s.paused = true; pausedBeforeMenu = true; openMenu({ page: 'main' }); }
+  else if (a === 'continue' && career.run && heldGame === s && s.level === career.run.level && !['victory', 'defeat'].includes(s.phase)) {
+    // (back from the main menu: the game held as it was, mid-wave too)
+    gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false; lastSig = ''; overlaySig = '';
+    toast(`Welcome back: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
+  } else if (a === 'continue' && career.run) {
     const sp = s.speed; s = resumeGame(career.run, runPerks(career.run)); s.speed = sp; lastPhase = ''; maybeTutorial(); spentToasted = 0; gameShown = true; closeMenu(); pausedBeforeMenu = false; s.paused = false;
     toast(`Welcome back: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
   } else if (a === 'new') { if (!careerStarted()) openMenu({ page: 'difficulty' }); } // (a career, once begun, is never wiped: organs are restarted instead)
@@ -2928,7 +2958,9 @@ function refresh(now: number) {
   renderOverlay();
   renderCoach();
   renderOrganTag();
-  if (s.phase !== 'prep' && !popover.hidden && !organCardOpen) closeSite();
+  // (a node looked at during a wave stays open until the wave ends; anything else open closes when one starts)
+  if (s.phase !== 'prep' && !popover.hidden && !organCardOpen && !(s.phase === 'combat' && nodePeek && view.selectedSite && nodeAt(s, view.selectedSite))) closeSite();
+  else if (s.phase === 'prep' && nodePeek) closeSite(); // (the wave over: its read-only view goes)
   // the music follows the game: calm between waves and in the menu, quicker in a wave, darker under a boss
   setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
   setMusicPressure(menuPage ? 0 : musicPressure());
