@@ -1,4 +1,5 @@
 // Sweeps one organ's starting energy and health for the lab's population: npx vite-node tests/balance/sweep.ts <organ> <energies> [hp] [gold]
+// L_SET='{"toughness":0.9,"income":1.5}' sets other fields of the organ first.
 import { LEVELS } from '../../src/config';
 import { freshCareer, buy, type UpgradeId } from '../../src/career';
 import { makeSkill, playOrgan } from './population';
@@ -11,6 +12,7 @@ const career = () => {
   for (let k = 0; k < i; k++) c.cleared[k] = true;
   return c;
 };
+Object.assign(L, JSON.parse(process.env.L_SET ?? '{}'));
 if (hpArg) L.hp = Number(hpArg);
 for (const e of list.split(',').map(Number)) {
   L.startEnergy = e;

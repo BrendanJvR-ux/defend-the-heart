@@ -350,3 +350,7 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 ## Mass Degranulation fixed (2026-12-20)
 
 - Building for it lost because the IgE kills what it marks before a mast cell gets there (not the cytokine storm). A mast cell bursting in a striking IgE node's reach now degranulates too, and a degranulation pays back half the mast cell's energy. The combination player: 58% → 64% (a player who waits for it to be ready: 67% → 68%; without it 67%). Details: DEVELOPMENT_PROGRESS.md.
+
+## The bone marrow eased by 10% (2026-12-20)
+
+- Its pathogens are 10% weaker (toughness 0.9; 10% more energy or income did nothing). Career lab: the marrow cleared 53% → 99%, careers finished 31% → 57%. The skin is now the bottleneck (18 of 80 careers stuck). Details: DEVELOPMENT_PROGRESS.md.

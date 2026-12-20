@@ -904,7 +904,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'A stronger white cell every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
     iggPerTarget: { mtb: 3 },
-    hp: 24, startEnergy: 200, cells: 1, income: 1.36,
+    hp: 24, startEnergy: 200, cells: 1, income: 1.36, toughness: 0.9, // (pathogens 10% weaker: the hardest organ in the career lab, 53% of careers cleared it)
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],

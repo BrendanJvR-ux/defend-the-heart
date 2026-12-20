@@ -847,6 +847,31 @@ Tests: tests/synergy.test.ts (4 new): a burst in a striking IgE's reach degranul
 for 3 s and only in its reach; the payback, and none on a plain burst; IgE strikes in a wave record `struckAt`. Full
 suite: 589 passed, 8 skipped. Older replays are shown as made under earlier rules (CONFIG changed).
 
+## The bone marrow eased by 10% (2026-12-20)
+
+The marrow was the hardest organ in the career lab: 53% of the careers that reached it cleared it, and 36 of 80 were
+stuck there. Asked to ease it by no more than 10%. Each 10% ease tried on the marrow alone
+(`tests/balance/sweep.ts marrow`, 120 games of the sweep's plainer players; `L_SET` now sets other organ fields):
+
+| Marrow | Won |
+|---|---|
+| as it was (200 energy, income 1.36, toughness 1) | 1% |
+| 220 starting energy | 0% |
+| income 1.50 | 1% |
+| pathogens 5% weaker (toughness 0.95) | 3% |
+| pathogens 10% weaker (toughness 0.9) | 28% |
+
+More energy does nothing there: the marrow is lost to how much its tuberculosis and staph soak up, not to what can be
+built. Taken: `toughness: 0.9` (src/config.ts).
+
+Career lab (80 careers), before → after:
+- The marrow cleared by 53% → 99% of careers that reach it; first try 82% (the liver beside it 73%, the spleen 83%);
+  stuck there 36 → 1. Its losses still fall on waves 4–6.
+- Careers finished 31% → 57% (weak players 19%, middling 59%, strong 83%).
+- The skin is now where careers stop: 18 stuck there, cleared by 76% (first try 43%). Then the knee and eye (6 each).
+
+Tests: 589 passed, 8 skipped. Older replays of the marrow are shown as made under earlier rules (CONFIG changed).
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
