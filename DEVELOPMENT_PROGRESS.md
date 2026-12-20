@@ -941,6 +941,19 @@ Audited first: the wave-cleared card, the victory screen (stars, bests, seals, g
 
 Checked in the browser on the test career (backed up and restored): the sliders (Music to 40%, saved), the wave-cleared card with "Next · wave 3 of 10 · Fast viruses" and its icons, a defeat with its three tips (the vessel, the unguarded vessel, energy unspent), the heart's victory with "Now open", Infect open and Challenges locked on the title at heart wave 2. Not checked by ear: how the ambience and the sliders sound. Tests: the recommendations (tests/advice.test.ts), the volumes' migration. 603 passed, 8 skipped.
 
+## Overhaul phase 6: quality, performance, accessibility, QA (2026-12-20)
+
+The last phase of the overhaul. The full report and eleven screenshots (desktop, tablet, phone sideways and upright) are in docs/qa/2026-12-20/.
+
+- **Graphics quality**: High/Medium/Low already limited the battlefield's effects and resolution; the new title scene now follows it too (its resolution, and 30 frames a second on Low).
+- **A slow device** is offered a lower Graphics setting, once a visit, after 600 frames of play with a quarter over 50 ms (`slowerQuality` in settings.ts, tested).
+- **Performance** measured: the heart's swarm at 60 frames a second on all three qualities (none over 50 ms, about 2 ms of script a frame); the simulation with 300 pathogens at 1.3–1.9 ms a step.
+- **Accessibility**: a scripted audit of the title, a game and Settings found no unnamed control, no image without alt text, no button under 24 px; the title's heading now has its name read as "Defend the Heart". Reduced motion covers the new effects.
+- **Found and fixed**: a tip at the foot of the map covered the cell bar (it now sits above it, at the bar's measured height); the combination tip and the "Mark the boss" tip named kinds a first heart has not yet opened (the first now names the Immune Net only there; the second waits for a later organ's boss).
+- Not checked: real devices, Safari and Firefox, the sound by ear, a screen reader end to end.
+
+604 tests pass, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

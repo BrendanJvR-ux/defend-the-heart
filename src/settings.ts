@@ -143,3 +143,10 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
     </div>
     <p><button data-menu="back">Back</button></p>`;
 }
+
+/** A device drawing slowly: after `frames` frames of play with `slow` of them slow (over SLOW_FRAME ms), the Graphics
+ *  setting to suggest instead of `now`, or null (too few frames yet, smooth enough, or already Low). */
+export function slowerQuality(now: Quality, frames: number, slow: number): Quality | null {
+  if (now === 'low' || frames < 600 || slow / frames < 0.25) return null;
+  return now === 'high' ? 'medium' : 'low';
+}

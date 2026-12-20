@@ -50,3 +50,14 @@ describe('the defeat\'s recommendations', () => {
     expect(defeatTips(quiet, M.entryOf, name)).toEqual([]);
   });
 });
+
+describe('a slow device', () => {
+  it('is offered a lower Graphics setting once plainly slow, never below Low', async () => {
+    const { slowerQuality } = await import('../src/settings');
+    expect(slowerQuality('high', 599, 599)).toBeNull(); // (too few frames to judge)
+    expect(slowerQuality('high', 600, 149)).toBeNull(); // (under a quarter slow)
+    expect(slowerQuality('high', 600, 150)).toBe('medium');
+    expect(slowerQuality('medium', 1000, 400)).toBe('low');
+    expect(slowerQuality('low', 1000, 1000)).toBeNull();
+  });
+});

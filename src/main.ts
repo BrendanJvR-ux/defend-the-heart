@@ -32,7 +32,7 @@ import { pathogenAt, inspectHtml } from './inspect';
 import { esc, forTouch, destroyed } from './text';
 import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
-import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, type Telemetry, type EventGroup } from './telemetry';
+import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, SLOW_FRAME, type Telemetry, type EventGroup } from './telemetry';
 import { draw, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
@@ -49,7 +49,7 @@ import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtm
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
-import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, type Settings, type KeyAction } from './settings';
+import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, slowerQuality, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { organSummaryHtml, careerStatsHtml } from './summary';
 import { bodyMapSvg } from './bodyMap';
@@ -131,6 +131,9 @@ const toastEl = $('toast');
 const popover = $('popover');
 fadeWhenMore(popover); // a long list of nodes or targets scrolls: its foot fades while there is more below
 const menuEl = $('menu');
+// the cell bar's height, for what sits above it at the foot of the map (the tips)
+{ const bar = $('cellBar'), field = $('field'); const fit = () => field.style.setProperty('--bar-h', `${bar.hidden ? 0 : bar.offsetHeight}px`);
+  new ResizeObserver(fit).observe(bar); new MutationObserver(fit).observe(bar, { attributes: true, attributeFilter: ['hidden'] }); }
 // the volume sliders (Settings): heard at once while dragged, kept when let go; the effects play a sound to judge by
 menuEl.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement, k = el.dataset?.vol as 'musicVol' | 'sfxVol' | 'ambientVol' | undefined;
@@ -1589,7 +1592,7 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
   const coll = mm.show.collection, why = 'Play your first organ to open it';
   return `<div class="titleScreen">
     <header class="logo"><p class="logoKicker">An anatomy tower defence</p>
-      <h1 class="logoTitle"><span class="logoWord">Defend</span><span class="logoThe">the</span><span class="logoWord">Heart<svg viewBox="0 0 32 32" class="logoHeart" aria-hidden="true"><path d="M16 29 C4 20 2 12 6 7 C10 3 15 5 16 9 C17 5 22 3 26 7 C30 12 28 20 16 29Z"/></svg></span></h1>
+      <h1 class="logoTitle" aria-label="Defend the Heart"><span class="logoWord">Defend</span><span class="logoThe">the</span><span class="logoWord">Heart<svg viewBox="0 0 32 32" class="logoHeart" aria-hidden="true"><path d="M16 29 C4 20 2 12 6 7 C10 3 15 5 16 9 C17 5 22 3 26 7 C30 12 28 20 16 29Z"/></svg></span></h1>
       <p class="logoRule" aria-hidden="true"><span>❦</span></p></header>
     ${cont}
     <div class="choices">
@@ -2970,7 +2973,7 @@ let tipShown: string | null = null;
 /** The moment (organ, wave, phase) the last tip was dismissed in: the next waits for another. */
 let tipDoneAt = '';
 const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
-const TIPS: { id: string; when: () => boolean; title: string; body: string }[] = [
+const TIPS: { id: string; when: () => boolean; title: string; body: string | (() => string) }[] = [
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: a free white cell waits every wave, so send it up the other.' },
@@ -2998,7 +3001,7 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: 'Click or tap any pathogen (or press I) to see its details: its health, its speed and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
     body: `Bacteria come here that your IgG can't aim at yet. IgG always knows staph; borrow any other target for this organ for ${CONFIG.borrowTargetEnergy} energy, from the panel. At most two IgG nodes may aim at any one bacterium.` },
-  { id: 'boss', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss), title: 'Mark the boss',
+  { id: 'boss', when: () => s.phase === 'combat' && !firstHeart() && s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss), title: 'Mark the boss',
     body: `A basophil (${CONFIG.cells.basophil.energy} energy) sent up a boss's vessel clings to it, and from then on everything does it ${CONFIG.cells.basophil.factor} times the damage. A neutrophil takes a quarter of its health in one bite.` },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',
     body: 'If the liver falls to half health, its gallbladder bursts and bile destroys two of your lymph nodes. The green drop on the health ring marks the point.' },
@@ -3012,7 +3015,8 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
   ...(['ifn', 'cmp', 'igd'] as const).map((t) => ({ id: `node-${t}`, when: () => s.phase === 'prep' && !s.endless && !s.attack && s.level >= (CONFIG.nodes[t].from ?? 0) && shown().nodes.includes(t), title: `New: the ${CONFIG.nodes[t].name.replace(/ (lymph )?node$/, '')} node`,
     body: `${CONFIG.nodes[t].blurb}${t === 'cmp' ? ' Beside an IgG or IgM on the same vessel, its marks set off immune combinations.' : t === 'ifn' ? ' Send a lymphocyte to kill a virus inside its field and the kill ripples on: the Antiviral Cascade.' : ''}` })),
   { id: 'comboReady', when: () => s.phase === 'prep' && !s.attack && readyCombos().length > 0, title: 'Your build can set off a combination',
-    body: 'Two kinds of defence on the same vessel can work together: an IgG or IgM beside complement, an IgE with a mast cell sent up its vessel, an IgA with a neutrophil, interferon with a lymphocyte. The Vitals card at the top of the panel lists what your nodes can set off, and where.' },
+    body: () => firstHeart() ? 'Two kinds of defence on the same vessel can work together: an IgA hit and a neutrophil sent up its vessel cast an Immune Net. The Vitals card at the top of the panel lists what your nodes can set off, and where; more pairs open after the heart.'
+      : 'Two kinds of defence on the same vessel can work together: an IgG or IgM beside complement, an IgE with a mast cell sent up its vessel, an IgA with a neutrophil, interferon with a lymphocyte. The Vitals card at the top of the panel lists what your nodes can set off, and where.' },
   { id: 'comboFirst', when: () => s.phase === 'combat' && $('discovery').hidden && Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0), title: 'A combination!',
     body: `Each combination hits hard and raises immune activation, the meter beside your energy. Past its first line your nodes and cells hit ${Math.round((CONFIG.synergy.activation.heightenedDamage - 1) * 100)}% harder; past the red line a cytokine storm hits harder still but costs the organ health. It settles by itself.` },
   { id: 'fever', when: () => s.phase === 'combat' && (s.level > 0 || (firstHeart() && s.wave >= HEART_FEVER_WAVE)) && !s.attack && feverCheck(s).ok && s.pathogens.filter((p) => p.hp > 0 && p.s > 0).length >= 8, title: 'Raise a fever',
@@ -3035,7 +3039,7 @@ function tips() {
   const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
   if (!t) return;
   tipShown = t.id;
-  tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(t.body))}</p><button data-act="tipOk">Got it</button>`;
+  tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(typeof t.body === 'function' ? t.body() : t.body))}</p><button data-act="tipOk">Got it</button>`;
   tipEl.hidden = false;
 }
 /** A tip floats over the map's corner; while a result or pause card is up, it sits at the top of that card instead,
@@ -3122,11 +3126,21 @@ function stormMoment() {
   }
   stormWas = now;
 }
+/** How smoothly this visit has drawn a game in play: once it is plainly slow, a lower Graphics setting is suggested, once. */
+const watchSlow = { frames: 0, slow: 0, told: false };
+function watchDrawing(ms: number) {
+  if (ms <= 0 || ms > 1000) return; // (a tab coming back from the background is not a slow frame)
+  watchSlow.frames++; if (ms > SLOW_FRAME) watchSlow.slow++;
+  const q = slowerQuality(settings.graphics, watchSlow.frames, watchSlow.slow);
+  if (q) { watchSlow.told = true; toast(`The game is drawing slowly on this device. Settings → Graphics → ${q === 'medium' ? 'Medium' : 'Low'} draws fewer effects at a lower resolution.`); }
+  else if (watchSlow.frames >= 3600) watchSlow.told = true; // (smooth over a minute: no need to keep watching)
+}
 let slowT = 0, slowSeen: { s: State | null; n: number; big: number } = { s: null, n: 0, big: 0 };
 function frame(now: number) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   // how smoothly the game draws, while a game is on screen and running
   if (recording() && gameShown && !menuPage && !s.paused && !document.hidden) recordFrame(telemetry, now - last);
+  if (gameShown && !menuPage && !s.paused && !document.hidden && !watchSlow.told) watchDrawing(now - last);
   if (recording() && !document.hidden) recordSeconds(telemetry, (now - last) / 1000);
   if (recording() && !watching && gameShown) firstsTick();
   last = now;
