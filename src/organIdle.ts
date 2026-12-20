@@ -149,7 +149,7 @@ function stomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, 
   const p = peristalsis(t, frac);
   if (p < 0) return;
   // the J's centre line, in the stomach's own units: down the body, round the bottom, up the antrum to the pylorus
-  const path: [number, number][] = [[-150, -120], [-185, -20], [-165, 110], [-60, 160], [70, 145], [170, 75], [225, 20]];
+  const path: [number, number][] = [[150, -125], [190, -20], [170, 110], [60, 165], [-70, 150], [-170, 80], [-225, 15]];
   const f = p * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i;
   const [x0, y0] = path[i], [x1, y1] = path[i + 1];
   const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, ang = Math.atan2(y1 - y0, x1 - x0);

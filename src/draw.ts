@@ -1421,8 +1421,9 @@ function drawLodged(ctx: CanvasRenderingContext2D, s: State) {
   if (tb > 0) { const p = spot(1); inkText(ctx, `TB ×${tb}`, p.x, p.y + 34, '#5a4a2a', 16); }
   const hp = s.lodged.hpylori ?? 0;
   if (hp > 0) {
-    // one growth: each H. pylori lodged adds a lobe, up to eight
-    const c = spot(40), R = seeded(4242), lobes = Math.min(8, hp);
+    // one growth: each H. pylori lodged adds a lobe, up to eight. In the stomach it grows in the antrum, where such
+    // cancers mostly arise (in the stomach's own units, -120 across and 40 down: inside its J)
+    const c = LEVEL.id === 'stomach' ? { x: m.center.x - 120 * m.rx / 200, y: m.center.y + 40 * m.ry / 150 } : spot(40), R = seeded(4242), lobes = Math.min(8, hp);
     ctx.save(); ctx.translate(c.x, c.y);
     for (let i = 0; i < lobes; i++) {
       const a = (i / Math.max(1, lobes)) * Math.PI * 2 + R(), d = i ? 10 + R() * 9 : 0, r = 12 + R() * 6;

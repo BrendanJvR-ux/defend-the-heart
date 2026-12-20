@@ -1325,7 +1325,8 @@ describe('Defend the Heart: the stomach\'s picture', () => {
       expect(Math.min(...STOMACH_HOLLOW_ENDS.map(([hx, hy]) => Math.hypot(hx - x, hy - y))), v).toBeLessThan(8);
     }
     expect(onIt).toBe(M.VESSEL_IDS.length - STOMACH_HOLLOW_ENDS.length);
-    // the hollow of the J (the lesser curvature's side) is not stomach; the body, the fundus and the antrum are
-    expect([insideStomach(120, -80), insideStomach(-150, 0), insideStomach(-150, -160), insideStomach(150, 80)]).toEqual([false, true, true, true]);
+    // drawn from the front: the hollow of the J (the lesser curvature's side) at the upper left is not stomach; the body
+    // and the fundus on the right (the patient's left) and the antrum on the left are
+    expect([insideStomach(-120, -80), insideStomach(150, 0), insideStomach(150, -160), insideStomach(-150, 80)]).toEqual([false, true, true, true]);
   });
 });

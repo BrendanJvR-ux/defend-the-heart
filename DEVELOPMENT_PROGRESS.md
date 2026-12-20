@@ -954,6 +954,14 @@ The last phase of the overhaul. The full report and eleven screenshots (desktop,
 
 604 tests pass, 8 skipped.
 
+## The stomach redrawn (2026-12-20)
+
+- Drawn from the front like the heart (the patient's left on the viewer's right): the fundus on the right under the heart's apex, the pylorus and duodenum on the left. It had been a mirror image. The stomach level's vessel ends are mirror-symmetric, so the map and the play are unchanged.
+- A clearer J (the angular incisure, the cardiac notch), the lesser omentum rising towards the liver with its free edge, the greater omentum as an apron, the gastroepiploic arcade outside the greater curvature, the short gastric arteries from the spleen's side, the duodenal bulb, the pylorus with its groove. The peristalsis wave follows the mirrored J.
+- A lodged H. pylori growth now sits in the antrum (it had landed outside the stomach after the flip).
+
+604 tests pass, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
