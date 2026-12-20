@@ -9,8 +9,12 @@ export const MODE_NAMES: Record<Mode, string> = {
   duels: 'Duels', infect: 'Infect a Friend', creator: 'Make a challenge', collection: 'the Atlas, Field Guide, Stats and Replays',
 };
 
+/** The heart's wave that, once cleared, opens each early mode (the rest open with the heart cleared). */
+export const UNLOCK_WAVES = { infect: 2, daily: 3, duels: 3 } as const;
+
 export interface MenuState {
-  /** The heart is cleared (the daily modes, runs, duels and challenges open). */ heartCleared: boolean;
+  /** The heart is cleared (every mode but Endless opens). */ heartCleared: boolean;
+  /** The heart's waves cleared at best, on a first go (Infect a Friend opens after 2, the daily and Duels after 3). */ heartWaves?: number;
   /** Every organ is cleared (endless opens). */ careerDone: boolean;
   /** Anything has been played (the collection pages have something in them). */ started: boolean;
   /** Modes the player has opened before (no longer new). */ seen: string[];
@@ -21,13 +25,17 @@ export interface MenuState {
 /** Which modes the main menu shows, which of them are new (open, never visited), and the line saying what opens
  *  next. Locked modes are left out rather than shown greyed, so a new player sees only what they can play. */
 export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: Record<Mode, boolean>; next: string } {
+  const w = m.heartCleared ? Infinity : m.heartWaves ?? 0;
   const open: Record<Mode, boolean> = {
-    daily: m.heartCleared, rogue: m.heartCleared, outbreak: m.heartCleared, endless: m.careerDone,
-    duels: m.heartCleared || !!m.usedDuels, infect: m.heartCleared || !!m.usedDuels || !!m.usedInfect, creator: m.heartCleared || !!m.usedCreator, collection: m.started,
+    daily: w >= UNLOCK_WAVES.daily, rogue: m.heartCleared, outbreak: m.heartCleared, endless: m.careerDone,
+    duels: w >= UNLOCK_WAVES.duels || !!m.usedDuels, infect: w >= UNLOCK_WAVES.infect || !!m.usedDuels || !!m.usedInfect,
+    creator: m.heartCleared || !!m.usedCreator, collection: m.started,
   };
   // (new: opened, and the player has been playing a while, so it is not the whole menu at once on a first visit)
   const fresh = Object.fromEntries(MODES.map((k) => [k, open[k] && m.started && !m.seen.includes(k) && k !== 'collection'])) as Record<Mode, boolean>;
-  const next = !m.heartCleared ? 'Clear the heart to open the daily challenge, One Body, One Life, the Daily Outbreak, Duels, Infect a Friend and your own challenges.'
+  const next = w < UNLOCK_WAVES.infect ? `Clear the heart's wave ${UNLOCK_WAVES.infect} to open Infect a Friend: you send the pathogens.`
+    : w < UNLOCK_WAVES.daily ? `Clear the heart's wave ${UNLOCK_WAVES.daily} to open the daily challenge and Duels.`
+    : !m.heartCleared ? 'Clear the heart to open One Body, One Life, the Daily Outbreak and your own challenges.'
     : !m.careerDone ? 'Clear every organ to open Endless.' : '';
   return { show: open, fresh, next };
 }

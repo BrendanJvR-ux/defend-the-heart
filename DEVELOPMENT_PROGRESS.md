@@ -908,6 +908,25 @@ Audited first: much of the brief's phase 3 was already in the game. The organ's 
 
 Checked in the browser (on the test career, through the dev hooks): the discovery card at 1440×900 and 667×375, the collection on the Field Guide page (1 of 5), the meter going orange then crimson, the storm's banner with its line and the crimson pulse. New tests: the collection's save and load, and the storm's line following its numbers and the upgrades. 594 passed, 8 skipped.
 
+## Overhaul phase 4: the heart as ten teaching waves, the modes opening as it is learned, the tutorial apart (2026-12-20)
+
+**The heart's ten waves**, each bringing one thing, its note saying what (the first wave, the tutorial's, unchanged):
+1 First infection (IgM, the white cell, with the tutorial) · 2 Two vessels (one node cannot guard both: send the white cell) · 3 Fast viruses (IgA, the binder) · 4 Two fronts (levelling up, a second side) · 5 Staph clusters (IgG, the sniper) · 6 The net (the neutrophil, and the Immune Net) · 7 Swarm · 8 Fever · 9 Immune activation · 10 Boss: the staph colony. Hijackers left the heart: the lungs' "Coughing fit" now introduces them ("New: hijacker viruses…").
+
+**Progressive disclosure on a first heart**: IgM and the white cell from wave 1, IgA from 3, IgG from 5, the neutrophil from 6; Fever (its square and key) from wave 8; the activation meter from wave 9, or sooner if it climbs. IgE, lymphocytes, mast cells and basophils wait until the heart is cleared. The combination collection shows on the Field Guide page once one is found. Returning players, replays and other organs see everything, as before.
+
+**Modes open as the heart is learned**: Infect a Friend after the heart's wave 2, the daily challenge and Duels after wave 3, One Body One Life, the Daily Outbreak and challenges with the heart cleared, Endless with every organ. The career keeps the most of the heart's waves cleared (`heartWaves`, checked on load); a toast says what has opened; the title's and menus' lock lines say which wave opens what. Older saves: a cleared heart opens everything as before.
+
+**The tutorial apart from the campaign**: the menu's Tutorial, once the career has begun, is a practice wave on a copy of the career: no try used, no run replaced, nothing saved. It ends (skipped, its wave over, or any menu action beyond looking around) back in the game it left, paused. A brand-new player's first heart still begins with it, as before.
+
+**Friendly names** beside the real ones (the role word shown with each kind): IgM the guardian, IgG the sniper, IgA the binder, the neutrophil the devourer, the basophil the amplifier. Every description is unchanged.
+
+**Balance** (career lab, 80 careers): the heart cleared first time 98% (weak players 95%, was 93% / 76%), 85% health left (was 73%), its only losses at the boss; the lungs unchanged (99%). Careers finished 66%. No tuning needed.
+
+**Saves**: runs, careers and replays load as before. A heart replay recorded before this change plays to its recorded end, which may now fall between two waves (it is marked as recorded under earlier rules).
+
+Checked in the browser on the test career (backed up and restored): the cell bar and Fever by wave (white only at 2; neutrophil at 7; Fever at 8; meter at 9), "Neutrophil, the devourer", the practice tutorial (starts at wave 1 while the saved run stays at wave 2; Skip and a lost practice both return to the run, paused; 50 gold earned in it not kept), the heart's waves saved. Tests: the ten waves and what they teach, the reveal schedule, the unlock schedule, `heartWaves` load checks, the names. 598 passed, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

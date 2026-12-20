@@ -540,6 +540,7 @@ export interface Career {
   // ── a new player's first hour (src/firstHour.ts) ──
   /** Menu modes opened at least once (no longer marked new). */ seenModes?: string[];
   /** The immune combinations set off at least once, in the order found: the collection in the Field Guide. */ combosFound?: string[];
+  /** The most of the heart's waves cleared in one go (opens the early modes, src/firstHour.ts). */ heartWaves?: number;
   /** The organ the player has taken help on (more energy and a white cell each try, until it is cleared). */ assist?: number;
   /** The feedback card has been offered. */ feedbackAsked?: boolean;
 }
@@ -739,6 +740,7 @@ function parse(raw: string): Career | null {
   }
   c.tips = Array.isArray(o.tips) ? o.tips.filter((x): x is string => typeof x === 'string').slice(0, 100) : [];
   if (Array.isArray(o.seenModes)) c.seenModes = o.seenModes.filter((x): x is string => typeof x === 'string').slice(0, 20);
+  if (typeof o.heartWaves === 'number' && Number.isFinite(o.heartWaves)) c.heartWaves = Math.max(0, Math.min(99, Math.floor(o.heartWaves)));
   if (Array.isArray(o.combosFound)) c.combosFound = [...new Set(o.combosFound.filter((x): x is string => typeof x === 'string' && x.length < 20))].slice(0, 12);
   if (Number.isInteger(o.assist)) { const j = to(o.assist as number); if (j >= 0) c.assist = j; } // (by organ, as saved)
   if (o.feedbackAsked === true) c.feedbackAsked = true;

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { CONFIG, NODE_TYPES } from '../src/config';
+import { CONFIG, NODE_TYPES, LEVELS } from '../src/config';
 import * as M from '../src/level';
 import { newGame, startWave, step, placeNode, nodeAt, setPriority, prioritiesFor, resumeGame, distinctionsOf, freshTally, type State } from '../src/sim';
 import { snapshot } from '../src/career';
-import { revealed } from '../src/reveal';
+import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from '../src/reveal';
 import { quiet, mk, finishWave } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -75,10 +75,35 @@ describe('Wave summary and distinctions', () => {
 describe('The heart opens a little at a time, a first time only', () => {
   it('IgM and a white cell first; more each wave; everything for anyone else', () => {
     expect(revealed(true, 1)).toMatchObject({ nodes: ['igm'], units: ['white'] });
-    expect(revealed(true, 2).nodes).toEqual(['igm', 'iga']);
-    expect([...revealed(true, 2).fresh]).toEqual(['iga']);
-    expect(revealed(true, 4).units).toEqual(['white', 'neutrophil', 'lymphocyte', 'mast']);
-    expect(revealed(true, 6).units).toContain('basophil');
+    expect(revealed(true, 2).nodes).toEqual(['igm']);
+    expect(revealed(true, 3).nodes).toEqual(['igm', 'iga']);
+    expect([...revealed(true, 3).fresh]).toEqual(['iga']);
+    expect(revealed(true, 5).nodes).toEqual(['igm', 'igg', 'iga']);
+    expect(revealed(true, 6).units).toEqual(['white', 'neutrophil']);
+    expect([...revealed(true, 6).fresh]).toEqual(['neutrophil']);
+    // the rest wait until the heart is cleared
+    expect(revealed(true, 10).nodes).not.toContain('ige');
+    expect(revealed(true, 10).units).not.toContain('basophil');
     expect(revealed(false, 1).nodes).toEqual(NODE_TYPES);
+  });
+});
+
+describe('the heart as ten teaching waves', () => {
+  it('has ten waves ending with its boss, no hijackers (the lungs bring them), and each wave says what it teaches', () => {
+    const W = LEVELS[0].waves;
+    expect(W).toHaveLength(10);
+    expect(W[9].groups.some((g) => g.type === 'colony')).toBe(true);
+    expect(W.flatMap((w) => w.groups).some((g) => g.type === 'hijacker')).toBe(false);
+    expect(LEVELS[1].waves.flatMap((w) => w.groups).some((g) => g.type === 'hijacker')).toBe(true);
+    for (const w of W) expect(w.hint.length).toBeGreaterThan(40);
+    // a kind is shown on the wave whose note teaches it
+    expect(W[2].hint).toMatch(/IgA/); expect(W[4].hint).toMatch(/IgG/); expect(W[5].hint).toMatch(/neutrophil/);
+    expect(W[7].hint).toMatch(/fever/); expect(W[8].hint).toMatch(/activation/);
+    expect(HEART_FEVER_WAVE).toBe(8); expect(HEART_ACTIVATION_WAVE).toBe(9);
+  });
+  it('the friendly names stand beside the real ones, and the descriptions still say what each does', () => {
+    expect([CONFIG.nodes.igm.role, CONFIG.nodes.igg.role, CONFIG.nodes.iga.role, CONFIG.cells.neutrophil.role, CONFIG.cells.basophil.role])
+      .toEqual(['guardian', 'sniper', 'binder', 'devourer', 'amplifier']);
+    expect(CONFIG.nodes.iga.blurb).toMatch(/slow/i);
   });
 });

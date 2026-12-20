@@ -128,7 +128,7 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'brutal'];
 export interface NodeStats {
   name: string;
   short: string;
-  /** Its job in a word or two, for players who don't know their immunoglobulins: "all-rounder". */
+  /** Its job in a word or two, for players who don't know their immunoglobulins: "guardian". */
   role: string;
   /** The first organ (by its place) it can be built on, in the career and the daily (absent: from the start; endless has
    *  them all). */
@@ -166,10 +166,10 @@ export const CONFIG = {
   vesselRestWidth: 30,
 
   nodes: {
-    igm: { name: 'IgM lymph node', short: 'IgM', role: 'all-rounder', cost: 70, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
+    igm: { name: 'IgM lymph node', short: 'IgM', role: 'guardian', cost: 70, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
     igg: { name: 'IgG lymph node', short: 'IgG', role: 'sniper', cost: 45, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
       blurb: 'Cheap and aimed at one bacterium you pick: double damage on it, but half on every other bacterium and almost nothing on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', role: 'slower', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
+    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs ──
@@ -200,9 +200,9 @@ export const CONFIG = {
    *  them, passing bacteria by (a boss virus loses `bossShare` of its health, and counts as one). */
   cells: {
     white: { name: 'White cell', energy: 38, max: 5 },
-    neutrophil: { name: 'Neutrophil', role: 'eater', energy: 23, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4,
+    neutrophil: { name: 'Neutrophil', role: 'devourer', energy: 23, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4,
       /** TB's waxy wall: a neutrophil does it half the harm (half its full health, or half a boss's share). */ tbFactor: 0.5 },
-    basophil: { name: 'Basophil', role: 'marker', energy: 30, max: 5, speed: 150, trigger: 30, factor: 2 },
+    basophil: { name: 'Basophil', role: 'amplifier', energy: 30, max: 5, speed: 150, trigger: 30, factor: 2 },
     lymphocyte: { name: 'Lymphocyte', role: 'virus killer', energy: 30, max: 5, speed: 150, trigger: 30, bossShare: 1 / 4,
       /** Viruses each one kills before it dies. */ kills: 2 },
   },
@@ -611,57 +611,31 @@ export const LEVELS: LevelDef[] = [
         { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 1420, y: -40 }, { x: 1370, y: 120 }, { x: 1190, y: 190 }, { x: 1010, y: 250 }, { x: 880, y: 372 }] },
       ],
     },
+    // Ten teaching waves, each bringing one thing (the build menu and the cell bar open with them on a first time,
+    // reveal.ts): 1 IgM, 2 the white cell, 3 IgA, 4 levelling up and a second front, 5 IgG, 6 the neutrophil and the
+    // Immune Net, 7 viruses in numbers, 8 fever, 9 immune activation, 10 the boss. Hijackers wait for the lungs.
     waves: [
       {
         title: 'First infection',
         hint: 'Staph comes up the left vessel. Step 1: click a + beside it and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click the left vessel to send your white cell up it to meet them. Two more come up the lower vessel later: buy another white cell in the panel and send it up that one.',
         groups: [{ type: 'saureus', vessel: 'left', count: 5, start: 1, interval: 3.4 }, { type: 'saureus', vessel: 'lower', count: 2, start: 14, interval: 3.4 }],
       },
-      {
-        title: 'Two fronts',
-        hint: 'Fast viruses on the right, staph from below. Put an IgA (it slows) by the right vessel, and send your white cell up the lower vessel when the staph gets close.',
-        groups: [
-          { type: 'virus', vessel: 'right', count: 9, start: 4, interval: 0.35 },
-          { type: 'saureus', vessel: 'lower', count: 4, start: 1, interval: 4 },
-          { type: 'virus', vessel: 'right', count: 7, start: 16, interval: 0.35 },
-        ],
-      },
-      {
-        title: 'Staph clusters',
-        hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph twice as hard as an IgM, and other bacteria half as hard.',
-        groups: [
-          { type: 'saureus', vessel: 'upper', count: 7, start: 1, interval: 3.4 },
-          { type: 'saureus', vessel: 'left', count: 5, start: 8, interval: 3.5 },
-          { type: 'virus', vessel: 'lower', count: 9, start: 12, interval: 0.4 },
-        ],
-      },
-      {
-        title: 'Swarm',
-        hint: 'Fast viruses on every side. IgA slows them long enough for the rest to land.',
-        groups: [
-          { type: 'virus', vessel: 'upper', count: 11, start: 2, interval: 0.35 },
-          { type: 'virus', vessel: 'right', count: 13, start: 8, interval: 0.3 },
-          { type: 'saureus', vessel: 'lower', count: 7, start: 4, interval: 3 },
-          { type: 'virus', vessel: 'left', count: 11, start: 16, interval: 0.3 },
-          { type: 'virus', vessel: 'upper', count: 9, start: 22, interval: 0.35 },
-        ],
-      },
-      {
-        title: 'Hijackers',
-        hint: 'Some viruses can enter a white cell and turn it against the heart. Kill them before they touch your cells, or keep the cells away from them.',
-        groups: [
-          { type: 'hijacker', vessel: 'left', count: 7, start: 3, interval: 1 },
-          { type: 'hijacker', vessel: 'lower', count: 7, start: 10, interval: 1 },
-          { type: 'hijacker', vessel: 'right', count: 5, start: 18, interval: 1 },
-          { type: 'saureus', vessel: 'right', count: 7, start: 1, interval: 3 },
-          { type: 'virus', vessel: 'upper', count: 14, start: 6, interval: 0.3 },
-          { type: 'saureus', vessel: 'lower', count: 5, start: 4, interval: 3 },
-          { type: 'saureus', vessel: 'left', count: 5, start: 14, interval: 3 },
-          { type: 'hijacker', vessel: 'upper', count: 5, start: 20, interval: 1.2 },
-        ],
-      },
-      { title: 'Second swarm', hint: 'Everything at once before the colony comes: viruses up the left and lower vessels, staph from above, hijackers on the right. Keep your white cells away from the hijackers.',
-        groups: [g('saureus', 'upper', 8, 1, 3), g('virus', 'left', 12, 2, 0.3), g('hijacker', 'right', 6, 6, 1), g('virus', 'lower', 12, 10, 0.3), g('saureus', 'left', 6, 14, 3), g('virus', 'right', 10, 20, 0.3)] },
+      { title: 'Two vessels', hint: 'Staph up the left and the lower vessel. One node cannot guard both: send your white cell up the vessel your node does not cover.',
+        groups: [g('saureus', 'left', 4, 1, 3.4), g('saureus', 'lower', 4, 6, 3.4)] },
+      { title: 'Fast viruses', hint: 'Viruses race up the right vessel, too fast for an IgM alone. Put an IgA beside it: its light hits slow whatever they strike, so your other nodes can land theirs.',
+        groups: [g('saureus', 'lower', 3, 1, 4), g('virus', 'right', 9, 3, 0.35), g('virus', 'right', 7, 14, 0.35)] },
+      { title: 'Two fronts', hint: 'Viruses on the right, staph from above. Click a node you have to level it up (more damage, then more reach), and build on the upper vessel too.',
+        groups: [g('virus', 'right', 9, 4, 0.35), g('saureus', 'upper', 5, 1, 3.6), g('virus', 'right', 7, 16, 0.35)] },
+      { title: 'Staph clusters', hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph twice as hard as an IgM, and other bacteria half as hard.',
+        groups: [g('saureus', 'upper', 7, 1, 3.4), g('saureus', 'left', 5, 8, 3.5), g('virus', 'lower', 9, 12, 0.4)] },
+      { title: 'The net', hint: 'Bacteria in numbers. Send a neutrophil up a vessel: it engulfs bacteria. Where an IgA has just hit a bacterium, the neutrophil casts an Immune Net that catches two more.',
+        groups: [g('saureus', 'left', 7, 1, 2.8), g('saureus', 'lower', 6, 6, 3), g('virus', 'right', 8, 10, 0.35)] },
+      { title: 'Swarm', hint: 'Fast viruses on every side. IgA slows them long enough for the rest to land.',
+        groups: [g('virus', 'upper', 11, 2, 0.35), g('virus', 'right', 13, 8, 0.3), g('saureus', 'lower', 7, 4, 3), g('virus', 'left', 11, 16, 0.3), g('virus', 'upper', 9, 22, 0.35)] },
+      { title: 'Fever', hint: 'Everything at once. If the wave gets away from you, raise a fever (the golden square under the map, once an organ): for a few seconds every pathogen slows and burns, for a little of the heart\'s health.',
+        groups: [g('saureus', 'upper', 8, 1, 3), g('virus', 'left', 12, 2, 0.3), g('virus', 'right', 10, 6, 0.3), g('virus', 'lower', 12, 10, 0.3), g('saureus', 'left', 6, 14, 3), g('virus', 'right', 10, 20, 0.3)] },
+      { title: 'Immune activation', hint: 'Combinations raise immune activation, the meter beside your energy: past its first line your defences hit harder. Past the red line a cytokine storm hits harder still, but hurts the heart.',
+        groups: [g('saureus', 'left', 8, 1, 2.8), g('saureus', 'lower', 8, 4, 2.8), g('virus', 'right', 12, 6, 0.3), g('saureus', 'upper', 6, 10, 3), g('virus', 'upper', 10, 18, 0.35)] },
       {
         title: 'Boss: the staph colony',
         hint: 'A huge bacterial colony rushes up the left vessel. When it bursts, three bacteria spill out: keep nodes behind it.',
@@ -714,7 +688,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('virus', 'left', 8, 2, 0.3), g('saureus', 'lower', 5, 1, 3.2), g('virus', 'right', 8, 14, 0.3), g('kpneumo', 'upperLeft', 4, 8, 3.2)] },
       { title: 'Pneumonia', hint: 'Bacteria on every vessel: pneumococci and staph are both round, thick-walled bacteria, so one IgG aimed at either hits both hard. Klebsiella is a thin-walled rod.',
         groups: [g('spneumo', 'left', 5, 1, 3.2), g('kpneumo', 'right', 5, 4, 3.2), g('spneumo', 'lower', 4, 10, 3.2), g('virus', 'lower', 8, 20, 0.3), g('saureus', 'upperRight', 4, 6, 3.2), g('virus', 'upperLeft', 8, 14, 0.3)] },
-      { title: 'Coughing fit', hint: 'Hijackers ride the surges. Keep your white cell away from them, or kill them first.',
+      { title: 'Coughing fit', hint: 'New: hijacker viruses. One that touches a white cell gets inside it and turns it against the lung. Kill them before they reach your cells, or keep your cells away from them; they ride the surges.',
         groups: [g('kpneumo', 'lower', 6, 1, 2.6), g('virus', 'right', 10, 2, 0.3), g('hijacker', 'left', 5, 4, 1), g('hijacker', 'right', 4, 16, 1), g('virus', 'left', 8, 20, 0.3), g('virus', 'upperRight', 8, 10, 0.3)] },
       { title: 'Short of breath', hint: 'Pneumonia from below and the upper left, hijackers on the upper right, viruses through the middle. Spread your nodes: the mother virus comes next.',
         groups: [g('spneumo', 'lower', 6, 1, 3), g('kpneumo', 'upperLeft', 5, 3, 3), g('saureus', 'left', 5, 4, 3), g('virus', 'right', 10, 6, 0.3), g('hijacker', 'upperRight', 5, 10, 1), g('virus', 'lower', 8, 18, 0.3)] },
@@ -1261,5 +1235,5 @@ export function describeBug(t: PathogenType): string {
   if (!tx) return st.short ?? '';
   return [wallName(tx.gram), shapeName(tx.shape), st.short].filter(Boolean).join(', ');
 }
-/** A lymph node type with its role: "IgM · all-rounder". */
+/** A lymph node type with its role: "IgM · guardian". */
 export const nodeLabel = (t: NodeType) => `${CONFIG.nodes[t].short} · ${CONFIG.nodes[t].role}`;

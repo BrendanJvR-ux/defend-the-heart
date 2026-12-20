@@ -32,6 +32,19 @@ describe('the main menu opens up as the career goes', () => {
     expect(menuModes({ heartCleared: false, careerDone: false, started: false, seen: [], usedInfect: true }).show.infect).toBe(true);
     expect(menuParent('infect')).toBe('infectHub');
   });
+  it('the modes open as the heart is learned: Infect a Friend after its wave 2, the daily and Duels after wave 3, the rest with the heart', () => {
+    const at = (w: number) => menuModes({ heartCleared: false, heartWaves: w, careerDone: false, started: true, seen: [] });
+    expect(at(1).show.infect).toBe(false); expect(at(1).next).toMatch(/wave 2 to open Infect a Friend/);
+    expect(at(2).show.infect).toBe(true); expect(at(2).show.daily).toBe(false); expect(at(2).show.duels).toBe(false);
+    expect(at(2).next).toMatch(/wave 3 to open the daily challenge and Duels/);
+    expect(at(3).show.daily).toBe(true); expect(at(3).show.duels).toBe(true);
+    expect(at(9).show.rogue).toBe(false); expect(at(9).show.outbreak).toBe(false); expect(at(9).show.creator).toBe(false);
+    expect(at(9).next).toMatch(/Clear the heart to open One Body/);
+    const cleared = menuModes({ heartCleared: true, careerDone: false, started: true, seen: [] });
+    for (const k of ['infect', 'daily', 'duels', 'rogue', 'outbreak', 'creator'] as const) expect(cleared.show[k], k).toBe(true);
+    // a save from before the waves were counted, with the heart cleared, keeps everything open
+    expect(menuModes({ heartCleared: true, heartWaves: undefined, careerDone: false, started: true, seen: [] }).show.daily).toBe(true);
+  });
 });
 
 describe('every way to play sits under Defend or Infect', () => {
@@ -99,6 +112,11 @@ describe('help after a loss', () => {
     saveCareer(kv, c);
     expect(loadCareer(kv).combosFound).toEqual(['net', 'cascade']);
     expect(loadCareer(memory()).combosFound).toBeUndefined();
+  });
+  it('keeps the most of the heart\'s waves cleared, as a whole number, and an old save has none', () => {
+    const kv = memory(), c = freshCareer();
+    (c as { heartWaves?: unknown }).heartWaves = 3.7; saveCareer(kv, c); expect(loadCareer(kv).heartWaves).toBe(3);
+    (c as { heartWaves?: unknown }).heartWaves = 'lots'; saveCareer(kv, c); expect(loadCareer(kv).heartWaves).toBeUndefined();
   });
 });
 

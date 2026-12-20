@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { BATTLE_FX, impactPhase, tidePhase, phaseOf, mouthOf, drawOrganImpacts, drawBossArrivals, drawWaveTide, drawWaveCleared } from '../src/battleFx';
 import { newGame, startWave, step, STEP, type State } from '../src/sim';
 import { VESSELS, LEVEL } from '../src/level';
+import { LEVELS } from '../src/config';
 
 /** A canvas context that accepts every call and draws nothing, counting the strokes and fills asked of it. */
 function countingCtx() {
@@ -72,7 +73,7 @@ describe('drawing the moments leaves the game alone', () => {
     expect(drewBruise).toBe(true); // with no nodes, something gets through
   });
   it('a boss coming in is marked when it first shows, without touching it', () => {
-    const s = newGame(0); s.nodes = []; s.wave = 7; s.heartHp = 999;
+    const s = newGame(0); s.nodes = []; s.wave = LEVELS[0].waves.length; s.heartHp = 999;
     startWave(s);
     const { ctx, n } = countingCtx();
     let drew = 0;

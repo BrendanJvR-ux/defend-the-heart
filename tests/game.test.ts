@@ -48,7 +48,7 @@ describe('Defend the Heart: sending cells', () => {
 
 describe('Defend the Heart: cells', () => {
   it('all four vessels admit pathogens, nodes fire on their own vessel, a white cell stays on the vessel it was sent up', () => {
-    const s = newGame(0); s.wave = 4; s.energy = 999;
+    const s = newGame(0); s.wave = 7; s.energy = 999; // (the swarm: viruses up every vessel)
     for (const v of M.VESSEL_IDS) { const site = M.SITES.find((x) => x.vessel === v && !nodeAt(s, x.id))!; placeNode(s, site.id, 'igm'); }
     go(s, 'lower');
     const seen = new Set<string>(), shots = new Set<string>();

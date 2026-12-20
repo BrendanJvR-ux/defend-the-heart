@@ -64,7 +64,7 @@ describe('Boss signature attacks', () => {
     tickBoss(s, p, 1 / 60); expect(p.tele).toBeUndefined();
   });
   it('a boss wave plays out the same twice', () => {
-    const go = () => { const s = newGame(0); while (s.wave < 7 && s.phase === 'prep') { startWave(s); finishWave(s); } return [s.phase, s.heartHp, s.stats.bossAttacks ?? 0, s.stats.interrupts ?? 0]; };
+    const go = () => { const s = newGame(0); while (s.wave < LEVELS[0].waves.length && s.phase === 'prep') { startWave(s); finishWave(s); } return [s.phase, s.heartHp, s.stats.bossAttacks ?? 0, s.stats.interrupts ?? 0]; };
     expect(go()).toEqual(go());
   });
 });

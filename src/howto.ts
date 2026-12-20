@@ -36,8 +36,8 @@ export function howToPlayHtml(): string {
         <p>During a wave, click a vessel (or press its key) to send your <b>white cell</b> up it. It walks out from the organ and stops to fight everything it touches until it dies or reaches the map's edge. One comes <b>free every wave</b> (none to the eye); send more for energy (${C.white.energy} each).</p>
         <p>There is no buying ahead: in a wave, pick a cell in the panel (or press its number), then click a vessel, and it goes at once, paid for with energy (a free one waiting goes first). Hold the vessel (or its key) to keep sending:</p>
         <ul class="sub">
-          <li><b>Neutrophil</b>, the eater (${C.neutrophil.energy}): engulfs the first bacterium it meets, and dies doing it. It passes viruses by. A boss loses ${Math.round(C.neutrophil.bossShare * 100)}% of its full health. TB's waxy wall halves it: a TB loses half its health and pulls free.</li>
-          <li><b>Basophil</b>, the marker (${C.basophil.energy}): clings to the first pathogen it meets, of any kind; from then on everything does it ×${C.basophil.factor} damage. Best on a boss.</li>
+          <li><b>Neutrophil</b>, the devourer (${C.neutrophil.energy}): engulfs the first bacterium it meets, and dies doing it. It passes viruses by. A boss loses ${Math.round(C.neutrophil.bossShare * 100)}% of its full health. TB's waxy wall halves it: a TB loses half its health and pulls free.</li>
+          <li><b>Basophil</b>, the amplifier (${C.basophil.energy}): clings to the first pathogen it meets, of any kind; from then on everything does it ×${C.basophil.factor} damage. Best on a boss.</li>
           <li><b>Lymphocyte</b>, the virus killer (${C.lymphocyte.energy}): kills the first ${C.lymphocyte.kills} viruses it meets, then dies; it passes bacteria by.</li>
           <li><b>Mast cell</b>, the bomb (${CONFIG.mastCell.energy}): bursts at the first pathogen it meets: ${CONFIG.mastCell.damage} damage to every pathogen close by.</li>
         </ul>

@@ -8,7 +8,7 @@ import { loadProgress, PROGRESS_KEY } from '../src/progress';
 import { resumeGame, startWave, step, STEP, newGame } from '../src/sim';
 import * as M from '../src/level';
 import { readRun } from '../src/rogue';
-import { readReplay, startPlayback, playTo, beginRecording, finishRecording, act, sameRules, RULES } from '../src/replay';
+import { readReplay, startPlayback, playTo, playbackOver, beginRecording, finishRecording, act, sameRules, RULES } from '../src/replay';
 
 const memory = (o: Record<string, string> = {}): KV => { const m = new Map(Object.entries(o)); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
 
@@ -95,7 +95,9 @@ describe('saves from earlier versions load, keep everything and play on', () => 
       expect(rp).toBeTruthy(); expect(sameRules(rp!)).toBe(false);
       const p = startPlayback(rp!);
       playTo(p, Infinity);
-      expect(['victory', 'defeat']).toContain(p.s.phase);
+      // (it plays to its recorded end; the heart has had ten waves since, so a heart replay may stop between two)
+      expect(playbackOver(p)).toBe(true);
+      expect(['victory', 'defeat', 'prep']).toContain(p.s.phase);
     }
   });
   it('a replay recorded under today\'s rules is stamped with them and plays back to the same end, also from a file', { timeout: 60000 }, () => {
