@@ -872,6 +872,19 @@ Career lab (80 careers), before → after:
 
 Tests: 589 passed, 8 skipped. Older replays of the marrow are shown as made under earlier rules (CONFIG changed).
 
+## Overhaul phase 1: the title screen (2026-12-20)
+
+The first of six phases of the visual, interface and onboarding overhaul (the brief's sections 1 and 2).
+
+- **A living title page** (new `src/titleScene.ts`): the game's own inked heart (`organArt`, the same picture as the map), drawn large on the page of an anatomy book, beating (lub and dub, with the heartbeat sound when it is on). Arteries run from it past the page's edges with red cells carried along them; now and then a pathogen drifts in along one and a white cell goes out to meet it (rings of ink where they meet). An ECG is traced across the foot of the page in time with the beat. Faint Latin labels with leader lines, a ruled frame and a figure caption. The heart leans a little towards the pointer and its shadow tightens on each beat. With the Infect choice under the pointer (or focused) it races (64 to 98 beats a minute) and the ECG trembles. With reduced motion it is drawn once, still; on Low quality there are fewer red cells and no pathogens. It runs only while the title is up, and reads nothing of the game.
+- **The title's choices**: an engraved burgundy title with a small beating heart; a **Continue** card (the organ's picture, its wave, its health bar, the difficulty and the career's progress; or the next organ to play); two great choices, **Defend** (gold and ivory) and **Infect** (crimson and purple); and a shelf of eight inked icons: Atlas, Research lab, Field Guide, Challenges, Infect a Friend, Stats & Replays, Settings, How to play. A locked one says what opens it.
+- **Defend** opens the list of defending modes (it was "Play"). **Infect** opens a new page with Duels and Infect a Friend, shown locked with their requirement until the heart is cleared. Back from Duels or Infect a Friend returns to Infect. The in-game menu (with a game on screen) keeps its compact list, now Defend then Infect.
+- On the title, Escape now steps back through the pages (never off a question that needs an answer).
+- Layouts: wide screens put the heart on the left and the choices on the right; tall ones the heart above; a phone held sideways gets a smaller heart, short shelf names and 44 px buttons.
+- The old title plate (`titleArtSvg`) is replaced by the living page.
+
+Checked in the browser at 1211×908, 768×1024 and 667×375: no overflow, every button 44 px or taller, the Infect page and Back, Continue into the game (the scene stops), the in-game menu, no console errors. Tests: the menu's structure tests rewritten for the title, the Defend list and the Infect page; 591 passed, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

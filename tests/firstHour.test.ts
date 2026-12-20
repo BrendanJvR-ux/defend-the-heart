@@ -1,6 +1,6 @@
 // A new player's first hour: the main menu opening up, help after a loss, and the feedback card.
 import { describe, it, expect } from 'vitest';
-import { menuModes, MODES, PLAY_MODES, PLAY_PAGES, menuParent, playHasNew, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
+import { menuModes, MODES, PLAY_MODES, PLAY_PAGES, INFECT_PAGES, menuParent, playHasNew, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
 import { readFileSync } from 'node:fs';
 import { freshCareer, saveCareer, loadCareer, type KV } from '../src/career';
 import { freshTelemetry, saveTelemetry, loadTelemetry, telemetryText } from '../src/telemetry';
@@ -30,30 +30,42 @@ describe('the main menu opens up as the career goes', () => {
     expect(menuModes({ heartCleared: false, careerDone: false, started: true, seen: [] }).show.infect).toBe(false);
     expect(menuModes({ heartCleared: true, careerDone: false, started: true, seen: [] }).show.infect).toBe(true);
     expect(menuModes({ heartCleared: false, careerDone: false, started: false, seen: [], usedInfect: true }).show.infect).toBe(true);
-    expect(menuParent('infect')).toBe('play');
+    expect(menuParent('infect')).toBe('infectHub');
   });
 });
 
-describe('every way to play sits under Play', () => {
+describe('every way to play sits under Defend or Infect', () => {
   const src = readFileSync('src/main.ts', 'utf8');
   const block = (from: string, to: string) => { const i = src.indexOf(from), j = src.indexOf(to, i); expect(i).toBeGreaterThan(0); expect(j).toBeGreaterThan(i); return src.slice(i, j); };
   const actions = (html: string) => [...html.matchAll(/data-menu="(\w+)"/g)].map((m) => m[1]);
-  const main = block("if (menuPage.page === 'main') {\n      // every way to play", '} else {');
-  const play = block("<h2>Play</h2>", "nextOpens");
-  it('the main menu has Play first, then the shop, the collection, how to play and settings, and no mode of its own', () => {
-    expect(actions(main)).toEqual(['play', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings', 'close']);
+  const title = block('function titleScreenHtml(', '\nfunction renderMenu()');
+  const main = block("} else if (menuPage.page === 'main') {\n      // every way to play", '} else {');
+  const play = block('<h2>Defend</h2>', 'nextOpens');
+  const hub = block("<h2 class=\"infectHead\">Infect</h2>", '</div>`;');
+  const INFECT_MODES = ['duels', 'infect'];
+  it('the title screen: Continue, then Defend and Infect, then the shelf (atlas, research lab, guide, challenges, Infect a Friend, stats, settings, how to play)', () => {
+    expect(actions(title)).toEqual(['continue', 'level', 'play', 'infectHub']); // (the shelf's buttons are made by shelf())
+    expect(title).toContain("shelf('atlas', 'atlas'"); expect(title).toContain("shelf('infect', 'infect'"); expect(title).toContain("shelf('stats', 'stats'");
+    for (const k of ['atlas', 'shop', 'guide', 'creator', 'infect', 'stats', 'settings', 'howto']) expect(title).toContain(`'${k}', '`);
+  });
+  it('the in-game menu has Defend first, then Infect, the shop, the collection, how to play and settings', () => {
+    expect(actions(main)).toEqual(['play', 'infectHub', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings', 'close']);
     expect(main).not.toContain('nextOpens');
   });
-  it('the Play list has the career, every mode and the tutorial, then Back, with the line on what opens next', () => {
-    expect(actions(play)).toEqual(['continue', 'level', 'new', 'organs', 'endless', 'daily', 'rogue', 'outbreak', 'duels', 'infect', 'creator', 'tutorial', 'back']);
-    for (const k of PLAY_MODES) expect(play).toContain(`isNew('${k}')`);
+  it('the Defend list has the career, every defending mode and the tutorial, then Back, with the line on what opens next', () => {
+    expect(actions(play)).toEqual(['continue', 'level', 'new', 'organs', 'endless', 'daily', 'rogue', 'outbreak', 'creator', 'tutorial', 'back']);
+    for (const k of PLAY_MODES.filter((m) => !INFECT_MODES.includes(m))) expect(play).toContain(`isNew('${k}')`);
   });
-  it('every button on both lists is handled by the menu', () => {
-    for (const a of new Set([...actions(main), ...actions(play)])) expect(src).toMatch(new RegExp(`a === '${a}'`));
+  it('the Infect page has Duels and Infect a Friend (shown locked until open), then Back', () => {
+    expect(actions(hub)).toEqual(['duels', 'infect', 'back']);
+    for (const k of INFECT_MODES) expect(hub).toContain(`mm.fresh.${k}`);
   });
-  it('Back from a mode returns to the Play list; from Play or anything else, to the main menu', () => {
-    for (const p of PLAY_PAGES) expect(menuParent(p)).toBe('play');
-    for (const p of ['play', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings']) expect(menuParent(p)).toBe('main');
+  it('every button on the lists is handled by the menu', () => {
+    for (const a of new Set([...actions(title), ...actions(main), ...actions(play), ...actions(hub), 'atlas', 'shop', 'guide', 'creator', 'infect', 'stats', 'settings', 'howto'])) expect(src).toMatch(new RegExp(`a === '${a}'`));
+  });
+  it('Back from the infection\'s pages returns to Infect, from another mode to the Defend list, from the rest to the main menu', () => {
+    for (const p of PLAY_PAGES) expect(menuParent(p)).toBe(INFECT_PAGES.includes(p as never) ? 'infectHub' : 'play');
+    for (const p of ['play', 'infectHub', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings']) expect(menuParent(p)).toBe('main');
   });
   it('the Play button is marked new when any mode under it is new, never for the collection', () => {
     const none = Object.fromEntries(MODES.map((k) => [k, false])) as Record<typeof MODES[number], boolean>;

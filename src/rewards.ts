@@ -19,7 +19,7 @@ const organName = (i: number) => LEVELS[i].title.replace(/^The /, '');
 
 // organ pictures for the Atlas, made once from the organs' own drawings
 const pics = new Map<string, string>();
-function organPic(i: number): string {
+export function organPic(i: number): string {
   const L = LEVELS[i];
   if (!pics.has(L.id)) pics.set(L.id, organArt(L, 0.3).img.toDataURL());
   return pics.get(L.id)!;

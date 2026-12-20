@@ -15,7 +15,8 @@ import {
 play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, exportBackup, importBackup, type Progress } from './progress';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
-import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml } from './rewards';
+import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
+import { startTitle, stopTitle, setTitleMood } from './titleScene';
 import { loadCareer, saveCareer, snapshot, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, DMG_STEP, TRAIN, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
   starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, COSMETIC_IDS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, PATIENT_IDS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, COSMETIC_SLOTS } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
@@ -50,7 +51,7 @@ import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { organSummaryHtml, careerStatsHtml } from './summary';
-import { bodyMapSvg, titleArtSvg } from './bodyMap';
+import { bodyMapSvg } from './bodyMap';
 import { dailyFor, dailyPerks, applyDaily, today, DAILY_MODS, dailyGold, dailyStreak } from './daily';
 import { createNotices } from './notices';
 
@@ -1353,7 +1354,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; custom?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'rogue' } | { page: 'roguePatient' } | { page: 'rogueRoute' } | { page: 'replays' } | { page: 'outbreak'; confirm?: boolean } | { page: 'share'; text: string } | { page: 'creator' } | { page: 'challenge' } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating };
+type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; custom?: boolean } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'rogue' } | { page: 'roguePatient' } | { page: 'rogueRoute' } | { page: 'replays' } | { page: 'outbreak'; confirm?: boolean } | { page: 'share'; text: string } | { page: 'creator' } | { page: 'challenge' } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -1368,7 +1369,16 @@ function openMenu(p: MenuPage = { page: 'main' }) {
   // (a mode's page opened: no longer new on the main menu)
   if ((MODES as string[]).includes(p.page) && !(career.seenModes ?? []).includes(p.page)) { career.seenModes = [...(career.seenModes ?? []), p.page]; saveNow(); }
   menuPage = p; closeSite(); document.body.classList.add('menu-open'); document.body.classList.toggle('title', !gameShown); renderMenu();
-  menuEl.querySelector('.plate')?.classList.add('enter'); // (only a page being opened comes in softly, not each redraw)
+  menuEl.querySelector('.plate, .titleScreen')?.classList.add('enter'); // (only a page being opened comes in softly, not each redraw)
+  syncTitle();
+}
+/** The title's living plate runs while the title's menu is up (no game on screen), and stops otherwise. */
+function syncTitle() {
+  const c = document.getElementById('titleScene') as HTMLCanvasElement | null;
+  if (!c) return;
+  const on = !!menuPage && !gameShown;
+  c.hidden = !on;
+  if (on) startTitle(c, (lub) => { if (settings.heartbeat !== 'off') (lub ? sfx.lub : sfx.dub)(0.6); }); else stopTitle();
 }
 /** The button to focus when the next page is drawn (the one that opened the page just left), else the first. */
 let menuFocus: string | null = null;
@@ -1383,6 +1393,7 @@ function menuBack() {
 function closeMenu() {
   if (!menuPage) return;
   menuPage = null; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open', 'title'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
+  syncTitle();
 }
 const careerStarted = () => career.cleared.some(Boolean) || !!career.run || career.gold > 0;
 /** Is there an upgrade the career can afford now? (A dot on the Menu and Shop buttons says so.) */
@@ -1429,6 +1440,56 @@ function applyLook() {
   setLook({ vessel: on('vessel'), aura: on('aura'), paper: on('paper') });
 }
 
+/** The shelf's small inked pictures (24 × 24, drawn in the page's ink). */
+const SHELF_ICON: Record<string, string> = {
+  atlas: '<path d="M4 5 Q12 3 12 6 Q12 3 20 5 V19 Q12 17 12 20 Q12 17 4 19 Z"/><path d="M12 6 V20"/><path d="M7 10 Q9 8 10 11 Q8 14 7 10 Z" class="fill"/>',
+  shop: '<path d="M9 3 H15 M10 3 V9 L5 18 Q4 21 7 21 H17 Q20 21 19 18 L14 9 V3"/><path d="M7 15 H17 L18.5 18 Q19 20 17 20 H7 Q5 20 5.5 18 Z" class="fill"/>',
+  guide: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 L20 20"/><circle cx="10" cy="10" r="2.6" class="fill"/><path d="M10 6.2 V5 M13.8 10 H15 M10 13.8 V15 M6.2 10 H5"/>',
+  creator: '<path d="M6 3 H15 L19 7 V21 H6 Z"/><path d="M15 3 V7 H19"/><path d="M9 11 H16 M9 14 H16 M9 17 H13"/><circle cx="16.5" cy="17.5" r="2.5" class="fill"/>',
+  infect: '<path d="M3 7 H21 V18 H3 Z"/><path d="M3 7 L12 13 L21 7"/><circle cx="18" cy="17" r="3" class="fill"/><path d="M18 13 V12 M22 17 H23 M18 21 V22 M14 17 H13"/>',
+  stats: '<path d="M4 20 H20"/><path d="M6 20 V13 H9 V20 M11 20 V8 H14 V20 M16 20 V11 H19 V20" class="fill"/><path d="M5 10 L10 6 L14 8 L20 4"/>',
+  settings: '<circle cx="12" cy="12" r="3.2" class="fill"/><path d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.6 5.6 L7.8 7.8 M16.2 16.2 L18.4 18.4 M5.6 18.4 L7.8 16.2 M16.2 7.8 L18.4 5.6"/><circle cx="12" cy="12" r="6.2"/>',
+  howto: '<path d="M5 4 H19 V20 H5 Z"/><path d="M9.5 9 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 9 Q14.5 11 12 12 V14"/><circle cx="12" cy="17" r="1.1" class="fill"/>',
+};
+const SHELF_SHORT: Record<string, string> = { shop: 'Lab', guide: 'Guide', creator: 'Challenge', infect: 'Infect', stats: 'Stats', howto: 'Help' };
+const shelfIcon = (k: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="shelfIco">${SHELF_ICON[k]}</svg>`;
+
+/** The title screen: the book's title, a Continue card for a game under way, the two great choices (Defend,
+ *  Infect), and the shelf of everything else. The living plate behind it is titleScene.ts. */
+function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, next: number, mm: ReturnType<typeof menuModes>): string {
+  const cleared = career.cleared.filter(Boolean).length;
+  // the game in front of the player: the organ under way, else the next organ to clear
+  let cont = '';
+  if (run || lead === 'next') {
+    const level = run ? run.level : next, L = LEVELS[level];
+    const hpLine = run && !run.stage ? `<span class="contHp" role="img" aria-label="${L.organ} health ${run.heartHp} of ${L.hp}"><i style="width:${Math.max(4, Math.min(100, Math.round((100 * run.heartHp) / L.hp)))}%"></i></span><span class="contNum">${run.heartHp}/${L.hp}</span>` : '';
+    const what = run ? runLine : `next organ: ${esc(L.title)}`;
+    cont = `<button ${run ? 'data-menu="continue"' : `data-menu="level" data-level="${next}"`} class="contCard">
+      <span class="contPic"><img alt="" src="${organPic(level)}"></span><span class="contText"><b>Continue</b><small>${what}</small>
+      <span class="contRow">${hpLine}<span class="contDiff">${esc(CONFIG.difficulty[career.difficulty].name)}</span></span>
+      <span class="contProg" role="img" aria-label="${cleared} of ${LEVELS.length} organs cleared"><i style="width:${Math.round((100 * cleared) / LEVELS.length)}%"></i></span><small class="contProgText">${cleared} of ${LEVELS.length} organs cleared</small></span></button>`;
+  }
+  const infectOpen = mm.show.duels || mm.show.infect;
+  // (each with a short name too, for a phone held sideways)
+  const shelf = (k: string, menu: string, label: string, open = true, why = '', badge = false) =>
+    `<button data-menu="${menu}" class="shelfBtn${badge ? ' badge' : ''}" ${open ? '' : `disabled title="${esc(why)}"`} aria-label="${esc(label)}${open ? '' : `: ${esc(why)}`}">${shelfIcon(k)}<span class="long">${esc(label)}</span><span class="short">${esc(SHELF_SHORT[k] ?? label)}</span></button>`;
+  const coll = mm.show.collection, why = 'Play your first organ to open it';
+  return `<div class="titleScreen">
+    <header class="logo"><p class="logoKicker">An anatomy tower defence</p>
+      <h1 class="logoTitle"><span class="logoWord">Defend</span><span class="logoThe">the</span><span class="logoWord">Heart<svg viewBox="0 0 32 32" class="logoHeart" aria-hidden="true"><path d="M16 29 C4 20 2 12 6 7 C10 3 15 5 16 9 C17 5 22 3 26 7 C30 12 28 20 16 29Z"/></svg></span></h1>
+      <p class="logoRule" aria-hidden="true"><span>❦</span></p></header>
+    ${cont}
+    <div class="choices">
+      <button data-menu="play" class="choice defend${!cont ? ' lead' : ''}"><span class="choiceArt" aria-hidden="true"><img alt="" src="${unitIcon('white', 64)}"><img alt="" src="${nodeIcon('igm')}" class="second"></span><b>Defend</b><small>Protect the body from invading pathogens.</small></button>
+      <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : 'Build an outbreak. Opens once the heart is cleared.'}</small></button>
+    </div>
+    <nav class="shelf" aria-label="More">
+      ${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('creator', 'creator', 'Challenges', mm.show.creator, 'Clear the heart to open it')}${shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, 'Clear the heart to open it')}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
+    </nav>
+    <p class="titleFoot">${cleared ? `${cleared} of ${LEVELS.length} organs defended` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}</p>
+  </div>`;
+}
+
 function renderMenu() {
   if (!menuPage) return;
   const run = career.run, cleared = career.cleared.filter(Boolean).length;
@@ -1442,14 +1503,17 @@ function renderMenu() {
     const isNew = (k: Mode) => (mm.fresh[k] ? ' <span class="newMode">new</span>' : '');
     const nb = (k: Mode) => (mm.fresh[k] ? ' isNew' : '');
     const runLine = run ? `${run.daily ? 'daily challenge · ' : run.rogue ? 'One Body, One Life · ' : ''}${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}` : '';
-    if (menuPage.page === 'main') {
+    if (menuPage.page === 'main' && !gameShown) {
+      h = titleScreenHtml(run, runLine, lead, next, mm);
+    } else if (menuPage.page === 'main') {
       // every way to play sits under Play; the main menu keeps the collection, the shop and the settings
       const playLine = run ? `continue: ${runLine}` : lead === 'next' ? `continue: ${esc(LEVELS[next].title)}` : lead === 'new' ? 'start your career, the tutorial and more' : `the career, ${open ? 'endless, ' : ''}the daily modes and duels`;
       const anyNew = playHasNew(mm.fresh);
       h = `<h2>Defend the Heart</h2><p class="kicker tagline">An anatomy tower defence</p>
       <p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}${career.patient && careerStarted() ? ` · patient: ${esc(PATIENTS[career.patient].short.toLowerCase())}` : ''}.</p>
       <div class="menuButtons">
-        <button data-menu="play" class="primary${anyNew ? ' isNew' : ''}">Play${anyNew ? ' <span class="newMode">new</span>' : ''}<small>${playLine}</small></button>
+        <button data-menu="play" class="primary${anyNew ? ' isNew' : ''}">Defend${anyNew ? ' <span class="newMode">new</span>' : ''}<small>${playLine}</small></button>
+        <button data-menu="infectHub">Infect<small>${mm.show.duels || mm.show.infect ? 'duels and Infect a Friend' : 'opens once the heart is cleared'}</small></button>
         <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Shop<small>${career.gold} gold · ${canBuy() ? 'something to buy' : 'permanent upgrades'}</small></button>
         ${mm.show.collection ? `<button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
         <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
@@ -1460,7 +1524,7 @@ function renderMenu() {
         ${gameShown ? '<button data-menu="close">Back to the game</button>' : ''}
       </div>`;
     } else {
-      h = `<h2>Play</h2><p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : 'Every way to play, as it opens up.'}</p>
+      h = `<h2>Defend</h2><p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : 'Protect the body from invading pathogens.'}</p>
       <div class="menuButtons">
         ${run ? `<button data-menu="continue" class="primary">Continue<small>${runLine}</small></button>` : ''}
         ${!run && lead === 'next' ? `<button data-menu="level" data-level="${next}" class="primary">Continue<small>next organ: ${esc(LEVELS[next].title)}</small></button>` : ''}
@@ -1470,13 +1534,20 @@ function renderMenu() {
         ${!mm.show.daily ? '' : (() => { const d = dailyFor(today()), done = career.daily?.won === d.date; return `<button data-menu="daily" class="${nb('daily')}" ${dailyOpen() ? '' : 'disabled'}>Daily challenge${isNew('daily')}<small>${!dailyOpen() ? 'clear the heart first' : done ? `today's is won · streak ${career.daily!.streak}` : `today: the ${esc(organTitle(d.level).toLowerCase())} · ${esc(DAILY_MODS[d.mod].name)} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
         ${!mm.show.rogue ? '' : (() => { const r = liveRun(), best = career.rogueBoard?.[0]; return `<button data-menu="rogue" class="${nb('rogue')}" ${rogueOpen() ? '' : 'disabled'}>One Body, One Life${isNew('rogue')}<small>${!rogueOpen() ? 'clear the heart first' : r ? `a run under way: organ ${stepOf(r) + 1} of ${r.steps}, body ${r.body}%` : best ? `a roguelike run · best: ${best.won ? 'won' : `${best.steps} organs`}` : 'a roguelike run through one patient\'s body'}</small></button>`; })()}
         ${!mm.show.outbreak ? '' : (() => { const o = outbreakFor(today()), done = todaysOutbreak(), live = liveRun(); return `<button data-menu="outbreak" class="${nb('outbreak')}" ${rogueOpen() ? '' : 'disabled'}>Daily Outbreak${isNew('outbreak')}<small>${!rogueOpen() ? 'clear the heart first' : done ? `today's: ${done.grid} · streak ${outbreakStreak(career.outbreaks ?? [], today())}` : live?.outbreak === today() ? `under way: organ ${stepOf(live) + 1} of ${live.steps}` : `today: ${o.steps} organs in ${esc(PATIENTS[o.patient].short.toLowerCase())} · the same for everyone`}</small></button>`; })()}
-        ${mm.show.duels ? `<button data-menu="duels" class="${nb('duels')}">Duels${isNew('duels')}<small>play the infection or the defence, against the AI or a friend's code</small></button>` : ''}
-        ${mm.show.infect ? `<button data-menu="infect" class="${nb('infect')}">Infect a Friend${isNew('infect')}<small>send an outbreak as a link: their result comes back, with their revenge</small></button>` : ''}
         ${mm.show.creator ? `<button data-menu="creator" class="${nb('creator')}">Make a challenge${isNew('creator')}<small>an organ, a twist and a patient, to play or send as a link</small></button>` : ''}
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
         <button data-menu="back">Back<small>to the main menu</small></button>
       </div>${mm.next ? `<p class="sub nextOpens">${esc(mm.next)}</p>` : ''}`;
     }
+  } else if (menuPage.page === 'infectHub') {
+    const mm = menuModes({ heartCleared: !!career.cleared[0], careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedCreator: false, usedInfect: infectSave.log.length > 0 });
+    const lock = 'opens once the heart is cleared';
+    h = `<h2 class="infectHead">Infect</h2><p class="sub">Build an outbreak and overwhelm the immune system.</p>
+      <div class="menuButtons">
+        <button data-menu="duels" class="${mm.show.duels ? 'primary' : 'locked'}" ${mm.show.duels ? '' : 'disabled'}>Duels${mm.fresh.duels ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.duels ? 'play the infection or the defence, against the AI or a friend\'s code' : lock}</small></button>
+        <button data-menu="infect" class="${mm.show.infect ? '' : 'locked'}" ${mm.show.infect ? '' : 'disabled'}>Infect a Friend${mm.fresh.infect ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.infect ? 'send an outbreak as a link: their result comes back, with their revenge' : lock}</small></button>
+        <button data-menu="back">Back<small>to the ${gameShown ? 'menu' : 'title'}</small></button>
+      </div>`;
   } else if (menuPage.page === 'mastery') {
     h = `${masteryCardHtml(s, progress)}<p><button data-menu="close" class="primary">Close</button></p>`;
   } else if (menuPage.page === 'guide') {
@@ -1666,7 +1737,7 @@ function renderMenu() {
       : `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchYes" data-level="${menuPage.level}" class="primary">Play ${esc(LEVELS[menuPage.level].title)}</button><button data-menu="close">Stay</button></div>`;
   }
-  menuEl.innerHTML = `${!gameShown && menuPage.page === 'main' ? titleArtSvg() : ''}<div class="plate">${forTouch(h)}</div>`;
+  menuEl.innerHTML = !gameShown && menuPage.page === 'main' ? forTouch(h) : `<div class="plate">${forTouch(h)}</div>`;
   menuEl.hidden = false;
   const back = menuFocus ? menuEl.querySelector(`[data-menu="${menuFocus}"]:not([disabled])`) as HTMLButtonElement | null : null;
   menuFocus = null;
@@ -1963,6 +2034,9 @@ menuEl.addEventListener('change', (e) => {
     if (r) startWatching(r); else toast('That file is not a Defend the Heart replay.');
   }, () => toast('That file could not be read.'));
 });
+// the title's heart races while the Infect choice is under the pointer (or focused)
+for (const ev of ['pointerover', 'focusin'] as const) menuEl.addEventListener(ev, (e) => setTitleMood((e.target as HTMLElement).closest('.choice.infect') ? 1 : 0));
+menuEl.addEventListener('pointerleave', () => setTitleMood(0));
 menuEl.addEventListener('click', (e) => {
   // a tap on the shade around the menu steps back, as Escape does (never off a question that needs an answer)
   if (e.target === menuEl && menuPage && gameShown && !['switch', 'importConfirm', 'abandon'].includes(menuPage.page)) { if (menuPage.page === 'main') closeMenu(); else menuBack(); return; }
@@ -2038,6 +2112,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'levelMode') { pendingMode = el.dataset.mode as Difficulty; gameShown = true; playLevel(Number(el.dataset.level)); if (menuPage?.page !== 'switch') { s.paused = false; pausedBeforeMenu = false; } }
   else if (a === 'back') menuBack();
   else if (a === 'play') openMenu({ page: 'play' });
+  else if (a === 'infectHub') openMenu({ page: 'infectHub' });
   else if (a === 'howto') openMenu({ page: 'howto' });
   else if (a === 'stats') openMenu({ page: 'stats' });
   else if (a === 'guide') openMenu({ page: 'guide' });
@@ -2200,7 +2275,8 @@ window.addEventListener('keydown', (e) => {
   }
   const keyed = k.length === 1 && ROUTE_KEYS.includes(k) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(k)] : undefined;
   if (k === K.sound) { toggleSound(); return; }
-  if (menuPage) { if (e.key === 'Escape' && gameShown && menuPage.page !== 'switch') { if (menuPage.page === 'main') closeMenu(); else menuBack(); } return; }
+  // (on the title, Escape steps back through the pages to the title itself, never off a question that needs an answer)
+  if (menuPage) { if (e.key === 'Escape' && menuPage.page !== 'switch') { if (menuPage.page === 'main') { if (gameShown) closeMenu(); } else if (gameShown || !['importConfirm', 'abandon'].includes(menuPage.page)) menuBack(); } return; }
   // a cell's key picks it to send (the next vessel clicked, or its key, sends it)
   const unit = (['white', 'neutrophil', 'basophil', 'lymphocyte', 'mast'] as const).find((u) => K[u] === k);
   // attacking: 1 to 4 use the abilities, a vessel's key takes the squads sent next; nothing of the defender's
