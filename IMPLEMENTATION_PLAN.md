@@ -355,6 +355,10 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 - Its pathogens are 10% weaker (toughness 0.9; 10% more energy or income did nothing). Career lab: the marrow cleared 53% → 99%, careers finished 31% → 57%. The skin is now the bottleneck (18 of 80 careers stuck). Details: DEVELOPMENT_PROGRESS.md.
 
+## The battlefield and the full window (2026-12-21)
+
+- The game screen fills the window on a landscape window (one world-to-screen mapping, `src/viewport.ts`; the panel folds away in combat; top bar, bottom tray, contextual panel); each organ has its own painted tissue (`src/tissueWorld.ts`); the organ, vessels and pathogens are drawn larger (`src/stage.ts`, the game's geometry unchanged); kills are drawn by their cause and rapid runs are named (`src/spectacle.ts`); Graphics gains Automatic and Ultra, with Particles and Living tissue. The simulation and config are untouched. Measured at twelve window sizes and against the old build for speed; QA record and before/after pictures in docs/qa/2026-12-20-battlefield. Details: DEVELOPMENT_PROGRESS.md.
+
 - 2026-12-20 Overhaul phase 1 done: the living title page (titleScene.ts: beating inked heart, arteries with red cells, pathogens met by white cells, ECG, pointer lean, faster beat over Infect, still with reduced motion), the title's logo, Continue card, Defend and Infect choices, the Infect page and the shelf of icons. Next: phase 2 (HUD, slim collapsible panel, ability bar, radial build menu, tower card).
 - 2026-12-20 Overhaul phase 2 done: top bar (organ picture, wave track to the boss, next wave's pathogens), folding side panel with Start wave on the map, ability bar under the map with Fever, build ring with reach and combination previews. Next: phase 3 (living battlefield, organ health states, combat feedback, combination moments, activation and storm).
 - 2026-12-20 Overhaul phase 3 done: first-discovery card and the combinations collection (saved), the storm's banner line from its real numbers, slow-mo and crimson pulse entering a storm, the activation meter's five tones. Health states, the failing organ, combat feedback and fever heat already existed. Next: phase 4 (the heart's 10 teaching waves, progressive disclosure, tutorial apart from the campaign, unlock schedule, rebalance).
@@ -364,3 +368,4 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - 2026-12-20 The stomach redrawn to be more anatomically accurate (drawn from the front, not mirrored; the omenta, arteries and duodenal bulb). Not deployed.
 - 2026-12-20 Main menu button in the in-game menu (the game held for Continue), neutrophil 23 → 30 energy, a placed IgG shows its target's picture and name (between waves and during them). Not deployed.
 - 2026-12-20 Fix: in Duels' attack mode the side panel (mutation, Launch) is never folded away. Not deployed.
+- 2026-12-21 The battlefield and full-window overhaul done (second brief): full-window layout with a folding panel, per-organ tissue, larger organ, vessels and pathogens, kill causes and named kill runs, Graphics Automatic and Ultra. Committed locally; not pushed, not deployed.

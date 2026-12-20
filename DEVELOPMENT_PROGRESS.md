@@ -976,10 +976,109 @@ The last phase of the overhaul. The full report and eleven screenshots (desktop,
 
 604 tests pass, 8 skipped.
 
+## The battlefield and the full window (2026-12-21)
+
+A visual and layout overhaul of the game screen (the second brief: battlefield impact and screen use). The game itself
+is as it was: `src/sim.ts` and `src/config.ts` are untouched, so the balance, the saves, the replays' rules stamp and
+every mode play exactly as before. Everything below is drawing, layout and input. Nothing is published.
+
+**The full window**
+
+- On a landscape window (at least 700×480 and wider than 11:10) the game is one scene filling the window: the map's
+  canvas is the whole window, the organ's tissue is painted to every edge, and the top bar, the ability tray and the
+  side panel float over it. Portrait windows, phones and narrow windows keep their earlier layouts.
+- `src/viewport.ts` is the one mapping between the map's own coordinates and the screen, with its inverse for the
+  pointer. The 2000×1250 world is never stretched: it is fitted whole into the part of the canvas nothing covers, and
+  the canvas left over shows more tissue. When the panel folds as a wave starts, the view eases to its new place
+  (0.22 s). The canvas is drawn at the device's pixel ratio up to a pixel budget set by the Graphics setting.
+- Three states: planning (the panel docked, 19% of the width at 1440×900), combat (the panel folds away by itself
+  and the map takes the full width) and inspection (a card beside whatever was clicked). A pin keeps the panel open
+  in combat; its tab folds and opens it. In Duels' attack mode it is always open.
+- The top bar: the organ's picture, name, level and difficulty on the left; health with its numbers, the ECG, the
+  wave and what is left of it in the middle; energy, gold, speed, pause, sound, full screen and the menu on the
+  right. Restart moved into the menu ("Restart this organ", with its question).
+- The ability tray sits at the bottom centre. The wave's notes, a toast, the organ's label and a boss's bar are put
+  where they cover least; clicks pass through them and they fade under the pointer. A first-time tip lies on the
+  panel's foot while the panel is open.
+- The interface's size follows the window (as designed at 1440×900, 1.16 times at 1920×1080, 1.46 times at
+  2560×1440), on top of the Compact, Normal, Large and Larger choice in Settings.
+
+**The battlefield**
+
+- `src/tissueWorld.ts` paints each organ's own ground as a plate from an old atlas: the heart's muscle bundles, the
+  lungs' air sacs, the liver's six-sided lobules, the kidney's tubules and glomeruli, the spleen's pulp and nodules,
+  the marrow's lattice of bone, the stomach's folds, the lymph node's follicles, the skin's furrows, the knee's
+  cartilage, the retina's vessels. It is anchored to the world, so the same tissue is there whatever the window's
+  shape, and its randomness is its own (never the game's).
+- Vessels are drawn 16% wider with a heavy outline and a hatched, banded wall, the blood's cells flowing in them, a
+  mouth where each comes onto the map (it carries on outward into the tissue beyond), and an inflamed edge and
+  lasting wear on those being invaded.
+- The organ is drawn larger than its footprint (the heart by a third, the others by up to a quarter: as far as their
+  build sites and vessels' ends leave room; `src/stage.ts`). Its footprint, the vessels' ends and the sites are where
+  they were, and a click on the drawn organ is a click on the organ. The heart's beat is drawn as a beat (the atria,
+  then the ventricles). The organ's condition shows on the organ itself, one state after another as its health goes
+  through the game's bands (inflamed patches, bruises, lesions, greying), and clears again as it mends.
+- Pathogens are drawn 24–30% larger (small kinds 1.28, bacteria 1.26, cells 1.24, bosses 1.30 times) and spread a
+  little across their vessel so a crowd reads as a crowd, each with a shadow under it; the dangerous are drawn on
+  top. A pathogen new to the map swells up out of its vessel's mouth, which stirs (the game's spawning and timing are
+  its own). Where the game has them is unchanged; the pointer finds them where they are drawn. White cells move as
+  living cells do, stretching along their way and gathering again.
+
+**Combat**
+
+- A kill is drawn by what caused it (IgM's arms springing apart, IgG's clean pierce, IgE's granules flung out, IgA's
+  strands unravelling, complement's pore leaking, a white cell engulfing it, a burst), in that cause's ink, and
+  leaves a stain that soaks away (`src/spectacle.ts`, read from the game's own passing effects and kept beside the
+  game, not in it).
+- A rapid run of kills is named once, with cooldowns: Immune cascade (3), Mass clearance (5), Total eradication
+  (10), Overwhelming response (20), and Perfect synergy for a run shared between antibodies and white cells. It
+  changes no damage.
+- A wave cleared says how it went (Perfect defence, Infection contained, Still beating) with its figures counting
+  up, and goes by itself; a won organ is "Organ saved". The window's edges darken a little through an organ's waves,
+  most in its last.
+- Bosses are drawn 30% larger and breathe, and a boss's bar lies along the top of the map. The card that introduces
+  a boss not met before, its countdown tag and its second-phase ring are as they were: no separate entrance or
+  death sequence was added for bosses.
+
+**Settings**
+
+- Graphics: Automatic (lowers itself when drawing is slow, and comes back up), Ultra, High, Medium, Low. Particles:
+  Full, Some, Few. Living tissue on or off. With screen movement, screen effects, damage numbers, motion and the
+  interface size already there. Older saved settings load unchanged.
+
+**Found and fixed while checking with real mouse input**
+
+- Pause and Sound ignored real clicks (their pictures were rebuilt every frame); the title's menu was drawn under
+  the title's picture; the in-game menu's lower buttons lay under the tray and the panel; the organ's name broke
+  into three lines on wide windows; the interface was too small on large windows; tips and notes could cover build
+  sites.
+
+**Measured** (the full record, with before and after pictures: `docs/qa/2026-12-20-battlefield/README.md`)
+
+- Screen use at twelve window sizes from 2560×1440 to 800×600, on the stomach, the heart and the lymph node: the
+  layout audit is clean at every size, and all 108 real clicks on build sites opened the right menu. In combat the
+  map with nothing over it is 83–93% of the window (before: the map's frame was 55% of a 1440×900 window).
+- Speed on this Apple M2, 1440×900 at pixel ratio 2, same scenes in the old build and the new: 60 frames a second
+  in both (the liver 56 in both, from one long frame that the old build has too), with 2.6–3.4 ms of script a frame
+  against 1.9–2.6 ms before, drawing 81% more pixels.
+- A save from the old build continues unchanged; replays recorded by the new build play in the old one.
+- Not verified: full screen on a real display (the automated browser refuses it); any machine but this one.
+
+New: `src/viewport.ts`, `src/tissueWorld.ts`, `src/stage.ts`, `src/spectacle.ts`, `tests/viewport.test.ts`,
+`tests/stage.test.ts`. Changed: `src/draw.ts`, `src/main.ts`, `src/style.css`, `src/settings.ts`, `src/inspect.ts`,
+`src/callout.ts`, `index.html` and four test files.
+
+641 tests pass, 8 skipped (50 files; 37 of them new with this work: the view, the staging, the kill runs, the settings).
+The type check passes, and the production build has none of the dev hooks in it.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
 
 1. Smaller follow-ups: video export of replays (Phase 5).
-2. Outside this repository: playtesting by people on real phones; live online play (the server in
+2. From the battlefield overhaul: watch full screen on a real display; entrance and death sequences for bosses (none
+   were added); look at each kill flourish and the larger kill-run callouts in play; try Safari, Firefox and a second
+   machine; the long frame on the liver's first combination (older than the overhaul, cause not found); after leaving
+   a replay the game comes back paused, between waves too (also older).
+3. Outside this repository: playtesting by people on real phones; live online play (the server in
    docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.
