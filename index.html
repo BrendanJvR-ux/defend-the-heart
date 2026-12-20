@@ -18,11 +18,11 @@
     <canvas id="titleScene" hidden aria-hidden="true"></canvas>
     <div id="app">
       <header id="hud" aria-label="Status">
-        <div class="brand"><h1 id="title">Defend the Heart</h1><span id="levelName">Level 1</span></div>
+        <span id="hudOrgan" aria-hidden="true"></span><div class="brand"><h1 id="title">Defend the Heart</h1><span id="levelName">Level 1</span></div>
         <dl class="stats">
           <div class="stat stat-hp"><dt id="hpLabel">Heart health</dt><dd><span id="hp"></span><span class="bar"><i id="hpbar"></i></span></dd></div>
           <div class="stat stat-vitals" title="The patient's ECG: it races, falters and turns irregular as the organ weakens"><dt>Vitals <span id="bpm"></span></dt><dd><canvas id="ecg" aria-hidden="true"></canvas><span id="hpBand" role="status" aria-live="polite"></span></dd></div>
-          <div class="stat stat-wave"><dt>Wave</dt><dd id="wave"></dd></div>
+          <div class="stat stat-wave"><dt>Wave</dt><dd><span id="wave"></span><span class="waveTrack" aria-hidden="true"><i id="waveFill"></i><b id="bossMark" title="The boss comes in the last wave">☠</b></span><span id="threats" title="The next wave's pathogens"></span></dd></div>
           <div class="stat stat-energy"><dt id="energyLabel">Energy</dt><dd id="energy"></dd></div>
           <div class="stat stat-gold"><dt>Gold</dt><dd id="gold" class="gold"></dd></div>
           <div class="stat stat-cells"><dt id="cellsLabel">White cells</dt><dd id="cells"></dd></div>
@@ -37,13 +37,15 @@
       </header>
       <main id="layout">
         <section id="field" aria-label="The organ and its vessels">
-          <div id="cellBar" hidden><div id="cellEnergy" role="status" aria-live="off" title="Energy: builds and levels nodes between waves, and sends cells during a wave"><i aria-hidden="true"></i><b id="cellEnergyN">0</b><small>energy</small></div><div id="immune" hidden role="status" aria-live="off" title="Immune activation: immune combinations and fever raise it. Past the first line nodes and cells hit harder; past the red line a cytokine storm hits harder still, but costs the organ health."><span class="lab">Immune</span><i class="meter"><b id="immuneFill"></b><u class="m1"></u><u class="m2"></u></i><small id="immuneWord">calm</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
           <div id="mapScroll">
             <canvas id="board" aria-label="Map: the organ in the centre with vessels approaching it; sites beside each vessel for lymph nodes."></canvas>
             <div id="popover" class="popover" hidden></div>
             <div id="inspect" class="popover inspect" hidden role="dialog" aria-label="Pathogen details"></div>
             <div id="coach" hidden role="status" aria-live="polite"></div>
           </div>
+          <div id="cellBar" hidden><div id="cellEnergy" role="status" aria-live="off" title="Energy: builds and levels nodes between waves, and sends cells during a wave"><i aria-hidden="true"></i><b id="cellEnergyN">0</b><small>energy</small></div><div id="immune" hidden role="status" aria-live="off" title="Immune activation: immune combinations and fever raise it. Past the first line nodes and cells hit harder; past the red line a cytokine storm hits harder still, but costs the organ health."><span class="lab">Immune</span><i class="meter"><b id="immuneFill"></b><u class="m1"></u><u class="m2"></u></i><small id="immuneWord">calm</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
+          <button id="btnPanel" type="button" aria-pressed="false" title="Hide the side panel: the map takes its room">Panel ▸</button>
+          <button id="fieldStart" type="button" class="primary" hidden>Start wave</button>
           <button id="btnZoom" type="button" aria-pressed="false" title="Zoom the map in: swipe to move around it">Zoom</button>
           <div id="tip" hidden role="status" aria-live="polite"></div>
           <div id="overlay" hidden></div>

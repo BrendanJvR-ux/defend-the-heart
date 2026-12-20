@@ -38,7 +38,7 @@ import { conditionOf, BAND_NAMES } from './vitals';
 import { outbreakFor, newOutbreak, outbreakResult, outbreakStreak, runGrid, runShareText, organShareText, runLink, customLink, readChallenge, readCustom, customCode, customPerks, applyCustom, customName, CUSTOM_MODS, type Custom, type Challenge } from './social';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { newRun, patientChoices, nextChoices, chooseOrgan, organDone, takeCard, startHp, isFinale, stepOf, runPerks as rogueRunPerks, recordRun, runGold, cardOf, type RogueRun } from './rogue';
-import { activationLevel, activationOf } from './synergy';
+import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { menuModes, MODES, menuParent, playHasNew, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
@@ -294,7 +294,7 @@ const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatc
 
 function openSite(id: string, mode: View['popMode'] = 'main') {
   if (s.phase !== 'prep') { toast('Lymph nodes can only be placed between waves.'); return; }
-  view.selectedSite = id; view.popMode = mode; organCardOpen = false; popover.classList.remove('organCard');
+  view.selectedSite = id; view.popMode = mode; organCardOpen = false; popover.classList.remove('organCard', 'radial', 'up');
   popover.classList.toggle('wide', mode === 'aim' || mode === 'reaim'); // the target list: wide, so all twelve fit without scrolling
   const site = siteById(id);
   const node = nodeAt(s, id);
@@ -349,6 +349,21 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
       : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
     popover.innerHTML = `${x}<h3>${esc(st.name)} <i class="role">${esc(st.role)}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p><p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${statTable}${prio}${boostLine}${level}${aim}${life}${cancel}`;
+  } else if (!view.touch) {
+    // with a pointer: the kinds of node in a ring round the site; pointing at one (or focusing it) previews it on the
+    // site, reach and all, and describes it under the ring, with the combinations it would join here
+    const kinds = shown().nodes, n = kinds.length, R = 75;
+    popover.classList.add('radial');
+    const btns = kinds.map((t, i) => {
+      const st = CONFIG.nodes[t], c = t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
+      const a = -Math.PI / 2 + (i / n) * Math.PI * 2, x = 104 + Math.cos(a) * R, y = 104 + Math.sin(a) * R;
+      const combos = comboPreview(t, id), ready = combos.some((m) => m.ready);
+      const blurb = t === 'ige' ? st.blurb.replace('two waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb;
+      const info = `<h4>${esc(st.short)} <i class="role">${esc(st.role)}</i> · ${nodeCost(s, t)} energy</h4><p>${esc(blurb)}</p>${combos.map((m) => `<p class="cmb">${m.ready ? '<b>Ready here:</b> ' : ''}${esc(m.text)}</p>`).join('')}${c.ok ? '' : `<p class="why">${esc(c.reason)}</p>`}`;
+      return `<button data-act="build" data-type="${t}" class="rbtn${ready ? ' combo' : ''}" style="left:${x}px;top:${y}px" ${c.ok ? '' : 'aria-disabled="true" data-off="1"'} aria-label="${esc(`${st.short}, ${st.role}, ${nodeCost(s, t)} energy${c.ok ? '' : `: ${c.reason}`}`)}" data-info="${esc(info)}"><img alt="" src="${nodeIcon(t)}">${newTag(t)}<span class="rc">${nodeCost(s, t)}</span></button>`;
+    }).join('');
+    const intro = `<h4>Place a lymph node</h4><p>Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} Point at a kind to see its reach.</p>${kinds.length < NODE_TYPES.length ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
+    popover.innerHTML = `<span class="ring" aria-hidden="true"></span>${btns}<button class="x rx" data-act="close" aria-label="Close">×</button><div class="rcap" role="status" data-intro="${esc(intro)}">${intro}</div>`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
     if (view.touch && !view.ghost) { const first = shown().nodes.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) view.ghost = { site: id, type: first }; }
@@ -365,6 +380,13 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
   const fw = canvas.clientWidth, fh = canvas.clientHeight;
   const pw = popover.offsetWidth, ph = popover.offsetHeight;
   const cx = (site.x / W) * fw, cy = (site.y / H) * fh;
+  if (popover.classList.contains('radial')) {
+    popover.style.left = `${Math.max(4, Math.min(fw - pw - 4, cx - pw / 2))}px`;
+    popover.style.top = `${Math.max(4, Math.min(fh - ph - 4, cy - ph / 2))}px`;
+    popover.classList.toggle('up', cy > fh * 0.55); // (its description above the ring when the site is low on the map)
+    (popover.querySelector('.rbtn:not([data-off])') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    return;
+  }
   const wide = popover.classList.contains('wide'), left = wide ? (fw - pw) / 2 : site.x > W * 0.6 ? cx - pw - 30 : cx + 30;
   popover.style.left = `${Math.max(6, Math.min(fw - pw - 6, left))}px`;
   popover.style.top = `${Math.max(6, Math.min(fh - ph - 6, wide ? (fh - ph) / 2 : cy - ph / 2))}px`;
@@ -374,7 +396,7 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
 let planVessel: VesselId | null = null;
 function closeSite() {
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popover.classList.remove('wide', 'organCard', 'planPop');
+  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popover.classList.remove('wide', 'organCard', 'planPop', 'radial', 'up');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
 let preloadedLast = -1;
@@ -383,15 +405,39 @@ menuEl.addEventListener('pointerover', (e) => {
   if (b && Number.isInteger(i) && i !== preloadedLast && i !== s.level) { preloadedLast = i; prepareOrgan(i); } // (made once, kept while it is one of the last two)
 });
 // pointing at a node type in the build list previews it on its site, reach and all
+/** The build ring's caption: the kind pointed at (or focused), else what the ring is for. */
+function ringCaption(b: HTMLElement | null) {
+  const cap = popover.querySelector('.rcap') as HTMLElement | null;
+  if (!cap) return;
+  const h = b?.dataset.info ?? cap.dataset.intro ?? '';
+  if (cap.innerHTML !== h) cap.innerHTML = h;
+}
+/** The combinations a node of `t` on `site` would take part in, the ones whose partner is already in reach first. */
+function comboPreview(t: NodeType, site: string): { text: string; ready: boolean }[] {
+  const me = CONFIG.nodes[t].short, at = siteById(site), known = shown();
+  const out: { text: string; ready: boolean }[] = [];
+  for (const id of COMBO_IDS) {
+    const C = COMBOS[id], sides = C.pair.split(' + ');
+    if (!sides.includes(me)) continue;
+    const other = sides.find((x) => x !== me) ?? me;
+    const node = NODE_TYPES.find((k) => CONFIG.nodes[k].short === other), unit = UNITS.find((u) => unitName(u).toLowerCase() === other.toLowerCase());
+    if (node ? !known.nodes.includes(node) : !(unit && known.units.includes(unit))) continue;
+    const ready = !!node && s.nodes.some((o) => o.type === node && !broken(o) && dist(siteById(o.site), at) <= Math.max(nodeRange(s, o), CONFIG.nodes[t].range * (s.perks.range ?? 1)));
+    out.push({ ready, text: `${C.name}: ${node ? `with ${ready ? 'the' : 'a'} ${other} node${ready ? ' in reach' : ' near it'}` : `with a ${other.toLowerCase()} sent past it`}.` });
+  }
+  return out.sort((a, b) => Number(b.ready) - Number(a.ready));
+}
 popover.addEventListener('pointerover', (e) => {
+  ringCaption((e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null);
   const b = (e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null;
   if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) view.ghost = { site: view.selectedSite, type: b.dataset.type as NodeType };
 });
 popover.addEventListener('focusin', (e) => {
+  ringCaption((e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null);
   const b = (e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null;
   if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) view.ghost = { site: view.selectedSite, type: b.dataset.type as NodeType };
 });
-popover.addEventListener('pointerleave', () => { view.ghost = null; });
+popover.addEventListener('pointerleave', () => { view.ghost = null; ringCaption(null); });
 popover.addEventListener('click', (e) => {
   if (planVessel) {
     const m = (e.target as HTMLElement).closest('[data-menu],[data-act]') as HTMLButtonElement | null;
@@ -426,6 +472,7 @@ popover.addEventListener('click', (e) => {
     if (back) { toast(`${CONFIG.nodes[type!].short} node cancelled: +${back} energy back.`); closeSite(); lastSig = ''; }
   } else if (what === 'build') {
     const type = el.dataset.type as NodeType;
+    if (el.dataset.off) { const c = type === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, type); toast(c.reason); return; }
     if (type === 'igg') { openSite(id, 'aim'); return; }
     if (act(s, 'place', id, type)) { toast(`${CONFIG.nodes[type].name} placed.`); closeSite(); lastSig = ''; }
   } else if (what === 'aim') {
@@ -1973,7 +2020,15 @@ function cellBarHtml(): string {
       <img alt="" width="26" height="26" src="${unitIcon(u)}">
       <small>${n ? 'free' : price}</small>${n ? `<span class="free">×${n}</span>` : ''}</button>`;
   }).join('');
-  return `${squares}${s.infections ? `<span class="infected" title="White cells infected by hijacker viruses">${s.infections} infected</span>` : ''}`;
+  // Fever, once an organ during a wave: the bar's last square, glowing while it burns, its time running down round it
+  let fever = '';
+  if (s.phase === 'combat' && !tut && !s.attack) {
+    const chk = feverCheck(s), F = CONFIG.fever, burning = s.feverT > 0;
+    const info = `Fever · −${feverCost(s)} ${levelDef(s).organ.toLowerCase()} health${view.touch ? '' : ` · key ${keyLabel(settings.keys.fever)}`}. For ${F.dur} s every pathogen slows to ${Math.round(F.slow * 100)}% and burns; once an organ.${chk.ok ? '' : ` ${chk.reason}`}`;
+    fever = `<button data-act="fever" data-u="fever" class="cellSq feverSq${burning ? ' burning' : ''}${chk.ok ? '' : ' off'}" ${chk.ok ? '' : 'aria-disabled="true"'} data-info="${esc(info)}" aria-label="${esc(info)}">
+      ${view.touch ? '' : `<kbd>${esc(keyLabel(settings.keys.fever))}</kbd>`}<span class="feverGlyph" aria-hidden="true">🌡</span><small>${burning ? `${Math.ceil(s.feverT)} s` : s.feverUsed ? 'used' : `−${feverCost(s)}`}</small>${burning ? `<span class="cd" style="--cd:${Math.round((1 - s.feverT / F.dur) * 100)}%"></span>` : ''}</button>`;
+  }
+  return `${squares}${fever}${s.infections ? `<span class="infected" title="White cells infected by hijacker viruses">${s.infections} infected</span>` : ''}`;
 }
 /** Actions on a duel's result screens, handled by onAct as the panel's are. */
 const DUEL_ACTS = new Set(['attackReplan', 'attackNewMatch', 'attackOrgans', 'duelsPage', 'duelShare', 'duelRematch']);
@@ -2481,17 +2536,59 @@ function readyCombos() {
  *  only when what it shows changes. Its folds stay as the player left them. */
 const vitalsOpen = { coming: true, combos: false };
 let comingKey = '', comingList: Spawn[] = [];
+/** What is coming: the next wave between waves (its spawns, worked out once a wave), what is still to arrive in one. */
+function comingSpawns(): Spawn[] {
+  if (s.phase === 'combat') return s.spawns;
+  if (s.phase !== 'prep' || s.wave > totalWaves(s) || (s.attack && !s.plan)) return [];
+  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
+  if (key !== comingKey) { comingKey = key; comingList = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+  return comingList;
+}
+/** The top bar's wave: its track to the boss, and the next wave's (or this wave's still to come) commonest pathogens. */
+let hudOrganLevel = -1;
+/** The side panel folded away (a wide screen): the map takes its room, and Start wave stands at the map's foot. Kept. */
+let panelSlim = false;
+try { panelSlim = localStorage.getItem('dth-panel') === 'slim'; } catch { /* no storage */ }
+function applyPanel() {
+  document.body.classList.toggle('panel-slim', panelSlim);
+  const b = $('btnPanel');
+  b.textContent = panelSlim ? '◂ Panel' : 'Panel ▸';
+  b.title = panelSlim ? 'Show the side panel' : 'Hide the side panel: the map takes its room';
+  b.setAttribute('aria-pressed', String(panelSlim));
+  window.dispatchEvent(new Event('resize')); // (the map's canvas fits its new size)
+}
+$('btnPanel').addEventListener('click', () => {
+  panelSlim = !panelSlim; applyPanel();
+  try { localStorage.setItem('dth-panel', panelSlim ? 'slim' : 'full'); } catch { /* no storage */ }
+});
+applyPanel();
+$('fieldStart').addEventListener('click', () => { if (s.phase === 'prep' && act(s, 'start')) { closeSite(); lastSig = ''; } });
+/** Start wave on the map, while the panel (with its own) is folded away. */
+function renderFieldStart() {
+  const b = $('fieldStart') as HTMLButtonElement;
+  const on = panelSlim && gameShown && !watching && !inAttack() && !planning() && s.phase === 'prep' && matchMedia('(min-width: 981px) and (min-height: 541px)').matches;
+  b.hidden = !on;
+  if (on) { const c = canStartWave(s), t = `Start wave ${s.wave}`; if (b.textContent !== t) b.textContent = t; b.disabled = !c.ok; b.title = c.reason; }
+}
+function renderHudWave() {
+  if (hudOrganLevel !== s.level) { hudOrganLevel = s.level; $('hudOrgan').style.backgroundImage = `url(${organPic(s.level)})`; }
+  const total = totalWaves(s), done = Math.min(total, s.wave - 1 + (s.phase === 'combat' ? 0.5 : 0) + (s.phase === 'victory' ? 1 : 0));
+  $('waveFill').style.width = `${Math.max(0, Math.min(100, (done / total) * 100))}%`;
+  $('bossMark').hidden = !!s.endless || !!s.attack;
+  let h = '';
+  if (!waveHidden(s) && !s.attack && !watching) {
+    const n = new Map<PathogenType, number>();
+    for (const sp of comingSpawns()) n.set(sp.type, (n.get(sp.type) ?? 0) + 1);
+    h = [...n].sort((a, b) => Number(isBoss(b[0])) - Number(isBoss(a[0])) || b[1] - a[1]).slice(0, 4)
+      .map(([t, k]) => `<span class="th${isBoss(t) ? ' boss' : ''}" title="${esc(`${k} × ${CONFIG.pathogens[t].plural ?? CONFIG.pathogens[t].name}`)}">${icon(t, 20)}${k > 1 ? `×${k}` : ''}</span>`).join('');
+  }
+  setHtml($('threats'), h);
+}
 function vitalsCardHtml(): string {
   if (inAttack() || planning() || (s.phase !== 'prep' && s.phase !== 'combat')) return '';
   const L = levelDef(s), im = s.immune, inWave = s.phase === 'combat';
   // what is coming: the next wave between waves (its spawns, worked out once a wave), what is still to arrive in one
-  let spawns: Spawn[] = [];
-  if (inWave) spawns = s.spawns;
-  else if (s.wave <= totalWaves(s) && !(s.attack && !s.plan)) {
-    const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
-    if (key !== comingKey) { comingKey = key; comingList = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
-    spawns = comingList;
-  }
+  const spawns = comingSpawns();
   const hide = waveHidden(s) || !!s.attack;
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
   const nodes = s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) }));
@@ -2562,7 +2659,7 @@ function renderHud() {
   $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
   $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
-  renderVitals(); renderVitalsCard();
+  renderVitals(); renderVitalsCard(); renderHudWave(); renderFieldStart();
   $('btnMenu').classList.toggle('badge', !s.attack && canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
     const wv = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? `<span class="waveLeft"> · ${left} left</span>` : ''); // (how many are left goes on a phone: the panel says it)

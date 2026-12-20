@@ -885,6 +885,17 @@ The first of six phases of the visual, interface and onboarding overhaul (the br
 
 Checked in the browser at 1211×908, 768×1024 and 667×375: no overflow, every button 44 px or taller, the Infect page and Back, Continue into the game (the scene stops), the in-game menu, no console errors. Tests: the menu's structure tests rewritten for the title, the Defend list and the Infect page; 591 passed, 8 skipped.
 
+## Overhaul phase 2: the top bar, the folding panel, the ability bar, the build ring (2026-12-20)
+
+- **Top bar**: the organ's picture beside its name; the wave count now has a track filling towards a ☠ for the boss's wave (not in Endless or duels), and the next wave's commonest pathogens (the boss first) as small icons with their counts (in a wave, those still to come). Tightened so a wave's longer readouts fit on one line: checked with no overlap at 1000, 1024, 1110, 1190, 1280, 1366, 1440, 1520, 1641, 1760 and 1920 px wide, during a wave. Up to 1640 px the White cells readout gives way, since the ability bar shows the free cells waiting; up to 1200 px the pathogen icons do.
+- **The side panel folds away** (desktop): a Panel button at the map's top-right corner hides the column; the map grows into its room (at 1440×900 from 1075 to 1245 px wide), the toasts float over the map's right side, and a **Start wave** button stands at the map's foot. The choice is kept (`dth-panel`). On phones nothing changes.
+- **The ability bar moved under the map**, and **Fever** joined it during a wave: a golden square with its key and price in health, glowing while it burns, with its time running out round it. (The panel's Fever card stays.)
+- **The build ring** (with a pointer): pressing + beside a vessel opens a ring of the kinds of node round the site, each with its price. Pointing at one (or focusing it with the keyboard) previews it on the site with its reach, and describes it under the ring: its role, price, what it does, why it can't be built if it can't, and the **combinations** it would join there ("Ready here" when the partner node is already in reach; the ring's button gets a gold rim). On touch screens the descriptive list stays, as there is no pointing there to read a description first.
+- The node card already showed the next level's numbers in green, with targeting, level up, repair and sell/cancel: unchanged.
+- Map size: the field's height budget now counts the ability bar under it (the page no longer runs past the window's foot on wide screens).
+
+Checked in the browser at 1440×900 (panel open and folded, building from the ring, starting a wave from the map's button, Fever in the bar), the widths above, and 667×375 (no overflow; the panel button and the map's Start wave stay hidden). A new test checks that both sides of every combination name a real node kind or cell (the ring's preview depends on it). 592 passed, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

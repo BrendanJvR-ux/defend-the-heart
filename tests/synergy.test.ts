@@ -223,3 +223,18 @@ describe('Bounded and repeatable', () => {
     expect(run()).toEqual(run());
   });
 });
+
+describe('the build ring\'s combination preview', () => {
+  it('finds both sides of every combination: a node kind by its short name, or a cell by its name', async () => {
+    const { COMBOS, COMBO_IDS } = await import('../src/synergy');
+    const { CONFIG, NODE_TYPES } = await import('../src/config');
+    const { UNITS, unitName } = await import('../src/sim');
+    for (const id of COMBO_IDS) {
+      for (const side of COMBOS[id].pair.split(' + ')) {
+        const node = NODE_TYPES.find((k) => CONFIG.nodes[k].short === side);
+        const unit = UNITS.find((u) => unitName(u).toLowerCase() === side.toLowerCase());
+        expect(node ?? unit, `${id}: ${side}`).toBeTruthy();
+      }
+    }
+  });
+});

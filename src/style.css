@@ -982,7 +982,7 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 @media (min-width: 981px) and (min-height: 541px) {
   #app { height: 100dvh; max-width: none; }
   #layout { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
-  #layout > #field { align-self: start; justify-self: center; width: min(100%, calc((100dvh - 118px) * 1.6)); }
+  #layout > #field { align-self: start; justify-self: center; width: min(100%, calc((100dvh - 165px) * 1.6)); }
   #layout > #panel { min-height: 0; overflow-y: auto; }
 }
 
@@ -1332,3 +1332,75 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
   .hud-buttons button { padding: 3px 7px; }
 }
 @media (min-width: 981px) and (max-width: 1023px) { .brand h1 { font-size: 19px; } #hud .stats { gap: 4px 7px; } }
+
+/* ── Overhaul phase 2: the top bar, the side panel folded away, the ability bar, the build ring ─────────────────── */
+/* the top bar: the organ's picture by its name; the wave's track to the boss, and the next wave's pathogens */
+#hudOrgan { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--paper) center / 230% no-repeat; }
+#hud .stat-wave dd { gap: 6px; flex-wrap: nowrap; }
+.waveTrack { position: relative; display: inline-block; width: 74px; height: 7px; border: 1.3px solid var(--ink); border-radius: 4px; background: rgba(35, 26, 20, 0.08); }
+.waveTrack i { display: block; height: 100%; background: linear-gradient(90deg, #6c8fb2, #2f7fa0); border-radius: 3px 0 0 3px; transition: width 0.4s; }
+.waveTrack b { position: absolute; right: -9px; top: 50%; transform: translateY(-52%); font-size: 13px; line-height: 1; color: #5b2a6e; text-shadow: 0 0 2px var(--paper), 0 0 3px var(--paper); }
+.waveTrack b[hidden] { display: none; }
+#threats { display: inline-flex; gap: 2px; align-items: center; margin-left: 4px; font-size: 12px; font-weight: 700; color: var(--soft); }
+#threats .th { display: inline-flex; align-items: center; gap: 0; }
+#threats .th svg, #threats .th img { width: 20px; height: 20px; }
+#threats .th.boss { color: #5b2a6e; }
+#threats:empty { display: none; }
+@media (orientation: landscape) and (max-height: 540px) { #hudOrgan, .waveTrack, #threats { display: none; } }
+@media (max-width: 1200px) and (min-width: 981px) { #threats .th:nth-child(n+3) { display: none; } .waveTrack { width: 52px; } }
+
+/* the ability bar, now under the map: a rule above it instead of below */
+#cellBar { border-bottom: 0; border-top: 1.5px solid var(--ink); }
+#cellBar .cellSq.feverSq { background: radial-gradient(circle at 50% 35%, #fff1c4, #f1c46a 70%, #d9963a); }
+#cellBar .cellSq.feverSq.burning { box-shadow: 0 0 0 2px #e08a2a, 0 0 10px 2px rgba(232, 140, 40, 0.6); }
+#cellBar .cellSq .cd { position: absolute; inset: 0; border-radius: inherit; background: conic-gradient(rgba(35, 26, 20, 0.38) var(--cd, 0%), transparent 0); pointer-events: none; }
+#cellBar .cellSq.feverSq .feverGlyph { font-size: 22px; line-height: 1; margin-top: 4px; }
+
+/* the side panel folded away (desktop): the map takes the room; Start wave stands at the map's foot */
+#btnPanel { display: none; position: absolute; right: 8px; top: 8px; z-index: 4; min-height: 32px; padding: 2px 10px; font-size: 13px; opacity: 0.86; }
+#btnPanel:hover { opacity: 1; }
+#fieldStart { position: absolute; right: 12px; bottom: 70px; z-index: 4; font-size: 18px; padding: 8px 22px; }
+#fieldStart[hidden] { display: none; }
+@media (min-width: 981px) and (min-height: 541px) {
+  #btnPanel { display: block; }
+  body.panel-slim #layout { grid-template-columns: 1fr 0; column-gap: 0; }
+  body.panel-slim #layout > #panel { display: none; }
+  body.panel-slim #layout > #notices { position: fixed; top: 118px; right: 22px; width: 300px; z-index: 15; pointer-events: none; }
+  body.panel-slim #layout > #notices > * { pointer-events: auto; }
+  body.panel-slim #layout > #field { width: min(100%, calc((100dvh - 165px) * 1.6)); }
+}
+body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body.attacking #btnPanel { display: none !important; }
+
+/* the build ring: the kinds of node round the site, the one pointed at described under it */
+#popover.radial { -webkit-mask-image: none; mask-image: none; background: none; border: 0; box-shadow: none !important; padding: 0; width: 208px; height: 208px; pointer-events: none; overflow: visible; }
+#popover.radial > * { pointer-events: auto; }
+#popover.radial .ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed rgba(35, 26, 20, 0.45); pointer-events: none; }
+#popover.radial .rbtn { position: absolute; width: 58px; height: 58px; min-height: 0; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: radial-gradient(circle at 50% 35%, #fffaf0, #f0e2c4); border: 2px solid var(--ink); box-shadow: 2px 3px 0 rgba(35, 26, 20, 0.75); transform: translate(-50%, -50%); }
+#popover.radial .rbtn img { width: 38px; height: 30px; }
+#popover.radial .rbtn .rc { font: 700 11px var(--serif); line-height: 1; margin-top: 1px; }
+#popover.radial .rbtn .newTag { position: absolute; top: -8px; font-size: 8px; }
+#popover.radial .rbtn:hover:not([disabled]), #popover.radial .rbtn:focus-visible { transform: translate(-50%, -50%) scale(1.12); background: radial-gradient(circle at 50% 35%, #fffef8, #f7e9c4); }
+#popover.radial .rbtn[disabled] { opacity: 0.5; filter: grayscale(0.6); }
+#popover.radial .rbtn.combo::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid #8a6a1a; opacity: 0.8; }
+#popover.radial .rx { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; background: var(--paper); }
+#popover.radial .rcap { position: absolute; left: 50%; transform: translateX(-50%); width: 290px; top: calc(100% + 6px); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px 10px; font-size: 13px; line-height: 1.3; box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.25); }
+#popover.radial.up .rcap { top: auto; bottom: calc(100% + 6px); }
+#popover.radial .rcap h4 { margin: 0; font-size: 15px; color: var(--red-dark); }
+#popover.radial .rcap p { margin: 2px 0 0; }
+#popover.radial .rcap .why { color: #a02a20; }
+#popover.radial .rcap .cmb { color: #6a4a10; }
+#popover.radial .rcap .cmb b { color: #8a5a10; }
+/* the top bar with its organ, wave track and threats: tighter, so a wave's longer readouts still fit */
+@media (min-width: 981px) {
+  #hud { gap: 6px 12px; }
+  #hud .stats { gap: 4px 12px; flex-wrap: nowrap; }
+  .brand h1 { font-size: 19px; white-space: nowrap; }
+  .brand span { white-space: nowrap; }
+  #hud .waveLeft, #hud .cellsOut { font-size: 13px; font-weight: 600; }
+}
+@media (min-width: 981px) and (max-width: 1500px) { body:not(.paused-prep) #hud .stat-vitals dt { white-space: nowrap; } #ecg { width: 90px; } }
+@media (min-width: 981px) and (max-width: 1640px) { #threats .th:nth-child(n+3) { display: none; } body:has(#cellBar:not([hidden])) #hud .stat-cells { display: none; } /* (the ability bar shows the free cells waiting) */ }
+@media (min-width: 981px) and (max-width: 1200px) { #threats { display: none; } }
+@media (min-width: 981px) and (min-height: 541px) {
+  body.panel-slim #layout > #notices { max-height: calc(100dvh - 300px); overflow-y: auto; }
+}
