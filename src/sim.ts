@@ -234,7 +234,7 @@ export interface Fx {
   bossKills: number;
   /** Boss wind-ups begun (a sound each). */ teles?: number;
   /** Combinations set off (drawn and heard), the word across the map now, and great moments (the page slows time). */
-  combos?: number; announce?: { text: string; t: number; dur: number } | null; bigMoments?: number;
+  combos?: number; announce?: { text: string; t: number; dur: number; sub?: string } | null; bigMoments?: number;
 }
 export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], strikes: [], recoil: null, beat: 0, beats: 0, bossKills: 0 });
 /** How long the feedback lasts, in game seconds. */

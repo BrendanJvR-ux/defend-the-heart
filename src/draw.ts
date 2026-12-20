@@ -1373,6 +1373,13 @@ function drawAnnounce(ctx: CanvasRenderingContext2D, s: State) {
   for (const dy of [-70, 34]) { ctx.beginPath(); ctx.moveTo(W / 2 - w / 2 - 30, y + dy); ctx.lineTo(W / 2 + w / 2 + 30, y + dy); ctx.stroke(); ctx.beginPath(); ctx.arc(W / 2, y + dy, 4, 0, Math.PI * 2); ctx.fillStyle = INKC; ctx.fill(); }
   ctx.lineJoin = 'round'; ctx.strokeStyle = PAPERC; ctx.lineWidth = 6; ctx.strokeText(text, W / 2, y);
   ctx.fillStyle = '#6e2622'; ctx.fillText(text, W / 2, y);
+  // a second line, what it means (the storm's gain and cost), in italic under the lower rule
+  if (a.sub) {
+    ctx.font = 'italic 600 22px Palatino, Georgia, serif';
+    const sw = ctx.measureText(a.sub).width;
+    ctx.fillStyle = 'rgba(244,234,216,0.9)'; ctx.fillRect(W / 2 - sw / 2 - 16, y + 40, sw + 32, 34);
+    ctx.fillStyle = '#4a1a18'; ctx.fillText(a.sub, W / 2, y + 64);
+  }
   ctx.restore();
 }
 

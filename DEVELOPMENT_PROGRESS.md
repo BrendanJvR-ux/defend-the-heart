@@ -896,6 +896,18 @@ Checked in the browser at 1211×908, 768×1024 and 667×375: no overflow, every 
 
 Checked in the browser at 1440×900 (panel open and folded, building from the ring, starting a wave from the map's button, Fever in the bar), the widths above, and 667×375 (no overflow; the panel button and the map's Start wave stay hidden). A new test checks that both sides of every combination name a real node kind or cell (the ring's preview depends on it). 592 passed, 8 skipped.
 
+## Overhaul phase 3: the combinations collected, the storm's moment, the meter's tones (2026-12-20)
+
+Audited first: much of the brief's phase 3 was already in the game. The organ's six health states (stable, stressed, damaged, severe, critical, failed) drive its flush, bruising, greying, irregular beat, the red edge of the map and the alarm; on defeat it fails on screen (greying, sinking) with a flat ECG and the flatline tone before the defeat screen. Each combination already shows its name in ink and its ring where it fires, with the engraved banner kept for exceptional catches; fever already has its golden heat over the map; shots have trails, nodes recoil, shields flash. What was missing, now added:
+
+- **A combination's first discovery**: the first time in the career a combination goes off, a card drops in over the map (its name in its colour, its pair, what it does, "Added to your collection · n of 5") and the game slows for a moment (not with reduced motion). Click to close; it goes by itself after 6 s. Not in replays or duels. The "A combination!" tip waits until the card has gone.
+- **The collection**: the Field Guide page ends with the five combinations: the ones found in full, the rest as "Not yet discovered" with the pair that sets them off. Kept in the save (`combosFound`, checked on load: no repeats, nothing malformed; an older save simply has none, so each combination's card shows once more when it is next set off).
+- **The cytokine storm's moment**: its banner now carries a second line with what it means, read from the numbers it runs on (the shop's and cards' changes included): "Every defence +25% damage · the heart loses 1 health every 4 s". Entering a storm slows the game for a moment and pulses the map's edge crimson (not with reduced motion).
+- **The activation meter's five tones**: blue, turquoise from half way to heightened, gold once heightened, orange past the warning, crimson in a storm.
+- The fever tip now points to the golden square in the bar under the map.
+
+Checked in the browser (on the test career, through the dev hooks): the discovery card at 1440×900 and 667×375, the collection on the Field Guide page (1 of 5), the meter going orange then crimson, the storm's banner with its line and the crimson pulse. New tests: the collection's save and load, and the storm's line following its numbers and the upgrades. 594 passed, 8 skipped.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

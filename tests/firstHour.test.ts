@@ -93,6 +93,13 @@ describe('help after a loss', () => {
     expect(back.assist).toBe(3); expect(back.seenModes).toEqual(['daily', 'rogue']); expect(back.feedbackAsked).toBe(true);
     expect(loadCareer(memory()).assist).toBeUndefined();
   });
+  it('keeps the combinations discovered, without repeats or junk, and an old save has none', () => {
+    const kv = memory(), c = freshCareer();
+    (c as { combosFound?: unknown }).combosFound = ['net', 'cascade', 'net', 42, 'x'.repeat(40)];
+    saveCareer(kv, c);
+    expect(loadCareer(kv).combosFound).toEqual(['net', 'cascade']);
+    expect(loadCareer(memory()).combosFound).toBeUndefined();
+  });
 });
 
 describe('the feedback card', () => {

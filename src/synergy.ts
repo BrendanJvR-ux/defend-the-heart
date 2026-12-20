@@ -49,6 +49,11 @@ export function activationOf(s: State) {
   };
 }
 
+/** The storm's cost and gain in words, from the numbers it runs on (the upgrades and cards included). */
+export function stormLine(s: State): string {
+  const A = activationOf(s), every = Math.round(A.stormEvery * 10) / 10;
+  return `Every defence +${Math.round((A.stormDamage - 1) * 100)}% damage · the ${LEVELS[s.level].organ.toLowerCase()} loses 1 health every ${every} s`;
+}
 /** What the activation does now: 'calm', 'heightened' (more damage) or 'storm' (more still, and the organ is hurt). */
 export function activationLevel(s: State): 'calm' | 'heightened' | 'storm' {
   const a = s.immune?.act ?? 0, A = activationOf(s);
@@ -80,13 +85,13 @@ function fired(s: State, id: ComboId, x: number, y: number, r: number, caught = 
 
 /** A rare word across the map: kept to one every `announceGap` seconds, so each one counts. `big`: the page slows
  *  time for a moment too. */
-export function announce(s: State, text: string, big = false, once = false) {
+export function announce(s: State, text: string, big = false, once = false, sub?: string) {
   const im = immuneOf(s), now = s.time;
   if (now - im.lastAnnounce < CONFIG.synergy.announceGap) return;
   if (once && im.said?.includes(text)) return;
   im.lastAnnounce = now;
   if (once) (im.said ??= []).push(text);
-  s.fx.announce = { text, t: 0, dur: 2.2 };
+  s.fx.announce = { text, t: 0, dur: sub ? 2.8 : 2.2, ...(sub ? { sub } : {}) };
   if (big) s.fx.bigMoments = (s.fx.bigMoments ?? 0) + 1;
 }
 
@@ -215,7 +220,7 @@ export function tickImmune(s: State, dt: number) {
         const L = LEVELS[s.level], c = L.map.center;
         s.floaters.push({ x: c.x, y: c.y - L.map.ry - 50, text: '−1 cytokine storm', t: 0, color: '#a3202a' });
       }
-      announce(s, 'Cytokine Storm');
+      announce(s, 'Cytokine Storm', false, false, stormLine(s));
     }
   } else im.stormT = Math.min(im.stormT, A.stormEvery * 0.5);
 }

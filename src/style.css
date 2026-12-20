@@ -1404,3 +1404,25 @@ body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body
 @media (min-width: 981px) and (min-height: 541px) {
   body.panel-slim #layout > #notices { max-height: calc(100dvh - 300px); overflow-y: auto; }
 }
+
+/* ── Overhaul phase 3: the activation meter's five tones, the storm's pulse, a combination discovered ─────────── */
+#immune .meter b { background: repeating-linear-gradient(135deg, var(--tone, #2f6fa0) 0 3px, color-mix(in srgb, var(--tone, #2f6fa0) 72%, white) 3px 6px) !important; transition: width 0.2s, background-color 0.4s; }
+#immune.act-storm .meter { box-shadow: 0 0 0 2px rgba(163, 32, 42, 0.35); }
+#field.storming::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 0 4px rgba(163, 32, 42, 0.9), inset 0 0 70px 18px rgba(163, 32, 42, 0.55); animation: stormPulse 1.5s ease-out forwards; }
+@keyframes stormPulse { 0% { opacity: 0; } 12% { opacity: 1; } 35% { opacity: 0.45; } 50% { opacity: 0.9; } 100% { opacity: 0; } }
+#discovery { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 7; width: min(440px, 86%); background: linear-gradient(180deg, #fbf5e6, #f1e3c4); border: 2px solid var(--ink); border-top: 6px solid var(--combo, #8a6a1a); border-radius: var(--sketch-sm); box-shadow: 4px 5px 0 rgba(35, 26, 20, 0.35); padding: 10px 16px 9px; text-align: center; cursor: pointer; }
+#discovery[hidden] { display: none; }
+#discovery small { display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); }
+#discovery b { display: block; font-size: 26px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--combo, #6e2622); line-height: 1.1; margin-top: 2px; }
+#discovery i { display: block; font-size: 14px; margin: 1px 0 4px; }
+#discovery p { margin: 0 0 5px; font-size: 13.5px; line-height: 1.3; }
+#discovery .coll { letter-spacing: 0.04em; text-transform: none; font-style: italic; }
+@media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) #discovery:not([hidden]) { animation: discoverIn 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); } }
+@keyframes discoverIn { from { opacity: 0; transform: translate(-50%, -14px) scale(0.92); } }
+@media (orientation: landscape) and (max-height: 540px) { #discovery { top: 4px; padding: 5px 10px; } #discovery b { font-size: 18px; } #discovery p { display: none; } }
+.comboHead { margin: 16px 0 6px; } .comboHead .sub { font-size: 13px; font-weight: 400; }
+.comboList { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.comboCard { border: 1.5px dashed rgba(35, 26, 20, 0.5); border-radius: var(--sketch-sm); padding: 6px 10px; text-align: left; color: var(--soft); }
+.comboCard.found { border: 1.5px solid var(--ink); border-left: 6px solid var(--combo); color: var(--ink); background: rgba(255, 252, 244, 0.7); }
+.comboCard b { display: block; } .comboCard.found b { color: var(--combo); }
+.comboCard i { display: block; font-size: 13px; } .comboCard p { margin: 3px 0 0; font-size: 13px; line-height: 1.3; }

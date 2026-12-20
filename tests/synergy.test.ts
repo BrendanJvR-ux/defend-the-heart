@@ -238,3 +238,15 @@ describe('the build ring\'s combination preview', () => {
     }
   });
 });
+
+describe('the cytokine storm\'s banner', () => {
+  it('reads its gain and cost from the numbers the storm runs on', async () => {
+    const { stormLine } = await import('../src/synergy');
+    const s = newGame(0);
+    const A = CONFIG.synergy.activation;
+    expect(stormLine(s)).toBe(`Every defence +${Math.round((A.stormDamage - 1) * 100)}% damage · the heart loses 1 health every ${A.stormEvery} s`);
+    s.perks = { ...s.perks, stormEvery: 1.5, actDamage: 0.05 };
+    expect(stormLine(s)).toContain(`+${Math.round((A.stormDamage + 0.05 - 1) * 100)}% damage`);
+    expect(stormLine(s)).toContain(`every ${A.stormEvery * 1.5} s`);
+  });
+});

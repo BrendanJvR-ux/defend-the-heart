@@ -69,7 +69,7 @@ export function masteryCardHtml(s: State, p: Progress): string {
 }
 
 /** The Field Guide's index: every kind, a question mark until it has been met. */
-export function guideHtml(p: Progress): string {
+export function guideHtml(p: Progress, extra = ''): string {
   const kinds = Object.keys(CONFIG.pathogens) as PathogenType[];
   const seen = kinds.filter((t) => p.seen.includes(t)).length, full = kinds.filter((t) => secondDiscovery(p, t)).length;
   // the kinds met so far as cards; the rest as small question marks after them, so the page isn't a wall of "not yet met"
@@ -81,7 +81,7 @@ export function guideHtml(p: Progress): string {
   const tiles = unmet ? `<h3 class="unmetHead">Not yet met <small>${unmet} more · each appears here when you meet it in battle</small></h3>
     <div class="guide unmet">${'<span class="guideCard unknown" aria-hidden="true">?</span>'.repeat(unmet)}</div>` : '';
   return `<h2>Pathogen Field Guide</h2><p class="sub">${seen} of ${kinds.length} kinds met · ${full} with both discoveries. An entry opens the first time a kind appears in battle; its second discovery comes from defeating that kind by two different methods (the final blow counts), across any runs.</p>
-    ${cards ? `<div class="guide">${cards}</div>` : ''}${tiles}<p><button data-menu="back">Back</button></p>`;
+    ${cards ? `<div class="guide">${cards}</div>` : ''}${tiles}${extra}<p><button data-menu="back">Back</button></p>`;
 }
 
 /** One kind's page: its picture, what it is, how to tell it, what it does, a tactical note; and, once defeated by two

@@ -1598,7 +1598,7 @@ function renderMenu() {
   } else if (menuPage.page === 'mastery') {
     h = `${masteryCardHtml(s, progress)}<p><button data-menu="close" class="primary">Close</button></p>`;
   } else if (menuPage.page === 'guide') {
-    h = guideHtml(progress);
+    h = guideHtml(progress, combosCollectionHtml());
   } else if (menuPage.page === 'guideEntry') {
     h = guideEntryHtml(progress, menuPage.type);
   } else if (menuPage.page === 'atlas') {
@@ -2679,6 +2679,9 @@ function renderHud() {
     el.hidden = s.phase !== 'combat';
     if (!el.hidden) {
       $('immuneFill').style.width = `${act}%`;
+      // its colour climbs with it: blue, turquoise, gold once heightened, orange past the warning, crimson in a storm
+      const tone = lv === 'storm' ? '#a3202a' : act >= A.warn ? '#c8641e' : lv === 'heightened' ? '#b8902a' : act >= A.heightened / 2 ? '#2a8a8a' : '#2f6fa0';
+      $('immuneFill').style.setProperty('--tone', tone);
       (el.querySelector('.m1') as HTMLElement).style.left = `${A.heightened}%`; (el.querySelector('.m2') as HTMLElement).style.left = `${A.storm}%`;
       const word = lv === 'storm' ? `storm! +${Math.round((A.stormDamage - 1) * 100)}%` : lv === 'heightened' ? `+${Math.round((A.heightenedDamage - 1) * 100)}%` : act >= A.warn ? 'high' : 'calm';
       if ($('immuneWord').textContent !== word) $('immuneWord').textContent = word;
@@ -2919,10 +2922,10 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string }[] =
     body: `${CONFIG.nodes[t].blurb}${t === 'cmp' ? ' Beside an IgG or IgM on the same vessel, its marks set off immune combinations.' : t === 'ifn' ? ' Send a lymphocyte to kill a virus inside its field and the kill ripples on: the Antiviral Cascade.' : ''}` })),
   { id: 'comboReady', when: () => s.phase === 'prep' && !s.attack && readyCombos().length > 0, title: 'Your build can set off a combination',
     body: 'Two kinds of defence on the same vessel can work together: an IgG or IgM beside complement, an IgE with a mast cell sent up its vessel, an IgA with a neutrophil, interferon with a lymphocyte. The Vitals card at the top of the panel lists what your nodes can set off, and where.' },
-  { id: 'comboFirst', when: () => s.phase === 'combat' && Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0), title: 'A combination!',
+  { id: 'comboFirst', when: () => s.phase === 'combat' && $('discovery').hidden && Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0), title: 'A combination!',
     body: `Each combination hits hard and raises immune activation, the meter beside your energy. Past its first line your nodes and cells hit ${Math.round((CONFIG.synergy.activation.heightenedDamage - 1) * 100)}% harder; past the red line a cytokine storm hits harder still but costs the organ health. It settles by itself.` },
   { id: 'fever', when: () => s.phase === 'combat' && s.level > 0 && !s.attack && feverCheck(s).ok && s.pathogens.filter((p) => p.hp > 0 && p.s > 0).length >= 8, title: 'Raise a fever',
-    body: 'Once an organ, for a little of the organ\'s health, a fever slows and burns every pathogen on the map for a few seconds. Save it for a wave that is getting away from you: the Fever card is in the panel.' },
+    body: `Once an organ, for a little of the organ's health, a fever slows and burns every pathogen on the map for a few seconds. Save it for a wave that is getting away from you: it is the golden square at the end of the bar under the map (key ${keyLabel(settings.keys.fever)}), and a card in the panel.` },
   { id: 'cellsMore', when: () => s.phase === 'prep' && s.level > 0 && !s.attack && UNITS.some((u) => u !== 'white' && u !== 'mast' && unitAllowed(s, u)), title: 'More cells to send',
     body: 'Besides white cells: a neutrophil eats a bacterium (a quarter of a boss), a basophil makes everything hit what it clings to harder, a mast cell bursts and stuns what is round it, and a lymphocyte kills viruses. Pick one in the cells bar during a wave, then a vessel.' },
   { id: 'hiv', when: () => s.phase === 'prep' && levelDef(s).id === 'lymphnode' && s.wave === levelDef(s).waves.length, title: 'HIV is coming',
@@ -2989,6 +2992,44 @@ function firstsTick() {
 }
 /** A boss destroyed: time slows for a moment (not with reduced motion). `seen`: the game's boss kills already slowed for. */
 const SLOW = { dur: 0.9, rate: 0.25 };
+/** A combination set off for the first time in the career: kept in the collection (the Field Guide), and shown on a
+ *  card over the map while the game slows for a moment. Not in a replay or a duel. */
+let discoveryT = 0;
+/** The collection, under the Field Guide: every combination, the ones found in full, the rest as the pair that sets
+ *  it off. */
+function combosCollectionHtml(): string {
+  const found = career.combosFound ?? [];
+  const cards = COMBO_IDS.map((id) => {
+    const C = COMBOS[id], got = found.includes(id);
+    return got ? `<li class="comboCard found" style="--combo:${C.color}"><b>${esc(C.name)}</b><i>${esc(C.pair)}</i><p>${esc(C.text)}</p></li>`
+      : `<li class="comboCard"><b>Not yet discovered</b><i>${esc(C.pair)}</i><p>Set it off once to learn what it does.</p></li>`;
+  }).join('');
+  return `<h3 class="comboHead">Immune combinations <span class="sub">${found.length} of ${COMBO_IDS.length} discovered</span></h3><ul class="comboList">${cards}</ul>`;
+}
+function recordCombos() {
+  if (watching || s.attack || !gameShown || s.phase !== 'combat') return;
+  const got = s.stats.combos ?? {}, found = career.combosFound ?? [];
+  const id = COMBO_IDS.find((k) => (got[k] ?? 0) > 0 && !found.includes(k));
+  if (!id) return;
+  career.combosFound = [...found, id]; saveNow();
+  const C = COMBOS[id], el = $('discovery');
+  el.style.setProperty('--combo', C.color);
+  el.innerHTML = `<small>New combination discovered</small><b>${esc(C.name)}</b><i>${esc(C.pair)}</i><p>${esc(C.text)}</p><small class="coll">Added to your collection in the Field Guide · ${career.combosFound.length} of ${COMBO_IDS.length}</small>`;
+  el.hidden = false; discoveryT = 6;
+  if (!motion.reduced) slowT = Math.max(slowT, SLOW.dur * 1.6);
+  sfx.announce();
+}
+$('discovery').addEventListener('click', () => { $('discovery').hidden = true; discoveryT = 0; });
+/** Entering a cytokine storm: the game slows for a moment and the map's edge pulses crimson (not with reduced motion). */
+let stormWas = false;
+function stormMoment() {
+  const now = !watching && (s.phase === 'combat') && activationLevel(s) === 'storm';
+  if (now && !stormWas && !motion.reduced) {
+    slowT = Math.max(slowT, SLOW.dur);
+    const f = $('field'); f.classList.remove('storming'); void f.offsetWidth; f.classList.add('storming');
+  }
+  stormWas = now;
+}
 let slowT = 0, slowSeen: { s: State | null; n: number; big: number } = { s: null, n: 0, big: 0 };
 function frame(now: number) {
   const realDt = Math.min(0.1, (now - last) / 1000);
@@ -3024,7 +3065,8 @@ function frame(now: number) {
   else if (planning()) { /* nothing moves while planning: the plan's ghosts are drawn from previewTick */ }
   else if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
   autosave();
-  recordDiscoveries();
+  recordDiscoveries(); recordCombos(); stormMoment();
+  if (discoveryT > 0) { discoveryT -= realDt; if (discoveryT <= 0) $('discovery').hidden = true; }
   notices.tick(s, dt, !!tut || !!s.attack); // (no campaign wave hint over a duel)
   refresh(now);
   updateInspect();
