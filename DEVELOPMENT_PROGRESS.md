@@ -980,7 +980,8 @@ The last phase of the overhaul. The full report and eleven screenshots (desktop,
 
 A visual and layout overhaul of the game screen (the second brief: battlefield impact and screen use). The game itself
 is as it was: `src/sim.ts` and `src/config.ts` are untouched, so the balance, the saves, the replays' rules stamp and
-every mode play exactly as before. Everything below is drawing, layout and input. Nothing is published.
+every mode play exactly as before. Everything below is drawing, layout and input. Published on 2026-12-21, on the
+owner's say-so: main pushed and the game deployed to the live site (the build of 19f470b).
 
 **The full window**
 
@@ -1064,6 +1065,14 @@ every mode play exactly as before. Everything below is drawing, layout and input
 - A save from the old build continues unchanged; replays recorded by the new build play in the old one.
 - Not verified: full screen on a real display (the automated browser refuses it); any machine but this one.
 
+**Released** (2026-12-21)
+
+- Before publishing, the production bundle was run once locally (a new game on the heart, a wave started, no console
+  errors, none of the dev hooks present). The deploy's own test run passed (641 tests, 8 skipped).
+- After publishing, all 13 files the live site serves are byte for byte the local build's. In Chrome, as a first-time
+  visitor, a new game was started on the live site with real clicks and its first wave run: the full-window layout,
+  no console errors or warnings, and the offline service worker registers and takes the page.
+
 New: `src/viewport.ts`, `src/tissueWorld.ts`, `src/stage.ts`, `src/spectacle.ts`, `tests/viewport.test.ts`,
 `tests/stage.test.ts`. Changed: `src/draw.ts`, `src/main.ts`, `src/style.css`, `src/settings.ts`, `src/inspect.ts`,
 `src/callout.ts`, `index.html` and four test files.
@@ -1081,4 +1090,4 @@ All seven phases of the brief are done. Left from the brief, in order of worth:
    machine; the long frame on the liver's first combination (older than the overhaul, cause not found); after leaving
    a replay the game comes back paused, between waves too (also older).
 3. Outside this repository: playtesting by people on real phones; live online play (the server in
-   docs/MULTIPLAYER.md); publishing this branch to the live site, only with the owner's say-so.
+   docs/MULTIPLAYER.md). Nothing goes to the live site without the owner's say-so.
