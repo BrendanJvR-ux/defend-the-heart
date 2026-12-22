@@ -1497,13 +1497,24 @@ tables, the old-save check). Changed since phases 5 to 8: `src/sim.ts`, `src/car
 tests). Changed for the late correction: `src/main.ts`, `src/style.css`, `tests/labUi.test.ts`, the record and its
 thirteen end pictures.
 
+**Released** (2026-12-22)
+
+- On the owner's say-so, main was pushed (ef28ce6) and the game deployed to the live site (gh-pages c861da7, built
+  from ef28ce6). The deploy's own test run passed (56 files, 774 tests, 8 skipped).
+- The connection was slow: the push of all six commits at once (12.8 MB, most of it the record's pictures) was
+  refused twice with HTTP 408, so the commits were pushed one at a time over HTTP/1.1. The deploy script's own upload
+  was refused the same way; the deploy commit it had made (14 files, the same as the build) was then pushed by hand,
+  and the script's temporary worktree and branch were removed.
+- After publishing, all 13 files the live site serves are byte for byte the local build's.
+- Not done: the live site was not played in a browser after the deploy. The same bundle (the same file names and
+  bytes) was played locally with real clicks before it.
+
 ## Next step
 
-The Immune Evolution Update's nine phases are done and committed locally; nothing of it is pushed or deployed (the
-live site is still the release of 2026-12-21). Next, in order of worth:
+The Immune Evolution Update is released (2026-12-22). Next, in order of worth:
 
-1. The owner's decisions: release it (push and deploy, on the owner's say-so only); the hand-back's share (75% of
-   today's prices, which can exceed what was paid for ranks bought before 9 December 2026).
+1. The owner's decision: the hand-back's share (75% of today's prices, which can exceed what was paid for ranks
+   bought before 9 December 2026). And one visit to the live site in a browser, which was not made after the deploy.
 2. A playtest by people: the first hour with no research (the simulated players stall at the liver without it, as
    before the update); the Widow's Web, the Executioner and Controlled Calamity in the styles they are for; the
    update's motion watched running, and its sounds heard.
