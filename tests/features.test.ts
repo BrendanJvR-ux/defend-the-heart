@@ -23,12 +23,12 @@ function combat(level: number, perks = NO_PERKS): State { const s = newGame(leve
 
 describe('The local antibiotic', () => {
   const MAR = idx('marrow'), SPL = idx('spleen');
-  it('is bought in the shop, and then works on every organ', () => {
+  it('is researched in the laboratory, and then works on every organ', () => {
     const c = freshCareer(); expect(perksOf(c).antibiotic).toBe(false);
     c.cleared = c.cleared.map(() => true); expect(perksOf(c).antibiotic).toBe(false); // clearing organs no longer unlocks it
     c.bought.antibiotic = 1; expect(perksOf(c).antibiotic).toBe(true);
     expect(abxAvailable(combat(0, withAbx))).toBe(true); expect(abxAvailable(combat(SPL, withAbx))).toBe(true);
-    expect(abxCheck(combat(MAR)).reason).toMatch(/shop/);
+    expect(abxCheck(combat(MAR)).reason).toMatch(/laboratory/);
   });
   it('two drugs: vancomycin works fully on Gram-positive bacteria, gentamicin on Gram-negative; the wrong one barely works', () => {
     const D = CONFIG.antibiotic.drugs;

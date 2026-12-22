@@ -115,6 +115,10 @@ export interface RunStats {
   leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
   /** Immune combinations set off, the most each caught at once, the best kill combo, and health the storm cost. */
   combos?: Partial<Record<ComboId, number>>; comboBest?: Partial<Record<ComboId, number>>; bestCombo?: number; stormLoss?: number;
+  /** The laboratory's aid at work on this organ: health the reserve absorbed, health repaired, times a second chance
+   *  held the organ, and whether the emergency response came. */
+  absorbed?: number; mended?: number; saved?: number; rallied?: boolean;
+  /** White cells killed on the vessels (the end screen's debrief reads it). */ cellsLost?: number;
   /** A duel's attack combinations set off, by id (attackCombos.ts). */ atkCombos?: Partial<Record<string, number>>;
   /** Boss attacks landed, and interrupted (bossAi.ts). */ bossAttacks?: number; interrupts?: number;
 }
@@ -264,6 +268,33 @@ export function beatShape(phase: number): number {
 /** Beats a minute: resting, and racing as the organ weakens. */
 export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LEVELS[s.level].hp));
 
+/** The organ's own aid, from the laboratory: health a pathogen would take that is absorbed first (`reserve`), times it
+ *  regains 1 health after a wave with nothing lost (`mend`), times it survives at 1 health the pathogen that would end
+ *  it (`second`), and the energy gained the first time it falls to a third of its health or less (`rally`). */
+export interface Aid { reserve?: number; mend?: number; second?: number; rally?: number }
+/** A game's aid at the start of an organ, from its perks (nothing bought: none). */
+export function aidOf(perks: Perks): Aid | undefined {
+  const a: Aid = {};
+  if ((perks.reserve ?? 0) > 0) a.reserve = Math.floor(perks.reserve!);
+  if ((perks.mend ?? 0) > 0) a.mend = Math.floor(perks.mend!);
+  if ((perks.second ?? 0) > 0) a.second = Math.floor(perks.second!);
+  if ((perks.rally ?? 0) > 0) a.rally = Math.floor(perks.rally!);
+  return Object.keys(a).length ? a : undefined;
+}
+/** The most aid an organ can ever begin with: every rank of the research that gives it, under the doctrine that adds
+ *  most to it (tests/lab.test.ts holds these to the catalogue, so a rank added there must be added here). */
+export const AID_MAX: Required<Aid> = { reserve: 5, mend: 2, second: 2, rally: 30 };
+/** A saved game's aid, read with care (whole, non-negative, no more than an organ could ever begin with). */
+export function readAid(x: unknown): Aid | undefined {
+  if (!x || typeof x !== 'object') return undefined;
+  const o = x as Record<string, unknown>, a: Aid = {};
+  for (const k of ['reserve', 'mend', 'second', 'rally'] as const) { const v = o[k]; if (Number.isInteger(v) && (v as number) > 0) a[k] = Math.min(AID_MAX[k], v as number); }
+  return Object.keys(a).length ? a : undefined;
+}
+/** Is this the save of an endless stage that has not begun? When a stage is won the next one is saved as a bare
+ *  marker (its organ, wave 1, no nodes and no record of play: `onOrganEnd` in career.ts), so that leaving and coming
+ *  back carries on from there; a game that has been on screen is saved whole, with its record. */
+export const stageNotBegun = (run: RunSave) => !!run.stage && Math.floor(run.wave) === 1 && !run.nodes.length && !run.stats;
 export interface Ring { x: number; y: number; r: number; t: number; dur: number; /** (a combination's: how many it caught) */ caught?: number; /** (an attack combination's id) */ combo?: string; kind: 'atkCombo' | 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | 'interrupt' | 'bossMove' | ComboId;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
@@ -413,6 +444,9 @@ export interface State {
   message: string;
   /** The local antibiotic working now, and doses used this wave. */
   abx: Treatment | null;
+  /** The laboratory's research: what is left, in this game, of the organ's own aid (absent: none was bought when the
+   *  organ began). Set when the organ starts and never refilled, so a purchase or a reload mid-organ adds nothing. */
+  aid?: Aid;
   abxUsed: number;
   /** Fever: seconds of it left (0: none), and whether this organ's one fever is used. */
   feverT: number; feverUsed: boolean;
@@ -471,6 +505,7 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   // the shop's veteran nodes: every free IgM starts at level 2 (nothing paid for it, so nothing back on a cancel)
   if (perks.veteran) for (const n of s.nodes) if (n.type === 'igm' && !n.level) { n.level = 2; n.levelPaid = 0; }
   if (perks.startEnergy) s.energy += perks.startEnergy;
+  { const aid = aidOf(perks); if (aid) s.aid = aid; }
   for (const [u, k] of Object.entries(perks.startStock ?? {}) as [Unit, number][]) if (unitAllowed(s, u)) s.stock[u] = Math.min(unitConf(u).max, k);
   if (perks.extraNode) {
     // one more IgM, on the first free site guarding the vessel bringing the most into wave 1
@@ -524,14 +559,17 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   const s = newGame(run.level, perks, undefined, Math.max(0, Math.floor(run.stage ?? 0)));
   const L = LEVELS[run.level];
   s.wave = Math.max(1, Math.min(L.waves.length, Math.floor(run.wave)));
-  for (const u of UNITS) {
+  // an endless stage saved before it began starts as its "Stage" button starts it: the new organ's own energy, the
+  // cells waiting for it and its aid (all set by `newGame` above); only what the run has learnt comes from the save
+  const fresh = stageNotBegun(run);
+  if (!fresh) for (const u of UNITS) {
     const n = u === 'mast' ? run.stock?.mast ?? run.mastStock : run.stock?.[u];
     if (unitAllowed(s, u)) s.stock[u] = Math.max(0, Math.min(unitConf(u).max, Math.floor(n ?? 0)));
   }
   s.lymphoLevel = CONFIG.cells.lymphocyte.kills; // (every lymphocyte kills the same few now; a saved level is ignored)
   for (const [k, n] of Object.entries(run.lodged ?? {})) if (CONFIG.pathogens[k as PathogenType] && lodgePer(s.level, k as PathogenType) > 0 && Number.isInteger(n) && n > 0) s.lodged[k as PathogenType] = n;
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
-  s.energy = Math.max(0, Math.floor(run.energy));
+  if (!fresh) s.energy = Math.max(0, Math.floor(run.energy));
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
   s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
@@ -539,6 +577,17 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   if (run.rogue) { s.rogue = true; if (run.finale) s.finale = true; }
   if (typeof run.custom === 'string') s.custom = run.custom.slice(0, 80);
   if (run.feverUsed) s.feverUsed = true;
+  // the organ's aid is what the save holds of it: what is left of what the organ began with, never a fresh supply
+  // from the perks of today. Research handed back since leaves it as it is, as a doctrine changed since leaves the
+  // doctrine the organ began under: a reload, a wave tried again and a game carried on all give the game that was left.
+  if (!fresh) { const aid = readAid(run.aid); if (aid) s.aid = aid; else delete s.aid; }
+  // what got through so far (for the advice after a defeat and the debrief; nothing in the rules reads it)
+  if (run.leaks && typeof run.leaks === 'object') {
+    const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 1e6;
+    for (const [v, n] of Object.entries(run.leaks.byVessel ?? {})) if ((VESSEL_IDS as string[]).includes(v) && ok(n)) s.leaks.byVessel[v as VesselId] = n;
+    for (const [t, n] of Object.entries(run.leaks.byType ?? {})) if (CONFIG.pathogens[t as PathogenType] && ok(n)) s.leaks.byType[t as PathogenType] = n;
+    if (ok(run.leaks.remade)) s.leaks.remade = run.leaks.remade;
+  }
   // experimental: research chosen (its lasting part goes back on the perks; what it gave at once is in the save
   // already), the offer still open, and the challenges taken on. Unknown ids (a save from elsewhere) are dropped.
   if (Array.isArray(run.research)) { s.research = run.research.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 20); s.perks = withResearch(s.perks, s.research); }
@@ -917,7 +966,7 @@ function targetsCheck(s: State, targets: BacteriumType[], except?: string): stri
 
 /** Energy to place a node: an organ may add to every node; the first node of a build phase may be half price. */
 export function nodeCost(s: State, type: NodeType): number {
-  const base = CONFIG.nodes[type].cost + (hc(s).nodeCost ?? 0);
+  const full = CONFIG.nodes[type].cost + (hc(s).nodeCost ?? 0), base = s.perks.nodeCost ? Math.max(1, Math.round(full * s.perks.nodeCost)) : full;
   return s.perks.cheapFirst && !s.discountUsed ? Math.floor(base / 2) : base;
 }
 
@@ -1137,7 +1186,7 @@ export function drugFactor(drug: Drug, type: PathogenType, otherBoost = 1): numb
 export const stewardWave = (s: State) => !s.endless && LEVELS[s.level].id === CONFIG.antibiotic.stewardship.organ && s.wave === CONFIG.antibiotic.stewardship.wave;
 export function abxCheck(s: State, r?: VesselId): { ok: boolean; reason: string } {
   const A = CONFIG.antibiotic, cost = abxCost(s);
-  if (!s.perks.antibiotic) return { ok: false, reason: 'Buy the antibiotics in the shop (in the menu).' };
+  if (!s.perks.antibiotic) return { ok: false, reason: 'Research the antibiotics in the laboratory (in the menu).' };
   if (s.phase !== 'combat') return { ok: false, reason: 'An antibiotic is used during a wave.' };
   if (s.paused) return { ok: false, reason: 'Paused.' };
   const doses = A.perWave + (s.perks.abxExtra ?? 0);
@@ -1490,6 +1539,7 @@ export function newPathogen(s: State, type: PathogenType, vessel: VesselId, at =
 /** A white cell has been lost (killed or infected). The spleen will remake it later; the health is paid when it does,
  *  so a cell lost too late in a wave to come back costs nothing. */
 function loseCell(s: State, c: WhiteCell) {
+  s.stats.cellsLost = (s.stats.cellsLost ?? 0) + 1; // (for the end screen's reading of the run: a note, read by no rule)
   const r = LEVELS[s.level].respawn;
   if (c.kind !== 'white') return;
   if (!r) return;
@@ -1641,6 +1691,39 @@ export function advance(s: State, dt: number) {
   if (s.acc < 0) s.acc = 0;
 }
 
+/** A breach's harm once the organ's own aid has answered it (the laboratory's research; none bought: the harm as it
+ *  is). The reserve absorbs what it can first; then, if what is left would end the organ and a second chance is left,
+ *  the organ holds at 1 health. What is used is gone for the rest of the organ. */
+function organAid(s: State, harm: number): number {
+  const a = s.aid;
+  if (!a || harm <= 0) return harm;
+  let dmg = harm;
+  if (a.reserve) {
+    const soak = Math.min(a.reserve, dmg);
+    a.reserve -= soak; dmg -= soak;
+    if (!a.reserve) delete a.reserve;
+    s.stats.absorbed = (s.stats.absorbed ?? 0) + soak;
+  }
+  if (a.second && dmg > 0 && dmg >= s.heartHp && s.heartHp > 0) {
+    a.second -= 1;
+    if (!a.second) delete a.second;
+    dmg = s.heartHp - 1;
+    s.stats.saved = (s.stats.saved ?? 0) + 1;
+    s.notices.push(`Second chance: the ${LEVELS[s.level].organ.toLowerCase()} holds at 1 health`);
+  }
+  return dmg;
+}
+/** The laboratory's emergency response: the first time the organ is alive at a third of its health or less, its
+ *  energy arrives, once an organ. Looked at wherever health can have fallen (every moment of a wave, and its end). */
+function rally(s: State) {
+  const e = s.aid?.rally;
+  if (!e || s.heartHp <= 0 || s.heartHp * 3 > LEVELS[s.level].hp) return;
+  delete s.aid!.rally;
+  s.energy += e;
+  s.stats.rallied = true;
+  s.notices.push(`Emergency response: +${e} energy`);
+}
+
 export function step(s: State, dtRaw: number) {
   const dt = Math.min(dtRaw, 0.1);
   s.time += dt;
@@ -1656,6 +1739,7 @@ export function step(s: State, dtRaw: number) {
 
   s.waveTime += dt;
   if (s.feverT > 0) s.feverT = Math.max(0, s.feverT - dt);
+  rally(s);
   tickImmune(s, dt);
   if (s.duel) duelHooks.tick?.(s, dt);
   // a boss is announced a few seconds before it comes onto the map
@@ -1878,7 +1962,7 @@ export function step(s: State, dtRaw: number) {
       // a boss that comes up every vessel carries a share of the boss, and does that share of its harm: one leak too
       // many costs a few health, not a third of the organ
       const st = CONFIG.pathogens[p.type], L = LEVELS[s.level], share = st.boss ? CONFIG.bossEveryVessel.hpShare : 1;
-      const dmg = Math.round(st.heartDamage * share * (L.damageMul?.[p.type] ?? 1) * (p.harm ?? 1) * (s.duel?.mut.harm ?? 1));
+      const harm = Math.round(st.heartDamage * share * (L.damageMul?.[p.type] ?? 1) * (p.harm ?? 1) * (s.duel?.mut.harm ?? 1));
       // some lodge in the organ, and go on costing health at every wave's end
       const per = lodgePer(s.level, p.type);
       if (per > 0) {
@@ -1886,6 +1970,7 @@ export function step(s: State, dtRaw: number) {
         s.rings.push({ x: HEART.x, y: HEART.y, r: Math.min(L.map.rx, L.map.ry) * 0.7, t: 0, dur: 0.9, kind: 'lodge' });
         s.notices.push(`${st.plural} ${L.septic && !st.lodges ? 'settled in the joint' : 'lodged'}: −${per} every wave`);
       }
+      const dmg = organAid(s, harm);
       s.heartHp = Math.max(0, s.heartHp - dmg);
       s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + dmg;
       const entry = entryOf(p.vessel);
@@ -1903,7 +1988,7 @@ export function step(s: State, dtRaw: number) {
       s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 30, t: 0, dur: 0.6, kind: 'heart' });
       // a duel's pincer: breaches up two vessels at once overwhelm the organ (attackCombos.ts)
       if (s.duel && duelHooks.breach && s.heartHp > 0) { const extra = duelHooks.breach(s, entry); if (extra > 0) { s.heartHp = Math.max(0, s.heartHp - extra); s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + extra; } }
-      s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8202a' });
+      s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: dmg < harm && !dmg ? 'Absorbed by the reserve' : `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: dmg ? '#c8202a' : '#8a5a12' });
     }
   }
   s.pathogens = s.pathogens.filter((p) => p.hp > 0);
@@ -2147,6 +2232,9 @@ function chooseBranch(s: State, p: Pathogen) {
 /** The wave is cleared: cells still out are gone, nodes age (IgE burns out), lodged infection costs health, gold
  *  is earned, and the next build phase begins (or the organ is won). */
 function endWave(s: State) {
+  // the emergency response is owed for where this wave left the organ, before anything grows back: the breach that
+  // took it to a third can be the very one that ended the wave (not after the last wave: nothing is left to spend it on)
+  if (s.wave < totalWaves(s)) rally(s);
   // the rare words a wave can earn: none lost and three or more combinations, or cleared at critical health
   { const lost = s.stats.waveLoss[s.wave] ?? 0, crit = s.heartHp / LEVELS[s.level].hp < CONFIG.vitals.bands[3];
     if (!lost && (s.wt?.combos ?? 0) >= 3) announce(s, 'Perfect Immune Response', true, true);
@@ -2171,6 +2259,7 @@ function endWave(s: State) {
     s.notices.push(`−${lodgedCost}: infection lodged in the ${LEVELS[s.level].organ.toLowerCase()}`);
     s.heartKick = 1;
     if (s.heartHp <= 0) { s.phase = 'defeat'; return; }
+    rally(s);
   }
   // every wave cleared earns gold, paid when the organ ends, won or lost
   s.goldEarned += waveGold(s);
@@ -2194,8 +2283,10 @@ function endWave(s: State) {
   s.energy += bonus + prize;
   s.discountUsed = false;
   const L = LEVELS[s.level];
-  const regen = L.regenPerWave ? Math.min(L.regenPerWave, L.hp - s.heartHp) : 0;
+  let regen = L.regenPerWave ? Math.min(L.regenPerWave, L.hp - s.heartHp) : 0;
   s.heartHp += regen;
+  // the laboratory's tissue repair: after a wave in which the organ lost nothing, 1 health back, while repairs are left
+  if (s.aid?.mend && !loss && s.heartHp < L.hp) { s.aid.mend -= 1; if (!s.aid.mend) delete s.aid.mend; s.heartHp += 1; regen += 1; s.stats.mended = (s.stats.mended ?? 0) + 1; }
   s.wave += 1;
   s.phase = 'prep'; s.masts = [];
   s.wounds = woundsFor(s);

@@ -4,12 +4,13 @@ import { LEVELS, CONFIG } from '../../src/config';
 import { freshCareer, buy, perksOf, UPGRADES, type UpgradeId } from '../../src/career';
 import { newGame } from '../../src/sim';
 import { makeSkill, playGame } from './population';
+import { opened } from '../labHelp';
 const N = Number(process.argv[2] ?? 6);
 // DEG='{"damage":2.5}' sets CONFIG.synergy.degran first; COMBOS=0 plays the usual player instead, for comparison
 Object.assign(CONFIG.synergy.degran, JSON.parse(process.env.DEG ?? '{}'));
 Object.assign(CONFIG.mastCell, JSON.parse(process.env.MAST ?? '{}')); // (MAST='{"energy":20}' sets the mast cell's numbers)
 const combos = process.env.COMBOS !== '0';
-const c = freshCareer(); c.gold = 1e6; const wish = Object.keys(UPGRADES) as UpgradeId[];
+const c = opened(freshCareer()); c.gold = 1e6; const wish = Object.keys(UPGRADES) as UpgradeId[];
 for (let n = 0; n < wish.length * 3; n++) buy(c, wish[n % wish.length]);
 const perks = perksOf(c);
 let games = 0, mast = 0, fires = 0, ige = 0, storm = 0, won = 0;

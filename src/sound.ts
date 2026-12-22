@@ -246,6 +246,8 @@ export const sfx = {
   cancel() { noise(0.07, 1400, 1.5, 0.35); tone(600, 0.12, { type: 'triangle', vol: 0.06, slide: 0.6 }); },
   /** The gallbladder bursts: a wet pop, then a sloshing splash. */
   burst() { tone(70, 0.4, { vol: 0.3, slide: 0.5 }); noise(0.5, 500, 0.8, 0.4); noise(0.35, 1400, 1.2, 0.2); tone(220, 0.5, { type: 'triangle', vol: 0.08, slide: 0.4, delay: 0.08 }); },
+  /** The laboratory's stamp on a finished rank: a soft press of rubber on paper. */
+  stamp() { noise(0.05, 900, 1.2, 0.22, 0.16); tone(150, 0.12, { type: 'triangle', vol: 0.09, slide: 0.6, delay: 0.16 }); },
   /** Gold spent: two bright coin notes. */
   coin() { tone(1568, 0.12, { type: 'square', vol: 0.04 }); tone(2093, 0.25, { type: 'square', vol: 0.04, delay: 0.07 }); },
   /** A lymph node fires: each kind its own soft voice, a little different each time, and kept sparse (one a kind

@@ -193,7 +193,8 @@ const fighting = (s: State) => s.phase === 'combat';
 
 /** One organ played by a player: the result and the health left. */
 export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
-  return playGame(newGame(level, perksOf(c), seed), k, seed);
+  // (the organ is named, as the game names it: the laboratory's memory response counts only on an organ cleared before)
+  return playGame(newGame(level, perksOf(c, {}, true, { level }), seed), k, seed);
 }
 /** For probes: called after every step of every game a simulated player plays (nothing by default). */
 export const watch: { each?: (s: State) => void } = {};

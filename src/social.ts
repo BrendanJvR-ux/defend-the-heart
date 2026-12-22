@@ -69,7 +69,8 @@ export function readCustom(code: unknown): Custom | null {
   if (!Number.isInteger(vary) || vary < 0 || vary > 2_000_000_000) return null;
   return { level, mode: mode as Difficulty, mod: mod as DailyMod | 'none', patient: patient as PatientId, vary };
 }
-/** The perks a custom challenge is played with: the player's own upgrades, its difficulty, twist and patient. */
+/** The perks a custom challenge is played with: its base (the standard research kit, the same for whoever plays it:
+ *  career.ts), its difficulty, twist and patient. */
 export function customPerks(base: Perks, c: Custom): Perks {
   const p = withPatientPerks({ ...base, mode: c.mode }, c.patient);
   return c.mod === 'none' ? p : modPerks(p, c.mod);

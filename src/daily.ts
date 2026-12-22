@@ -34,7 +34,8 @@ export function dailyFor(date: string): Daily {
 }
 
 
-/** The perks a daily is played with: the career's upgrades, on Normal (or Hard on a hard day), with its twist. */
+/** The perks a daily is played with: its base (the standard research kit, the same for every player: career.ts), on
+ *  Normal (or Hard on a hard day), with its twist. */
 export function dailyPerks(base: Perks = NO_PERKS, d: Daily): Perks {
   return modPerks({ ...base, mode: d.mod === 'hard' ? 'hard' : 'normal' }, d.mod);
 }

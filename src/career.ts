@@ -2,9 +2,10 @@
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
 import { readRun, type RogueRun, type RogueRecord } from './rogue';
 import type { OutbreakResult } from './social';
-import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType } from './config';
+import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import { challengeGold } from './experiments';
-import { adaptAfter, type State, type RunStats, type Unit, type Priority } from './sim';
+import { adaptAfter, stageNotBegun, type State, type RunStats, type Unit, type Priority, type Aid } from './sim';
+import { applyDoctrine, isDoctrine, DOCTRINES, type DoctrineId } from './doctrine';
 
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
@@ -13,7 +14,13 @@ export type UpgradeId =
   | 'startEnergy' | 'headStart' | 'veteran' | 'whiteLevel'
   | 'neutroEats' | 'mastBurst' | 'abxDoses' | 'broadSpectrum'
   | 'igmSplash' | 'igeLong'
-  | 'tolerance' | 'inflammation';
+  | 'tolerance' | 'inflammation'
+  // ── research added with the Immune Research Laboratory (LAB_IDS) ──
+  | 'affinity' | 'synthesis' | 'recognition' | 'germinal' | 'memory'
+  | 'chemotaxis' | 'marrow'
+  | 'reserve' | 'repair' | 'rally' | 'second'
+  | 'metabolism' | 'funding' | 'perfect'
+  | 'homeostasis' | 'cytokines' | 'maturation';
 
 /** Node training: each kind's own ability, 15 levels (the last five a long-term goal). Permanent, and apart from
  *  levelling a node up during an organ. (The ids keep their old "dmg-" names, so saves keep what was bought.) */
@@ -22,6 +29,32 @@ export const DMG_STEP = 0.05;
  *  interferon and complement grow stronger, IgD boosts more. */
 export const TRAIN = { igmRate: 0.05, iggAimed: 0.06, igaSlow: 0.025, igaTime: 0.04, igdBoost: 0.01 };
 const DMG_PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 1000, 1500, 2000, 3000, 4000];
+
+/** What one rank of each of the laboratory's research gives (a share, or a count). Outside CONFIG, so the rules
+ *  stamp of old replays is unchanged: a game's perks carry the effect as plain numbers. Every one is modest by
+ *  design: the campaign is balanced against the older training, and none of this is needed to finish it. */
+export const LAB = {
+  affinity: 0.02, synthesis: 0.015, recognition: 0.02, germinal: 0.02, memory: 0.04,
+  chemotaxis: 0.05, marrow: 1,
+  reserve: 1, repair: 1, rally: 30, second: 1,
+  metabolism: 0.02, funding: 0.03, perfect: 0.25,
+  homeostasis: 0.1, cytokines: 0.08, maturation: 0.03,
+} as const;
+/** Price ladders for the new research, in gold: the brief's provisional prices, kept after being tried against what
+ *  an organ really pays (tests/balance/economyProbe.ts, 18 simulated careers a row). A first clear pays about 250
+ *  gold (the heart) rising to about 1,300 to 1,450 (the eye), and a whole campaign 8,500 to 9,800: so the first two
+ *  ranks of a common line are bought after one organ, a whole common line (440) after two, and all the new research
+ *  together (14,560) is more than one campaign can buy. Two steeper ladders for the upper ranks were tried
+ *  (LAB_PRICES_TRY in tests/balance/economy.ts): the careers that finish fell from 15 of 18 to 7 and to 9 for the
+ *  buyer who mixes old and new research, and from 18 to 15 for the cheapest-first buyer under the second, because
+ *  gold saved for a dear rank is gold not spent on the cheap ones that win organs. They were not adopted.
+ *  A reset refunds a share of every price as it stands today (`RESET_REFUND`), not of what was paid, which the save
+ *  has never recorded. For the older training that has already differed once: on 9 December 2026 (commit 963ed3a)
+ *  every price above 150 gold was raised by half, so a rank bought before then returns up to 112.5% of the gold paid
+ *  for it (75% of a price half as large again), once: buying it again costs today's price, so nothing can be made by
+ *  going round. Do not raise a price here after release without deciding what a refund should then be. */
+export const LAB_PRICES = { common: [15, 35, 70, 120, 200], specialised: [50, 100, 200, 350, 550], advanced: [150, 350, 750] };
+const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 
 /** The shop: what each upgrade is called, does and costs per level. IgG targets are not sold: S. aureus is always
  *  there, and any other is borrowed for one organ with energy. */
@@ -49,12 +82,32 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last three waves before they burn out, not two.', prices: [500] },
   tolerance: { name: 'Immune tolerance', blurb: 'The cytokine storm (and its warning) starts 5 points of immune activation later, per level.', prices: [500, 1500] },
   inflammation: { name: 'Inflammatory drive', blurb: 'Nodes and cells hit 5% harder again while immune activation is heightened or storming, per level.', prices: [700, 2000] },
+  // ── the laboratory's research (prices are final: set against what a career really earns, see LAB_PRICES) ──
+  affinity: { name: 'Antibody affinity', blurb: `Every kind of lymph node hits ${pct(LAB.affinity)} harder, per rank.`, prices: LAB_PRICES.common },
+  synthesis: { name: 'Rapid synthesis', blurb: `Every node that fires (IgM, IgG, IgA, IgE, complement) fires ${pct(LAB.synthesis)} faster, per rank.`, prices: LAB_PRICES.common },
+  recognition: { name: 'Extended recognition', blurb: `Every lymph node reaches ${pct(LAB.recognition)} further, per rank.`, prices: LAB_PRICES.specialised },
+  germinal: { name: 'Efficient germinal centres', blurb: `Lymph nodes cost ${pct(LAB.germinal)} less energy to build, per rank.`, prices: LAB_PRICES.common },
+  memory: { name: 'Memory response', blurb: `On an organ you have cleared before, every lymph node hits ${pct(LAB.memory)} harder, per rank. (A first clear is fought without it.)`, prices: [100, 250, 500] },
+  chemotaxis: { name: 'Chemotaxis', blurb: `Cells you send up a vessel travel ${pct(LAB.chemotaxis)} faster, per rank.`, prices: [35, 70, 120] },
+  marrow: { name: 'Bone marrow reserve', blurb: 'One more white cell is waiting at the start of every organ, per rank.', prices: [400, 1200] },
+  reserve: { name: 'Cardiovascular reserve', blurb: 'On every organ, the first health a breach would take is absorbed: 1 point per rank. Shown beside the organ\'s health.', prices: [150, 400, 900] },
+  repair: { name: 'Tissue repair', blurb: 'After a wave in which the organ lost no health, it regains 1 (never above full): once an organ, per rank.', prices: [300, 800] },
+  rally: { name: 'Emergency response', blurb: `The first time an organ falls to a third of its health or less, you gain ${LAB.rally} energy at once (once an organ).`, prices: [350] },
+  second: { name: 'Second chance', blurb: 'Once an organ, the breach that would end it leaves it at 1 health.', prices: [750] },
+  metabolism: { name: 'Efficient metabolism', blurb: `Kills and cleared waves pay ${pct(LAB.metabolism)} more energy, per rank.`, prices: LAB_PRICES.common },
+  funding: { name: 'Research funding', blurb: `Campaign and endless organs pay ${pct(LAB.funding)} more gold, per rank (the waves cleared and the win). The daily challenge's purse is fixed.`, prices: LAB_PRICES.specialised },
+  perfect: { name: 'Perfect defence bonus', blurb: `The flawless bonus (a win at full health) is ${pct(LAB.perfect)} bigger, per rank.`, prices: [35, 70, 120] },
+  homeostasis: { name: 'Homeostasis', blurb: `Immune activation settles ${pct(LAB.homeostasis)} faster, per rank: the storm is easier to stay out of.`, prices: LAB_PRICES.advanced },
+  cytokines: { name: 'Cytokine signalling', blurb: `Combinations and fevers raise immune activation ${pct(LAB.cytokines)} more, per rank: the heightened state comes sooner (and so does the storm, if you let it run).`, prices: LAB_PRICES.advanced },
+  maturation: { name: 'Affinity maturation', blurb: `Evolving a lymph node costs ${pct(LAB.maturation)} less energy, per rank.`, prices: LAB_PRICES.advanced },
 };
+/** The research the laboratory added (its prices are final; the older shop's above SPARED gold are half again their base). */
+export const LAB_IDS: readonly UpgradeId[] = ['affinity', 'synthesis', 'recognition', 'germinal', 'memory', 'chemotaxis', 'marrow', 'reserve', 'repair', 'rally', 'second', 'metabolism', 'funding', 'perfect', 'homeostasis', 'cytokines', 'maturation'];
 /** Every price in the shop (upgrades and cosmetics) above `SPARED` gold is half again its base, rounded to a tidy
  *  number; the cheap early levels a first career leans on (up to `SPARED`) keep their price. */
 export const PRICE_RISE = 1.5, SPARED = 150;
 export const dearer = (p: number) => { if (p <= SPARED) return p; const x = p * PRICE_RISE, step = x < 1000 ? 10 : 50; return Math.round(x / step) * step; };
-for (const u of Object.values(UPGRADES)) u.prices = u.prices.map(dearer);
+for (const [id, u] of Object.entries(UPGRADES)) u.prices = LAB_IDS.includes(id as UpgradeId) ? [...u.prices] : u.prices.map(dearer);
 
 /** What Long-lived IgE's old second level cost, given back to a save that had it. */
 export const IGE_SECOND_REFUND = 3000;
@@ -63,6 +116,42 @@ export const LYMPHO_PRICES = [300, 1500, 3000, 5000];
 
 /** Upgrades that need another bought first. */
 export const NEEDS: Partial<Record<UpgradeId, UpgradeId>> = { abxDoses: 'antibiotic', broadSpectrum: 'antibiotic' };
+/** The laboratory's research that grows from other research: the rank of another it needs first (its branch of the
+ *  tree). Only research the laboratory added has such a root; nothing the older shop sold gained a condition. */
+export const AFTER: Partial<Record<UpgradeId, { id: UpgradeId; rank: number }>> = {
+  synthesis: { id: 'affinity', rank: 2 }, recognition: { id: 'synthesis', rank: 2 }, memory: { id: 'germinal', rank: 2 },
+  marrow: { id: 'chemotaxis', rank: 1 },
+  repair: { id: 'reserve', rank: 1 }, rally: { id: 'reserve', rank: 1 }, second: { id: 'repair', rank: 1 },
+  funding: { id: 'metabolism', rank: 2 }, perfect: { id: 'funding', rank: 1 },
+  cytokines: { id: 'homeostasis', rank: 1 },
+};
+
+// ── The laboratory's departments: every upgrade belongs to one; a department opens as the campaign goes on ──
+export type Dept = 'antibody' | 'cellular' | 'organ' | 'metabolic' | 'advanced' | 'doctrine' | 'collection';
+export const DEPTS: Dept[] = ['antibody', 'cellular', 'organ', 'metabolic', 'advanced', 'doctrine', 'collection'];
+/** Which department sells each upgrade. */
+export const DEPT_OF: Record<UpgradeId, Exclude<Dept, 'doctrine' | 'collection'>> = {
+  'dmg-igm': 'antibody', 'dmg-igg': 'antibody', 'dmg-iga': 'antibody', 'dmg-ige': 'antibody', 'dmg-ifn': 'antibody', 'dmg-cmp': 'antibody', 'dmg-igd': 'antibody',
+  igmSplash: 'antibody', igeLong: 'antibody', affinity: 'antibody', synthesis: 'antibody', recognition: 'antibody', germinal: 'antibody', memory: 'antibody',
+  whiteLevel: 'cellular', cells: 'cellular', headStart: 'cellular', neutroEats: 'cellular', mastBurst: 'cellular', chemotaxis: 'cellular', marrow: 'cellular',
+  antibiotic: 'organ', abxDoses: 'organ', broadSpectrum: 'organ', tolerance: 'organ', reserve: 'organ', repair: 'organ', rally: 'organ', second: 'organ',
+  startEnergy: 'metabolic', cheapFirst: 'metabolic', extraNode: 'metabolic', veteran: 'metabolic', metabolism: 'metabolic', funding: 'metabolic', perfect: 'metabolic',
+  inflammation: 'advanced', homeostasis: 'advanced', cytokines: 'advanced', maturation: 'advanced',
+};
+/** Organs that must have been cleared (ever: a run that ended does not close a department again) for each to open. */
+export const DEPT_OPENS: Record<Dept, number> = { antibody: 0, metabolic: 0, collection: 0, cellular: 1, organ: 2, doctrine: 3, advanced: 4 };
+/** Organs cleared at least once in this career (their best result outlasts a run that ended). */
+export const organsEverCleared = (c: Career) => LEVELS.filter((_, i) => c.cleared[i] || (c.best[i] ?? 0) > 0).length;
+/** Is a department open? By its milestone, or because the career already owns something in it (a save from before the
+ *  laboratory keeps everything it could buy). */
+export function deptOpen(c: Career, d: Dept): boolean {
+  if (organsEverCleared(c) >= DEPT_OPENS[d] || c.lab?.kept?.includes(d)) return true;
+  if (d === 'doctrine') return !!c.doctrine?.owned.length;
+  if (d === 'collection') return true;
+  return (Object.keys(DEPT_OF) as UpgradeId[]).some((id) => DEPT_OF[id] === d && (c.bought[id] ?? 0) > 0);
+}
+/** What a closed department is waiting for, in words. */
+export const deptNeeds = (d: Dept) => (DEPT_OPENS[d] === 1 ? 'Opens when you have cleared the heart.' : `Opens when you have cleared ${DEPT_OPENS[d]} organs.`);
 
 /** What the career's upgrades do in play. */
 export interface Perks {
@@ -139,6 +228,19 @@ export interface Perks {
   sepsis?: Record<string, number>;
   /** The patient this game is played for (absent: none, as in endless, the daily and attack mode). */
   patient?: PatientId;
+  // ── the laboratory's research and doctrines (absent: none) ──
+  /** A lymph node's building price ×. */
+  nodeCost?: number;
+  /** Health a pathogen would take that the organ absorbs first, on each organ. */
+  reserve?: number;
+  /** Times an organ regains 1 health after a wave in which it lost nothing. */
+  mend?: number;
+  /** Times an organ survives, at 1 health, the pathogen that would end it. */
+  second?: number;
+  /** Energy gained the first time an organ falls to a third of its health or less. */
+  rally?: number;
+  /** The doctrine this game is fought under (its effect is already in the numbers above). */
+  doctrine?: DoctrineId;
 }
 
 // ── The body map: organs and their neighbours, linked by the blood; infection spreads between them ──
@@ -187,13 +289,15 @@ export const PATIENTS: Record<PatientId, { name: string; short: string; text: st
   immuno: { name: 'An immunocompromised patient', short: 'Immunocompromised', text: 'Few white cells to spare: no free white cell comes each wave.', gold: 1.35 },
 };
 export const PATIENT_IDS = Object.keys(PATIENTS) as PatientId[];
-/** A patient's body on the perks (in place): what each changes. The healthy adult changes nothing. */
+/** A patient's body on the perks (in place): what each changes. The healthy adult changes nothing. Every change is
+ *  laid over what is already there (research, a doctrine), never written in its place: a smoker's nodes reach 5% less
+ *  far than they otherwise would, whatever Extended recognition or the Widow's Web have made of their reach. */
 export function withPatientPerks(p: Perks, pt: PatientId): Perks {
   if (pt === 'adult') return p;
   p.patient = pt;
   if (pt === 'athlete') p.startEnergy = (p.startEnergy ?? 0) + 20;
-  if (pt === 'child') { p.pathogenHp = 0.9; p.income = Math.round((p.income ?? 1) * 0.9 * 100) / 100; }
-  if (pt === 'smoker') p.range = 0.95;
+  if (pt === 'child') { p.pathogenHp = Math.round((p.pathogenHp ?? 1) * 0.9 * 1000) / 1000; p.income = Math.round((p.income ?? 1) * 0.9 * 100) / 100; }
+  if (pt === 'smoker') p.range = Math.round((p.range ?? 1) * 0.95 * 1000) / 1000;
   if (pt === 'diabetic') p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.75 * 100) / 100;
   if (pt === 'elderly') { p.cellSpeed = Math.round((p.cellSpeed ?? 1) * 0.75 * 100) / 100; p.whiteBoost = Math.round((p.whiteBoost ?? 1) * 0.85 * 100) / 100; }
   if (pt === 'immuno') p.noFreeWhite = true;
@@ -220,17 +324,19 @@ export const NO_PERKS: Perks = { dmg: { igm: 1, igg: 1, iga: 1, ige: 1, ifn: 1, 
 /** What the career's upgrades do, with the organ mastery perks (from `seals`, the seals earned per organ) and the
  *  star rewards. */
 /** What the career's upgrades do; with `withPatient`, the run's patient too (not for endless or the daily). */
-export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPatient = true): Perks {
+export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPatient = true, o: PerkOptions = {}): Perks {
   const lvl = (id: UpgradeId) => c.bought[id] ?? 0;
   const mastered = (id: string) => masteredOrgan(seals, id), stars = starsOf(c), star = (n: number) => stars >= n;
-  const allDmg = star(STAR_REWARDS[2].stars) ? 0.03 : 0;
+  // (the laboratory: antibody affinity on every organ; the memory response only on an organ cleared before)
+  const remembered = o.level != null && (!!c.cleared[o.level] || (c.best[o.level] ?? 0) > 0);
+  const allDmg = (star(STAR_REWARDS[2].stars) ? 0.03 : 0) + LAB.affinity * lvl('affinity') + (remembered ? LAB.memory * lvl('memory') : 0);
   // (IgM, IgG, IgA and IgD train their own abilities, below; the rest grow stronger)
   const trainsDmg = (t: NodeType) => t === 'ige' || t === 'ifn' || t === 'cmp';
   const dmg = (t: NodeType) => Math.round((1 + (trainsDmg(t) ? DMG_STEP * lvl(`dmg-${t}` as UpgradeId) : 0) + allDmg + (t === 'igg' && mastered('stomach') ? 0.05 : 0) + (t === 'cmp' && mastered('knee') ? 0.05 : 0)) * 100) / 100;
   const stock: Partial<Record<Unit, number>> = {};
   if (lvl('headStart') >= 1) stock.mast = 1;
   if (lvl('headStart') >= 2) stock.neutrophil = 1;
-  if (mastered('kidney')) stock.white = 1;
+  if (mastered('kidney') || lvl('marrow')) stock.white = (mastered('kidney') ? 1 : 0) + LAB.marrow * lvl('marrow');
   const p: Perks = {
     dmg: { igm: dmg('igm'), igg: dmg('igg'), iga: dmg('iga'), ige: dmg('ige'), ifn: dmg('ifn'), cmp: dmg('cmp'), igd: dmg('igd') },
     targets: ['saureus'], mode: c.difficulty, cheapCells: lvl('cells'), extraNode: lvl('extraNode') > 0, cheapFirst: lvl('cheapFirst') > 0,
@@ -258,17 +364,35 @@ export function perksOf(c: Career, seals: Record<string, string[]> = {}, withPat
   if (lvl('dmg-igd')) p.igdBoost = r2(TRAIN.igdBoost * lvl('dmg-igd'));
   const ige = lvl('igeLong') + (mastered('eye') ? 1 : 0);
   if (ige) p.igeLife = ige;
-  const income = 1 + (mastered('liver') ? 0.05 : 0) + (star(STAR_REWARDS[3].stars) ? 0.05 : 0);
+  const income = 1 + (mastered('liver') ? 0.05 : 0) + (star(STAR_REWARDS[3].stars) ? 0.05 : 0) + LAB.metabolism * lvl('metabolism');
   if (income > 1) p.income = Math.round(income * 100) / 100;
   if (mastered('lungs')) p.slowTime = 1.25;
   if (mastered('spleen')) p.basoOff = 5;
-  if (mastered('lymphnode')) p.levelCost = 0.9;
-  if (mastered('skin')) p.cellSpeed = 1.15;
+  if (mastered('lymphnode') || lvl('maturation')) p.levelCost = r2((mastered('lymphnode') ? 0.9 : 1) * (1 - LAB.maturation * lvl('maturation')));
+  if (mastered('skin') || lvl('chemotaxis')) p.cellSpeed = r2((mastered('skin') ? 1.15 : 1) * (1 + LAB.chemotaxis * lvl('chemotaxis')));
+  // ── the laboratory's research ──
+  if (lvl('synthesis')) { const k = 1 + LAB.synthesis * lvl('synthesis'), rate = { ...p.rate }; for (const t of FIRING) rate[t] = r2((rate[t] ?? 1) * k); p.rate = rate; }
+  if (lvl('recognition')) p.range = r2(1 + LAB.recognition * lvl('recognition'));
+  if (lvl('germinal')) p.nodeCost = r2(1 - LAB.germinal * lvl('germinal'));
+  if (lvl('reserve')) p.reserve = LAB.reserve * lvl('reserve');
+  if (lvl('repair')) p.mend = LAB.repair * lvl('repair');
+  if (lvl('rally')) p.rally = LAB.rally;
+  if (lvl('second')) p.second = LAB.second;
+  if (lvl('homeostasis')) p.actDecay = r2(1 + LAB.homeostasis * lvl('homeostasis'));
+  if (lvl('cytokines')) p.actGain = r2(1 + LAB.cytokines * lvl('cytokines'));
   if (withPatient && c.sepsis && Object.keys(c.sepsis).length) p.sepsis = { ...c.sepsis };
   const pt = withPatient ? c.patient : undefined;
   if (pt) withPatientPerks(p, pt);
+  // the doctrine: the one worn (or the one a game already running began with), if it has been learnt
+  const d = o.doctrine === undefined ? c.doctrine?.worn : o.doctrine;
+  if (d && c.doctrine?.owned.includes(d)) applyDoctrine(p, d);
   return p;
 }
+/** The lymph nodes that fire shots (interferon burns steadily and IgD boosts: neither has a rate of fire). */
+const FIRING: NodeType[] = ['igm', 'igg', 'iga', 'ige', 'cmp'];
+/** What a game's perks depend on beyond the career: the organ (for the memory response) and the doctrine (absent:
+ *  the one worn; null: none; an id: that one, as for a game already begun under it). */
+export interface PerkOptions { level?: number; doctrine?: DoctrineId | null }
 
 // ── Organ mastery perks: earning all of an organ's seals gives a small lasting bonus on every organ ──
 /** The seals an organ has (its three; the stewardship seal is apart). */
@@ -427,20 +551,105 @@ export function goldFor(level: number, healthLeft: number, firstClear: boolean, 
 }
 
 export function buyCheck(c: Career, id: UpgradeId): { ok: boolean; reason: string; price: number } {
-  if (!UPGRADES[id]) return { ok: false, reason: 'Not sold in the shop.', price: 0 };
+  if (!UPGRADES[id]) return { ok: false, reason: 'Not a research the laboratory has.', price: 0 };
   const prices = UPGRADES[id].prices, have = c.bought[id] ?? 0, need = NEEDS[id];
   if (have >= prices.length) return { ok: false, reason: 'Already at the top level.', price: 0 };
   if (need && !c.bought[need]) return { ok: false, reason: `Needs ${UPGRADES[need].name} first.`, price: prices[have] };
-  if (c.gold < prices[have]) return { ok: false, reason: 'Not enough gold.', price: prices[have] };
+  if (!deptOpen(c, DEPT_OF[id])) return { ok: false, reason: deptNeeds(DEPT_OF[id]), price: prices[have] };
+  const root = AFTER[id];
+  if (root && (c.bought[root.id] ?? 0) < root.rank) return { ok: false, reason: `Needs ${UPGRADES[root.id].name}${UPGRADES[root.id].prices.length > 1 ? ` at rank ${root.rank}` : ''} first.`, price: prices[have] };
+  if (!(c.gold >= prices[have])) return { ok: false, reason: 'Not enough gold.', price: prices[have] };
   return { ok: true, reason: '', price: prices[have] };
 }
+/** Buy one rank. One transaction: it is checked, the gold leaves and the rank arrives together, or nothing changes
+ *  (a rank is never sold twice, and the gold held never goes below zero). */
 export function buy(c: Career, id: UpgradeId): { ok: boolean; reason: string } {
   const chk = buyCheck(c, id);
   if (!chk.ok) return { ok: false, reason: chk.reason };
-  c.gold -= chk.price;
+  c.gold = Math.max(0, c.gold - chk.price);
   c.bought[id] = (c.bought[id] ?? 0) + 1;
   return { ok: true, reason: '' };
 }
+
+// ── Doctrines: learnt once with gold, worn one at a time, changed freely between organs ──
+export function doctrineCheck(c: Career, id: DoctrineId): { ok: boolean; reason: string; price: number } {
+  if (!isDoctrine(id)) return { ok: false, reason: 'No such doctrine.', price: 0 };
+  const price = DOCTRINES[id].price;
+  if (c.doctrine?.owned.includes(id)) return { ok: false, reason: 'Already learnt.', price: 0 };
+  if (!deptOpen(c, 'doctrine')) return { ok: false, reason: deptNeeds('doctrine'), price };
+  if (!(c.gold >= price)) return { ok: false, reason: 'Not enough gold.', price };
+  return { ok: true, reason: '', price };
+}
+export function buyDoctrine(c: Career, id: DoctrineId): { ok: boolean; reason: string } {
+  const chk = doctrineCheck(c, id);
+  if (!chk.ok) return { ok: false, reason: chk.reason };
+  c.gold = Math.max(0, c.gold - chk.price);
+  (c.doctrine ??= { owned: [] }).owned.push(id);
+  return { ok: true, reason: '' };
+}
+/** Wear a doctrine that has been learnt (or none, with null). It takes effect from the next organ started. */
+export function wearDoctrine(c: Career, id: DoctrineId | null): boolean {
+  const d = (c.doctrine ??= { owned: [] });
+  if (id && !d.owned.includes(id)) return false;
+  if (id) d.worn = id; else delete d.worn;
+  return true;
+}
+
+/** The doctrine a saved game is fought under: the one its organ began with, kept in its save (null: none). An endless
+ *  stage saved before it began has none yet: it takes whichever is worn when it begins (undefined: the career's). */
+export const runDoctrine = (r: RunSave): DoctrineId | null | undefined => (stageNotBegun(r) ? undefined : r.doctrine ?? null);
+
+// ── Resetting a department: its research is handed back for most of its price ──
+/** The share of today's price a reset returns. */
+export const RESET_REFUND = 0.75;
+/** What a reset of this department would return now, and the ranks it would remove. */
+export function resetValue(c: Career, d: Dept): { gold: number; ranks: number } {
+  let gold = 0, ranks = 0;
+  for (const id of Object.keys(DEPT_OF) as UpgradeId[]) {
+    if (DEPT_OF[id] !== d) continue;
+    const n = Math.min(c.bought[id] ?? 0, UPGRADES[id].prices.length);
+    for (let i = 0; i < n; i++) gold += UPGRADES[id].prices[i];
+    ranks += n;
+  }
+  return { gold: Math.floor(gold * RESET_REFUND), ranks };
+}
+/** Hand a department's research back: every rank in it goes, and `RESET_REFUND` of today's prices comes back as gold.
+ *  Doctrines and cosmetics are never reset (they are learnt or owned, not ranked). Returns the gold returned. */
+export function resetDept(c: Career, d: Dept): number {
+  const v = resetValue(c, d);
+  if (!v.ranks) return 0;
+  const lab = (c.lab ??= { v: 1 });
+  // a department that was open only because the career owned something in it (a save from before the laboratory)
+  // stays open once that is handed back: what was just returned can be researched again
+  if (organsEverCleared(c) < DEPT_OPENS[d] && !lab.kept?.includes(d)) (lab.kept ??= []).push(d);
+  for (const id of Object.keys(DEPT_OF) as UpgradeId[]) if (DEPT_OF[id] === d) delete c.bought[id];
+  c.gold += v.gold;
+  lab.resets = (lab.resets ?? 0) + 1;
+  return v.gold;
+}
+
+// ── The standard research kit: what the shared challenges are played with, the same for everyone ──
+/** One fixed set of research: 66 ranks, 5,180 gold at today's prices, which is less than a simulated career has
+ *  spent by the time it finishes the campaign (7,100 to 8,300; tests/balance/economyProbe.ts). The daily challenge,
+ *  the Daily Outbreak and custom challenges are played with exactly this and no doctrine, whatever the player's own
+ *  career holds, so nobody's result is bought. (One Body runs and their challenge links are each player's own
+ *  research, and say so.)
+ *  Its strength was set by play, not guessed (tests/balance/researchProbe.ts, the lab's simulated players): plain
+ *  organs are won 98% of the time; a Hard day 78%, a Lean start 73%, a Fragile organ 75%; Cell rush and Veterans
+ *  95%; Bare vessels 11%, as hard for them with every research there is (30%). Without the last line below the same
+ *  players won 82% of plain organs and under half of the hard days; with five ranks of each, 92% of the hard days. */
+export const STANDARD_KIT: Partial<Record<UpgradeId, number>> = {
+  'dmg-igm': 10, 'dmg-igg': 10, 'dmg-iga': 10, 'dmg-ige': 8, 'dmg-cmp': 5, 'dmg-ifn': 5, 'dmg-igd': 3,
+  cells: 2, extraNode: 1, cheapFirst: 1, igeLong: 1, startEnergy: 2,
+  affinity: 2, synthesis: 2, recognition: 2, germinal: 2,
+};
+/** The standard kit's perks (no seals, no stars, no patient, no doctrine; the caller sets the difficulty). */
+export function standardPerks(): Perks {
+  const c = freshCareer(); c.bought = { ...STANDARD_KIT };
+  return perksOf(c, {}, false, { doctrine: null });
+}
+/** The gold × from the laboratory's research funding. */
+export const researchGold = (c: Career) => 1 + LAB.funding * (c.bought.funding ?? 0);
 
 /** A build phase, enough to put the player back where they were. */
 export interface RunSave {
@@ -488,6 +697,12 @@ export interface RunSave {
   adapt?: Partial<Record<NodeType | 'cell', number>>;
   /** Experimental: research cards chosen on this organ (in order), the three on offer, and the challenges taken on. */
   research?: string[]; offer?: string[]; challenges?: string[];
+  /** The laboratory: what is left of the organ's own aid in this game (reserve, repairs, second chances, the rally),
+   *  so a reload never refills it; and the doctrine the organ began under. */
+  aid?: Aid; doctrine?: DoctrineId;
+  /** The health lost so far, by the vessel it came in by and by what took it (and what lodged infections remade):
+   *  the advice after a defeat and the debrief read it, so it must outlast a reload and a wave tried again. */
+  leaks?: { byVessel?: Partial<Record<VesselId, number>>; byType?: Partial<Record<PathogenType, number>>; remade?: number };
 }
 
 export interface Career {
@@ -543,6 +758,11 @@ export interface Career {
   /** The most of the heart's waves cleared in one go (opens the early modes, src/firstHour.ts). */ heartWaves?: number;
   /** The organ the player has taken help on (more energy and a white cell each try, until it is cleared). */ assist?: number;
   /** The feedback card has been offered. */ feedbackAsked?: boolean;
+  // ── the Immune Research Laboratory ──
+  /** Written since the laboratory (v 1): the departments whose opening has been shown, and how often one was reset. */
+  lab?: { v: 1; seen?: Dept[]; resets?: number; /** Departments kept open after their research was handed back before their milestone. */ kept?: Dept[] };
+  /** Doctrines learnt, and the one worn (it takes effect from the next organ started). */
+  doctrine?: { owned: DoctrineId[]; worn?: DoctrineId };
 }
 
 /** What a career adds up over every organ played. `play`: seconds spent playing (not paused, not in the menus). */
@@ -744,6 +964,17 @@ function parse(raw: string): Career | null {
   if (Array.isArray(o.combosFound)) c.combosFound = [...new Set(o.combosFound.filter((x): x is string => typeof x === 'string' && x.length < 20))].slice(0, 12);
   if (Number.isInteger(o.assist)) { const j = to(o.assist as number); if (j >= 0) c.assist = j; } // (by organ, as saved)
   if (o.feedbackAsked === true) c.feedbackAsked = true;
+  // the laboratory: a save from before it has neither field (every department it owns something in is open to it)
+  if (o.lab && typeof o.lab === 'object') {
+    c.lab = { v: 1 };
+    if (Array.isArray(o.lab.seen)) { const seen = [...new Set(o.lab.seen.filter((x): x is Dept => (DEPTS as string[]).includes(x as string)))]; if (seen.length) c.lab.seen = seen; }
+    if (Number.isInteger(o.lab.resets) && (o.lab.resets as number) > 0) c.lab.resets = Math.min(9999, o.lab.resets as number);
+    if (Array.isArray(o.lab.kept)) { const kept = [...new Set(o.lab.kept.filter((x): x is Dept => (DEPTS as string[]).includes(x as string)))]; if (kept.length) c.lab.kept = kept; }
+  }
+  if (o.doctrine && typeof o.doctrine === 'object' && Array.isArray(o.doctrine.owned)) {
+    const owned = [...new Set(o.doctrine.owned.filter(isDoctrine))];
+    if (owned.length) { c.doctrine = { owned }; if (isDoctrine(o.doctrine.worn) && owned.includes(o.doctrine.worn)) c.doctrine.worn = o.doctrine.worn; }
+  }
   c.difficulty = DIFFICULTIES.includes(o.difficulty as Difficulty) ? o.difficulty as Difficulty : 'normal';
   // endless boards, one per difficulty: whole non-negative counts and a date (boards from the old one-organ endless,
   // kept by organ, don't carry over)
@@ -854,6 +1085,9 @@ export function snapshot(s: State): RunSave {
     ...(s.research?.length ? { research: [...s.research] } : {}),
     ...(s.offer?.length ? { offer: [...s.offer] } : {}),
     ...(s.challenges?.length ? { challenges: [...s.challenges] } : {}),
+    ...(s.aid ? { aid: { ...s.aid } } : {}),
+    ...(s.perks.doctrine ? { doctrine: s.perks.doctrine } : {}),
+    ...(Object.keys(s.leaks.byVessel).length || Object.keys(s.leaks.byType).length || s.leaks.remade ? { leaks: { byVessel: { ...s.leaks.byVessel }, byType: { ...s.leaks.byType }, ...(s.leaks.remade ? { remade: s.leaks.remade } : {}) } } : {}),
     stats: JSON.parse(JSON.stringify(s.stats)) as RunStats,
   };
 }
@@ -876,7 +1110,13 @@ export let lastPlace = 0;
  *  stage); a stage lost pays its waves and ends the run, which goes on the leaderboard. */
 /** Gold the last failed organ cost (0 after a win, or an endless run). */
 export let lastGoldLost = 0;
+/** Games whose end has been settled with a career (kept beside the game, not in it: a game's state stays exactly what
+ *  the rules made it, for saves and replays). */
+const settledGames = new WeakSet<State>();
 export function onOrganEnd(c: Career, s: State, date = new Date().toISOString()): number {
+  // an organ's end is settled once: a second call for the same game (a repeated event) pays and takes nothing
+  if (settledGames.has(s)) return 0;
+  settledGames.add(s);
   lastGoldLost = 0;
   if (s.rogue || s.custom) {
     // an organ of a One Body, One Life run, or a custom challenge: nothing to the career's organs, tries or stars; the run pays when it ends
@@ -901,12 +1141,14 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     return paid;
   }
   // a harder patient pays more for everything the organ earns (the daily and endless have none)
-  const pg = patientGold(s);
-  let paid = Math.round(s.goldEarned * pg);
+  const pg = patientGold(s), rg = researchGold(c);
+  let paid = Math.round(s.goldEarned * pg * rg);
   c.gold += paid;
   if (s.endless) {
     if (s.phase === 'victory') {
-      // the run goes on: saved as the next stage's start, so leaving now and coming back carries on from there
+      // the run goes on: saved as the next stage's start, so leaving now and coming back carries on from there. It
+      // is a bare marker on purpose (no nodes, no record of play, no aid, no doctrine): `resumeGame` knows it by that
+      // (`stageNotBegun`) and starts the stage as a new organ starts, under the research and doctrine held then
       const k = s.stage + 1, next = LEVELS[(k - 1) % LEVELS.length];
       c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}), adapt: adaptAfter(s) };
       tally(c, s, paid);
@@ -943,7 +1185,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     let bonus: number;
     if (won && !won[s.level]) { bonus = Math.round(goldFor(s.level, s.heartHp, true, 'normal') * CHALLENGE_GOLD[mode]!); won[s.level] = true; lastExtras.push(`${CONFIG.difficulty[mode].name} first win: +${bonus}`); }
     else bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], mode);
-    if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold); bonus += f; lastExtras.push(`flawless: +${f}`); }
+    if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold * (1 + LAB.perfect * (c.bought.perfect ?? 0))); bonus += f; lastExtras.push(`flawless: +${f}`); }
     // challenges taken on before the first wave (experimental): a share more of the win's gold
     if (s.challenges?.length) { const g = Math.round(bonus * challengeGold(s.challenges)); bonus += g; lastExtras.push(`challenges: +${g}`); }
     const starsBefore = starsOf(c);
@@ -951,8 +1193,9 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
       bonus += k.gold; lastExtras.push(`contract: +${k.gold}`);
       c.contracts!.list = c.contracts!.list.filter((x) => x !== k);
     }
-    const sg = starGold(c) * pg;
+    const sg = starGold(c) * pg * rg;
     if (sg !== 1) bonus = Math.round(bonus * sg);
+    if (rg !== 1) lastExtras.push(`research funding: gold ×${rg.toFixed(2)}`);
     if (pg !== 1) lastExtras.push(`${PATIENTS[s.perks.patient!].short.toLowerCase()} patient: gold ×${pg}`);
     c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;

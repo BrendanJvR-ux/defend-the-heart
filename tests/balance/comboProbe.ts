@@ -4,6 +4,7 @@
 import { LEVELS } from '../../src/config';
 import { freshCareer, buy, UPGRADES, type UpgradeId } from '../../src/career';
 import { makeSkill, playOrgan } from './population';
+import { opened } from '../labHelp';
 
 const N = Number(process.argv[2] ?? 24);
 const wish = Object.keys(UPGRADES) as UpgradeId[];
@@ -15,7 +16,7 @@ for (let i = 0; i < LEVELS.length; i++) {
   for (let j = 0; j < N; j++) {
     const base = makeSkill(1000 + j * 7);
     const k = { ...base, u: 0.45 + 0.55 * (j / Math.max(1, N - 1)), newer: true, levels: true, pulses: true, extras: true };
-    const c = freshCareer(); c.gold = 1e6;
+    const c = opened(freshCareer()); c.gold = 1e6; // (four organs cleared: every department of the laboratory is open)
     for (let n = 0; n < wish.length * 3; n++) buy(c, wish[n % wish.length]);
     for (const combos of [false, true]) {
       const s = playOrgan(i, c, { ...k, combos }, 77 + j * 13 + i);

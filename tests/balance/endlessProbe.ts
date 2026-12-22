@@ -4,7 +4,8 @@ import { CONFIG } from '../../src/config';
 import { newGame, stageLevel, adaptAfter } from '../../src/sim';
 import { freshCareer, buy, perksOf, UPGRADES, type UpgradeId } from '../../src/career';
 import { playGame, type Skill } from './population';
-const c = freshCareer(); c.gold = 1e8;
+import { opened } from '../labHelp';
+const c = opened(freshCareer()); c.gold = 1e8; // (four organs cleared: every department of the laboratory is open)
 for (const id of Object.keys(UPGRADES) as UpgradeId[]) for (let i = 0; i < 20; i++) buy(c, id);
 const perks = perksOf(c, {}, false);
 const out: string[] = [];

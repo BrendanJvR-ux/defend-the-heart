@@ -16,6 +16,7 @@ import { ATTACK_COMBO_CFG, ATTACK_COMBO_IDS } from '../../src/attackCombos';
 import { MUTATIONS, MUTATION_IDS, simulateAttack, freshMatch } from '../../src/attack';
 import { makeSkill, playGame, type Skill } from './population';
 import { makeAttacker, makePlan, type Style } from './attackers';
+import { opened } from '../labHelp';
 
 const what = process.argv[2] ?? 'combos', N = Number(process.argv[3] ?? 6);
 if (process.env.AUDIT_SET) for (const [path, v] of Object.entries(JSON.parse(process.env.AUDIT_SET))) {
@@ -28,7 +29,7 @@ const pct = (x: number, n: number) => `${Math.round((100 * x) / Math.max(1, n))}
 
 /** A mid-career player's upgrades (every upgrade, up to three times each), as the combination probe has them. */
 function midCareer() {
-  const c = freshCareer(); c.gold = 1e6;
+  const c = opened(freshCareer()); c.gold = 1e6; // (four organs cleared: every department of the laboratory is open)
   const wish = Object.keys(UPGRADES) as UpgradeId[];
   for (let n = 0; n < wish.length * 3; n++) buy(c, wish[n % wish.length]);
   return c;

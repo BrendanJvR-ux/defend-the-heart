@@ -7,6 +7,7 @@ import {
   challengeModes, CHALLENGE_GOLD, goldFor, flawlessGold, buyCosmetic, wearCosmetic, ownsCosmetic, saveCareer, loadCareer, snapshot, type KV, type Career,
 } from '../src/career';
 import { quiet, finishWave, mk } from './players';
+import { opened } from './labHelp';
 
 const bought = (b: Career['bought']) => { const c = freshCareer(); c.bought = b; return c; };
 const store = (): KV => { const d: Record<string, string> = {}; return { get: (k) => d[k] ?? null, set: (k, v) => { d[k] = v; } }; };
@@ -56,7 +57,7 @@ describe('Shop: cells, antibiotics, node variants', () => {
     expect(run(2)).toBeCloseTo(run(0) * 1.4, 0);
   });
   it('the second dose and broad spectrum need the antibiotics, then work', () => {
-    const c = freshCareer(); c.gold = 7000;
+    const c = opened(freshCareer()); c.gold = 7000; // (antibiotics are sold by a department that opens after two organs)
     expect(buyCheck(c, 'abxDoses').ok).toBe(false); expect(buy(c, 'broadSpectrum').ok).toBe(false);
     buy(c, 'antibiotic'); buy(c, 'abxDoses'); buy(c, 'broadSpectrum');
     const s = newGame(0, perksOf(c)); startWave(s); s.energy = 999;
@@ -125,7 +126,7 @@ describe('Shop: stars, mastery, contracts, challenges, flawless wins', () => {
     expect(onOrganEnd(c, s)).toBe(Math.round(goldFor(0, 5, true, 'normal') * CHALLENGE_GOLD.hard!) + (c.contracts.list.length ? 0 : 0));
     expect(c.challenge!.hard![0]).toBe(true);
     c.contracts = { next: 99, list: [] };
-    expect(onOrganEnd(c, s)).toBe(goldFor(0, 5, false, 'hard'));
+    expect(onOrganEnd(c, { ...s })).toBe(goldFor(0, 5, false, 'hard')); // (another game of it: one game is settled once)
   });
   it('a win at full health pays the flawless bonus every time', () => {
     const c = freshCareer(); c.cleared[2] = true; c.contracts = { next: 1, list: [] };

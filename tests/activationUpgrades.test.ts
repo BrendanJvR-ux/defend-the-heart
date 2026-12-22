@@ -8,6 +8,7 @@ import { activationOf, activationLevel, activationBoost, activate, tickImmune, i
 import { freshCareer, buy, perksOf, UPGRADES } from '../src/career';
 import { CARDS } from '../src/experiments';
 import { cardOf } from '../src/rogue';
+import { opened } from './labHelp';
 
 const A = CONFIG.synergy.activation;
 const game = (perks = perksOf(freshCareer())): State => { const s = newGame(0, perks); startWave(s); return s; };
@@ -20,7 +21,7 @@ describe('immune activation upgrades', () => {
     expect(immuneOf(s).act).toBe(0);
   });
   it('Immune tolerance moves the storm (and its warning) 5 points later a level', () => {
-    const c = freshCareer(); c.gold = 1e6;
+    const c = opened(freshCareer()); c.gold = 1e6;
     expect(UPGRADES.tolerance.prices.length).toBe(2);
     buy(c, 'tolerance'); buy(c, 'tolerance');
     const s = game(perksOf(c));
@@ -30,7 +31,7 @@ describe('immune activation upgrades', () => {
     expect(activationLevel(game())).toBe('calm'); // (a fresh game: nothing raised)
   });
   it('Inflammatory drive adds 5% a level while heightened or storming, nothing while calm', () => {
-    const c = freshCareer(); c.gold = 1e6; buy(c, 'inflammation');
+    const c = opened(freshCareer()); c.gold = 1e6; buy(c, 'inflammation');
     const s = game(perksOf(c));
     expect(activationBoost(s)).toBe(1);
     immuneOf(s).act = A.heightened; expect(activationBoost(s)).toBeCloseTo(A.heightenedDamage + 0.05);

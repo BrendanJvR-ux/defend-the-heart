@@ -115,7 +115,7 @@ describe('Career: continuing a game', () => {
     c.run = snapshot(s);
     onOrganEnd(c, s);
     expect([c.cleared[0], c.best[0], c.run]).toEqual([true, 15, null]);
-    s.heartHp = 9; onOrganEnd(c, s); expect(c.best[0]).toBe(15);
+    onOrganEnd(c, { ...s, heartHp: 9 }); expect(c.best[0]).toBe(15); // (a later, worse win)
   });
 
   it('losing an organ ends the run and clears nothing', () => {
@@ -141,7 +141,7 @@ describe('Career: gold and the shop', () => {
     const c = freshCareer(); const s = newGame(0); s.phase = 'victory'; s.heartHp = 12;
     expect(onOrganEnd(c, s)).toBe(136); expect(c.gold).toBe(136);
     c.contracts!.list = []; // (no contract to meet on the replay)
-    expect(onOrganEnd(c, s)).toBe(34); expect(c.gold).toBe(170);
+    expect(onOrganEnd(c, { ...s })).toBe(34); expect(c.gold).toBe(170); // (another game of it: one game is settled once)
     const l = newGame(1); l.phase = 'defeat'; expect(onOrganEnd(c, l)).toBe(0);
   });
 
