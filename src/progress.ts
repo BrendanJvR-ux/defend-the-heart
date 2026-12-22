@@ -1,7 +1,8 @@
 // Permanent progress, kept in this browser apart from the career (it survives new careers): organ mastery seals,
 // the Pathogen Field Guide (kinds seen, and the methods each has been defeated by), Stewardship and the antibiotic
 // treatment it unlocks. No DOM here; the store is passed in, as for the career.
-import { CONFIG, LEVELS, type PathogenType } from './config';
+import { CONFIG, LEVELS, type NodeType, type PathogenType } from './config';
+import { ALL_FORMS, formKey } from './evolution';
 import { type Career, type KV, exportCareer, importCareer } from './career';
 import type { KillMethod } from './sim';
 
@@ -12,6 +13,8 @@ export interface Progress {
   /** Pathogen kinds seen on the battlefield, and per kind the methods that have defeated one. */
   seen: PathogenType[];
   methods: Partial<Record<PathogenType, KillMethod[]>>;
+  /** Lymph node forms found (src/evolution.ts: "igm:2"), each the first time one of the player's nodes reached it. */
+  forms?: string[];
   /** Stewardship earned: the Burst treatment can be chosen (`abxProfile`). */
   stewardship: boolean;
   abxProfile: 'standard' | 'burst';
@@ -50,6 +53,7 @@ export function parseProgress(raw: string | null): Progress | null {
   if (o.seals && typeof o.seals === 'object') for (const [id, list] of Object.entries(o.seals)) if (organs.includes(id) && Array.isArray(list)) p.seals[id] = [...new Set(list.filter((x) => typeof x === 'string'))];
   if (Array.isArray(o.seen)) p.seen = [...new Set(o.seen.filter((t) => kinds.includes(t)))];
   if (o.methods && typeof o.methods === 'object') for (const [t, list] of Object.entries(o.methods)) if (kinds.includes(t as PathogenType) && Array.isArray(list)) p.methods[t as PathogenType] = [...new Set(list.filter((m) => GUIDE_METHODS.includes(m)))];
+  if (Array.isArray(o.forms)) { const f = [...new Set(o.forms.filter((k) => ALL_FORMS.includes(k)))]; if (f.length) p.forms = f; }
   p.stewardship = o.stewardship === true;
   p.abxProfile = o.abxProfile === 'burst' && p.stewardship ? 'burst' : 'standard';
   return p;
@@ -61,6 +65,13 @@ export function grant(p: Progress, organ: string, ids: string[]): string[] {
   const have = (p.seals[organ] ??= []), fresh = ids.filter((x) => !have.includes(x));
   have.push(...fresh);
   return fresh;
+}
+/** A lymph node form reached (levels 2 and 3; level 1 is always known): true the first time. */
+export function recordForm(p: Progress, t: NodeType, level: number): boolean {
+  if (level < 2) return false;
+  const k = formKey(t, level), list = (p.forms ??= []);
+  if (list.includes(k)) return false;
+  list.push(k); return true;
 }
 /** A kind seen on the battlefield: true the first time. */
 export function recordSeen(p: Progress, t: PathogenType): boolean {

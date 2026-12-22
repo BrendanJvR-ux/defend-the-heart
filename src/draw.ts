@@ -11,10 +11,11 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, pointAt, ent
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft, nodeHp, broken } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Pathogen, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
+import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
+import { markingsOf, type Marking } from './evolution';
 import { conditionOf, beatStrength, type Condition } from './vitals';
 import { organShow, beadRing, shownPos, shownSize, drawOrder } from './stage';
 import { noteRing, streakOf, stepStreak, CALLOUT, CAUSE_INK, type Cause } from './spectacle';
@@ -1946,8 +1947,14 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       // it kicks back from the way it fired, and settles (still with reduced motion)
       const kick = motion.reduced || node.aim == null ? 0 : (node.flash / 0.4) * 6, kx = site.x - Math.cos(node.aim ?? 0) * kick, ky = site.y - Math.sin(node.aim ?? 0) * kick;
       if (node.type === 'ige' && s.phase === 'combat' && !node.off) igeCharge(ctx, kx, ky, node.cd / CONFIG.nodes.ige.cooldown, t);
-      drawNodeIcon(ctx, node.type, kx, ky, 1.05, node.flash, nodeLevel(node), iggSkin(node), true);
+      // (what moves on an evolved node: still with reduced motion or at the lowest quality; an IgG's arm turns to
+      // what it last fired at, and to its vessel before that)
+      const nlv = nodeLevel(node);
+      const life = nlv > 1 ? { t: motion.reduced || display.quality === 'low' ? 0 : t + node.id * 1.7, aim: node.aim ?? Math.atan2(site.anchor.y - site.y, site.anchor.x - site.x) } : undefined;
+      drawNodeIcon(ctx, node.type, kx, ky, 1.05, node.flash, nlv, iggSkin(node), true, life);
       ctx.globalAlpha = 1;
+      // (the marks it has earned sit at its lower right, clear of its health bar and of an IgD's tag)
+      if (!node.off) drawMarkings(ctx, markingsOf(node), site.x + 40, site.y + 24);
       if (node.type === 'ige') igeWear(ctx, s, node.wavesFought, site.x, site.y, node.id, t);
       // a node an IgD strengthens wears a gold tag with how much (the IgD's threads run to it)
       const boost = node.off ? 0 : boostOf(s, node);
@@ -2904,15 +2911,33 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         inkText(ctx, 'dissolved', r.x, r.y - 44, '#3e6a1e', 16);
       }
     } else if (r.kind === 'levelUp') {
-      // a node levelled up: two gold rings spread from it, with gold sparks
+      // a node evolves: a bloom of light over it as its form changes, two gold rings spreading, gold sparks; its top
+      // form adds a crown of rays and a second ring (its title and what it gains rise above it as floaters)
+      const top = r.lv === 3;
+      if (!motion.reduced) {
+        const b = Math.max(0, 1 - k / 0.34), g = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 62);
+        g.addColorStop(0, `rgba(255,246,214,${0.95 * b})`); g.addColorStop(0.55, `rgba(255,226,150,${0.5 * b})`); g.addColorStop(1, 'rgba(255,226,150,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, 62, 0, Math.PI * 2); ctx.fill();
+      }
+      if (top) {
+        const q = Math.min(1, k * 1.6), n = 14;
+        ctx.save(); ctx.lineCap = 'round';
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 - Math.PI / 2, r0 = 52 + 10 * q, r1 = r0 + (i % 2 ? 16 : 28) * Math.sin(Math.min(1, k * 1.25) * Math.PI);
+          ctx.globalAlpha = Math.max(0, 1 - k) * 0.95;
+          for (const [c, w] of [['rgba(90,60,20,0.85)', 4.2], ['#f0c860', 2.4]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(r.x + Math.cos(a) * r0, r.y + Math.sin(a) * r0 * 0.82); ctx.lineTo(r.x + Math.cos(a) * r1, r.y + Math.sin(a) * r1 * 0.82); ctx.stroke(); }
+        }
+        ctx.restore(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = `rgba(240,200,96,${0.9 * (1 - k)})`; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.9 + 1.5 * k), 0, Math.PI * 2); ctx.stroke();
+      }
       for (const [d, w] of [[0, 3.2], [0.25, 2]] as const) {
         const q = Math.max(0, Math.min(1, (k - d) / (1 - d)));
         ctx.strokeStyle = `rgba(200,146,42,${0.9 * (1 - q)})`; ctx.lineWidth = w;
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.7 + 0.6 * q), 0, Math.PI * 2); ctx.stroke();
       }
       // small four-pointed gold stars thrown out and rising, inked
-      for (let i = 0; i < 7; i++) {
-        const a = i * (Math.PI * 2 / 7) + 0.3, d = r.r * (0.8 + 0.8 * k), sx = r.x + Math.cos(a) * d, sy = r.y + Math.sin(a) * d - (motion.reduced ? 0 : 18 * k), z = 8 * (1 - k * 0.4);
+      for (let i = 0, n = r.lv === 3 ? 12 : 7; i < n; i++) {
+        const a = i * (Math.PI * 2 / n) + 0.3, d = r.r * (0.8 + (r.lv === 3 ? 1.1 : 0.8) * k), sx = r.x + Math.cos(a) * d, sy = r.y + Math.sin(a) * d - (motion.reduced ? 0 : 18 * k), z = (r.lv === 3 ? 10 : 8) * (1 - k * 0.4);
         ctx.globalAlpha = 1 - k; ctx.beginPath();
         for (let j = 0; j < 8; j++) { const b = (j / 8) * Math.PI * 2, rr = j % 2 ? z * 0.35 : z; j ? ctx.lineTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr) : ctx.moveTo(sx + Math.cos(b) * rr, sy + Math.sin(b) * rr); }
         ctx.closePath(); ctx.fillStyle = '#f0c860'; ctx.fill(); ctx.strokeStyle = 'rgba(90,60,20,0.9)'; ctx.lineWidth = 0.9; ctx.stroke();
@@ -3011,6 +3036,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   const avoid: { x: number; y: number; w: number; h: number }[] = [];
   for (const f of capped(s.floaters, cap().floaters)) {
     if (f.dmg && !display.damageNumbers) continue;
+    if (f.slip) { drawSlip(ctx, f, W); continue; }
     const size = Math.round((f.size ?? 24) * 0.8);
     ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`;
     const tw = ctx.measureText(f.text).width, x = Math.max(tw / 2 + 24, Math.min(W - tw / 2 - 24, f.x));
@@ -3042,6 +3068,59 @@ function phaseMark(ctx: CanvasRenderingContext2D, x: number, y: number, t: numbe
 }
 
 /** The gold tag on a node an IgD strengthens: "+20%" and so on. */
+/** A node's new title on a slip of parchment above it as it evolves, and under it what the form really adds: set down
+ *  with a small bounce, held, then faded. The top form's slip is larger, edged in gold, with a sprig either side. */
+function drawSlip(ctx: CanvasRenderingContext2D, f: Floater, W: number) {
+  const top = f.slip === 'max', life = f.life ?? 1.9, k = f.t / life;
+  const a = k < 0.78 ? 1 : Math.max(0, (1 - k) / 0.22);
+  const p = motion.reduced ? 1 : Math.min(1, f.t / 0.2), sc = motion.reduced ? 1 : 0.6 + 0.4 * (1 - Math.pow(1 - p, 3)) + 0.08 * Math.sin(p * Math.PI);
+  const big = top ? 31 : 26, small = top ? 15 : 16;
+  ctx.save();
+  ctx.font = `italic 700 ${big}px Palatino, Georgia, serif`; if (top) ctx.letterSpacing = '2px';
+  const tw = ctx.measureText(f.text).width; if (top) ctx.letterSpacing = '0px';
+  ctx.font = `600 ${small}px Palatino, Georgia, serif`; const sw = f.sub ? ctx.measureText(f.sub).width : 0;
+  const w = Math.max(tw, sw) + (top ? 78 : 34), h = f.sub ? (top ? 70 : 60) : 40;
+  const x = Math.max(w / 2 + 14, Math.min(W - w / 2 - 14, f.x)), y = Math.max(h + 14, f.y - (motion.reduced ? 0 : 12 * Math.min(1, f.t / 0.6)));
+  ctx.translate(x, y - h / 2); ctx.scale(sc, sc); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(35,26,20,0.25)'; ctx.beginPath(); ctx.roundRect(-w / 2 + 3, -h / 2 + 4, w, h, 8); ctx.fill();
+  ctx.fillStyle = top ? '#fbf1d2' : '#f6edd6'; ctx.strokeStyle = INKC; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 8); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = top ? '#c8922a' : 'rgba(35,26,20,0.45)'; ctx.lineWidth = top ? 2 : 1; ctx.beginPath(); ctx.roundRect(-w / 2 + 4.5, -h / 2 + 4.5, w - 9, h - 9, 5); ctx.stroke();
+  if (top) {
+    // a sprig of gold leaves at each end of the title
+    for (const sx of [-1, 1]) {
+      ctx.save(); ctx.translate(sx * (w / 2 - 24), -10); ctx.scale(sx, 1);
+      ctx.strokeStyle = '#8a5a12'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-9, 8); ctx.quadraticCurveTo(0, 3, 9, -8); ctx.stroke();
+      for (let i = 0; i < 4; i++) { const q = i / 3, lx = -7 + 14 * q, ly = 6.5 - 12 * q; for (const d of [-1, 1]) { ctx.save(); ctx.translate(lx, ly); ctx.rotate(-0.75 + d * 0.95); ctx.beginPath(); ctx.ellipse(4.2, 0, 4.4, 1.9, 0, 0, Math.PI * 2); ctx.fillStyle = '#e8b84a'; ctx.fill(); ctx.strokeStyle = '#8a5a12'; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore(); } }
+      ctx.restore();
+    }
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = f.color; ctx.font = `italic 700 ${big}px Palatino, Georgia, serif`; if (top) ctx.letterSpacing = '2px';
+  ctx.fillText(f.text, 0, f.sub ? (top ? -11 : -10) : 1); if (top) ctx.letterSpacing = '0px';
+  if (f.sub) { ctx.fillStyle = top ? '#8a5a12' : '#2c6a2c'; ctx.font = `600 ${small}px Palatino, Georgia, serif`; ctx.fillText(f.sub, 0, top ? 19 : 17); }
+  ctx.restore();
+}
+
+/** The marks a node has earned on this organ (src/evolution.ts), as small inked seals in a row from (x, y): a dot for
+ *  its first kill, a chevron for a veteran, a C for a centurion, a crown for a boss felled, a heart for a kill at
+ *  critical health, a star for a wave it led. For show only. */
+const MARK_INK: Record<Marking, string> = { firstBlood: '#8a2a1a', veteran: '#3a5a8a', centurion: '#8a5a12', giantSlayer: '#6a1e4a', lastStand: '#b8321e', mvp: '#a8741a' };
+function drawMarkings(ctx: CanvasRenderingContext2D, marks: Marking[], x: number, y: number) {
+  marks.forEach((m, i) => {
+    const cx = x + i * 15.5, c = MARK_INK[m];
+    ctx.save(); ctx.translate(cx, y); ctx.scale(1.2, 1.2);
+    ctx.beginPath(); ctx.arc(0, 0, 5.6, 0, Math.PI * 2); ctx.fillStyle = PAPERC; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (m === 'firstBlood') { ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill(); }
+    else if (m === 'veteran') { ctx.beginPath(); ctx.moveTo(-3, 1.8); ctx.lineTo(0, -2.2); ctx.lineTo(3, 1.8); ctx.stroke(); }
+    else if (m === 'centurion') { ctx.beginPath(); ctx.arc(0.4, 0, 2.7, 0.9, Math.PI * 2 - 0.9); ctx.stroke(); }
+    else if (m === 'giantSlayer') { ctx.beginPath(); ctx.moveTo(-3.2, 2.4); ctx.lineTo(-3.2, -1.8); ctx.lineTo(-1.4, 0.4); ctx.lineTo(0, -2.6); ctx.lineTo(1.4, 0.4); ctx.lineTo(3.2, -1.8); ctx.lineTo(3.2, 2.4); ctx.closePath(); ctx.fill(); }
+    else if (m === 'lastStand') { ctx.beginPath(); ctx.moveTo(0, 3); ctx.bezierCurveTo(-4.6, -0.4, -2.4, -3.6, 0, -1.2); ctx.bezierCurveTo(2.4, -3.6, 4.6, -0.4, 0, 3); ctx.fill(); }
+    else { ctx.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + (j * Math.PI) / 5, q = j % 2 ? 1.5 : 3.4; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  });
+}
+
 function boostTag(ctx: CanvasRenderingContext2D, x: number, y: number, boost: number) {
   const txt = `+${Math.round(boost * 100)}%`;
   ctx.save(); ctx.font = '800 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

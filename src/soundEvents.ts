@@ -27,7 +27,7 @@ export function playSounds(s: State, dt: number) {
     else if (r.kind === 'lodge') sfx.lodge();
     else if (r.kind === 'cancel') sfx.cancel();
     else if (r.kind === 'burst') sfx.burst();
-    else if (r.kind === 'levelUp') sfx.levelUp();
+    else if (r.kind === 'levelUp') { if (r.lv === 3) sfx.evolveMax(); else sfx.levelUp(); }
     else if (r.kind === 'phase') { sfx.bossPhase(); buzz(BUZZ.boss); }
     else if (r.kind === 'bossDown') sfx.bossDown();
     else if ((COMBO_IDS as string[]).includes(r.kind)) sfx.combo(r.kind);

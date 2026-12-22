@@ -214,6 +214,8 @@ export const sfx = {
   buy() { tone(980, 0.07, { type: 'triangle', vol: 0.07 }); tone(1310, 0.09, { type: 'triangle', vol: 0.05, delay: 0.05 }); },
   /** A node or the lymphocytes levelled up: a rising three-note chime. */
   levelUp() { tone(660, 0.16, { vol: 0.08 }); tone(880, 0.16, { vol: 0.08, delay: 0.08 }); tone(1175, 0.3, { vol: 0.07, delay: 0.16 }); },
+  /** A node reaches its top form: the level-up's three notes, then a held fifth above them. */
+  evolveMax() { tone(523, 0.18, { vol: 0.08 }); tone(784, 0.18, { vol: 0.08, delay: 0.09 }); tone(1047, 0.22, { vol: 0.08, delay: 0.18 }); tone(1568, 0.7, { vol: 0.07, delay: 0.3 }); tone(1047, 0.7, { vol: 0.05, delay: 0.3 }); },
   /** A cell sent up a vessel: each kind its own short sound, so you hear what went. */
   send(kind: string) {
     if (kind === 'white') tone(330, 0.18, { type: 'triangle', vol: 0.09, slide: 1.4 });

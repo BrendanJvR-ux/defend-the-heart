@@ -1,6 +1,7 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
+import { fullNameOf, titleOf, nodeClass, levelGainShort } from './evolution';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
 import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
@@ -154,7 +155,8 @@ export const freshTally = (hp: number): WaveTally => ({ kills: 0, byNode: {}, by
 /** A distinction a wave can earn: its name and what earned it. */
 export interface Distinction { id: string; name: string; why: string }
 /** A cleared wave's summary, shown as the next build phase opens. */
-export interface WaveSummary { wave: number; kills: number; loss: number; mvp: string | null; energy: number; bonus: number; distinctions: Distinction[] }
+export interface WaveSummary { wave: number; kills: number; loss: number; mvp: string | null; energy: number; bonus: number; distinctions: Distinction[];
+  /** The node that destroyed the most in the wave (absent when the white cells did, or nothing did). */ mvpNode?: { type: NodeType; level: number; kills: number; site: string } }
 
 /** The distinctions a wave earned (each only when it was truly met). */
 export function distinctionsOf(t: WaveTally, loss: number, hpEnd: number, maxHp: number): Distinction[] {
@@ -200,6 +202,9 @@ export interface LymphNode {
   paid?: number; discounted?: boolean;
   /** Pathogens it has finished off on this organ. */
   kills?: number;
+  /** Bosses it finished off, kills it landed while the organ was at critical health, and waves in which it destroyed
+   *  more than any other node, all on this organ: the marks it wears (src/evolution.ts). For show only. */
+  bossKills?: number; lastStand?: number; mvp?: number;
   /** An IgD: the damage its boost has added to the nodes near it on this organ. */
   boostDealt?: number;
   /** Energy paid to place it (absent for a free node): half of this and its levels comes back if it is sold. */
@@ -260,8 +265,13 @@ export const heartRate = (s: State) => 66 + 50 * (1 - s.heartHp / Math.max(1, LE
 export interface Ring { x: number; y: number; r: number; t: number; dur: number; /** (a combination's: how many it caught) */ caught?: number; /** (an attack combination's id) */ combo?: string; kind: 'atkCombo' | 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | 'interrupt' | 'bossMove' | ComboId;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
-  /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType }
-export interface Floater { x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number; /** A damage number (hidden when the player turns them off). */ dmg?: boolean }
+  /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType;
+  /** A node levelled up: its kind and the level it reached (its evolution is drawn and named). */ ntype?: NodeType; lv?: number }
+export interface Floater {
+  x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number; /** A damage number (hidden when the player turns them off). */ dmg?: boolean;
+  /** A node's new title on a slip of parchment as it evolves ('max': its top form, edged in gold), with a line under it. */
+  slip?: 'form' | 'max'; sub?: string;
+}
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
@@ -537,6 +547,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     if (n.type === 'igg' && !targets.length) targets = ['saureus'];
     const node: LymphNode = { id: s.nextId++, site: site.id, vessel: site.vessel, type: n.type, cd: 0, flash: 0, targets, wavesFought: n.wavesFought | 0 };
     if (Number.isInteger(n.kills) && n.kills! > 0) node.kills = n.kills;
+    for (const k of ['bossKills', 'lastStand', 'mvp'] as const) if (Number.isInteger(n[k]) && n[k]! > 0) node[k] = n[k];
     if (typeof n.boostDealt === 'number' && n.boostDealt > 0) node.boostDealt = n.boostDealt;
     if (Number.isFinite(n.dealt) && n.dealt! > 0) node.dealt = n.dealt;
     if (n.priority && prioritiesFor(n.type).includes(n.priority) && n.priority !== 'first') node.priority = n.priority;
@@ -686,8 +697,11 @@ export function levelUpNode(s: State, siteId: string): number {
   s.energy -= price;
   if (n.paid != null) n.paid += price; // a node placed this build phase can still be cancelled, levels and all
   n.level = (nodeLevel(n) + 1) as 2 | 3; n.levelPaid = (n.levelPaid ?? 0) + price; n.flash = 1;
-  s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: 0.8, kind: 'levelUp' });
-  s.floaters.push({ x: site.x, y: site.y - 46, text: `Level ${n.level}!`, t: 0, color: '#a8741a', size: 19 });
+  // (its evolution is drawn and named over it: a little longer for the top form)
+  const top = n.level === 3;
+  s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: top ? 1.05 : 0.8, kind: 'levelUp', ntype: n.type, lv: n.level });
+  // its new title, and under it the one thing the level really adds (the top form: its class, at its last evolution)
+  s.floaters.push({ x: site.x, y: site.y - 58, text: top ? titleOf(n).toUpperCase() : titleOf(n), sub: top ? `${nodeClass(n.type)} · Maximum Evolution` : levelGainShort(n.type, n.level), slip: top ? 'max' : 'form', t: 0, color: '#6e2622', life: top ? 2.6 : 1.9 });
   return price;
 }
 // ── The newer nodes: interferon's field, complement's marks, IgD's boost ──
@@ -746,7 +760,7 @@ function fields(s: State, dt: number) {
       if (!(isVirus(p.type) || p.type === 'infected')) { if (!CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, IFN_BACTERIA_SLOW); p.slowT = Math.max(p.slowT, 0.25); } continue; }
       if (!CONFIG.pathogens[p.type].slowImmune) { p.slow = Math.min(p.slow, slow); p.slowT = Math.max(p.slowT, 0.25); }
       { const h0 = p.hp; hurt(s, p, dps * dt, false, 'node', 'ifn'); creditBoost(s, n, h0 - Math.max(0, p.hp)); }
-      if (p.hp <= 0) creditKill(s, n.id);
+      if (p.hp <= 0) creditKill(s, n.id, p);
     }
   }
 }
@@ -1426,10 +1440,13 @@ export function setPriority(s: State, siteId: string, p: Priority): boolean {
 }
 
 /** A node finished a pathogen off: count it. */
-function creditKill(s: State, nodeId: number) {
+function creditKill(s: State, nodeId: number, p?: Pathogen) {
   const n = s.nodes.find((x) => x.id === nodeId);
   if (!n) return;
   n.kills = (n.kills ?? 0) + 1;
+  // (the marks a node wears, for show: a boss felled, a kill with the organ at critical health)
+  if (p && CONFIG.pathogens[p.type].boss && !p.decoy) n.bossKills = (n.bossKills ?? 0) + 1;
+  if (s.heartHp > 0 && s.heartHp / LEVELS[s.level].hp < CONFIG.vitals.bands[3]) n.lastStand = (n.lastStand ?? 0) + 1;
   if (s.wt) s.wt.byNode[n.id] = (s.wt.byNode[n.id] ?? 0) + 1;
   const k = (s.stats.nodeKills ??= {}); k[n.type] = (k[n.type] ?? 0) + 1;
 }
@@ -1790,13 +1807,13 @@ export function step(s: State, dtRaw: number) {
       // complement marks what it hits, so everything hurts it more while the marks last
       if (sh.type === 'cmp' && p.hp > 0) markWithComplement(s, p, sh.nodeId, s.perks.dmg.cmp * sh.power, sh.level);
       if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
-      if (p.hp <= 0) creditKill(s, sh.nodeId);
+      if (p.hp <= 0) creditKill(s, sh.nodeId, p);
       // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
       if (sh.type === 'igm' && s.perks.igmSplash) {
         const q = pathogenPos(p), e = entryOf(p.vessel);
         for (const o of s.pathogens) if (o !== p && o.hp > 0 && o.s > 0 && entryOf(o.vessel) === e && !hidden(s, o) && dist(pathogenPos(o), q) <= SPLASH_RADIUS) {
           hurt(s, o, dmg * s.perks.igmSplash, true, 'node', sh.type);
-          if (o.hp <= 0) creditKill(s, sh.nodeId);
+          if (o.hp <= 0) creditKill(s, sh.nodeId, o);
         }
       }
       // IgA slows what it hits; its levels slow harder and for longer
@@ -2148,8 +2165,10 @@ function endWave(s: State) {
   if (t) {
     const top = Object.entries(t.byNode).sort((a, b) => b[1] - a[1])[0], node = top ? s.nodes.find((n) => n.id === Number(top[0])) : undefined;
     const cellKills = t.byMethod.cell ?? 0;
-    const mvp = cellKills > (top?.[1] ?? 0) ? `White cells (${cellKills})` : node ? `${CONFIG.nodes[node.type].short} by the ${(entryDef(entryOf(node.vessel))?.name ?? 'vessel').toLowerCase()} (${top![1]})` : null;
-    s.lastSummary = { wave: s.wave, kills: t.kills, loss, mvp, energy: last ? 0 : Math.round(CONFIG.waveClearEnergy(s.wave) * income(s)), bonus: prize, distinctions: earned };
+    const best = cellKills > (top?.[1] ?? 0) ? undefined : node;
+    const mvp = cellKills > (top?.[1] ?? 0) ? `White cells (${cellKills})` : node ? `${fullNameOf(node)} by the ${(entryDef(entryOf(node.vessel))?.name ?? 'vessel').toLowerCase()} (${top![1]})` : null;
+    if (best) best.mvp = (best.mvp ?? 0) + 1;
+    s.lastSummary = { wave: s.wave, kills: t.kills, loss, mvp, energy: last ? 0 : Math.round(CONFIG.waveClearEnergy(s.wave) * income(s)), bonus: prize, distinctions: earned, ...(best ? { mvpNode: { type: best.type, level: nodeLevel(best), kills: top![1], site: best.site } } : {}) };
   }
   s.wt = undefined;
   if (last) { s.phase = 'victory'; return; }

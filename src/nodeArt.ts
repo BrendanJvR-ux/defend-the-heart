@@ -1,6 +1,6 @@
-// The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, at one of three levels
-// (bought with gold on this organ: gold rims at level 2; gold veins and a halo at level 3, stars along the top for each
-// level), and an IgG in the look of the family of bacteria it is aimed at.
+// The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, in one of three forms
+// (it evolves with energy on an organ: a different structure at each level, named in src/evolution.ts, with stars along
+// the top for each level), and an IgG in the look of the family of bacteria it is aimed at.
 import { inkSprite, sculptSprite, seeded } from './ink';
 import type { BacteriumType, NodeType } from './config';
 
@@ -106,17 +106,42 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
   }
 
   if (type === 'igm') {
-    // L1 the plain rosette; L2 hollow follicles on spokes; L3 rounder, with dark hearts
-    const rx = level === 3 ? 38 : 40, ry = level === 3 ? 31 : 29;
-    outline(ctx, 0, 0, rx, ry, level === 3 ? 4 : 6); fill(wash(0, 0, 40), 3.2);
-    capsule(rx - 6, ry - 6, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
-    if (level === 3) veins(5, 3);
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, x = Math.cos(a) * 25, y = 2 + Math.sin(a) * 17, fr = 6.2;
-      if (level === 2) line([[Math.cos(a) * 11, 2 + Math.sin(a) * 8], [x - Math.cos(a) * fr, y - Math.sin(a) * fr]], GOLD, 1.8);
-      ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); fill(level === 2 ? '#fffaf0' : col.light, 1.5);
-      if (level === 2) { ctx.strokeStyle = col.dark; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, fr * 0.5, 0, Math.PI * 2); ctx.stroke(); }
-      else dot(x - 1.3, y - 1.3, level === 3 ? 3.2 : 2.2, col.dark, level === 3 ? 0.8 : 0.5);
+    if (level === 1) {
+      // Guardian: the plain rosette, five follicles round a hub
+      outline(ctx, 0, 0, 40, 29, 6); fill(wash(0, 0, 40), 3.2);
+      capsule(34, 23, 0, 0, 1.4, 0.45, col.dark);
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, x = Math.cos(a) * 25, y = 2 + Math.sin(a) * 17, fr = 6.2;
+        ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); fill(col.light, 1.5);
+        dot(x - 1.3, y - 1.3, 2.2, col.dark, 0.5);
+      }
+    } else {
+      // Bastion: the follicles swell into walled chambers on spokes, and the capsule bows out round each.
+      // The Citadel: five bastions behind a buttressed, crenellated wall, cross-walls between, a gilded ring within.
+      const top = level === 3, deep = top ? 0.15 : 0.075, rx = 39, ry = top ? 30 : 28.5, cr = top ? 26.5 : 25.5, cy = top ? 19 : 18;
+      const at = (i: number, off = 0) => -Math.PI / 2 + ((i + off) / 5) * Math.PI * 2;
+      if (top) for (let i = 0; i < 5; i++) for (const d of [-0.2, 0, 0.2]) {
+        // merlons along each bastion's crown, set into the wall before it is drawn
+        const b = at(i) + d, r = 1 + deep * Math.cos(5 * (b + Math.PI / 2)), x = Math.cos(b) * (rx * r + 1.6), y = Math.sin(b) * (ry * r + 1.6);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(Math.sin(b) * rx, Math.cos(b) * ry)); ctx.beginPath(); ctx.roundRect(-2.4, -2.1, 4.8, 4.2, 1); fill(col.light, 1.3); ctx.restore();
+      }
+      lobed(ctx, rx, ry, 5, deep); fill(wash(0, 0, 40), 3.2);
+      lobed(ctx, rx - 5.5, ry - 5.5, 5, deep * 0.85); ctx.strokeStyle = GOLD; ctx.globalAlpha = 0.85; ctx.lineWidth = 1.8; ctx.stroke(); ctx.globalAlpha = 1;
+      for (let i = 0; i < 5; i++) {
+        const a = at(i), x = Math.cos(a) * cr, y = 2 + Math.sin(a) * cy, fr = top ? 7.6 : 7;
+        if (top) {
+          // the cross-wall between this chamber and the next
+          const b = at(i, 0.5); line([[Math.cos(b) * 12, 2 + Math.sin(b) * 9], [Math.cos(b) * (rx - 8) * (1 - deep), Math.sin(b) * (ry - 8) * (1 - deep)]], INK, 2.6);
+          line([[Math.cos(b) * 12, 2 + Math.sin(b) * 9], [Math.cos(b) * (rx - 8) * (1 - deep), Math.sin(b) * (ry - 8) * (1 - deep)]], GOLD_L, 1.1);
+        } else line([[Math.cos(a) * 11, 2 + Math.sin(a) * 8], [x - Math.cos(a) * fr, y - Math.sin(a) * fr]], GOLD, 1.8);
+        ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); fill(top ? col.light : '#fffaf0', top ? 2 : 1.7);
+        ctx.strokeStyle = col.dark; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, fr * (top ? 0.62 : 0.55), 0, Math.PI * 2); ctx.stroke();
+        if (top) dot(x, y, 3, col.dark, 0.85);
+      }
+      if (top) {
+        // the gilded ring that joins the five (the pentamer's J chain)
+        for (const [c, w] of [[INK, 4.4], [GOLD, 2.6], [GOLD_L, 0.9]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(0, 2, 15.5, 11.5, 0, 0, Math.PI * 2); ctx.stroke(); }
+      }
     }
     badge(0, 2, 10);
   } else if (type === 'igg') {
@@ -256,22 +281,35 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     }
     badge(ox, 2, skin === 'inclusion' ? 10 : 12);
   } else if (type === 'iga') {
-    // L1 thin coat, one drip; L2 the full coat with two drips; L3 a coat with bubbles and a ringed join
+    // Binder: a thin coat, one drip. Entangler: the full coat, with knots where its strands root. The Widow: a dark
+    // hourglass at the join and a coat drawn taut, the hub of her web (the strands and the web are drawn live).
     const thin = level === 1;
     outline(ctx, 0, 0, thin ? 41 : 44, thin ? 25 : 28, 3); ctx.fillStyle = `rgba(214,240,222,${thin ? 0.5 : 0.75})`; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.6)'; ctx.lineWidth = thin ? 1.2 : 1.6; ctx.stroke();
     for (const x of thin ? [14] : [-18, 14]) { ctx.beginPath(); ctx.moveTo(x - 4, 22); ctx.quadraticCurveTo(x, 34, x + 1, 37); ctx.quadraticCurveTo(x + 5, 34, x + 4, 22); ctx.fillStyle = 'rgba(214,240,222,0.95)'; ctx.fill(); ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.3; ctx.stroke(); }
-    if (level === 3) for (const [x, y, r] of [[-36, -8, 3], [-33, 10, 2], [35, -12, 2.5], [37, 6, 3.4], [0, -24, 2.2]]) { ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 1.1; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    if (level >= 2) for (const a of STRAND_AT) { const x = Math.cos(a) * 43, y = Math.sin(a) * 27; ctx.beginPath(); ctx.arc(x, y, 3.1, 0, Math.PI * 2); fill(level === 3 ? WEB : 'rgba(214,240,222,0.95)', 1.3); }
     for (const cx of [-17, 17]) {
       outline(ctx, cx, 0, 21, 20, 4, 0, cx); fill(wash(cx, 0, 21), 2.4);
-      if (gold) { outline(ctx, cx, 0, 16, 15, 3, 0, cx); ctx.strokeStyle = GOLD; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1; }
+      if (gold) { outline(ctx, cx, 0, 16, 15, 3, 0, cx); ctx.strokeStyle = level === 3 ? WEB_D : GOLD; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1; }
     }
     for (const [x, y] of [[-27, -6], [-22, 10], [-10, -13], [27, -6], [22, 10], [10, -13]]) dot(x, y, 2.8, col.dark, 0.4);
-    if (level === 3) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.ellipse(0, 2, 6, 18, 0, 0, Math.PI * 2); ctx.stroke(); }
-    else { ctx.fillStyle = col.dark; ctx.beginPath(); ctx.roundRect(-5, -16, 10, 36, 4); ctx.fill(); }
+    if (level === 3) {
+      // the hourglass
+      for (const sy of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(-6.5, 2 + sy * 19); ctx.quadraticCurveTo(0, 2 + sy * 22, 6.5, 2 + sy * 19); ctx.closePath(); fill('#b8321e', 1.6); }
+    } else { ctx.fillStyle = col.dark; ctx.beginPath(); ctx.roundRect(-5, -16, 10, 36, 4); ctx.fill(); }
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(-17, -2, 16, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
     badge(0, 2, 11);
   } else if (type === 'ifn') {
-    // interferon: a cell sending out its warning in rings of signal, more rings with each level
+    // Watchfire: a cell sending its warning out in dashed rings. Beacon: three signal stalks, a bulb on each.
+    // The Quarantine: stalks all round and the posts of a cordon (its line is drawn live, turning).
+    if (level === 3) for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.39, x0 = Math.cos(a) * 36, y0 = Math.sin(a) * 28, x1 = Math.cos(a) * CORDON[0], y1 = Math.sin(a) * CORDON[1];
+      line([[x0, y0], [x1, y1]], INK, 2.6); ctx.beginPath(); ctx.arc(x1, y1, 2.7, 0, Math.PI * 2); fill(GOLD_L, 1.3);
+    }
+    if (level >= 2) for (const a of level === 3 ? [-2.62, -2.05, -1.57, -1.09, -0.52] : [-2.3, -1.57, -0.84]) {
+      const x0 = Math.cos(a) * 31, y0 = Math.sin(a) * 24, len = a === -1.57 ? 13 : 11, x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len * 1.05;
+      line([[x0, y0], [x1, y1]], INK, 4.2); line([[x0, y0], [x1, y1]], col.base, 2);
+      ctx.beginPath(); ctx.arc(x1, y1, 4.4, 0, Math.PI * 2); fill(col.light, 1.5); dot(x1 - 1.2, y1 - 1.3, 1.3, '#ffffff', 0.9);
+    }
     outline(ctx, 0, 0, 34, 27, 5); fill(wash(0, 0, 34), 2.8);
     capsule(29, 22, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
     for (let i = 0; i < level + 1; i++) { ctx.strokeStyle = col.dark; ctx.globalAlpha = 0.65 - i * 0.12; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.ellipse(0, 2, 16 + i * 5, 12 + i * 4, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -279,30 +317,78 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     for (const a of [0.3, 1.6, 2.9, 4.2, 5.4]) dot(Math.cos(a) * 27, 2 + Math.sin(a) * 20, 2.4, col.light, 0.9);
     badge(0, 2, 11);
   } else if (type === 'cmp') {
-    // complement: a ring of proteins round a hole, the pore it punches in a bacterium's wall
+    // Marker: a ring of proteins round a hole, the pore it punches. Breaker: the ring grows claws that close on the
+    // pore. The Unmaker: a second ring of teeth along its edge, and shards of membrane caught between them.
+    const claw = (a: number, r0: number, r1: number, w: number, style: string) => {
+      const c = Math.cos(a), sn = Math.sin(a), k = 0.78, bx = c * r1, by = 2 + sn * r1 * k, tx = c * r0, ty = 2 + sn * r0 * k, nx = -sn * w, ny = c * w * k;
+      ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.quadraticCurveTo((bx + tx) / 2 + nx * 1.25, (by + ty) / 2 + ny * 1.25, tx, ty);
+      ctx.quadraticCurveTo((bx + tx) / 2 - nx * 0.55, (by + ty) / 2 - ny * 0.55, bx - nx, by - ny); ctx.closePath(); fill(style, 1.4);
+    };
+    if (level === 3) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.26, x = Math.cos(a) * 33.5, y = Math.sin(a) * 26.5; ctx.beginPath(); ctx.ellipse(x, y, 5.6, 4.4, a, 0, Math.PI * 2); fill(i % 2 ? col.light : col.base, 1.5); }
     outline(ctx, 0, 0, 34, 27, 5, 0.06, 3); fill(wash(0, 0, 34), 2.8);
-    const n = 6 + level;
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * 21, y = 2 + Math.sin(a) * 16; ctx.beginPath(); ctx.ellipse(x, y, 6.5, 5, a, 0, Math.PI * 2); fill(i % 2 ? col.light : col.base, 1.4); }
-    if (gold) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(0, 2, 28, 22, 0, 0, Math.PI * 2); ctx.stroke(); }
+    if (level === 1) {
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, x = Math.cos(a) * 21, y = 2 + Math.sin(a) * 16; ctx.beginPath(); ctx.ellipse(x, y, 6.5, 5, a, 0, Math.PI * 2); fill(i % 2 ? col.light : col.base, 1.4); }
+    } else {
+      ctx.beginPath(); ctx.ellipse(0, 2, 15.5, 13, 0, 0, Math.PI * 2); ctx.fillStyle = '#3a140a'; ctx.globalAlpha = 0.88; ctx.fill(); ctx.globalAlpha = 1;
+      const n = 8;
+      for (let i = 0; i < n; i++) claw((i / n) * Math.PI * 2 + 0.2, 12.5, level === 3 ? 25 : 26.5, 5.2, i % 2 ? col.light : col.base);
+      if (level === 3) {
+        // the membrane it has taken apart: three shards of bilayer, two lines and the pale between
+        for (const [a, r, rot] of [[-2.35, 20, 0.5], [0.42, 21, -0.7], [2.3, 19.5, 1.9]]) {
+          ctx.save(); ctx.translate(Math.cos(a) * r, 2 + Math.sin(a) * r * 0.78); ctx.rotate(rot);
+          ctx.beginPath(); ctx.arc(0, 9, 11, -2.1, -1.04); ctx.arc(0, 9, 7.6, -1.04, -2.1, true); ctx.closePath(); fill('#fbe6d8', 1.3);
+          ctx.restore();
+        }
+        ctx.strokeStyle = GOLD; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(0, 2, 28.5, 22.5, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
     badge(0, 2, 11);
   } else if (type === 'igd') {
-    // IgD: a pale node with the Y of an antibody across it, and arrows lifting to the nodes beside it
+    // Messenger: a pale node, the Y of an antibody across it, arrows lifting to the nodes beside it. Coordinator:
+    // branching arms, a knot at every fork. The Conductor of War: a crown of fine rays (their beads are lit live).
+    const arm = (pts: number[][]) => { line(pts, INK, 3.6); line(pts, col.base, 1.8); };
+    if (level === 2) for (const a of [-2.42, -0.72, 0.82, 2.32]) {
+      const x0 = Math.cos(a) * 30, y0 = Math.sin(a) * 23, x1 = x0 + Math.cos(a) * 10, y1 = y0 + Math.sin(a) * 9;
+      arm([[x0, y0], [x1, y1]]);
+      const tips = [a - 0.62, a + 0.55].map((b) => [x1 + Math.cos(b) * 8, y1 + Math.sin(b) * 7]);
+      for (const tp of tips) arm([[x1, y1], tp]);
+      for (const [x, y] of [[x1, y1], ...tips]) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); fill(col.light, 1.2); }
+    }
+    if (level === 3) RAYS.forEach((a, i) => {
+      const x0 = Math.cos(a) * 30, y0 = Math.sin(a) * 23, len = i % 2 ? 11 : 17, x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len * 0.92;
+      line([[x0, y0], [x1, y1]], INK, 2.8); line([[x0, y0], [x1, y1]], GOLD_L, 1.3);
+      ctx.beginPath(); ctx.arc(x1, y1, i % 2 ? 2.4 : 3, 0, Math.PI * 2); fill(GOLD_L, 1.3);
+    });
     outline(ctx, 0, 0, 32, 25, 5); fill(wash(0, 0, 32), 2.6);
     capsule(27, 20, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
-    line([[-20, -12], [-7, 0]], col.dark, 3); line([[20, -12], [7, 0]], col.dark, 3); line([[0, 6], [0, 20]], col.dark, 3);
+    const yc = level === 3 ? '#8a5a12' : col.dark;
+    line([[-20, -12], [-7, 0]], yc, 3); line([[20, -12], [7, 0]], yc, 3); line([[0, 6], [0, 20]], yc, 3);
     for (const x of [-28, 28]) { line([[x, 8], [x, -6]], gold ? GOLD : col.dark, 2.2); line([[x - 4, -2], [x, -7], [x + 4, -2]], gold ? GOLD : col.dark, 2.2); }
-    if (level === 3) veins(4, 7);
+    if (level === 3) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(0, 2, 16.5, 14.5, 0, 0, Math.PI * 2); ctx.stroke(); }
     badge(0, 2, 11);
   } else {
-    // L1 granules and three cracks; L2 more cracks, fewer granules; L3 a glowing core with flame ticks
-    outline(ctx, 0, 0, 38, 27, 6, level === 3 ? 0.1 : 0.07, 5); fill(wash(0, 0, 38));
+    // Spark: granules and three ember cracks. Eruption: blisters push through the capsule and the cracks join.
+    // The Calamity: swollen and lopsided, packed with granules, its fissures alight and one seam split open.
+    const blister = (a: number, r: number, out = 0.94) => {
+      const x = Math.cos(a) * 38 * out, y = Math.sin(a) * 27 * out;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(wash(x, y, r + 2, '#fbe0ee', col.base), 1.9); dot(x - r * 0.32, y - r * 0.36, r * 0.24, '#ffffff', 0.75);
+    };
+    if (level === 3) { blister(-2.5, 11.5, 0.86); blister(0.55, 12.5, 0.84); }
+    outline(ctx, 0, 0, level === 3 ? 40 : 38, level === 3 ? 29 : 27, 6, level === 3 ? 0.13 : level === 2 ? 0.1 : 0.07, 5); fill(wash(0, 0, 38));
     capsule(32, 21, 0, 0, gold ? 1.8 : 1.4, gold ? 0.8 : 0.45, gold ? GOLD : col.dark);
-    if (level === 3) { const g = ctx.createRadialGradient(0, 2, 6, 0, 2, 26); g.addColorStop(0, 'rgba(255,170,90,0.9)'); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 2, 26, 0, Math.PI * 2); ctx.fill(); }
-    const Rg = seeded(23), n = level === 2 ? 14 : 26;
-    for (let i = 0; i < n; i++) { const a = Rg() * Math.PI * 2, r = (level === 3 ? 20 : 16) + Rg() * 12; dot(Math.cos(a) * r * 1.05, 2 + Math.sin(a) * r * 0.66, 1.4 + Rg() * 1.6, i % 3 ? col.dark : col.light, 0.7); }
+    if (level === 3) { const g = ctx.createRadialGradient(0, 2, 6, 0, 2, 28); g.addColorStop(0, 'rgba(255,170,90,0.9)'); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 2, 28, 0, Math.PI * 2); ctx.fill(); }
+    const Rg = seeded(23), n = level === 3 ? 46 : level === 2 ? 22 : 26;
+    for (let i = 0; i < n; i++) { const a = Rg() * Math.PI * 2, r = (level === 3 ? 13 : 16) + Rg() * (level === 3 ? 20 : 12); dot(Math.cos(a) * r * 1.05, 2 + Math.sin(a) * r * 0.66, (level === 3 ? 1.9 : 1.4) + Rg() * (level === 3 ? 2.3 : 1.6), i % 3 ? col.dark : col.light, level === 3 ? 0.8 : 0.7); }
     const cracks = [[[-30, -10], [-22, -4], [-25, 4], [-17, 10]], [[22, -16], [26, -8], [21, -2]], [[14, 14], [22, 18], [30, 12]]];
-    if (level >= 2) cracks.push([[-14, -18], [-8, -14], [-10, -8]], [[-26, 14], [-18, 18], [-10, 15]]);
-    for (const c of cracks) line(c, EMBER, level >= 2 ? 2.4 : 2.2);
+    if (level >= 2) cracks.push([[-14, -18], [-8, -14], [-10, -8]], [[-26, 14], [-18, 18], [-10, 15]], [[-22, -4], [-12, -9], [-10, -8]], [[21, -2], [16, 6], [14, 14]]);
+    if (level === 3) cracks.push([[-10, 15], [-2, 19], [8, 16], [14, 14]], [[-8, -14], [2, -19], [12, -17], [22, -16]]);
+    for (const c of cracks) { line(c, EMBER, level === 3 ? 3.4 : level === 2 ? 2.6 : 2.2); if (level === 3) line(c, '#ffe2a0', 1.1); }
+    if (level >= 2) { blister(-0.62, level === 3 ? 8 : 7); blister(2.55, level === 3 ? 7 : 6.4); blister(-2.2, level === 3 ? 6 : 5.6); blister(0.95, level === 3 ? 6.6 : 6); }
+    if (level === 3) {
+      // the split seam, and the granules it has already let go
+      ctx.beginPath(); ctx.moveTo(18, -27); ctx.lineTo(27, -15); ctx.lineTo(31, -24); ctx.closePath(); ctx.fillStyle = '#5a140a'; ctx.fill(); ctx.strokeStyle = EMBER; ctx.lineWidth = 2; ctx.stroke();
+      for (const [x, y, r] of [[29, -30, 2.6], [35, -26, 2], [33, -34, 1.7], [39, -31, 1.5]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fill(col.dark, 1); }
+    }
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + Math.PI / 4, x1 = Math.cos(a) * 15, y1 = 2 + Math.sin(a) * 15;
       if (level === 3) {
@@ -315,20 +401,128 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
   }
 }
 
+/** A closed outline with `lobes` rounded swellings, the first at the top, each `depth` of the radius proud: the
+ *  bastions of an IgM. */
+function lobed(ctx: CanvasRenderingContext2D, rx: number, ry: number, lobes: number, depth: number) {
+  const n = 140; ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2, r = 1 + depth * Math.cos(lobes * (a + Math.PI / 2)), x = Math.cos(a) * rx * r, y = Math.sin(a) * ry * r;
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+}
+
+/** Where an IgA's strands root on its coat (levels 2 and 3), the half-size of interferon's cordon, and where the
+ *  rays of the Conductor of War stand: shared by the inked body and the living layer drawn over it. */
+const STRAND_AT = [-2.72, -2.08, -1.06, -0.42, 0.62, 2.52];
+const CORDON: [number, number] = [47, 38];
+const RAYS = [-3.3, -2.92, -2.5, -2.08, -1.57, -1.06, -0.64, -0.22, 0.16];
+const WEB = '#3cc4c0', WEB_D = '#14706e';
+
+/** What moves on a node, drawn round its inked body every frame (the body itself is inked once and kept): an IgG's
+ *  arm turning to what it is aimed at, an IgA's strands and web swaying, a beacon's bulbs lighting in turn, a cordon
+ *  that never stops turning, a conductor's beads beating time, a calamity letting granules go. `t` in seconds (a still
+ *  pose at 0, as the menus and reduced motion draw it); `aim`: the way an IgG points. `under`: the part behind the
+ *  body (false: the part in front). Level 1 has none. */
+export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, under: boolean, t = 0, aim = -0.55, skin: IggSkin = 'classic') {
+  if (level === 1) return;
+  const stroke2 = (pts: number[][], c: string, w: number, ink = INK) => {
+    for (const [style, lw] of [[ink, w + 1.7], [c, w]] as const) { ctx.strokeStyle = style; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
+  };
+  const bead = (x: number, y: number, r: number, c: string) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(); };
+  const glow = (x: number, y: number, r: number, c: string, a: number) => { if (a <= 0.02) return; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; };
+  if (type === 'iga' && under) {
+    if (level === 2) {
+      // six sticky strands, a bead of mucus on each
+      STRAND_AT.forEach((a, i) => {
+        const sway = Math.sin(t * 1.3 + i * 1.7) * 0.16, b = a + sway, x0 = Math.cos(a) * 43, y0 = Math.sin(a) * 27, len = 15 + (i % 2) * 4;
+        const mx = x0 + Math.cos(b + 0.5) * len * 0.5, my = y0 + Math.sin(b + 0.5) * len * 0.45, x1 = x0 + Math.cos(b) * len, y1 = y0 + Math.sin(b) * len * 0.9;
+        stroke2([[x0, y0], [mx, my], [x1, y1]], '#cfeedd', 1.7, 'rgba(42,30,24,0.75)'); bead(x1, y1, 2.7, '#e8f8ee');
+      });
+    } else {
+      // The Widow's web: ten radial threads from the coat, two rounds of thread sagging between them, dew on the outer
+      const N = 10, R1: [number, number] = [50, 34], R2: [number, number] = [59, 42], ang = (i: number) => -Math.PI / 2 + ((i + 0.5) / N) * Math.PI * 2;
+      const pt = (i: number, R: [number, number], k = 1) => { const a = ang(i) + Math.sin(t * 0.9 + i * 2.1) * 0.035 * k; return [Math.cos(a) * R[0], Math.sin(a) * R[1]]; };
+      ctx.lineCap = 'round';
+      for (let i = 0; i < N; i++) { const a = ang(i), p = pt(i, R2); stroke2([[Math.cos(a) * 40, Math.sin(a) * 25], p], WEB, 1.25, WEB_D); }
+      for (const [R, sag] of [[R1, 0.86], [R2, 0.88]] as const) for (let i = 0; i < N; i++) {
+        const p = pt(i, R), q = pt((i + 1) % N, R), m = [(p[0] + q[0]) / 2 * sag, (p[1] + q[1]) / 2 * sag];
+        for (const [c, w] of [[WEB_D, 2.5], [WEB, 1.2]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(m[0], m[1], q[0], q[1]); ctx.stroke(); }
+      }
+      for (let i = 0; i < N; i += 2) { const p = pt(i, R2); bead(p[0], p[1], 2.1, '#d8fbf8'); }
+    }
+  } else if (type === 'ifn') {
+    if (under && level === 3) {
+      // the cordon's line, turning
+      for (const [c, w, off] of [[INK, 3.4, 0], [GOLD_L, 1.7, 0]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 9 + off; ctx.beginPath(); ctx.ellipse(0, 0, CORDON[0], CORDON[1], 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    }
+    if (!under) {
+      // its bulbs light in turn
+      const at = level === 3 ? [-2.62, -2.05, -1.57, -1.09, -0.52] : [-2.3, -1.57, -0.84];
+      at.forEach((a, i) => {
+        const x0 = Math.cos(a) * 31, y0 = Math.sin(a) * 24, len = a === -1.57 ? 13 : 11, x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len * 1.05;
+        const on = t ? Math.max(0, Math.sin(t * 2.2 - i * (Math.PI * 2 / at.length))) ** 3 : 0.35;
+        glow(x1, y1, 9, 'rgba(236,228,255,0.95)', 0.85 * on);
+      });
+    }
+  } else if (type === 'igd' && !under && level === 3) {
+    // the beads at its ray tips beat time, a wave passing round
+    RAYS.forEach((a, i) => {
+      const x0 = Math.cos(a) * 30, y0 = Math.sin(a) * 23, len = i % 2 ? 11 : 17, x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len * 0.92;
+      const on = t ? Math.max(0, Math.sin(t * 2.6 - i * 0.7)) ** 4 : 0.3;
+      glow(x1, y1, 8, 'rgba(255,236,170,0.95)', 0.9 * on);
+    });
+  } else if (type === 'ige' && !under && level === 3) {
+    // it lets a granule go, now and then
+    for (let i = 0; i < 3; i++) {
+      const u = t ? (t * 0.45 + i / 3) % 1 : -1; if (u < 0) continue;
+      const x = 30 + u * 14 + Math.sin(u * 9 + i) * 3, y = -27 - u * 20;
+      ctx.globalAlpha = (1 - u) * 0.9; bead(x, y, 2.3 - u * 0.9, '#6a1e4a'); ctx.globalAlpha = 1;
+    }
+  } else if (type === 'igg' && !under) {
+    // Marksman: a forked arm, the antibody's two tips, turned to what it is aimed at. The Last Word: two long arms
+    // held level, tipped in gold, a thread drawn taut between them.
+    const top = level === 3, c = NODE_COLORS.igg, ox = skin === 'inclusion' ? 20 : 0;
+    ctx.save(); ctx.translate(ox, 2); ctx.rotate(aim);
+    if (top) {
+      for (const sy of [-1, 1]) {
+        stroke2([[13, sy * 4.5], [22, sy * 6.6], [50, sy * 5.4]], c.light, 3.8);
+        stroke2([[50, sy * 5.4], [57, sy * 5.2]], GOLD_L, 3.8);
+      }
+      stroke2([[20, -6.2], [20, 6.2]], c.dark, 1.6);
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(57, 0); ctx.stroke();
+      bead(26, 0, 2.2, GOLD_L);
+    } else {
+      stroke2([[13, 0], [27, 0]], c.light, 3.8);
+      for (const sy of [-1, 1]) { stroke2([[27, 0], [35, sy * 7], [43, sy * 8]], c.light, 3.2); bead(43, sy * 8, 2.9, GOLD_L); }
+      bead(27, 0, 2.9, c.dark);
+    }
+    ctx.restore();
+  }
+}
+
+/** How far above its body a node's form reaches at a level: the level stars sit clear of it. */
+const rise = (type: NodeType, level: 1 | 2 | 3) => (level === 1 ? 0 : ({ igm: [2, 6], igg: [0, 0], iga: [5, 15], ige: [2, 8], ifn: [13, 15], cmp: [0, 3], igd: [8, 15] } as Record<NodeType, [number, number]>)[type][level - 2]);
+
 /** A lymph node at (x, y), scaled by k (and swelling while it flashes): inked once, then its letter and level stars set
- *  crisp. Stars are shown only for a placed node (`stars`), not for the icons of the build menu. */
-export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false) {
+ *  crisp. Stars are shown only for a placed node (`stars`), not for the icons of the build menu. `life`: the time and
+ *  the way it is aimed, for what moves on it (absent: a still pose). */
+export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false, life?: { t: number; aim?: number }) {
   if (type !== 'igg') skin = 'classic';
-  ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12), k * (1 + flash * 0.12));
+  // (the Calamity is never quite still)
+  const throb = type === 'ige' && level === 3 && life?.t ? 0.022 * (Math.sin(life.t * 5.3) + 0.6 * Math.sin(life.t * 8.9 + 1)) : 0;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12 + throb), k * (1 + flash * 0.12 + throb));
   const [rx, ry] = extent(type, skin);
-  inkSprite(ctx, `node:${type}:${level}:${skin}`, 62, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => sculptSprite(c, px, (rx + ry) / 2));
+  drawNodeLife(ctx, type, level, true, life?.t ?? 0, life?.aim, skin);
+  inkSprite(ctx, `node:${type}:${level}:${skin}`, level === 1 ? 62 : 70, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => sculptSprite(c, px, (rx + ry) / 2));
+  drawNodeLife(ctx, type, level, false, life?.t ?? 0, life?.aim, skin);
   const ox = type === 'igg' && skin === 'inclusion' ? 20 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(({ igm: 'M', igg: 'G', iga: 'A', ige: 'E', ifn: 'I', cmp: 'C', igd: 'D' } as Record<NodeType, string>)[type], ox, 3);
   ctx.textBaseline = 'alphabetic';
   // level stars along the top edge: one, two or three
-  const [, ey] = extent(type, skin);
-  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ey - 7, 5);
+  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ry - 7 - rise(type, level), 5);
   ctx.restore();
 }
 

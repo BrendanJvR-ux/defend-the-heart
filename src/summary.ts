@@ -4,6 +4,7 @@ import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type VesselId } from './conf
 import { UNITS, unitName, type State } from './sim';
 import { favouriteNode, freshTotals, organStars, type Career } from './career';
 import { esc } from './text';
+import { fullNameOf, nodeFullName } from './evolution';
 import { COMBOS, COMBO_IDS } from './synergy';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -19,7 +20,7 @@ export function organSummaryHtml(s: State, vesselName: (v: VesselId) => string):
   const leaks = (Object.entries(leakBy) as [VesselId, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const rows = [
     `<li><b>${plural(kills, 'pathogen')}</b> destroyed${byNode.length ? `: ${byNode.join(', ')}${other > 0 ? `, ${other} by cells and the rest` : ''}` : ''}.</li>`,
-    best ? `<li>Best node: the <b>${esc(CONFIG.nodes[best.type].short)}</b> on the ${esc(vesselName(best.vessel).toLowerCase())}, ${plural(best.kills ?? 0, 'kill')}.</li>` : '',
+    best ? `<li>Best node: <b>${esc(fullNameOf(best))}</b> on the ${esc(vesselName(best.vessel).toLowerCase())}, ${plural(best.kills ?? 0, 'kill')}.</li>` : '',
     `<li>${st.leaks ? `<b>${plural(st.leaks, 'leak')}</b>${leaks.length ? `: ${leaks.map(([v, n]) => `${esc(vesselName(v).toLowerCase())} −${n}`).join(', ')}` : ''}` : '<b>No leaks</b>'}.</li>`,
     `<li>${cells.length ? `Cells sent: ${cells.join(', ')}` : 'No cells sent'}.</li>`,
     combosLine(s),
@@ -56,7 +57,7 @@ export function careerStatsHtml(c: Career): string {
       ${cell('Wins · losses', `${T.wins} · ${T.losses}`)}
       ${cell('Gold earned', T.gold.toLocaleString())}
       ${cell('Time played', playTime(T.play))}
-      ${cell('Favourite node', fav ? `${esc(CONFIG.nodes[fav].short)} <small>${T.nodeKills[fav]!.toLocaleString()} kills</small>` : '–')}
+      ${cell('Favourite node', fav ? `${esc(nodeFullName(fav, 1))} <small>and its later forms · ${T.nodeKills[fav]!.toLocaleString()} kills</small>` : '–')}
       ${cell('Cells sent', T.cells.toLocaleString())}
       ${cell('Leaks', T.leaks.toLocaleString())}
     </div>

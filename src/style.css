@@ -1635,3 +1635,39 @@ body.shell:not(.title).menu-open #app #hud { z-index: 12; }
    covers least */
 body.shell #app #tip.onPanel { left: auto; top: auto; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: var(--panel-w); max-height: calc(100% - var(--hud-h, 58px) - 70px); z-index: 8; box-shadow: 0 -10px 16px -8px rgba(35, 26, 20, 0.45); }
 body.shell #app #panel.tipped::after { content: ''; flex: none; height: var(--tip-h, 0px); }
+
+/* ── The Immune Evolution Update: a lymph node's three forms ── */
+/* the strip in a node's own panel: its three forms in a row, the one it has now ringed in gold */
+.evoStrip { list-style: none; display: flex; align-items: stretch; justify-content: center; gap: 2px; margin: 6px 0 8px; padding: 0; }
+.evoStrip li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px 4px; border: 1.5px solid transparent; border-radius: var(--sketch-sm); text-align: center; }
+.evoStrip li img { width: 74px; height: 58px; max-width: 100%; object-fit: contain; }
+.evoStrip li b { font-size: 12px; line-height: 1.15; color: var(--soft); font-weight: 600; }
+.evoStrip li.now { border-color: #a8741a; background: linear-gradient(#fff9e6, #f4e4b4); box-shadow: inset 0 0 0 2px rgba(255, 250, 235, 0.9); }
+.evoStrip li.now b { color: var(--red-dark); font-weight: 700; font-size: 13px; }
+.evoStrip li.past img { opacity: 0.55; filter: saturate(0.6); }
+.evoStrip li.hidden b { font-style: italic; }
+.evoStrip li.evoArrow { flex: 0 0 12px; align-self: center; padding: 0; border: 0; font-size: 20px; color: var(--soft); }
+#popover .motto, .motto { margin: 6px 0 4px; font-style: italic; color: #7a5412; text-align: center; font-size: 13.5px; }
+.motto small { display: block; font-style: normal; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
+button.evolve { background: linear-gradient(#fff8e2, #f3dfa8); border-color: #6a4a10; }
+button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(#fff8e2, #f0d894); }
+/* the marks a node has earned on this organ */
+.evoMarks { margin: 4px 0; font-size: 12.5px; }
+.evoMark { display: inline-block; padding: 0 7px; margin: 1px 1px; border: 1.3px solid currentColor; border-radius: 10px; font-size: 11.5px; font-weight: 700; background: rgba(255, 252, 240, 0.8); white-space: nowrap; }
+.evoMark.firstBlood { color: #8a2a1a; } .evoMark.veteran { color: #3a5a8a; } .evoMark.centurion { color: #8a5a12; }
+.evoMark.giantSlayer { color: #6a1e4a; } .evoMark.lastStand { color: #b8321e; } .evoMark.mvp { color: #a8741a; }
+/* the Field Guide's defenders: every kind of node and its three forms */
+.defHead { margin: 16px 0 4px; font-size: 15px; color: var(--red-dark); text-align: left; }
+.defHead small { font-weight: 400; font-size: 12px; color: var(--soft); }
+.defenders { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.defender { border: 1px solid rgba(35, 26, 20, 0.45); border-radius: var(--sketch-sm); background: var(--paper); padding: 6px 8px 8px; text-align: left; }
+.defender h4 { margin: 0 0 2px; font-size: 15px; color: var(--red-dark); }
+.evoForms { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 0; }
+.evoForms li { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; min-width: 0; }
+.evoForms li img { width: 96px; height: 75px; max-width: 100%; object-fit: contain; }
+.evoForms li b { font-size: 13px; color: var(--ink); }
+.evoForms li small { font-size: 11px; line-height: 1.25; color: var(--soft); }
+.evoForms li small.gain { color: #2c6a2c; font-weight: 700; }
+.evoForms li.hidden b { font-style: italic; color: var(--soft); }
+.defender .motto { margin: 6px 0 0; font-size: 13px; }
+@media (max-height: 640px) { .evoStrip li img { width: 56px; height: 44px; } .evoStrip { margin: 3px 0 4px; } }

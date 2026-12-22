@@ -33,6 +33,21 @@ export function unitIcon(u: Unit, size = 26): string {
   }
   return icons.get(key)!;
 }
+/** The image data of a lymph node in one of its three forms, large enough to read its structure (148 × 116 at two
+ *  pixels a point); `silhouette`: its shape only, in sepia, for a form not yet found. */
+export function formIcon(t: NodeType, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', silhouette = false): string {
+  const key = `form-${t}${level}${skin}${silhouette ? 's' : ''}`;
+  if (!icons.has(key)) {
+    const c = document.createElement('canvas'); c.width = 296; c.height = 232;
+    const x = c.getContext('2d')!; x.scale(2, 2); drawNodeIcon(x, t, 74, 59, 1.18, 0, level, skin);
+    if (silhouette) {
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgba(74,52,38,0.62)'; x.fillRect(0, 0, c.width, c.height);
+      x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(250,240,220,0.92)'; x.font = 'italic 700 56px Palatino, Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 148, 128);
+    }
+    icons.set(key, c.toDataURL());
+  }
+  return icons.get(key)!;
+}
 /** The image data of a lymph node of this type (for an <img src>). */
 export function nodeIcon(t: NodeType, skin: IggSkin = 'classic'): string {
   const key = 'node-' + t + skin;

@@ -359,6 +359,31 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 
 - The game screen fills the window on a landscape window (one world-to-screen mapping, `src/viewport.ts`; the panel folds away in combat; top bar, bottom tray, contextual panel); each organ has its own painted tissue (`src/tissueWorld.ts`); the organ, vessels and pathogens are drawn larger (`src/stage.ts`, the game's geometry unchanged); kills are drawn by their cause and rapid runs are named (`src/spectacle.ts`); Graphics gains Automatic and Ultra, with Particles and Living tissue. The simulation and config are untouched. Measured at twelve window sizes and against the old build for speed; QA record and before/after pictures in docs/qa/2026-12-20-battlefield. Details: DEVELOPMENT_PROGRESS.md.
 
+## The Immune Evolution Update (2026-12-22)
+
+The brief: named tower evolution, enemy personality, combat feedback, one Immune Research Laboratory in place of the shop, specialisations and long-term progression. A checkpoint before it: the local tag `checkpoint/pre-immune-evolution` (the released game, 3c6a726).
+
+What the audit found, and what follows from it:
+
+- **Three node levels, seven node kinds.** The brief's five titles a family are spread over the three levels there are (no levels added), and interferon, complement and IgD get sequences of their own. Titles live in `src/evolution.ts`, beside the scientific class ("IgM — The Citadel"); `CONFIG` is not touched for them, so old replays keep their rules stamp.
+- **A permanent shop already exists** (23 upgrades, 15-level node training, organ mastery, stars, contracts, patients, 16 cosmetics, one currency). The laboratory is that catalogue grown and rearranged into seven departments, not a second shop: every id bought keeps its level, gold is untouched, and research the shop already sells under another name is not sold twice.
+- **No fungi, no armour stat, no critical hits.** Nothing is invented for them: "the garden" is left out; "the tanks" are the pathogens with a real wall or shield, drawn wearing away at their real thresholds; the strongest impact is kept for IgG's real double-damage hit on what it is aimed at.
+- **Kill runs, combinations and a kill counter already exist** (`src/spectacle.ts`, `src/synergy.ts`). They are extended and re-tuned to measured density, not duplicated.
+- **Duels and Infect a Friend already play without the career's upgrades.** The daily challenge and the Daily Outbreak do not: they move to one standard research kit, the same for everyone, stated on their cards.
+- **Replays store the whole starting state, perks included.** New research is new perks with neutral defaults, so a replay recorded before the update plays the same and one recorded after carries its research with it.
+
+Phases (the game stays playable after each; each ends with the type check, the full suite, a local commit and these two documents):
+
+1. **Done.** Audit and baselines: pictures of every node form, every pathogen, the shop; economy figures from simulated careers (`tests/balance/economyProbe.ts`: buying nothing, no simulated player finishes and most stall at the liver; buying as the lab's players do, 11 of 18 finish on about 9,500 gold earned); 641 tests passing as the regression baseline.
+2. **Done.** Tower evolution: titles, three structurally different forms a family with a living layer, the transformation, the evolution preview, forms discovered into the Field Guide, veteran markings (`src/evolution.ts`, `src/evolutionUi.ts`, `src/nodeArt.ts`; 652 tests).
+3. Enemy personality: movement, reactions and deaths by family; bosses' titles, entrances, wear and deaths; swarms kept readable.
+4. Combat feedback: an event layer read from the game's state (never written to it): anticipation, release, impact strength, white cells with character, combinations and kill runs with cooldowns.
+5. The laboratory's interface and the save's migration.
+6. The research departments and the economy: new research, prices from measured gold, simulated careers at no, a quarter, half and full research.
+7. Specialisations, the loadout, cosmetics.
+8. The end screens: what was earned, what it can buy, a recommendation from the game's own data, three main actions.
+9. Performance, migration, fairness and visual regression; the final report.
+
 - 2026-12-20 Overhaul phase 1 done: the living title page (titleScene.ts: beating inked heart, arteries with red cells, pathogens met by white cells, ECG, pointer lean, faster beat over Infect, still with reduced motion), the title's logo, Continue card, Defend and Infect choices, the Infect page and the shelf of icons. Next: phase 2 (HUD, slim collapsible panel, ability bar, radial build menu, tower card).
 - 2026-12-20 Overhaul phase 2 done: top bar (organ picture, wave track to the boss, next wave's pathogens), folding side panel with Start wave on the map, ability bar under the map with Fever, build ring with reach and combination previews. Next: phase 3 (living battlefield, organ health states, combat feedback, combination moments, activation and storm).
 - 2026-12-20 Overhaul phase 3 done: first-discovery card and the combinations collection (saved), the storm's banner line from its real numbers, slow-mo and crimson pulse entering a storm, the activation meter's five tones. Health states, the failing organ, combat feedback and fever heat already existed. Next: phase 4 (the heart's 10 teaching waves, progressive disclosure, tutorial apart from the campaign, unlock schedule, rebalance).
@@ -370,3 +395,4 @@ All three systems are in `src/experiments.ts` and are **off unless switched on**
 - 2026-12-20 Fix: in Duels' attack mode the side panel (mutation, Launch) is never folded away. Not deployed.
 - 2026-12-21 The battlefield and full-window overhaul done (second brief): full-window layout with a folding panel, per-organ tissue, larger organ, vessels and pathogens, kill causes and named kill runs, Graphics Automatic and Ultra. Committed locally; not pushed, not deployed.
 - 2026-12-21 Released on the owner's say-so: main pushed and the game deployed to the live site (gh-pages built from 19f470b); the live files match the local build, and a first game was played on the live site with real clicks. Everything above it was already live (the build of 41436a8, deployed 2026-12-20).
+- 2026-12-22 Immune Evolution Update, phases 1 and 2 done: the audit, the baseline pictures and economy figures; named tower evolution (three titles and three structurally different forms a kind, the evolution moment, the preview in a node's panel, forms found into the Field Guide, veteran marks). Committed locally; not pushed, not deployed. Next: phase 3 (enemy personality).

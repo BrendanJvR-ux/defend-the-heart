@@ -1080,6 +1080,74 @@ New: `src/viewport.ts`, `src/tissueWorld.ts`, `src/stage.ts`, `src/spectacle.ts`
 641 tests pass, 8 skipped (50 files; 37 of them new with this work: the view, the staging, the kill runs, the settings).
 The type check passes, and the production build has none of the dev hooks in it.
 
+## The Immune Evolution Update, phases 1 and 2: audit, baselines and tower evolution (2026-12-22)
+
+The third brief (tower evolution and naming, enemy personality, combat effects, one Immune Research Laboratory,
+long-term progression). Its plan and what the audit found are in `IMPLEMENTATION_PLAN.md`. A checkpoint to go back
+to: the local tag `checkpoint/pre-immune-evolution` (the released game).
+
+**Phase 1: audit and baselines**
+
+- Three audits of the code (towers and their art; economy, shop, saves, replays and the modes' fairness; enemies,
+  bosses, cells and effects). What they changed in the plan: there are three node levels and seven kinds, not five
+  and four; a permanent shop with one currency already exists and becomes the laboratory; there are no fungi, no
+  armour stat and no critical hits, so nothing is invented for them.
+- "Before" pictures: every node at its three levels (the old levels differed by gold rims, veins and stars only),
+  every pathogen, the old Shop page top to bottom.
+- Economy, from simulated careers (`tests/balance/economyProbe.ts`, 18 careers a policy, retrying an organ up to 8
+  times): **buying nothing**, every player clears the heart and the lungs, 8 of 18 the liver, 2 the kidney, none the
+  spleen, and none finishes; **buying as the balance lab's players do**, 11 of 18 finish (weak 2 of 5, middling 3 of
+  7, strong 6 of 6), earning 9,544 gold on average (7,742 to 14,767) and spending 7,690 of it over 21 games. A first
+  clear pays about 250 gold on the heart rising to about 1,200 on the eye; a failed try pays 16 to 119. So the
+  campaign is already built round some research: the base difficulty is left as it is, and the new research has to
+  be modest and priced against roughly 10,000 gold a career.
+
+**Phase 2: tower evolution**
+
+- **Names.** Each kind of node has three titles, one a level, shown beside its scientific class ("IgM — The
+  Citadel"): Guardian, Bastion, The Citadel (IgM); Hunter, Marksman, The Last Word (IgG); Binder, Entangler, The
+  Widow (IgA); Spark, Eruption, The Calamity (IgE); Watchfire, Beacon, The Quarantine (interferon); Marker, Breaker,
+  The Unmaker (complement); Messenger, Coordinator, The Conductor of War (IgD). The brief's five titles a family
+  were spread over the three levels the game has; no level was added. They live in `src/evolution.ts`, outside
+  `CONFIG`, so the rules stamp on replays is unchanged.
+- **Forms.** Levels 2 and 3 are different structures, not the first with more gold: IgM grows walled chambers and
+  then a five-bastioned fort with merlons; IgG a forked arm and then two long gold-tipped arms that turn to what it
+  last fired at; IgA sticky strands and then a turquoise web with a red hourglass; IgE blisters and then a swollen,
+  split form letting granules go; interferon three and then five bulbed stalks inside a turning cordon; complement
+  claws round a pore and then a double ring of teeth; IgD forking arms and then a crown of rays. Footprints and
+  click targets are unchanged. What moves is still with reduced motion and at Low quality.
+- **The evolution moment.** Evolving shows the node's new title on a slip of parchment with the one thing the form
+  really adds, read from the rules ("Bastion · +10% damage"), for 1.9 s, over the 0.8 s ring; the top form has a
+  larger gold-edged slip ("THE CITADEL · IgM · Maximum Evolution"), a crown of rays and its own sound, for about a
+  second. Nothing pauses.
+- **The evolution preview.** A node's panel is headed by its title, shows its three forms in a row with the one it
+  has ringed in gold, the numbers now and in the next form (as before), the price, "Form 2 of 3", the pathogens it
+  has destroyed and the damage it has dealt, and a button "Evolve into Bastion". The top form is a silhouette named
+  "Final form" until one of the player's own nodes has reached it; a node at its top form shows its line.
+- **Forms found.** The first time a node reaches a form it is recorded with the Field Guide's progress
+  (`dth-progress-v1`, a new optional `forms` list; older saves read exactly as before, and it rides in a backup). The
+  Field Guide has a new section, "The defenders": each kind met so far, its three forms, a note on each, what each
+  adds, and the top form's line once found.
+- **Marks.** A node wears small seals for what it has done on the organ: First Blood, Veteran (25), Centurion (100),
+  Giant Slayer (the blow that felled a boss), Last Stand (a kill with the organ at critical health), Most Valuable
+  Node (it led a wave). For show only; counted where kills are already credited, and kept through a reload.
+- **Where the titles appear.** The build ring and list, the node's panel and its mid-wave card, the panel's node
+  lists, the wave summary's "Most valuable", the organ summary's "Best node", the Stats page, the toasts, the How to
+  play page and the tips (which now speak of evolving). The laboratory's rows come with phase 5.
+
+**Checked.** Type check clean. 652 tests pass, 8 skipped (51 files; 11 new tests in `tests/evolution.test.ts`:
+titles, gains read from the rules, the evolution's ring and slip, the marks through a reload, forms found and their
+save, the strip and the Field Guide's section). In a windowless Chrome with real clicks on the dev build: a node's
+panel opened, evolved to its second and its top form, the slip, the strip, the silhouette becoming the form, the
+Field Guide's section, the marks beside a node, the IgG's arm turning; no console errors. Not yet looked at: the
+new forms on a phone-sized window; the top form's sound (heard by no one yet).
+
+New: `src/evolution.ts`, `src/evolutionUi.ts`, `tests/evolution.test.ts`, `tests/balance/economy.ts`,
+`tests/balance/economyProbe.ts`. Changed: `src/nodeArt.ts`, `src/draw.ts`, `src/main.ts`, `src/sim.ts` (a node's
+three counters, the level-up ring's kind and level, the slip; no rule changed), `src/career.ts` (the counters in a
+saved run), `src/progress.ts`, `src/icons.ts`, `src/summary.ts`, `src/howto.ts`, `src/sound.ts`,
+`src/soundEvents.ts`, `src/style.css`.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:
