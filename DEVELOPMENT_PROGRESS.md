@@ -1148,6 +1148,87 @@ three counters, the level-up ring's kind and level, the slip; no rule changed), 
 saved run), `src/progress.ts`, `src/icons.ts`, `src/summary.ts`, `src/howto.ts`, `src/sound.ts`,
 `src/soundEvents.ts`, `src/style.css`.
 
+## The Immune Evolution Update, phase 3: the pathogens' characters (2026-12-22)
+
+For the drawing only. Nothing here moves a pathogen, changes its speed, or is read by targeting, collisions or
+damage: `src/sim.ts` and `src/config.ts` are not touched in this phase, so the rules stamp, replays and saves are as
+they were.
+
+**Families, from what each kind really is** (`src/personality.ts`, pure and tested). Staphylococcus, which the game
+sends in clusters, is the mob; viruses, the jumper and the hijacker are the mischievous swarm; the two streptococci
+are the conga line; the five rod-shaped bacteria (E. coli, Listeria, Salmonella, H. pylori, Pseudomonas) are the
+chargers; the three with real protection in the rules are the tanks (TB: 220 health and a waxy wall; Klebsiella: a
+mucus coat that heals; the meningococcus: a capsule shedding decoy blebs); an infected white cell lurches;
+Chlamydia keeps its plain drift. There are no fungi in the game, so there is no "garden", and none was invented.
+
+**How each carries itself** (`poseOf`: an offset along and across its way, a turn, a stretch; never more than 6.5
+map units from its place, inside its own body). The mob jostles, presses up behind the one in front and now and
+then shoves sideways. The swarm darts ahead and falls back, jitters, and every few seconds loops for the fun of it.
+A file of strep sways in step, the sway running down the line by each one's distance along the vessel, with a hop
+on a shared beat; and each chain itself bends in the same wave, head first (`src/bacteria.ts`: the cached picture
+cut into 26 slices, so it costs 26 small blits and no new drawing). A charger draws back, lunges past its place
+and recovers; while it really is bolting (Salmonella's sprint, a pneumococcus's surge: the game's own state) it
+holds the stretch. A tank lumbers, with a heavy settle on each step.
+
+**Reactions.** Struck, each is knocked back along its way and squashed (a tank barely: 0.5 units against a
+virus's 3.4). Bound by IgA, it strains against the threads. A death within 64 map units makes it start away and
+settle back over 0.6 s (read from the game's own kill rings; a tank does not start at all; a file breaks step).
+The falter below a quarter of health is as before. With reduced motion nothing moves; only the stretch of a real
+sprint shows.
+
+**Formations** (`formationSide`, applied in `src/stage.ts`'s `shownPos`, still inside the ±7.7 units the staging
+tests pin): a file of strep walks nearly in line, chargers come on in two staggered ranks, tanks keep near the
+middle, the mob and the swarm keep the loose spread the game gave them, a boss the middle.
+
+**A tank's coat.** Six plates round each tank, in its own colours; a third comes away at three quarters, half and
+a quarter of its real health, the pieces flung out and falling (at most 24 groups at once). The memory of what each
+had is the drawing's own. The Field Guide says so in the entry.
+
+**Crowds.** Five or more within 70 units on a vessel already wore a ×N tag; now the tag carries one bar for the
+health of the whole crowd, and its members' own bars are hidden (kept for the one being inspected, one a basophil
+has marked, and tanks). Bosses are never counted.
+
+**Deaths by family.** The mob's bunch comes apart into whole cocci that roll off; a strep chain unlinks along its
+line, bead after bead; a tank's plates drop and fall as what was inside shrinks. Rods still snap, viruses still
+shatter, an infected cell still swirls away.
+
+**Bosses.** All nineteen have a title and a line true to what they do in the rules (the Staph colony, which
+bursts into three, is The Golden Horde: "A bunch that travels as one, and arrives as three."; the TB nodule, walled
+for forty strikes, is The Walled City; the mother virus is The Brood Mother; HIV The Saboteur; the final boss The
+Last Chapter). The title is on the introduction card, the boss bar, the Field Guide's list and its entry. Each
+comes in its own way over its first stretch (rolling, spiralling, slithering or looming up) and goes its own way
+(a colony's bodies roll off whole; a walled one comes down in blocks; a soft one sags and drips away; one that was
+never a body gutters out; the rest shatter as before). Portraits, descriptions, idle breathing, wind-ups before
+attacks and cracks at three quarters, half and a quarter of health were already there and are unchanged. No boss
+mechanic was added.
+
+**A tool for looking** (development build only): `__swarm({ level, groups: [{ type, n, gap, vessel, at, hp }] })`
+puts crowds of any kind straight onto the map.
+
+**Checked.** Type check clean. The full suite: 52 files passed and 8 skipped, 666 tests passed and 8 skipped (652
+before, 14 new in `tests/personality.test.ts`: every kind has a family; a tank has real protection and nothing
+else is one; no pose leaves its 6.5 units or stretches past 30%, over 2,800 sampled states; reduced motion stills
+everything; a file shares one sway; the charger's cycle has no jump; flinch and start by family; formations stay
+inside the game's spread and a pathogen is drawn no further from the game's place than before; the coat's
+thresholds; nineteen bosses, nineteen different titles and nothing else has one; an entrance is over once the boss
+is in; a crowd is five or more, with the right health, and never counts a boss). In a windowless Chrome on the dev
+build (1440×900 ×2), no console errors in any run: crowds of each family placed on the heart (the swarm's crowd tag
+with its one bar; the strep file bending round a corner; chargers; TB at full, 70%, 45% and 20% health with fewer
+plates each and pieces falling); every family's death and five bosses' downfalls laid out at fixed moments; the
+heart's last wave with "Staph colony ×4 The Golden Horde" on the boss bar; the mother virus's introduction card,
+reached by playing the lungs' fifth wave out, with its title and line (and, beside it, the wave-cleared card and
+the "Field Guide: a new form" note, neither of which had been looked at since the last overhaul); the Field
+Guide's list and the entries of a boss and a tank, opened with real clicks.
+
+**Not checked.** The motion itself was judged from still frames and the numbers under test, not from watching it
+run. Entrances were not caught on screen (a boss's first stretch is about a second). Reduced motion and Low
+graphics were not looked at on screen (tests cover the pose being still). Speed with many posed pathogens was not
+measured in this phase (it is in phase 9's list). Phone-sized windows were not looked at.
+
+New: `src/personality.ts`, `tests/personality.test.ts`. Changed: `src/draw.ts` (the pathogen loop, crowds, coats,
+deaths, downfalls), `src/stage.ts` (formations), `src/bacteria.ts` (a chain that bends), `src/main.ts` (the boss
+card; the development-only `__swarm`), `src/notices.ts`, `src/rewards.ts`, `src/style.css`.
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

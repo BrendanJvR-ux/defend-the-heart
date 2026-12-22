@@ -1671,3 +1671,12 @@ button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(
 .evoForms li.hidden b { font-style: italic; color: var(--soft); }
 .defender .motto { margin: 6px 0 0; font-size: 13px; }
 @media (max-height: 640px) { .evoStrip li img { width: 56px; height: 44px; } .evoStrip { margin: 3px 0 4px; } }
+
+/* ── The Immune Evolution Update: the pathogens' characters ── */
+/* a boss's title beside its name (the introduction card, the boss bar, the Field Guide) and its line */
+.bossTitle { font-style: italic; font-weight: 700; color: #7a5412; }
+#bossIntro h4 .bossTitle { display: block; font-size: 16px; letter-spacing: 0.02em; margin-top: 1px; }
+#bossBar > i em.bossTitle { font-size: 0.86em; font-weight: 600; margin-left: 4px; }
+.bossLine { margin: 2px 0 6px; font-style: italic; color: #5a3a12; }
+.guideCard small.bossTitle { font-size: 11.5px; }
+@media (max-width: 900px) { #bossBar > i em.bossTitle { display: none; } }

@@ -197,7 +197,15 @@ function sprite(type: BacteriumType, px: number): HTMLCanvasElement {
   return c;
 }
 
-export function drawBacterium(ctx: CanvasRenderingContext2D, type: BacteriumType, x: number, y: number, angle: number, hit: number, scale = 1, t = 0) {
+/** How far a chain's beads swing across it when it travels in step (map units at scale 1), and how many slices the
+ *  sprite is cut into to bend it (fine enough that no bead shows a seam). */
+const CHAIN_SWAY = 2.6, CHAIN_SLICES = 26;
+/** The kinds that come as a chain of beads: these can be drawn bending in a wave that runs from head to tail. */
+export const CHAINS: Partial<Record<BacteriumType, true>> = { spyogenes: true, spneumo: true };
+
+/** `wave`: for a chain (the streptococci), the phase of a sway that runs down it, so its beads step from side to
+ *  side one after another like a conga line; left out, the chain is drawn stiff as before. */
+export function drawBacterium(ctx: CanvasRenderingContext2D, type: BacteriumType, x: number, y: number, angle: number, hit: number, scale = 1, t = 0, wave?: number) {
   const look = BACTERIA_LOOK[type];
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(angle);
   // flagella beat, so they are drawn live, under the body
@@ -210,7 +218,16 @@ export function drawBacterium(ctx: CanvasRenderingContext2D, type: BacteriumType
   else {
     // pick a sprite resolution from the on-screen size (rounded, so only a few sizes are ever made)
     const m = ctx.getTransform(), px = Math.max(1, Math.round(Math.hypot(m.a, m.b) * OVERSAMPLE * 2) / 2);
-    ctx.drawImage(sprite(type, px), -HALF_W, -HALF_H, HALF_W * 2, HALF_H * 2);
+    const img = sprite(type, px);
+    if (wave == null || !CHAINS[type]) ctx.drawImage(img, -HALF_W, -HALF_H, HALF_W * 2, HALF_H * 2);
+    else {
+      // the cached picture, cut into thin slices along the chain, each moved across by the wave (head first)
+      const sw = img.width / CHAIN_SLICES, dw = (HALF_W * 2) / CHAIN_SLICES;
+      for (let i = 0; i < CHAIN_SLICES; i++) {
+        const u = (i + 0.5) / CHAIN_SLICES, dy = Math.sin(wave - (1 - u) * 3.4) * CHAIN_SWAY;
+        ctx.drawImage(img, i * sw, 0, sw, img.height, -HALF_W + i * dw, -HALF_H + dy, dw + 0.35, HALF_H * 2);
+      }
+    }
   }
   ctx.restore();
 }

@@ -16,6 +16,7 @@ import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, d
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { markingsOf, type Marking } from './evolution';
+import { personaOf, poseOf, poseOffset, bossLore, entrancePose, ARMOUR, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
 import { conditionOf, beatStrength, type Condition } from './vitals';
 import { organShow, beadRing, shownPos, shownSize, drawOrder } from './stage';
 import { noteRing, streakOf, stepStreak, CALLOUT, CAUSE_INK, type Cause } from './spectacle';
@@ -1209,8 +1210,36 @@ function deathOf(ctx: CanvasRenderingContext2D, type: PathogenType, x: number, y
   const st = CONFIG.pathogens[type], e = still ? 0.6 : Math.min(1, k * 1.8), fade = 1 - k;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = fade;
   if (st.taxon) {
-    const pos = st.taxon.gram === '+', fillC = pos ? '#8a5cc8' : '#e07a9a', dark = pos ? '#3a1e6a' : '#7a1e3a';
-    if (st.taxon.shape === 'rod') {
+    const pos = st.taxon.gram === '+', fillC = pos ? '#8a5cc8' : '#e07a9a', dark = pos ? '#3a1e6a' : '#7a1e3a', persona = personaOf(type);
+    if (persona === 'mob') {
+      // the mob's bunch comes apart: its grapes roll away whole, each shrinking as it goes
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + R() * 0.7, d = 5 + (20 + R() * 10) * e, rr = 5.6 * (1 - 0.55 * e), cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d * 0.85;
+        ctx.fillStyle = fillC; ctx.strokeStyle = dark; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(cx - rr * 0.3, cy - rr * 0.35, rr * 0.3, 0, Math.PI * 2); ctx.fill();
+        // (a short skid behind each, the way it rolled)
+        ctx.strokeStyle = `rgba(42,30,24,${0.5 * fade})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * d * 0.45, y + Math.sin(a) * d * 0.4); ctx.lineTo(x + Math.cos(a) * d * 0.8, y + Math.sin(a) * d * 0.7); ctx.stroke();
+      }
+    } else if (persona === 'conga') {
+      // the file comes unlinked: its beads drift apart along the line and go one after another
+      const a = R() * Math.PI, n = 4;
+      for (let i = 0; i < n; i++) {
+        const off = (i - (n - 1) / 2) * (9 + 11 * e), cx = x + Math.cos(a) * off, cy = y + Math.sin(a) * off, gone = still ? 0 : Math.max(0, Math.min(1, (k - 0.2 - i * 0.14) / 0.25));
+        if (gone < 1) { ctx.globalAlpha = fade * (1 - gone); ctx.fillStyle = fillC; ctx.strokeStyle = dark; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, cy, 5.2 * (1 - 0.3 * gone), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        if (gone > 0) { ctx.globalAlpha = fade * (1 - gone) + 0.001; ctx.strokeStyle = dark; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, 5 + 9 * gone, 0, Math.PI * 2); ctx.stroke(); }
+      }
+      ctx.globalAlpha = fade;
+    } else if (persona === 'tank') {
+      // the coat gives way: its plates drop off and fall, and what was inside shrinks to nothing
+      const coat = ARMOUR[type], pf = coat?.fill ?? '#e4d6b8', pe = coat?.edge ?? dark;
+      ctx.fillStyle = fillC; ctx.strokeStyle = dark; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, 13 * (1 - e * 0.85), 9 * (1 - e * 0.85), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pf; ctx.strokeStyle = pe; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.3, d = 15 + 14 * e, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.8 + (still ? 0 : 26 * e * e);
+        ctx.save(); ctx.translate(px, py); ctx.rotate(a + Math.PI / 2 + (still ? 0 : e * (i % 2 ? 2.2 : -2.2)));
+        ctx.beginPath(); ctx.moveTo(-6, -2); ctx.quadraticCurveTo(0, -5, 6, -2); ctx.lineTo(5, 2); ctx.quadraticCurveTo(0, -0.5, -5, 2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+    } else if (st.taxon.shape === 'rod') {
       // the rod snaps in two, the halves tumbling apart
       for (const side of [-1, 1]) {
         const d = 10 + 18 * e, a = side * (0.4 + e * 1.2);
@@ -2007,9 +2036,9 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   }
 }
 
-export function drawPathogen(ctx: CanvasRenderingContext2D, type: PathogenType, x: number, y: number, angle: number, hit: number, scale = 1, t = 0) {
+export function drawPathogen(ctx: CanvasRenderingContext2D, type: PathogenType, x: number, y: number, angle: number, hit: number, scale = 1, t = 0, wave?: number) {
   if (CONFIG.pathogens[type].boss) { drawBoss(ctx, type as BossType, x, y, angle, hit, scale, t); return; }
-  if (CONFIG.pathogens[type].taxon) { drawBacterium(ctx, type as BacteriumType, x, y, angle, hit, scale, t); return; }
+  if (CONFIG.pathogens[type].taxon) { drawBacterium(ctx, type as BacteriumType, x, y, angle, hit, scale, t, wave); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   const h = hit > 0 ? 'hit' : '';
   if (type === 'virus') { ctx.rotate(angle); inkSprite(ctx, `virus${h}`, 17, (c) => drawSmall(c, type, hit, 0), { gap: 1.8, lw: 0.3, wash: 0.5 }); }
@@ -2257,23 +2286,90 @@ function approachWarning(ctx: CanvasRenderingContext2D, s: State, t: number) {
 
 /** Where pathogens crowd so close they can't be told apart (five or more within a small stretch of one vessel), a
  *  "×N" tag over the crowd, so its size reads at a glance. */
-function stackCounts(ctx: CanvasRenderingContext2D, s: State) {
-  const byV = new Map<VesselId, { s: number; x: number; y: number }[]>();
+/** The crowds on the map: five or more ordinary pathogens within 70 units of each other along one vessel count as
+ *  one crowd, shown with a single count and a single health bar for all of it (CROWD_MIN, CROWD_SPAN). Also, for
+ *  each pathogen, how many of its own family are pressed up close to it (0 to 2: the one ahead and the one behind). */
+export const CROWD_MIN = 5, CROWD_SPAN = 70, PRESS = 40;
+export interface Crowds { ids: Set<number>; groups: { x: number; y: number; n: number; hp: number; max: number }[]; near: Map<number, number> }
+let lastCrowd: Crowds = { ids: new Set(), groups: [], near: new Map() };
+export function findCrowds(s: State): Crowds {
+  const out: Crowds = { ids: new Set(), groups: [], near: new Map() };
+  const byV = new Map<VesselId, { id: number; s: number; x: number; y: number; hp: number; max: number; persona: Persona }[]>();
   for (const p of s.pathogens) {
     if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || CONFIG.pathogens[p.type].boss) continue;
-    const q = shownPos(p); (byV.get(p.vessel) ?? byV.set(p.vessel, []).get(p.vessel)!).push({ s: p.s, x: q.x, y: q.y });
+    const q = shownPos(p); (byV.get(p.vessel) ?? byV.set(p.vessel, []).get(p.vessel)!).push({ id: p.id, s: p.s, x: q.x, y: q.y, hp: p.hp, max: p.maxHp, persona: personaOf(p.type) });
   }
   for (const list of byV.values()) {
     list.sort((a, b) => a.s - b.s);
     for (let i = 0; i < list.length;) {
-      let j = i; while (j + 1 < list.length && list[j + 1].s - list[i].s < 70) j++;
+      let j = i; while (j + 1 < list.length && list[j + 1].s - list[i].s < CROWD_SPAN) j++;
       const n = j - i + 1;
-      if (n >= 5) {
-        const g = list.slice(i, j + 1), x = g.reduce((a, b) => a + b.x, 0) / n, y = Math.min(...g.map((b) => b.y)) - 44;
-        inkTag(ctx, x - 22, y - 15, 44, 24, WASH.red, 5); inkText(ctx, `×${n}`, x, y + 3, INK_RED, 17);
+      if (n >= CROWD_MIN) {
+        const g = list.slice(i, j + 1);
+        for (const m of g) out.ids.add(m.id);
+        out.groups.push({ x: g.reduce((a, b) => a + b.x, 0) / n, y: Math.min(...g.map((b) => b.y)) - 44, n, hp: g.reduce((a, b) => a + b.hp, 0), max: g.reduce((a, b) => a + b.max, 0) });
       }
       i = j + 1;
     }
+    // (pressed up: the nearest of its own family ahead of it and behind it, within PRESS)
+    const last = new Map<Persona, { id: number; s: number }>();
+    for (const m of list) {
+      const prev = last.get(m.persona);
+      if (prev && m.s - prev.s < PRESS) { out.near.set(m.id, (out.near.get(m.id) ?? 0) + 1); out.near.set(prev.id, (out.near.get(prev.id) ?? 0) + 1); }
+      last.set(m.persona, m);
+    }
+  }
+  return out;
+}
+/** Each crowd's count, with one bar for the health of all of it. */
+function stackCounts(ctx: CanvasRenderingContext2D, _s: State) {
+  for (const g of lastCrowd.groups) {
+    inkTag(ctx, g.x - 24, g.y - 15, 48, g.hp < g.max ? 32 : 24, WASH.red, 5); inkText(ctx, `×${g.n}`, g.x, g.y + 3, INK_RED, 17);
+    if (g.hp < g.max) inkBar(ctx, g.x - 19, g.y + 8, 38, 4.5, g.hp / g.max, WASH.red);
+  }
+}
+/** A death close by, for the one at `q`: the way straight away from the nearest fresh one, and how fresh it is. */
+function scareOf(scares: readonly { x: number; y: number; t: number }[], q: { x: number; y: number }): { ux: number; uy: number; k: number } | undefined {
+  let best: { ux: number; uy: number; k: number } | undefined, bd = SCARE_REACH;
+  for (const r of scares) {
+    const dx = q.x - r.x, dy = q.y - r.y, d = Math.hypot(dx, dy);
+    if (d < bd && d > 0.5) { bd = d; best = { ux: dx / d, uy: dy / d, k: Math.max(0, 1 - r.t / SCARE_FOR) * (1 - d / SCARE_REACH) }; }
+  }
+  return best;
+}
+// A tank's coat (src/personality.ts): the plates it has left, and the pieces that have just come away. The memory of
+// what each had is the drawing's own (never the game's): a pathogen first seen is taken to have had all of them.
+const coats = new WeakMap<Pathogen, number>();
+const shards: { x: number; y: number; n: number; t0: number; fill: string; edge: string; seed: number }[] = [];
+function drawCoat(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, rod: boolean, coat: { plates: number; fill: string; edge: string }, left: number, id: number) {
+  if (left <= 0) return;
+  const rx = rod ? 20.5 : 17.5, ry = rod ? 13.5 : 17.5, n = coat.plates;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    // (which plates go first is the pathogen's own: scattered round it, the same every frame)
+    if (((i * 5 + id) % n) >= left) continue;
+    const a0 = (i / n) * Math.PI * 2 + 0.1, a1 = ((i + 1) / n) * Math.PI * 2 - 0.1;
+    ctx.beginPath();
+    for (let j = 0; j <= 6; j++) { const a = a0 + ((a1 - a0) * j) / 6; ctx.lineTo(Math.cos(a) * (rx + 2.2), Math.sin(a) * (ry + 2.2)); }
+    for (let j = 6; j >= 0; j--) { const a = a0 + ((a1 - a0) * j) / 6; ctx.lineTo(Math.cos(a) * (rx - 1.4), Math.sin(a) * (ry - 1.4)); }
+    ctx.closePath(); ctx.fillStyle = coat.fill; ctx.globalAlpha = 0.92; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = coat.edge; ctx.lineWidth = 1.1; ctx.stroke();
+  }
+  ctx.restore();
+}
+/** The pieces of coat that have just come away: flung out a little, turning, and falling. */
+function drawShards(ctx: CanvasRenderingContext2D, t: number) {
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const sh = shards[i], k = (t - sh.t0) / 0.75;
+    if (k < 0 || k >= 1) { shards.splice(i, 1); continue; }
+    const R = seeded(sh.seed);
+    ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = sh.fill; ctx.strokeStyle = sh.edge; ctx.lineWidth = 1.1;
+    for (let j = 0; j < sh.n + 1; j++) {
+      const a = R() * Math.PI * 2, d = 18 + 22 * k * (0.6 + R() * 0.6), px = sh.x + Math.cos(a) * d, py = sh.y + Math.sin(a) * d * 0.8 + 34 * k * k;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a + k * (R() * 8 - 4));
+      ctx.beginPath(); ctx.moveTo(-5, -2); ctx.quadraticCurveTo(0, -4.5, 5, -2); ctx.lineTo(4, 2); ctx.quadraticCurveTo(0, 0, -4, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 }
 
@@ -2572,6 +2668,8 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     for (const c of cores) { ctx.save(); ctx.translate(c.qx, c.qy); ctx.scale(c.z, c.z); ctx.translate(-c.qx, -c.qy); ctx.globalAlpha = c.a; drawVirusCore(ctx, c.x, c.y, c.ang, c.hit, c.k); ctx.restore(); }
     cores.length = 0;
   };
+  const crowd = findCrowds(s), scares = motion.reduced ? [] : s.rings.filter((r) => r.kind === 'pop' && r.ptype && r.t < SCARE_FOR && r.r <= 40);
+  lastCrowd = crowd;
   for (const p of drawOrder(s.pathogens, (x) => x.s / (VESSELS[x.vessel]?.length || 1))) {
     const q = shownPos(p), Z = shownSize(p.type), born = arrival(p, t);
     if (cores.length && !isVirus(p.type)) flushCores();
@@ -2613,17 +2711,21 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     // each kind moves in its own way, so a glance tells them apart (still with reduced motion): a rod swims, surging
     // and wagging; a round bacterium pulses and slowly tumbles; an armoured kind lumbers, hardly swaying; a virus
     // jitters as it spins; a taken cell heaves; a boss breathes
-    const st = CONFIG.pathogens[p.type], live = !motion.reduced && !hide;
-    const tilt = ((p.id * 2654435761) >>> 0) / 4294967296 - 0.5, heavy = !!(st.shield || st.walled);
-    let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 1.4 : 1.7, dx = 0, dy = 0;
+    // (src/personality.ts: the mob jostles and bunches up, the swarm darts and loops, a file of strep sways in step,
+    // a charger draws back and lunges, a tank lumbers; struck, each is knocked back; a death beside it makes it start)
+    const st = CONFIG.pathogens[p.type], live = !motion.reduced && !hide, persona = personaOf(p.type);
+    const tilt = ((p.id * 2654435761) >>> 0) / 4294967296 - 0.5;
+    let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 1.4 : 1.7, dx = 0, dy = 0, sx = 1, sy = 1;
     if (!st.boss && st.taxon?.shape !== 'rod' && !isVirus(p.type)) ang += tilt * 0.5;
-    if (live) {
-      if (st.boss) k *= 1 + Math.sin(t * 1.5 + p.id) * 0.025;
-      else if (heavy) { ang += Math.sin(t * 1.7 + p.id) * 0.07; k *= 1 + Math.sin(t * 1.2 + p.id) * 0.02; }
-      else if (st.taxon?.shape === 'rod') { const w = Math.sin(t * 7 + p.id); ang += w * 0.2 + tilt * 0.2; dx = Math.cos(q.angle) * w * 1.4; dy = Math.sin(q.angle) * w * 1.4; }
-      else if (st.taxon) { k *= 1 + Math.sin(t * 3.4 + p.id) * 0.06; ang += Math.sin(t * 0.9 + p.id) * 0.35; }
-      else if (isVirus(p.type)) { ang += t * 0.7 + p.id; dx = Math.sin(t * 9.1 + p.id * 1.7) * 1.3; dy = Math.sin(t * 2.6 + p.id) * 2.5 + Math.cos(t * 7.3 + p.id) * 1.1; }
-      else if (p.type === 'infected') k *= 1 + Math.sin(t * 2.1 + p.id) * 0.04;
+    if (st.boss) {
+      if (live) k *= 1 + Math.sin(t * 1.5 + p.id) * 0.025;
+      // a boss comes in its own way: rolling, spiralling, slithering or looming up, over its first stretch
+      const lore = bossLore(p.type);
+      if (lore && live && born < 1) { const e = entrancePose(lore.entrance, born, p.id); ang += e.turn; dx = -Math.sin(q.angle) * e.side; dy = Math.cos(q.angle) * e.side; k *= e.scale; }
+    } else {
+      const pose = poseOf({ persona, id: p.id, t, along: p.s, hit: p.hit, slowed: p.slowT > 0, rush: (p.sprintT ?? 0) > 0 || (p.surgeT ?? 0) > 0, crowd: crowd.near.get(p.id) ?? 0, scare: live ? scareOf(scares, q) : undefined }, !live);
+      const off = poseOffset(pose, q.angle); dx = off.x; dy = off.y; sx = pose.sx; sy = pose.sy;
+      ang += pose.turn + (live && isVirus(p.type) ? t * 0.7 + p.id : 0) + (live && persona === 'charger' ? tilt * 0.2 : 0);
     }
     // badly hurt, it falters: a small unsteady shake (not with reduced motion)
     const frac = p.maxHp > 0 ? p.hp / p.maxHp : 1;
@@ -2637,8 +2739,22 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       g.addColorStop(0, 'rgba(250,236,228,0.9)'); g.addColorStop(1, 'rgba(250,236,228,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x + dx, q.y + dy, 12.5, 0, Math.PI * 2); ctx.fill();
     }
+    // (stretched and squashed along its way: a lunge, a landing, a blow taken)
+    const squash = sx !== 1 || sy !== 1;
+    if (squash) { ctx.save(); ctx.translate(q.x + dx, q.y + dy); ctx.rotate(q.angle); ctx.scale(sx, sy); ctx.rotate(-q.angle); ctx.translate(-q.x - dx, -q.y - dy); }
     if (p.disguised) drawDisguise(ctx, q.x + dx, q.y + dy, ang, p.hit, t + p.id);
-    else drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id);
+    // (a chain of strep bends in step: the sway runs down each chain, and from chain to chain down the file)
+    else drawPathogen(ctx, p.type, q.x + dx, q.y + dy, ang, p.hit, k, t + p.id, live && persona === 'conga' && display.quality !== 'low' ? t * 4.2 - p.s * 0.09 : undefined);
+    if (squash) ctx.restore();
+    // a tank's coat: what is left of it at this health, and the pieces that have just come away
+    const coat = ARMOUR[p.type];
+    if (coat && !hide && !p.disguised) {
+      // (one first seen already hurt, such as TB spilled from a nodule, has shed nothing in front of the player)
+      const left = platesLeft(coat.plates, p.maxHp > 0 ? p.hp / p.maxHp : 1), was = coats.get(p) ?? left;
+      if (left < was && live && shards.length < 24) shards.push({ x: q.x + dx, y: q.y + dy, n: was - left, t0: t, fill: coat.fill, edge: coat.edge, seed: p.id * 7 + left });
+      coats.set(p, left);
+      drawCoat(ctx, q.x + dx, q.y + dy, ang, st.taxon?.shape === 'rod', coat, left, p.id);
+    }
     if (p.type === 'virus' && !p.disguised && !hide) cores.push({ qx: q.x, qy: q.y, z: Z * (0.55 + 0.45 * born), a: born < 1 ? 0.25 + 0.75 * born : 1, x: q.x + dx, y: q.y + dy, ang, hit: p.hit, k });
     if (!hide && st.shield && (p.shield ?? 0) > 0) shieldMark(ctx, q.x, q.y, (p.shield ?? 0) / (st.shield.share * p.maxHp), motion.reduced ? 0 : t);
     if (!hide && st.adapts && p.adapted) adaptMarks(ctx, q.x, q.y, p, st.adapts);
@@ -2697,7 +2813,9 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       if (big) inkText(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18);
     }
     if (CONFIG.pathogens[p.type].boss && !p.disguised) { bar(ctx, q.x, q.y - 66, 80, p.hp / p.maxHp, WASH.red); if (p.tele) drawWindup(ctx, p, q, t); }
-    else if (p.hp < p.maxHp) bar(ctx, q.x, q.y - 36, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
+    // (in a crowd one bar stands for all of it, under its count: its own bar shows only for the one being looked at,
+    // one a basophil has marked, or a tank)
+    else if (p.hp < p.maxHp && (!crowd.ids.has(p.id) || view.inspectId === p.id || p.marked || persona === 'tank')) bar(ctx, q.x, q.y - 36, CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 40 : 26, p.hp / p.maxHp, WASH.red);
     ctx.restore();
   }
   flushCores();
@@ -2721,6 +2839,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     inkText(ctx, `×${CONFIG.cells.basophil.factor}`, q.x - off - (boss ? 6 : 2), q.y - off + 2, '#3a2a8a', boss ? 20 : 15);
   }
 
+  drawShards(ctx, t);
   if (s.phase === 'combat') { approachWarning(ctx, s, t); stackCounts(ctx, s); }
   drawFxOver(ctx, s, t);
   drawStrikesOver(ctx, s, t);
@@ -3002,7 +3121,41 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
           ctx.stroke();
         }
       }
-      if (k > 0.3) {
+      const fall = bossLore(r.ptype)?.downfall ?? 'shatter';
+      if (k > 0.3 && fall !== 'shatter') {
+        // each boss goes its own way (src/personality.ts): a colony's bodies roll off whole, a walled one comes down
+        // in blocks, a soft one sags and drips away, and one that was never a body gutters out
+        const q = (k - 0.3) / 0.7, out = still ? 0.5 : 1 - Math.pow(1 - q, 2);
+        ctx.globalAlpha = 1 - q; ctx.lineJoin = 'round';
+        if (fall === 'scatter') {
+          ctx.strokeStyle = `rgba(255,246,220,${0.9 * (1 - q)})`; ctx.lineWidth = 8 * (1 - q); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.8 + 1.4 * q), 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = 'rgba(214,150,80,0.9)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.5;
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2 + R() * 0.4, d = r.r * (0.25 + 1.9 * out * (0.55 + R() * 0.6)), rr = (8 + R() * 5) * (1 - 0.5 * q), bx = r.x + Math.cos(a) * d, by = r.y + Math.sin(a) * d * 0.85 + (still ? 0 : Math.abs(Math.sin(q * Math.PI * 2 + i)) * -6 * (1 - q));
+            ctx.beginPath(); ctx.arc(bx, by, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(bx - rr * 0.3, by - rr * 0.35, rr * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+          }
+        } else if (fall === 'crumble') {
+          ctx.fillStyle = '#e4d6b8'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.5;
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2 + R() * 0.2, d = r.r * (0.75 + 0.35 * out * R()), g = still ? 0 : 70 * q * q * (0.6 + R() * 0.7), bx = r.x + Math.cos(a) * d, by = Math.min(r.y + r.r * 0.9 + R() * 10, r.y + Math.sin(a) * d + g);
+            ctx.save(); ctx.translate(bx, by); ctx.rotate(a + Math.PI / 2 + (still ? 0 : q * (R() * 4 - 2))); ctx.beginPath(); ctx.roundRect(-9, -6, 18, 12, 3); ctx.fill(); ctx.stroke(); ctx.restore();
+          }
+          // (the dust it raises)
+          ctx.fillStyle = `rgba(190,170,140,${0.35 * (1 - q)})`; ctx.beginPath(); ctx.ellipse(r.x, r.y + r.r * 0.9, r.r * (0.8 + 0.8 * out), 12 + 10 * out, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (fall === 'deflate') {
+          // sagging: what is left of it flattens and spreads, drops running off it
+          ctx.save(); ctx.translate(r.x, r.y + r.r * 0.5 * out); ctx.scale(1 + 0.5 * out, Math.max(0.08, 1 - 0.9 * out));
+          ctx.fillStyle = 'rgba(150,170,130,0.55)'; ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r.r * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = 'rgba(120,150,110,0.8)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.1;
+          for (let i = 0; i < 9; i++) { const bx = r.x + (R() - 0.5) * r.r * 1.8, by = r.y + r.r * 0.3 + (still ? 20 : 60 * q * (0.5 + R() * 0.7)), z = 3 + R() * 3; ctx.beginPath(); ctx.moveTo(bx, by - z * 1.8); ctx.quadraticCurveTo(bx + z, by, bx, by + z); ctx.quadraticCurveTo(bx - z, by, bx, by - z * 1.8); ctx.fill(); ctx.stroke(); }
+        } else {
+          // guttering: dark rings drawing in on where it was, and a last curl of smoke
+          for (let i = 0; i < 3; i++) { const qq = Math.min(1, q * 1.3 + i * 0.12); ctx.strokeStyle = `rgba(60,40,70,${0.7 * (1 - qq)})`; ctx.lineWidth = 3 - i * 0.7; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (1.5 - 1.2 * qq), 0, Math.PI * 2); ctx.stroke(); }
+          ctx.setLineDash([]); ctx.strokeStyle = `rgba(60,40,70,${0.6 * (1 - q)})`; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+          ctx.beginPath(); for (let j = 0; j <= 14; j++) { const u = j / 14, yy = r.y - u * (40 + 60 * out), xx = r.x + Math.sin(u * 7 + q * 5) * 10 * u; j ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke();
+        }
+      } else if (k > 0.3) {
         const q = (k - 0.3) / 0.7, out = still ? 0 : 1 - Math.pow(1 - q, 2);
         ctx.globalAlpha = 1 - q;
         // a pale flash ring as it breaks

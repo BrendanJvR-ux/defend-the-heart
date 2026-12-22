@@ -6,6 +6,7 @@
 
 import { CONFIG, type PathogenType } from './config';
 import { pathogenPos, type Pathogen } from './sim';
+import { formationSide } from './personality';
 
 type Vec = { x: number; y: number };
 export interface OrganFootprint { id: string; map: { center: Vec; rx: number; ry: number } }
@@ -62,7 +63,8 @@ export const PATHOGEN_SHOW: Record<PathogenClass, number> = { small: 1.28, stand
 export const shownSize = (type: PathogenType) => PATHOGEN_SHOW[classOf(type)];
 
 /** How much further across its vessel a pathogen is drawn than the game places it (× its own seeded side, ±7 units):
- *  a crowd then reads as bodies side by side, not a string of beads. A boss keeps the middle. */
+ *  a crowd then reads as bodies side by side, not a string of beads. A boss keeps the middle; each family keeps its
+ *  own formation (src/personality.ts: a file of strep nearly in line, chargers in two staggered ranks). */
 export const SPREAD = 1.1;
 /** The furthest a pathogen is ever drawn from where the game has it (map units): well inside its own body. */
 export const SPREAD_MAX = 7 * SPREAD;
@@ -71,7 +73,7 @@ export const SPREAD_MAX = 7 * SPREAD;
 export function shownPos(p: Pathogen): Vec & { angle: number } {
   const q = pathogenPos(p);
   if (CONFIG.pathogens[p.type].boss) return q;
-  const off = Math.max(-7, Math.min(7, p.side)) * SPREAD;
+  const off = formationSide(p.type, p.id, p.side) * SPREAD;
   return { x: q.x - Math.sin(q.angle) * off, y: q.y + Math.cos(q.angle) * off, angle: q.angle };
 }
 /** The order pathogens are drawn in, so the dangerous ones lie on top: the ordinary first, then the tougher kinds, a

@@ -10,6 +10,7 @@ import { organArt } from './draw';
 import { icon, nodeIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { esc } from './text';
+import { bossLore, personaOf, PERSONA_NAMES, PERSONA_NOTES } from './personality';
 
 /** Each seal's own mark, so progress reads without colour: earned filled, missing hollow. */
 const MARKS = [['◆', '◇'], ['●', '○'], ['▲', '△']];
@@ -75,7 +76,8 @@ export function guideHtml(p: Progress, extra = ''): string {
   // the kinds met so far as cards; the rest as small question marks after them, so the page isn't a wall of "not yet met"
   const cards = kinds.filter((t) => p.seen.includes(t)).map((t) => {
     const two = secondDiscovery(p, t);
-    return `<button data-menu="guideEntry" data-type="${t}" class="guideCard">${icon(t, 44)}<span><b>${esc(CONFIG.pathogens[t].name)}</b><small>${two ? '★ both discoveries' : `${p.methods[t]?.length ?? 0} of 2 methods recorded`}</small></span></button>`;
+    const lore = bossLore(t);
+    return `<button data-menu="guideEntry" data-type="${t}" class="guideCard">${icon(t, 44)}<span><b>${esc(CONFIG.pathogens[t].name)}</b>${lore ? `<small class="bossTitle">${esc(lore.title)}</small>` : ''}<small>${two ? '★ both discoveries' : `${p.methods[t]?.length ?? 0} of 2 methods recorded`}</small></span></button>`;
   }).join('');
   const unmet = kinds.length - seen;
   const tiles = unmet ? `<h3 class="unmetHead">Not yet met <small>${unmet} more · each appears here when you meet it in battle</small></h3>
@@ -89,8 +91,12 @@ export function guideHtml(p: Progress, extra = ''): string {
 export function guideEntryHtml(p: Progress, t: PathogenType): string {
   const e = guideEntry(t), have = p.methods[t] ?? [], can = methodsFor(t), two = secondDiscovery(p, t);
   const methods = can.map((m) => `<li class="${have.includes(m) ? 'done' : ''}">${have.includes(m) ? '✓' : '·'} ${esc(METHOD_NAMES[m])}</li>`).join('');
-  return `<div class="guideEntry">${icon(t, 120)}<h2>${esc(e.name)}</h2><p class="kicker">${esc(e.kind)}</p>
-    <p><b>How to tell it:</b> ${esc(e.looks)}</p><ul class="traits">${e.traits.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+  // a boss's title and its line; an ordinary kind's family, and how that family carries itself on the map
+  const lore = bossLore(t), persona = personaOf(t);
+  const character = lore ? `<p class="bossLine">“${esc(lore.line)}”</p><p><b>As it weakens:</b> cracks spread over it at three quarters, half and a quarter of its health.</p>`
+    : PERSONA_NOTES[persona] ? `<p><b>How it carries itself</b> (${esc(PERSONA_NAMES[persona])}): ${esc(PERSONA_NOTES[persona])}</p>` : '';
+  return `<div class="guideEntry">${icon(t, 120)}<h2>${esc(e.name)}</h2><p class="kicker">${esc(e.kind)}${lore ? ` · <b class="bossTitle">${esc(lore.title)}</b>` : ''}</p>
+    <p><b>How to tell it:</b> ${esc(e.looks)}</p>${character}<ul class="traits">${e.traits.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <p class="tip"><b>Tactics:</b> ${esc(e.note)}</p>
     ${CONFIG.pathogens[t].taxon && (t as string) in IGG_SKIN_OF ? (() => { const sk = IGG_SKIN_OF[t as keyof typeof IGG_SKIN_OF], nm = IGG_SKINS.find((x) => x.skin === sk)!.name; return `<p class="lookRow"><img alt="" src="${nodeIcon('igg', sk)}" width="58" height="45"><span><b>Its IgG:</b> an IgG node aimed at it takes the <i>${esc(nm.toLowerCase())}</i> look on the map.</span></p>`; })() : ''}
     <h3>Defeated by (${have.length} of 2 for the second discovery)</h3><ul class="methods">${methods}</ul>

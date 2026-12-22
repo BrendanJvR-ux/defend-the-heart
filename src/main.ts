@@ -17,6 +17,7 @@ play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, recordForm, exportBackup, importBackup, type Progress } from './progress';
 import { EVOLUTION, MAX_LEVEL, nodeTitle, nodeFullName, fullNameOf } from './evolution';
 import { evolutionStrip, markingsHtml, defendersHtml, roleBeside } from './evolutionUi';
+import { bossLore } from './personality';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
 import { startTitle, stopTitle, setTitleMood } from './titleScene';
@@ -1515,8 +1516,9 @@ function showBossIntro() {
   if (!t) { el.hidden = true; return; }
   bossesIntroduced.add(t);
   const st = CONFIG.pathogens[t], ph = st.phase2;
-  el.innerHTML = `<div class="pic">${icon(t, 132)}</div><div><small>A new boss</small><h4>${esc(st.name)}</h4>
-    <p>${esc(st.blurb ?? '')}</p>${ph ? `<p class="phase"><b>Second phase.</b> At half health ${esc(ph.text)}.</p>` : ''}
+  const lore = bossLore(t);
+  el.innerHTML = `<div class="pic">${icon(t, 132)}</div><div><small>A new boss</small><h4>${esc(st.name)}${lore ? `<i class="bossTitle">${esc(lore.title)}</i>` : ''}</h4>
+    ${lore ? `<p class="bossLine">“${esc(lore.line)}”</p>` : ''}<p>${esc(st.blurb ?? '')}</p>${ph ? `<p class="phase"><b>Second phase.</b> At half health ${esc(ph.text)}.</p>` : ''}
     <p class="when">It comes in wave ${s.wave}${s.wave === totalWaves(s) ? ', up every vessel, one after another' : ''}.</p>
     <button type="button" data-act="bossIntroClose">Ready</button></div>`;
   el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
@@ -3452,6 +3454,29 @@ if (import.meta.env.DEV) Object.assign(window, {
   __shownAt: (id: number) => { const q = s.pathogens.find((x) => x.id === id); if (!q) return null; const w = shownPos(q), r = canvas.getBoundingClientRect(), p = vp.toScreen(w.x, w.y); return { x: r.left + p.x, y: r.top + p.y }; },
   __at: (x: number, y: number) => { const r = canvas.getBoundingClientRect(), p = vp.toScreen(x, y); return { x: r.left + p.x, y: r.top + p.y }; },
   __map: () => map,
+  // a crowd of any kind put straight onto the map, for looking at how each family moves, its formation, the crowd's
+  // one health bar and dense swarms: `groups` of { type, n, gap (map units between them), vessel (index of an entry),
+  // at (how far along the first is), hp (a share of full health, for coats and wear) }. The wave is started, its own
+  // pathogens removed, and nothing more arrives. For looking only: such a game is not one a player could have.
+  __swarm: (o: { level?: number; groups: { type: PathogenType; n: number; gap?: number; vessel?: number; at?: number; hp?: number }[]; nodes?: NodeType[] }) => {
+    if (o.level != null) { unlocked = Math.max(unlocked, o.level + 1); const sp = s.speed; s = newGame(o.level, myPerks()); s.speed = sp; tut = null; closeSite(); closeMenu(); gameShown = true; s.paused = false; lastSig = ''; overlaySig = ''; lastPhase = ''; organTagFor = ''; }
+    if (s.phase !== 'prep') return { err: 'not between waves', phase: s.phase };
+    s.energy = 5000;
+    let built = 0; const kinds = o.nodes ?? [];
+    for (const site of map.SITES) { if (built >= kinds.length) break; if (!nodeAt(s, site.id) && act(s, 'place', site.id, kinds[built])) built++; }
+    act(s, 'start'); s.pathogens.length = 0; s.spawns.length = 0;
+    for (const g of o.groups) {
+      const v = map.ENTRY_IDS[(g.vessel ?? 0) % map.ENTRY_IDS.length], st = CONFIG.pathogens[g.type];
+      for (let i = 0; i < g.n; i++) {
+        const at = (g.at ?? 260) - i * (g.gap ?? 18), id = s.nextId++;
+        // (its side across the vessel is seeded from its id, as the game's own are spread: −7 to 7)
+        s.pathogens.push({ id, type: g.type, vessel: v, committed: false, s: Math.max(1, at), hp: st.hp * (g.hp ?? 1), maxHp: st.hp, hit: 0, side: (((id * 2654435761) >>> 0) / 4294967296 - 0.5) * 14, wob: 0, slow: 1, slowT: 0 });
+      }
+    }
+    document.querySelectorAll<HTMLButtonElement>('#tip button').forEach((b) => b.click());
+    lastSig = ''; refresh(performance.now());
+    return { level: levelDef(s).id, built, pathogens: s.pathogens.length, phase: s.phase };
+  },
   // a battle set up in one go, for looking at late waves, bosses and dense fights: the organ (begun afresh), the wave,
   // the organ's health, nodes on the first free sites (raised `levels` times), the wave started and run for `advance`
   // seconds, cells sent up the first two vessels, then `after` seconds more

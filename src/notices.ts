@@ -4,6 +4,7 @@
 import { CONFIG } from './config';
 import { type State, activeBosses, wave, totalWaves } from './sim';
 import { esc, forTouch } from './text';
+import { bossLore } from './personality';
 import { fadeWhenMore } from './moreFade';
 
 export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarEl: HTMLElement) {
@@ -27,7 +28,8 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
       const mine = bs.filter((p) => p.type === b.type), st = CONFIG.pathogens[b.type], coming = s.spawns.filter((x) => x.type === b.type).length, n = mine.length + coming;
       const hp = Math.ceil(mine.reduce((a, p) => a + p.hp, 0) + coming * b.maxHp), max = mine.reduce((a, p) => a + p.maxHp, 0) + coming * b.maxHp;
       const others = [...new Set(bs.filter((p) => p.type !== b.type).map((p) => CONFIG.pathogens[p.type].name))];
-      html = `<b>Boss</b> <i>${esc(st.name)}${n > 1 ? ` ×${n}` : ''}</i>${others.length ? ` <small>and ${esc(others.join(', '))}</small>` : ''} <span>${hp} / ${max}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (hp / max) * 100))}%"></i></span>`;
+      const lore = bossLore(b.type);
+      html = `<b>Boss</b> <i>${esc(st.name)}${n > 1 ? ` ×${n}` : ''}${lore ? ` <em class="bossTitle">${esc(lore.title)}</em>` : ''}</i>${others.length ? ` <small>and ${esc(others.join(', '))}</small>` : ''} <span>${hp} / ${max}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (hp / max) * 100))}%"></i></span>`;
     }
     if (html !== bossSig) { bossSig = html; bossBarEl.innerHTML = html; bossBarEl.hidden = !html; }
   }
