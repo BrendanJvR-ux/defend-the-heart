@@ -1439,8 +1439,8 @@ real clicks and keys, no console error in any run:
   to 3.4 on the liver, stomach and skin.
 - **Layout.** The laboratory's ten pages at seven window sizes for a new player, a mid career and everything
   researched: 210 checks, clean after one fix (at 844×390 the open tab's bold name stuck out of its tab by 3 px). The
-  end screens of a first victory and a defeat at the brief's five sizes. In the app's own browser pane: the hall, a
-  research inspected and a closed department, on a new career.
+  end screens, after the correction below: nine of them at the brief's five sizes, 45 checks, all clean. In the app's
+  own browser pane: the hall, a research inspected and a closed department, on a new career.
 - **Seen happening.** An endless stage's save carried on with Continue (full energy, cells, reserve and the doctrine
   worn). "Perfect strike", the one feat not seen before, in a real wave (an aimed IgG taking 65% of a Staph's whole
   health in one blow), its Field Guide note with it. A purchase under Full motion (coins crossing, the purse counting
@@ -1450,7 +1450,9 @@ real clicks and keys, no console error in any run:
   any built file, and its page has no `__` name on its window. Served and used with real clicks: a first game on the
   heart (an IgM placed, wave 1 played at speed 3 to its end), and the laboratory on a save holding 3,000 gold (a rank
   bought and still there after a reload, a doctrine learnt and worn, a department handed back for 75% of today's
-  prices). No console error.
+  prices). No console error. It was built, searched and used again after the correction below: a saved game carried
+  on and won, the end plate measured at the five sizes, the laboratory opened from the plate and left back to it,
+  and the same purchase, doctrine and hand-back.
 
 **What the simulated players say** (tables in the record). Research held against organs won, every organ once: none
 17%, a quarter of every rank 38%, half 100%, all 100%, the shared kit 98%. The daily with the kit: 73% to 95% by
@@ -1475,10 +1477,25 @@ players still do not get past the liver, as before the update. A resumed game's 
 laboratory sells, not by what the career holds today, so a save edited by hand can hold aid it did not buy, as it
 can already hold energy.
 
+**A late correction: the end plate.** Found after the record's first commit, when its pictures were set beside a
+later one. The debrief makes the end plate some 230 to 300 px taller than the released game's, and a plate taller
+than the room below the top bar had its top behind the bar (at 1440×900 it ran from 6 px to 894 px; the bar ends at
+64). The first audit had tested only that the plate was inside the window. Three changes: the plate keeps below the
+bar, as the menu's pages already did (`body.shell #app #overlay`, a padding of the bar's height); the three actions
+and "More" share one foot kept in sight at the bottom of a plate that scrolls (`.endFoot`; before, "More" lay below
+the fold); and the strip of paper under the foot, which added 8 to 14 px to scroll on plates that fit, is a shadow.
+Each has a line in `tests/labUi.test.ts` and was taken out again to see that test fail. Then, with real clicks:
+nine end screens at the five sizes, 45 checks, all clean (a first clear, a defeat with tries left, the run over, the
+daily challenge, the Daily Outbreak, a custom challenge, endless, One Body and its challenge link compared), with
+"More" opened and closed and the Paused plate looked at; the thirteen end pictures taken again; the full suite
+again (56 files and 774 tests pass, 8 skipped) and the type check; the production bundle built, searched and used
+again. Left as it is: along the plate's bottom the foot's paper covers the plate's inner hairline.
+
 New: `docs/qa/2026-12-22-immune-evolution/` (the record, 81 pictures, the generated catalogue, the simulations'
 tables, the old-save check). Changed since phases 5 to 8: `src/sim.ts`, `src/career.ts`, `src/doctrine.ts`,
 `src/lab.ts`, `src/labUi.ts`, `src/main.ts`, `src/style.css` and the three test files (the review's fixes and their
-tests).
+tests). Changed for the late correction: `src/main.ts`, `src/style.css`, `tests/labUi.test.ts`, the record and its
+thirteen end pictures.
 
 ## Next step
 

@@ -8,7 +8,8 @@ the work is committed locally only. The released game is commit 3c6a726 (local t
 
 - **Tests.** The type check is clean and the whole suite (Vitest) passes on the final code: 56 files and 774 tests,
   8 skipped (684 after phase 4). The 90 new ones are the laboratory's, its interface's and the end screens'
-  (`tests/lab.test.ts` 46, `tests/labUi.test.ts` 28, `tests/debrief.test.ts` 16).
+  (`tests/lab.test.ts` 46, `tests/labUi.test.ts` 28, `tests/debrief.test.ts` 16). The type check and the whole
+  suite were run once more after the end plate's correction (under "The end screens"), with the same result.
 - **Simulated players.** Players of three skills (`tests/balance/population.ts`) played whole careers and single
   organs under the game's own rules: `economyProbe.ts` (what a career earns and how far it gets under each way of
   buying), `researchProbe.ts` (organs won at each amount of research, under each doctrine, and in the daily
@@ -24,7 +25,7 @@ the work is committed locally only. The released game is commit 3c6a726 (local t
 - **An independent review** of the laboratory's code by a second reviewer given the code and not the author's
   conclusions; its eight findings and what was done about each are listed under "The review".
 - **Each fix taken out again.** For every review fix, the fix was removed, the tests were run to see one fail, and the
-  source was restored and compared byte for byte.
+  source was restored and compared byte for byte. The same was done for the end plate's three corrections.
 
 ## Pictures
 
@@ -98,6 +99,9 @@ All are from the development build, drawn at pixel ratio 2 and saved 1,280 px wi
 | daily-challenge.jpg, daily-outbreak.jpg, custom-challenge.jpg | The shared challenges (no research is advised: they are played with the shared kit) |
 | endless.jpg | Endless |
 | one-body.jpg, one-body-1363x936.jpg, one-body-1920x1080.jpg, one-body-challenge-compared.jpg | One Body, One Life, and a challenge link compared |
+
+All thirteen were taken again after the end plate's correction (under "The end screens"), each as its screen first
+appears, with nothing scrolled.
 
 `performance/`: `crowd-134-stomach-no-research.jpg` and `crowd-134-stomach-full-research.jpg`, the crowd used for the
 speed check.
@@ -285,10 +289,39 @@ The laboratory opened from an end screen returns to that screen. Each research s
 once (also in the organ being played) or begins with the next organ started; what is set when an organ begins (the
 reserve, repairs, the second chance, the emergency response, the doctrine) is never changed in the middle of one.
 
-Checked with real clicks in the windowless Chrome: a first victory on the heart and a defeat on the liver at the
-five sizes below (the plate inside the window, the three actions on one row except at 960×540, where they take two,
-the first action the one under the pointer, the page not scrolling; at 1280×720 and 960×540 the plate scrolls inside
-itself).
+The plate keeps below the top bar and inside the window. When it is taller than the room it has, it scrolls inside
+itself, and the three actions and "More" stay in sight in one foot at its bottom, whatever is written above them.
+
+Checked with real clicks in the windowless Chrome, nine screens at the brief's five sizes, 45 checks, all clean. A
+check is clean when the plate's top is below the bar's bottom, the plate is inside the window, its heading is in
+sight as it first appears, the three actions and "More" are in sight and inside the plate, the first action is the
+one under the pointer, nothing lies over the side panel, and the page itself does not scroll. The actions take one
+row, and two at 960×540. In the table, "fits" means the whole plate is in sight and "scrolls" that it scrolls inside
+itself with its foot staying put.
+
+| Screen | 1363×936 | 1440×900 | 1920×1080 | 1280×720 | 960×540 |
+|---|---|---|---|---|---|
+| A first clear of the heart, with the first-time tip and "Now open" | scrolls | scrolls | scrolls | scrolls | scrolls |
+| A defeat with tries left (the lungs, try 1 of 3) | scrolls | scrolls | fits | scrolls | scrolls |
+| The run over (a third failure) | fits | fits | fits | fits | scrolls |
+| The daily challenge, won | fits | fits | fits | fits | scrolls |
+| Daily Outbreak over | fits | scrolls | fits | scrolls | scrolls |
+| A custom challenge, lost | fits | fits | fits | scrolls | scrolls |
+| Endless over | fits | fits | fits | scrolls | scrolls |
+| One Body run over | scrolls | scrolls | fits | scrolls | scrolls |
+| One Body, a challenge link compared | scrolls | scrolls | scrolls | scrolls | scrolls |
+
+Also measured: a defeat that cannot be tried again ("Restart the organ" first), clean at the five sizes; the first
+clear at 1024×768, clean, on two rows; "More" opened by a real click at 1440×900 and 960×540, all its buttons in
+sight without the plate moving, and closed again; the Paused plate, below the bar at 1440×900, 1920×1080 and
+960×540. At 844×390 the game is laid out for a phone on its side, with the bar beside the map and not over it; the
+plate fills the map there with its actions in sight. The first clear was measured again on the production bundle
+(under "Development tools and the production bundle").
+
+The run over was staged on a career that had played the heart: the lungs' second wave lost three times, with real
+clicks on Start wave and on Retry, the third failure locking the heart again and Infect a Friend still offered. On
+the daily challenge, the Daily Outbreak and the custom challenge the plate says that the mode is played with the
+standard kit; on the challenge link it says that each player used their own research and doctrine.
 
 ## Window sizes
 
@@ -387,6 +420,16 @@ The bundle was then served (`vite preview`) and used with real clicks in the win
 
 No console error or warning. The bundle also loaded in the app's own browser pane.
 
+The bundle was built again after the end plate's correction and searched again: none of the 19 names. On it, with
+real clicks: a saved game on the heart carried on with Continue and its last wave played at speed 3 to the victory;
+the end plate measured at the five sizes (clean; it fits at 1920×1080 and scrolls inside itself at the other four);
+"More" opened, its six buttons in sight, and closed; the laboratory opened from the plate with a research already
+inspected (IgG precision, in Antibodies) and left by "Back to the hall" and "Back to the result", which returned to
+the plate with its first action under the pointer; then the purchase, the doctrine and the hand-back above once
+more, with the same sums (2,980, 2,730, 2,756, each kept after a reload). No console error or warning from the game
+(the preview server has no favicon, and the browser's own request for one is refused). The rebuilt bundle loaded in
+the app's own browser pane with an empty console.
+
 Through `__lab` any gold, the organs cleared, every research at any rank (or any share of all research), every
 doctrine learnt and the one worn can be set; `__swarm` places crowds of any pathogen; `__scene` builds a wave with
 any nodes at any level; `__labMigrate` reads a save's text as the loader would and reports what was kept;
@@ -426,6 +469,19 @@ error.
 - At the start of a purchase the purse could read one more than it held for a single frame (a frame's own time can
   be a moment before the click's). The count is now held at its start; three purchases afterwards counted 900 to 880
   with no such frame.
+- The end plate ran under the top bar. The debrief makes the plate some 230 to 300 px taller than the released
+  game's, and a plate taller than the room below the bar had its top (the first-time tip, or the "Level 1 complete"
+  line) behind the bar: at 1440×900 the plate ran from 6 px to 894 px, and the bar ends at 64. The first audit of
+  the end screens tested only that the plate was inside the window, so it passed; the fault showed when this
+  record's pictures were set beside a later one. The plate now keeps below the bar, as the menu's pages already
+  did, and the audit tests for the bar.
+- "More" lay below the fold of a plate that scrolls: only the three actions were kept in sight. The actions and
+  "More" now share one foot kept at the plate's bottom.
+- The strip of paper under that foot added 8 to 14 px to scroll on plates that would otherwise fit. It is a shadow
+  now, which adds none.
+
+The last three were found after the record's first commit. Each has a line in `tests/labUi.test.ts` and was taken
+out again to see that test fail; the end pictures were then taken again and the bundle built again.
 
 ## Not verified, and known limits
 
@@ -448,6 +504,9 @@ error.
 - **A resumed game's reserve** is bounded by the most the laboratory sells, not by what the career holds today (so
   that a hand-back in the middle of an organ keeps its promise). A save edited by hand can therefore hold a reserve
   it did not buy, as it can already hold energy.
+- **The end plate's foot.** Along the plate's bottom the foot's paper covers the plate's inner hairline (it has to
+  cover what scrolls beneath it). At 960×540 the foot holds two rows of actions and "More", 125 px of the plate's
+  458, which leaves about 330 px for what is above it.
 - **With no research the simulated players do not finish the campaign**, as before the update.
 - **Bare vessels**, the daily twist, is very hard at any research.
 - **Left out on purpose** because the game already sells the same thing under another name, or has no rule for it to

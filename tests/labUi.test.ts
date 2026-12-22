@@ -206,6 +206,11 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     expect(count(src, 'endActions(')).toBeGreaterThanOrEqual(8);
     const fn = src.slice(src.indexOf('function endActions('), src.indexOf('function debriefHtml('));
     expect(fn).toContain('Research Laboratory'); expect(fn).toContain('Infect a Friend'); expect(fn).toContain('<details class="more">');
+    // the actions and "More" share one foot, kept in sight at the bottom of a long plate; the plate keeps clear of the top bar
+    expect(fn).toMatch(/<div class="endFoot"><div class="endActions">[^]*<details class="more">[^]*<\/details><\/div>`/);
+    const css = readFileSync('src/style.css', 'utf8');
+    expect(css).toMatch(/\.endFoot \{ position: sticky; bottom: 0;/);
+    expect(css).toMatch(/body\.shell #app #overlay \{ padding-top: calc\(var\(--hud-h, 58px\) \+ 8px\); \}/);
     const deb = src.slice(src.indexOf('function debriefHtml('), src.indexOf('function renderOverlay()'));
     for (const word of ['Gold earned', 'Gold in all', 'Most effective', 'Most dangerous', 'New in the laboratory', 'Recommended research']) expect(deb, word).toContain(word);
     expect(deb).toContain('in a retry of this wave too'); expect(deb).toContain('counts from the next organ you start');

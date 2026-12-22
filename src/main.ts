@@ -3178,11 +3178,12 @@ function heartOpensHtml(): string {
 /** Share and Picture, for an end screen's "More" (the invitation to infect a friend is a primary action there). */
 const shareOnly = () => (!watching && (s.phase === 'victory' || s.phase === 'defeat') ? '<button data-act="shareOrgan">Share</button> <button data-act="shareOrganImage">Picture</button> ' : '');
 /** An end screen's actions: up to three that matter most (what to play next, the laboratory, a friend to infect), and
- *  the rest folded away under "More". `lab`: the research the laboratory opens at. */
+ *  the rest folded away under "More"; both lie in one foot that stays in sight at the bottom of a long plate.
+ *  `lab`: the research the laboratory opens at. */
 function endActions(first: string, more: string, labAt?: UpgradeId): string {
   const infect = infectShown() ? '<button data-act="infectPage">Infect a Friend</button>' : '';
-  return `<div class="endActions">${first}<button data-act="lab"${labAt ? ` data-up="${labAt}"` : ''}${canBuy() ? ' class="badge"' : ''}>Research Laboratory</button>${infect}</div>
-    <details class="more"><summary>More</summary><div>${more}</div></details>`;
+  return `<div class="endFoot"><div class="endActions">${first}<button data-act="lab"${labAt ? ` data-up="${labAt}"` : ''}${canBuy() ? ' class="badge"' : ''}>Research Laboratory</button>${infect}</div>
+    <details class="more"><summary>More</summary><div>${more}</div></details></div>`;
 }
 /** The debrief of the organ just ended (src/debrief.ts): the gold, what did the most work, what did the most harm, what
  *  is new in the laboratory, and the research recommended for the weakness the game really showed. `earned`: the gold
