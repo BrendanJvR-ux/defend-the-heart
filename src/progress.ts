@@ -3,6 +3,7 @@
 // treatment it unlocks. No DOM here; the store is passed in, as for the career.
 import { CONFIG, LEVELS, type NodeType, type PathogenType } from './config';
 import { ALL_FORMS, formKey } from './evolution';
+import { FEAT_IDS } from './combatFeel';
 import { type Career, type KV, exportCareer, importCareer } from './career';
 import type { KillMethod } from './sim';
 
@@ -15,6 +16,8 @@ export interface Progress {
   methods: Partial<Record<PathogenType, KillMethod[]>>;
   /** Lymph node forms found (src/evolution.ts: "igm:2"), each the first time one of the player's nodes reached it. */
   forms?: string[];
+  /** Feats seen in play (src/combatFeel.ts: "bound", "perfect", "team", "clear"), each the first time. */
+  feats?: string[];
   /** Stewardship earned: the Burst treatment can be chosen (`abxProfile`). */
   stewardship: boolean;
   abxProfile: 'standard' | 'burst';
@@ -54,6 +57,7 @@ export function parseProgress(raw: string | null): Progress | null {
   if (Array.isArray(o.seen)) p.seen = [...new Set(o.seen.filter((t) => kinds.includes(t)))];
   if (o.methods && typeof o.methods === 'object') for (const [t, list] of Object.entries(o.methods)) if (kinds.includes(t as PathogenType) && Array.isArray(list)) p.methods[t as PathogenType] = [...new Set(list.filter((m) => GUIDE_METHODS.includes(m)))];
   if (Array.isArray(o.forms)) { const f = [...new Set(o.forms.filter((k) => ALL_FORMS.includes(k)))]; if (f.length) p.forms = f; }
+  if (Array.isArray(o.feats)) { const f = [...new Set(o.feats.filter((k) => (FEAT_IDS as string[]).includes(k)))]; if (f.length) p.feats = f; }
   p.stewardship = o.stewardship === true;
   p.abxProfile = o.abxProfile === 'burst' && p.stewardship ? 'burst' : 'standard';
   return p;
@@ -65,6 +69,13 @@ export function grant(p: Progress, organ: string, ids: string[]): string[] {
   const have = (p.seals[organ] ??= []), fresh = ids.filter((x) => !have.includes(x));
   have.push(...fresh);
   return fresh;
+}
+/** A feat seen in play: true the first time. */
+export function recordFeat(p: Progress, f: string): boolean {
+  if (!(FEAT_IDS as string[]).includes(f)) return false;
+  const list = (p.feats ??= []);
+  if (list.includes(f)) return false;
+  list.push(f); return true;
 }
 /** A lymph node form reached (levels 2 and 3; level 1 is always known): true the first time. */
 export function recordForm(p: Progress, t: NodeType, level: number): boolean {

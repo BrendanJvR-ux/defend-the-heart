@@ -1670,6 +1670,7 @@ button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(
 .evoForms li small.gain { color: #2c6a2c; font-weight: 700; }
 .evoForms li.hidden b { font-style: italic; color: var(--soft); }
 .defender .motto { margin: 6px 0 0; font-size: 13px; }
+.defender .sign { margin: 3px 0 0; font-size: 12.5px; color: var(--soft); }
 @media (max-height: 640px) { .evoStrip li img { width: 56px; height: 44px; } .evoStrip { margin: 3px 0 4px; } }
 
 /* ── The Immune Evolution Update: the pathogens' characters ── */
@@ -1680,3 +1681,9 @@ button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(
 .bossLine { margin: 2px 0 6px; font-style: italic; color: #5a3a12; }
 .guideCard small.bossTitle { font-size: 11.5px; }
 @media (max-width: 900px) { #bossBar > i em.bossTitle { display: none; } }
+/* the Field Guide's feats (src/combatFeel.ts) */
+.feats { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.feats li { border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px 10px 7px; background: rgba(255,255,255,0.35); opacity: 0.72; }
+.feats li.done { opacity: 1; border-color: #7a5412; background: rgba(246,224,160,0.35); }
+.feats li b { display: block; font-variant: small-caps; letter-spacing: 0.04em; }
+.feats li small { display: block; color: var(--soft); line-height: 1.3; }

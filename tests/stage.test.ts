@@ -121,31 +121,31 @@ describe('what finished a pathogen, read from the game\'s own effects', () => {
 
 describe('the words for a run of kills', () => {
   const kill = (t: number, cause: Cause = 'igm', x = 500, y = 400) => ({ t, x, y, cause });
-  it('the tiers are 3, 5, 10 and 20', () => {
-    expect(TIERS.map((x) => x.n)).toEqual([3, 5, 10, 20]);
-    expect([0, 2, 3, 4, 5, 9, 10, 19, 20, 60].map(tierOf)).toEqual([-1, -1, 0, 0, 1, 1, 2, 2, 3, 3]);
+  it('the tiers are 5, 8, 10 and 12: what the measured density of kills allows (the top one is the most ever seen)', () => {
+    expect(TIERS.map((x) => x.n)).toEqual([5, 8, 10, 12]);
+    expect([0, 4, 5, 7, 8, 9, 10, 11, 12, 60].map(tierOf)).toEqual([-1, -1, 0, 0, 1, 1, 2, 2, 3, 3]);
   });
-  it('three kills inside the window set off the first; fewer, or three spread out, do not', () => {
+  it('five kills inside the window set off the first; fewer, or five spread out, do not', () => {
     const a = freshStreak();
-    expect(noteKill(a, kill(1))).toBeNull(); expect(noteKill(a, kill(1.2))).toBeNull();
+    for (const t of [1, 1.1, 1.2, 1.3]) expect(noteKill(a, kill(t))).toBeNull();
     const c = noteKill(a, kill(1.4));
-    expect(c?.text).toBe('Immune cascade'); expect(c?.n).toBe(3); expect(c?.x).toBe(500);
+    expect(c?.text).toBe('Immune cascade'); expect(c?.n).toBe(5); expect(c?.x).toBe(500);
     const b = freshStreak();
-    for (const t of [1, 1 + WINDOW, 1 + 2 * WINDOW, 1 + 3 * WINDOW].map((t) => t + 0.1)) expect(noteKill(b, kill(t))).toBeNull();
+    for (const t of [1, 1 + WINDOW, 1 + 2 * WINDOW, 1 + 3 * WINDOW, 1 + 4 * WINDOW, 1 + 5 * WINDOW].map((t) => t + 0.1)) expect(noteKill(b, kill(t))).toBeNull();
   });
   it('a growing run moves up through the tiers, each shown once', () => {
     const st = freshStreak(), said: string[] = [];
     for (let i = 0; i < 24; i++) { const c = noteKill(st, kill(2 + i * 0.05)); if (c) said.push(`${c.text} ${c.n}`); }
-    expect(said).toEqual(['Immune cascade 3', 'Mass clearance 5', 'Total eradication 10', 'Overwhelming response 20']);
+    expect(said).toEqual(['Immune cascade 5', 'Mass clearance 8', 'Total eradication 10', 'Overwhelming response 12']);
   });
   it('a long dense fight is not a stream of words: a tier waits for the run to drop under it and for its cooldown', () => {
     const st = freshStreak(); let said = 0;
-    // four kills a second for 30 seconds: the run never drops under 3
+    // four kills a second for 30 seconds: the run never drops under the first tier
     for (let i = 0; i < 120; i++) if (noteKill(st, kill(5 + i * 0.25))) said++;
     expect(said).toBeLessThanOrEqual(2);
-    // bursts of three, two seconds apart: no more often than the first tier's cooldown allows
+    // bursts of five, two seconds apart: no more often than the first tier's cooldown allows
     const b = freshStreak(), at: number[] = [];
-    for (let burst = 0; burst < 12; burst++) for (let i = 0; i < 3; i++) { const t = 10 + burst * 2 + i * 0.1; if (noteKill(b, kill(t))) at.push(t); }
+    for (let burst = 0; burst < 12; burst++) for (let i = 0; i < TIERS[0].n; i++) { const t = 10 + burst * 2 + i * 0.1; if (noteKill(b, kill(t))) at.push(t); }
     for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(TIERS[0].cool);
     expect(at.length).toBeGreaterThanOrEqual(2);
   });
@@ -154,19 +154,19 @@ describe('the words for a run of kills', () => {
     const causes: Cause[] = ['igm', 'cell', 'igg', 'cell', 'ige'];
     let last = null as ReturnType<typeof noteKill>;
     causes.forEach((c, i) => { last = noteKill(st, kill(3 + i * 0.1, c)) ?? last; });
-    expect(last?.text).toBe(SYNERGY.text); expect(last?.tier).toBe(1);
+    expect(last?.text).toBe(SYNERGY.text); expect(last?.tier).toBe(0);
     // nodes alone: the tier's own name
     const b = freshStreak(); let own = null as ReturnType<typeof noteKill>;
     for (let i = 0; i < 5; i++) own = noteKill(b, kill(3 + i * 0.1, 'igm')) ?? own;
-    expect(own?.text).toBe('Mass clearance');
+    expect(own?.text).toBe('Immune cascade');
   });
   it('a callout shows for a moment and goes; the clock going back (a retried wave) clears the run', () => {
     const st = freshStreak();
-    for (let i = 0; i < 3; i++) noteKill(st, kill(4 + i * 0.1));
+    for (let i = 0; i < 5; i++) noteKill(st, kill(4 + i * 0.1));
     expect(st.now).not.toBeNull();
-    stepStreak(st, 4.2 + CALLOUT + 0.1);
+    stepStreak(st, 4.4 + CALLOUT + 0.1);
     expect(st.now).toBeNull();
-    for (let i = 0; i < 3; i++) noteKill(st, kill(30 + i * 0.1));
+    for (let i = 0; i < 5; i++) noteKill(st, kill(30 + i * 0.1));
     stepStreak(st, 2); // (the wave was retried: the game's clock is earlier than the run's kills)
     expect(st.kills.length).toBe(0); expect(st.now).toBeNull();
   });

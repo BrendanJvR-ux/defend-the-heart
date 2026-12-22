@@ -5,6 +5,7 @@ import { EVOLUTION, MARKINGS, MAX_LEVEL, ALL_FORMS, formKnown, markingsOf, nodeC
 import { formIcon } from './icons';
 import type { IggSkin } from './nodeArt';
 import { esc } from './text';
+import { SIGNATURE } from './combatFeel';
 
 /** What draws a form's picture (the page's own, unless a test passes another). */
 type Pic = (t: NodeType, level: 1 | 2 | 3, skin: IggSkin, silhouette: boolean) => string;
@@ -40,7 +41,7 @@ export function defendersHtml(found: readonly string[] | undefined, kinds: reado
       const known = formKnown(found, t, l);
       return `<li class="${known ? '' : 'hidden'}"><img alt="" src="${pic(t, l, 'classic', !known)}" width="96" height="75"><b>${esc(known ? nodeTitle(t, l) : l === MAX_LEVEL ? 'Final form' : 'Not yet evolved')}</b><small>${esc(known ? EVOLUTION[t].forms[l - 1] : l === MAX_LEVEL ? 'A silhouette until one of your nodes reaches it.' : `Evolve ${l === 2 ? 'one' : 'one again'} between waves to see it.`)}</small>${known && l > 1 ? `<small class="gain">${esc(levelGain(t, l as 2 | 3))}</small>` : ''}</li>`;
     }).join('');
-    return `<section class="defender"><h4>${esc(nodeClass(t))} <i class="role">${esc(CONFIG.nodes[t].role)}</i></h4><ol class="evoForms">${forms}</ol>${top ? `<p class="motto">“${esc(EVOLUTION[t].motto)}” <small>${esc(nodeFullName(t, MAX_LEVEL))}</small></p>` : ''}</section>`;
+    return `<section class="defender"><h4>${esc(nodeClass(t))} <i class="role">${esc(CONFIG.nodes[t].role)}</i></h4><ol class="evoForms">${forms}</ol>${top ? `<p class="motto">“${esc(EVOLUTION[t].motto)}” <small>${esc(nodeFullName(t, MAX_LEVEL))}</small></p>${SIGNATURE[t] ? `<p class="sign"><span class="sub">Its mark:</span> ${esc(SIGNATURE[t]!)}</p>` : ''}` : ''}</section>`;
   }).join('');
   return `<h3 class="defHead">The defenders <small>${have} of ${kinds.length * MAX_LEVEL} forms found · a lymph node evolves twice on an organ, with energy, between waves</small></h3><div class="defenders">${rows}</div>`;
 }

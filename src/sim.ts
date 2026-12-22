@@ -218,8 +218,9 @@ export interface Shot { nodeId: number; type: NodeType; targets: BacteriumType[]
 /** A node's attack, shown where it struck: IgM's clamp, IgG's sight (`good`: a strong match), IgE's bolt, complement's
  *  pore as its ring of marks closes, interferon's ripple through its field, and IgD's spark to a node it strengthens. */
 export interface Strike { kind: 'clamp' | 'sight' | 'bolt' | 'cascade' | 'pore' | 'ripple' | 'spark'; nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; good?: boolean; r?: number;
-  /** The striking node's level (1 to 3): higher levels strike bigger. */ lv?: number }
-export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number }
+  /** The striking node's level (1 to 3): higher levels strike bigger. */ lv?: number;
+  /** The share of the target's whole health this blow took (0 to 1): how heavy it is drawn. */ w?: number }
+export interface Tether { nodeId: number; pid: number; x: number; y: number; tx: number; ty: number; t: number; dur: number; /** The IgA node's level (its top form's thread ends in a web). */ lv?: number }
 /** A neutrophil wrapping round what it engulfs: the target as it was (a bacterium vanishes at once; the drawing keeps
  *  its ghost inside the closing outline), or a boss that shrugs it off and moves on (followed by `pid`). */
 export interface Engulf { pid: number; type: PathogenType; x: number; y: number; angle: number; boss: boolean; t: number; dur: number;
@@ -247,9 +248,10 @@ export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7
   /** How long each node's attack shows, and how many at once at most. */
   strike: { clamp: 0.32, sight: 0.38, bolt: 0.26, cascade: 0.34, pore: 0.5, ripple: 1.1, spark: 0.34 } as Record<Strike['kind'], number>, maxStrikes: 60, rippleEvery: 1.4 };
 /** Show a node's attack (the oldest goes when there are too many). */
-export function strike(s: State, kind: Strike['kind'], nodeId: number, pid: number, x: number, y: number, tx: number, ty: number, extra: Partial<Strike> = {}) {
-  const S = s.fx.strikes; S.push({ kind, nodeId, pid, x, y, tx, ty, t: 0, dur: FX.strike[kind], ...extra });
+export function strike(s: State, kind: Strike['kind'], nodeId: number, pid: number, x: number, y: number, tx: number, ty: number, extra: Partial<Strike> = {}): Strike {
+  const S = s.fx.strikes, one: Strike = { kind, nodeId, pid, x, y, tx, ty, t: 0, dur: FX.strike[kind], ...extra }; S.push(one);
   if (S.length > FX.maxStrikes) S.shift();
+  return one;
 }
 /** The beat's shape, over one beat (phase 0 to 1): a quick contraction (systole, the 'lub' as it starts), a slower
  *  relaxation (the 'dub' as the valves shut, at DUB_AT), then rest until the next. 0 relaxed, 1 fully contracted. */
@@ -266,7 +268,17 @@ export interface Ring { x: number; y: number; r: number; t: number; dur: number;
   /** Bile: where the spray came from. */ from?: Vec;
   /** A hit: the direction it came from. */ a?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType;
+  /** A kill: how it happened, for the drawing's words about it (never read by the rules). */ how?: KillHow;
+  /** A hit: the share of the target's whole health it took (0 to 1), for how heavy it is drawn. */ w?: number;
+  /** A hit: an IgG's, on what it is aimed at (the rules' own strongest blow: drawn as the heaviest). */ good?: boolean;
   /** A node levelled up: its kind and the level it reached (its evolution is drawn and named). */ ntype?: NodeType; lv?: number }
+/** How a pathogen was destroyed: what did it (and which kind of node), whether IgA had it bound at that moment,
+ *  the share of its whole health the last blow took (1: one blow from full health), and whether that blow was an
+ *  IgG's on what it is aimed at. Kept on the kill's ring for the drawing alone: the callouts for real feats are read
+ *  from it (src/combatFeel.ts). */
+export interface KillHow { by: KillMethod; node?: NodeType; bound: boolean; share: number; aimed?: boolean }
+/** The ring of the kill the last `hurt` made, if it made one (for the caller that knows more about the blow). */
+let lastKill: Ring | null = null;
 export interface Floater {
   x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number; /** A damage number (hidden when the player turns them off). */ dmg?: boolean;
   /** A node's new title on a slip of parchment as it evolves ('max': its top form, edged in gold), with a line under it. */
@@ -1295,6 +1307,7 @@ function wallBroken(s: State, p: Pathogen) {
 /** Damage a pathogen. `struck`: an antibody hit (it chips a walled boss's wall); white cells' steady fighting is not.
  *  `by`: what is dealing it; the blow that finishes a pathogen is credited to it (`nodeType` for a node's). */
 export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: KillMethod = 'organ', nodeType?: NodeType) {
+  lastKill = null;
   if (p.hp <= 0) return;
   // a mimic's copy pops at the first touch, and is nothing
   if (p.decoy) { if (dmg > 0) { p.hp = 0; const q = pathogenPos(p); s.rings.push({ x: q.x, y: q.y, r: 50, t: 0, dur: 0.5, kind: 'bleb' }); s.floaters.push({ x: q.x, y: q.y - 50, text: 'a copy', t: 0, color: '#5a4a3a', size: 16 }); } return; }
@@ -1370,7 +1383,8 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
       for (const o of s.pathogens) { if (o === p || o.type !== p.type || o.hp <= 0 || o.s <= 0) continue; const d = dist(pathogenPos(o), q); if (d <= md) { md = d; mate = o; } }
       if (mate) { mate.surgeT = st.partners.for; const m = pathogenPos(mate); s.rings.push({ x: m.x, y: m.y, r: 26, t: 0, dur: 0.5, kind: 'surge' }); }
     }
-    s.rings.push({ x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.55, kind: 'pop', ptype: p.type });
+    lastKill = { x: q.x, y: q.y, r: st.boss ? 70 : 18, t: 0, dur: st.boss ? 0.9 : 0.55, kind: 'pop', ptype: p.type, how: { by, ...(nodeType ? { node: nodeType } : {}), bound: p.slowT > 0, share: p.maxHp > 0 ? Math.min(1, Math.max(0, p.hp + dmg) / p.maxHp) : 1 } };
+    s.rings.push(lastKill);
     if (st.boss) {
       s.floaters.push({ x: q.x, y: q.y - 50, text: `${st.name} destroyed!`, t: 0, color: '#1e6a8a' }); s.fx.bossKills++;
       s.rings.push({ x: q.x, y: q.y, r: 60, t: 0, dur: 1.5, kind: 'bossDown', ptype: p.type });
@@ -1793,12 +1807,16 @@ export function step(s: State, dtRaw: number) {
         if (m >= CONFIG.iggMatch.target) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}!`, t: 0, color: '#1e5fa8', size: 25, dmg: true }); // a strong match: the critical hit
         else if (m <= CONFIG.iggMatch.other) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14, dmg: true });
       }
+      let blow: Strike | undefined, share = 0;
       { const q = pathogenPos(p);
-        if (sh.type === 'igm') strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
-        else if (sh.type === 'igg') { const good = iggMultiplier(sh.targets, p.type) >= CONFIG.iggMatch.target; strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good, lv: sh.level }); if (s.wt) { s.wt.iggHits++; if (good) s.wt.iggGood++; } }
-        else if (sh.type === 'ige') strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
-        else if (sh.type === 'cmp') strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
-      { const h0 = p.hp, from = s.nodes.find((n) => n.id === sh.nodeId); hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, from, h0 - Math.max(0, p.hp)); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, h0 - Math.max(0, p.hp)); }
+        if (sh.type === 'igm') blow = strike(s, 'clamp', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
+        else if (sh.type === 'igg') { const good = iggMultiplier(sh.targets, p.type) >= CONFIG.iggMatch.target; blow = strike(s, 'sight', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { good, lv: sh.level }); if (s.wt) { s.wt.iggHits++; if (good) s.wt.iggGood++; } }
+        else if (sh.type === 'ige') blow = strike(s, 'bolt', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level });
+        else if (sh.type === 'cmp') blow = strike(s, 'cascade', sh.nodeId, p.id, sh.sx, sh.sy, q.x, q.y, { lv: sh.level }); }
+      { const h0 = p.hp, from = s.nodes.find((n) => n.id === sh.nodeId); hurt(s, p, dmg, true, 'node', sh.type); creditBoost(s, from, h0 - Math.max(0, p.hp)); if (from) from.dealt = (from.dealt ?? 0) + Math.max(0, h0 - Math.max(0, p.hp));
+        // (for the drawing only: how much of it this one blow took, and whether an IgG's kill was of what it is aimed at)
+        share = p.maxHp > 0 ? Math.max(0, h0 - Math.max(0, p.hp)) / p.maxHp : 0; if (blow) blow.w = share;
+        if (lastKill?.how && sh.type === 'igg') lastKill.how.aimed = iggMultiplier(sh.targets, p.type) >= CONFIG.iggMatch.target; }
       // the immune combinations a strike can set off (synergy.ts)
       if (p.hp > 0 && sh.type === 'igg') onIggHit(s, p);
       if (p.hp > 0 && sh.type === 'igm') onIgmHit(s, p, dmg, sh.nodeId);
@@ -1806,7 +1824,7 @@ export function step(s: State, dtRaw: number) {
       if (sh.type === 'ige') { const n = s.nodes.find((x) => x.id === sh.nodeId); if (n) n.struckAt = s.time; } // (a kill arms the mast cells too: the IgE's strikes so often kill what they mark)
       // complement marks what it hits, so everything hurts it more while the marks last
       if (sh.type === 'cmp' && p.hp > 0) markWithComplement(s, p, sh.nodeId, s.perks.dmg.cmp * sh.power, sh.level);
-      if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx) }); } // where it struck (a kill has its own splat)
+      if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx), w: share, ...(blow?.good ? { good: true } : {}) }); } // where it struck (a kill has its own splat)
       if (p.hp <= 0) creditKill(s, sh.nodeId, p);
       // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
       if (sh.type === 'igm' && s.perks.igmSplash) {
@@ -1822,8 +1840,8 @@ export function step(s: State, dtRaw: number) {
         primeHit(p, 'iga', p.slowT);
         // the slowing tether: one per node and pathogen (a fresh hit renews it), and never too many at once
         const q = pathogenPos(p), T = s.fx.tethers, old = T.find((x) => x.nodeId === sh.nodeId && x.pid === p.id);
-        if (old) { old.t = 0; old.tx = q.x; old.ty = q.y; }
-        else { T.push({ nodeId: sh.nodeId, pid: p.id, x: sh.sx, y: sh.sy, tx: q.x, ty: q.y, t: 0, dur: FX.tether }); if (T.length > FX.maxTethers) T.shift(); }
+        if (old) { old.t = 0; old.tx = q.x; old.ty = q.y; old.lv = sh.level; }
+        else { T.push({ nodeId: sh.nodeId, pid: p.id, x: sh.sx, y: sh.sy, tx: q.x, ty: q.y, t: 0, dur: FX.tether, lv: sh.level }); if (T.length > FX.maxTethers) T.shift(); }
       }
     }
   }

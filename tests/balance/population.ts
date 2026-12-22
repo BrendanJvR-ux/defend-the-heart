@@ -195,6 +195,8 @@ const fighting = (s: State) => s.phase === 'combat';
 export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
   return playGame(newGame(level, perksOf(c), seed), k, seed);
 }
+/** For probes: called after every step of every game a simulated player plays (nothing by default). */
+export const watch: { each?: (s: State) => void } = {};
 /** A game already set up (an organ, or an endless stage) played to its end by a player. */
 export function playGame(s: State, k: Skill, seed: number) {
   const r = rng(seed * 31 + 7), memo = { next: 0 };
@@ -211,7 +213,7 @@ export function playGame(s: State, k: Skill, seed: number) {
     }
     startWave(s); memo.next = 0;
     let n = 0;
-    while (fighting(s) && n++ < 30 * 400) { step(s, 1 / 30); fight(s, k, memo); }
+    while (fighting(s) && n++ < 30 * 400) { step(s, 1 / 30); fight(s, k, memo); watch.each?.(s); }
   }
   return s;
 }

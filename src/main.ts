@@ -8,13 +8,15 @@ import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
   type State, type Unit, UNITS, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpPrice, levelDef, totalWaves, surging,
-  hasTarget, borrowCheck, selectableTargets, aimedAt, iggLimit, pathogenPos, cancelCheck, sellCheck, sellValue, igeLife,
+  hasTarget, borrowCheck, selectableTargets, aimedAt, iggLimit, pathogenPos, cellPos, cancelCheck, sellCheck, sellValue, igeLife,
   lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverCost,
   STEP, abxAvailable, abxCheck, abxCost, play, nodeRange, prioritiesFor, PRIORITIES, type Priority,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
-import { loadProgress, saveProgress, grant, recordSeen, recordKill, recordForm, exportBackup, importBackup, type Progress } from './progress';
+import { loadProgress, saveProgress, grant, recordSeen, recordKill, recordForm, recordFeat, exportBackup, importBackup, type Progress } from './progress';
+import { FEATS, featsHtml, type Feat } from './combatFeel';
+import { streakOf } from './spectacle';
 import { EVOLUTION, MAX_LEVEL, nodeTitle, nodeFullName, fullNameOf } from './evolution';
 import { evolutionStrip, markingsHtml, defendersHtml, roleBeside } from './evolutionUi';
 import { bossLore } from './personality';
@@ -1760,7 +1762,7 @@ function renderMenu() {
   } else if (menuPage.page === 'mastery') {
     h = `${masteryCardHtml(s, progress)}<p><button data-menu="close" class="primary">Close</button></p>`;
   } else if (menuPage.page === 'guide') {
-    h = guideHtml(progress, defendersHtml(progress.forms, shown().nodes) + combosCollectionHtml());
+    h = guideHtml(progress, defendersHtml(progress.forms, shown().nodes) + combosCollectionHtml() + featsHtml(progress.feats));
   } else if (menuPage.page === 'guideEntry') {
     h = guideEntryHtml(progress, menuPage.type);
   } else if (menuPage.page === 'atlas') {
@@ -3286,6 +3288,11 @@ function recordDiscoveries() {
     saveProgressNow();
     toast(`Field Guide: a new form, ${fullNameOf(n)}.${n.level === MAX_LEVEL ? ` “${EVOLUTION[n.type].motto}”` : ''}`);
   }
+  // a feat seen for the first time in the player's own game (the drawing names it when its kills really happen)
+  if (!watching && !s.attack) for (const f of streakOf(s).feats.found) if (recordFeat(progress, f)) {
+    saveProgressNow();
+    toast(`Field Guide: a new feat, ${FEATS[f as Feat].text}. ${FEATS[f as Feat].note}`);
+  }
   if (!s.seen.length && !s.kills.length) return;
   if (!watching) for (const k of s.kills) if (CONFIG.pathogens[k.type].boss) note('bossWins', CONFIG.pathogens[k.type].name);
   if (watching || s.attack) { s.seen = []; s.kills = []; return; } // what a replay shows is not a discovery; duels keep clear of the Field Guide
@@ -3433,6 +3440,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListene
 
 if (import.meta.env.DEV) Object.assign(window, {
   __heart: () => s,
+  // the drawing's memory of this game's kills: the run in its window, the feats' kills and which have shown
+  __streak: () => streakOf(s),
+  // where each living white cell is on the map, and how near the nearest living pathogen (for staging pictures)
+  __cells: () => s.cells.filter((c) => c.hp > 0 && !c.infected).map((c) => { const q = cellPos(c); let ahead = Infinity; for (const p of s.pathogens) if (p.hp > 0) { const w = pathogenPos(p); ahead = Math.min(ahead, Math.hypot(w.x - q.x, w.y - q.y)); } return { id: c.id, kind: c.kind, x: q.x, y: q.y, hp: c.maxHp > 0 ? c.hp / c.maxHp : 1, ahead }; }),
   __level: (i: number) => { unlocked = Math.max(unlocked, i + 1); playLevel(i); return levelDef(s).id; },
   // (steps as the game does, 1/60 s, so a game driven by it can be replayed)
   __advance: (sec: number) => { for (let t = 0; t < sec && !s.paused; t += STEP) { if (tut) tutorialTick(tut, s); if (tut && tutorialHolds(tut, s)) break; step(s, STEP); autosave(); } refresh(performance.now()); return { phase: s.phase, wave: s.wave, hp: s.heartHp }; },

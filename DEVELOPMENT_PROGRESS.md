@@ -1229,6 +1229,92 @@ New: `src/personality.ts`, `tests/personality.test.ts`. Changed: `src/draw.ts` (
 deaths, downfalls), `src/stage.ts` (formations), `src/bacteria.ts` (a chain that bends), `src/main.ts` (the boss
 card; the development-only `__swarm`), `src/notices.ts`, `src/rewards.ts`, `src/style.css`.
 
+## The Immune Evolution Update, phase 4: combat feedback (2026-12-22)
+
+Read from what the game really did, and never written back to it. No rule changed: `src/config.ts` is untouched and
+`src/sim.ts` gained only notes for the drawing (how a kill happened, how much of its target a blow took, an IgA
+thread's level).
+
+**What was already there, and is kept.** Each kind of node already struck in its own way (IgM's net, IgG's sight,
+IgE's bolt, complement's chain and pore, IgA's thread, interferon's ripple, IgD's spark), larger at higher levels;
+nodes already kicked back as they fired and IgE already showed its charge; kills were already drawn by their real
+cause; white cells already crawled on pseudopods and paled when worn down; runs of kills were already named, with
+cooldowns; "Last Line of Defence" and "Perfect Immune Response" already existed. None of this was duplicated.
+
+**How heavy a blow is** (`src/combatFeel.ts`). The game now notes on each strike the share of its target's whole
+health that blow really took. The mark where it lands is drawn by that: light (under 12%), medium, heavy (34% or
+more: longer ticks, flecks of ink, a ring). There are no random critical hits in the rules and none is pretended
+(a test checks nothing in `CONFIG` speaks of one): the heaviest blow drawn is the one the rules make strongest, an
+IgG's strike on what it is aimed at, which already carried the large blue number.
+
+**Anticipation.** Every attacking node swells slightly in the last 0.28 s of its real cooldown (a third of the
+cooldown at most), so a strike is gathered, released, travels, lands and is recovered from.
+
+**A top form's own mark on its strike.** The Citadel's net lands as two rings, one inside the other; The Last Word
+ends its strike with a full stop, a blot of ink; The Calamity's bolt forks; The Unmaker's chain runs double; The
+Widow's thread splits into a web as it catches.
+
+**White cells.** A cell now reaches a long foot towards a pathogen within 150 map units, gathers itself as it
+arrives (within 46), and after something is engulfed or destroyed by a cell beside it swells and settles over
+1.3 s with a dark vacuole shrinking inside it.
+
+**Feats: words for what really happened.** The game notes on each kill's ring who did it (and which kind of node),
+whether IgA had the pathogen bound at that moment, the share of its health the last blow took, and whether it was
+an IgG's on what it is aimed at. From those alone:
+- **Bound & broken**: five kills of pathogens IgA had bound, finished by another kind of node, inside 4 seconds.
+- **Perfect strike**: an IgG destroys what it is aimed at with one strike taking half its whole health or more.
+- **Team response**: four different kinds of defender each destroy something inside 3 seconds.
+- **Total clearance**: the map emptied with nothing more to come, and eight or more destroyed in the 5 seconds
+  before.
+Each has its own cooldown (14 to 20 game seconds), waits behind a great run's words, and is drawn in gold between
+double rules. The first time one is seen it is recorded with the Field Guide, which lists all four with what each
+takes. "Immune cascade" and "Last Line of Defence" are the existing ones.
+
+**Set from measured play, not guessed** (`tests/balance/densityProbe.ts`: three simulated careers, 98 games, 526
+waves, 26,908 kills, every kill's ring read):
+- a wave's best 1.6 seconds held 5 kills or more in 71% of waves, 8 in 28%, 10 in 8%, and 12 at the very most.
+  The run tiers were 3, 5, 10 and 20; twenty never happened, so the top tier could not show. They are now 5, 8, 10
+  and 12 (the brief's 5, 10, 20 and 40 would leave two tiers unreachable at the game's real density).
+- five bound kills in 4 seconds: 27% of waves. Four kinds of killer in 3 seconds: 12%. Eight kills in a wave's
+  last 5 seconds: 10%.
+- an aimed IgG took something from full health in one strike once in 526 waves, so "Perfect strike" is set at
+  half its health or more (7% of waves), not at full health, where it would have been a word nobody ever saw.
+
+**The heaviest blow is the rules' own.** The mark where an IgG's strike lands on what it is aimed at is drawn as the
+heaviest of the four (a wide ring, the most flecks), whatever share of health it took: that match is the one hit the
+rules themselves make stronger, and it already carried the large blue number.
+
+**The Field Guide.** A new list, Feats, shows all four with what each takes and a tick on those seen in the player's
+own games. Each kind of node's entry gains one line once its top form has been found ("Its mark: The Calamity's bolt
+forks."), so the difference on the map is told once and never before it has been earned.
+
+**Checked.** The type check is clean. The full suite: 53 files and 684 tests pass, 8 skipped (666 before; 18 new in
+`tests/combatFeel.test.ts`, and `tests/stage.test.ts` moved to the measured tiers). Among the new tests: a kill's
+ring carries who did it, whether it was bound, and the share taken; an IgG's hit leaves the heaviest mark only on
+what it is aimed at; each feat fires only from the kills it needs and not again inside its cooldown; a feat waits
+behind a great run's words; feats seen are saved and an older save reads as before; the same game played twice ends
+the same; nothing in `CONFIG` speaks of a critical hit. Seen in the windowless Chrome on the development build
+(1440 by 900, no console errors in any run): a heart wave with top-form nodes in which "Bound & broken ×5" came up
+from real kills, was recorded, and showed ticked in the Field Guide (opened with a real click); every strike at its
+three levels, the two threads and the four hit weights laid out with the game held still; a white cell reaching,
+braced and feeding in real waves on the liver and the heart.
+
+**Not checked.** The motion itself was judged from still frames and tests, not watched running. "Perfect strike",
+"Team response" and "Total clearance" were not seen in play (their rules are tested, and their frequencies come from
+the simulated careers above). Reduced motion and Low graphics were not looked at on screen for this phase. Speed was
+not measured here (it is in phase 9's list). Phone-sized windows were not looked at.
+
+**Smaller things.** A node waiting with nothing in its reach is drawn at rest (its cooldown runs on below zero; the
+wind-up settles again). The development hooks gained `__streak()` (the drawing's memory of kills) and `__cells()`
+(where each white cell is), both inside `import.meta.env.DEV`. A caution for picture scripts: importing
+`/src/sim.ts` afresh in the page gives a second copy of the module with its own map; use the hooks.
+
+New: `src/combatFeel.ts`, `tests/combatFeel.test.ts`, `tests/balance/densityProbe.ts`. Changed: `src/sim.ts` (notes
+for the drawing on rings, strikes and threads; no rule), `src/spectacle.ts` (the measured tiers, the feats),
+`src/draw.ts` (hit weights, the wind-up, the top forms' marks, the feats' lettering, the cells' manner),
+`src/progress.ts` (feats seen), `src/evolutionUi.ts` and `src/main.ts` (the Field Guide), `src/style.css`,
+`tests/stage.test.ts`, `tests/balance/population.ts` (a hook to watch every step of a simulated game).
+
 ## Next step
 
 All seven phases of the brief are done. Left from the brief, in order of worth:

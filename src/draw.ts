@@ -17,6 +17,7 @@ import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { markingsOf, type Marking } from './evolution';
 import { personaOf, poseOf, poseOffset, bossLore, entrancePose, ARMOUR, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
+import { impactOf, IMPACT_LOOK, windup, moodOf, moodShape, MEAL_FOR } from './combatFeel';
 import { conditionOf, beatStrength, type Condition } from './vitals';
 import { organShow, beadRing, shownPos, shownSize, drawOrder } from './stage';
 import { noteRing, streakOf, stepStreak, CALLOUT, CAUSE_INK, type Cause } from './spectacle';
@@ -1094,6 +1095,13 @@ function drawFxUnder(ctx: CanvasRenderingContext2D, s: State) {
     }
     ctx.stroke();
     ctx.fillStyle = INKC; ctx.beginPath(); ctx.arc(x.tx, x.ty, 3.2, 0, Math.PI * 2); ctx.fill();
+    if ((x.lv ?? 1) >= 3) {
+      // The Widow's thread splits into a web as it catches: six spokes and two rounds of silk about the catch
+      const open = still ? 1 : Math.min(1, x.t / 0.18), wr = 21 * open;
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; ctx.beginPath(); ctx.moveTo(x.tx, x.ty); ctx.lineTo(x.tx + Math.cos(a) * wr, x.ty + Math.sin(a) * wr); ctx.stroke(); }
+      for (const f of [0.5, 0.92]) { ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3, px = x.tx + Math.cos(a) * wr * f, py = x.ty + Math.sin(a) * wr * f; if (i) { const m = a - Math.PI / 6; ctx.quadraticCurveTo(x.tx + Math.cos(m) * wr * f * 0.78, x.ty + Math.sin(m) * wr * f * 0.78, px, py); } else ctx.moveTo(px, py); } ctx.stroke(); }
+    }
     ctx.restore();
   }
 }
@@ -1354,7 +1362,7 @@ function drawCascade(ctx: CanvasRenderingContext2D, s: State) {
   if (!c || s.phase !== 'combat') return;
   const k = Math.max(0, Math.min(1, (s.time - c.t0) / CALLOUT)), still = motion.reduced;
   const alpha = k < 0.08 ? k / 0.08 : k > 0.7 ? (1 - k) / 0.3 : 1, stamp = still ? 1 : 1 + 0.4 * Math.pow(1 - Math.min(1, k / 0.12), 2);
-  const size = CASCADE_SIZE[c.tier] ?? 30, text = c.text.toUpperCase(), count = `×${c.n}`;
+  const size = CASCADE_SIZE[c.tier] ?? 30, text = c.text.toUpperCase(), count = c.tag ?? `×${c.n}`;
   ctx.save(); ctx.globalAlpha = alpha; ctx.textAlign = 'center';
   ctx.font = `900 ${size}px Palatino, Georgia, serif`;
   const w = ctx.measureText(text).width, half = w / 2 + 40;
@@ -1364,8 +1372,11 @@ function drawCascade(ctx: CanvasRenderingContext2D, s: State) {
   ctx.fillStyle = 'rgba(244,234,216,0.8)'; ctx.fillRect(-half, -size * 0.92, half * 2, size * 1.32);
   ctx.strokeStyle = INKC; ctx.lineWidth = 1.4;
   for (const dy of [-size * 0.98, size * 0.46]) { ctx.beginPath(); ctx.moveTo(-half + 8, dy); ctx.lineTo(half - 8, dy); ctx.stroke(); }
+  // (a feat's words are ruled twice, in gold: they are for what was done, not for how many)
+  if (c.feat) { ctx.strokeStyle = '#a07a1e'; ctx.lineWidth = 1.1; for (const dy of [-size * 0.98 - 4, size * 0.46 + 4]) { ctx.beginPath(); ctx.moveTo(-half + 22, dy); ctx.lineTo(half - 22, dy); ctx.stroke(); } ctx.strokeStyle = INKC; }
   ctx.lineJoin = 'round'; ctx.strokeStyle = PAPERC; ctx.lineWidth = 6; ctx.strokeText(text, 0, 0);
-  ctx.fillStyle = CASCADE_INK[c.tier] ?? INKC; ctx.fillText(text, 0, 0);
+  ctx.fillStyle = c.feat ? '#6b4a10' : CASCADE_INK[c.tier] ?? INKC; ctx.fillText(text, 0, 0);
+  if (!count) { ctx.restore(); return; }
   // the count, on a small slip hung from the lower rule
   ctx.font = `900 ${Math.round(size * 0.62)}px Palatino, Georgia, serif`;
   const cw = ctx.measureText(count).width + 18;
@@ -1376,7 +1387,7 @@ function drawCascade(ctx: CanvasRenderingContext2D, s: State) {
 }
 /** A living cell's way of going: it stretches along its way and gathers again, lobes of its rim reaching ahead and
  *  drawing back in turn (still with reduced motion). `body` draws the cell itself. */
-function amoeboid(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, r: number, t: number, lobes: number, body: () => void) {
+function amoeboid(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, r: number, t: number, lobes: number, body: () => void, shape?: { reach: number; sx: number; sy: number }, toward = ang) {
   if (motion.reduced) { body(); return; }
   const w = Math.sin(t * 5.2), w2 = Math.sin(t * 3.1);
   ctx.save();
@@ -1385,9 +1396,28 @@ function amoeboid(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
     const beat = Math.sin(t * 4.3 + i * 2.1), a = ang + (i - (lobes - 1) / 2) * 0.8 + w2 * 0.2, reach = r * (0.7 + 0.34 * Math.max(0, beat));
     ctx.beginPath(); ctx.arc(x + Math.cos(a) * reach, y + Math.sin(a) * reach, r * (0.32 + 0.1 * beat), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1 + 0.1 * w, 1 - 0.08 * w); ctx.rotate(-ang); ctx.translate(-x, -y);
+  // (its manner, src/combatFeel.ts: a long foot put out towards what it is after, the body drawn out or gathered)
+  if (shape && shape.reach > 0) {
+    const d = r * (0.8 + shape.reach), fr = r * (0.26 + 0.1 * shape.reach);
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(toward + 1.2) * r * 0.5, y + Math.sin(toward + 1.2) * r * 0.5);
+    ctx.quadraticCurveTo(x + Math.cos(toward + 0.25) * d * 0.9, y + Math.sin(toward + 0.25) * d * 0.9, x + Math.cos(toward) * (d + fr), y + Math.sin(toward) * (d + fr));
+    ctx.quadraticCurveTo(x + Math.cos(toward - 0.25) * d * 0.9, y + Math.sin(toward - 0.25) * d * 0.9, x + Math.cos(toward - 1.2) * r * 0.5, y + Math.sin(toward - 1.2) * r * 0.5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.translate(x, y); ctx.rotate(ang); ctx.scale((1 + 0.1 * w) * (shape?.sx ?? 1), (1 - 0.08 * w) * (shape?.sy ?? 1)); ctx.rotate(-ang); ctx.translate(-x, -y);
   body();
   ctx.restore();
+}
+/** What a white cell is about (src/combatFeel.ts), read from the game: how near the nearest pathogen is and which
+ *  way, and how long since something was engulfed or destroyed by a cell right beside it. */
+function cellMood(s: State, q: { x: number; y: number }, hp: number, shown: readonly { x: number; y: number }[]) {
+  let ahead = Infinity, toward = 0;
+  for (const p of shown) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < ahead) { ahead = d; toward = Math.atan2(p.y - q.y, p.x - q.x); } }
+  let sinceMeal = Infinity;
+  for (const e of s.fx.engulfs) if (e.t < MEAL_FOR && Math.hypot(e.x - q.x, e.y - q.y) < 48) sinceMeal = Math.min(sinceMeal, e.t);
+  for (const r of s.rings) if (r.kind === 'pop' && r.how?.by === 'cell' && r.t < MEAL_FOR && Math.hypot(r.x - q.x, r.y - q.y) < 48) sinceMeal = Math.min(sinceMeal, r.t);
+  const mood = moodOf({ ahead, sinceMeal, hp });
+  return { mood, shape: moodShape(mood), toward };
 }
 /** The fight's weight on the picture: the edges of the window darken a little through an organ's waves, most in its
  *  last (screen effects off, or reduced motion, leave it out). */
@@ -1447,6 +1477,12 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
         ctx.beginPath(); for (const [cx, cy] of corners) { ctx.moveTo(x.tx, x.ty); ctx.lineTo(cx, cy); } ctx.stroke();
       }
       ctx.fillStyle = 'rgba(246,214,138,0.25)'; ctx.beginPath(); corners.forEach(([cx, cy], i) => (i ? ctx.lineTo(cx, cy) : ctx.moveTo(cx, cy))); ctx.closePath(); ctx.fill();
+      if ((x.lv ?? 1) >= 3) {
+        // The Citadel's net lands as two rings, one inside the other: an outer wall closing a beat behind the inner
+        const late = still ? 1 : 1 - Math.pow(1 - Math.min(1, Math.max(0, k - 0.12) / 0.5), 3), r2 = (44 - 16 * late) * z;
+        ctx.strokeStyle = col.dark; ctx.lineWidth = 1.5 * Math.sqrt(z); ctx.setLineDash([7, 4]);
+        ctx.beginPath(); for (let i = 0; i <= 5; i++) { const a = Math.PI / 2 - spin + (i / 5) * Math.PI * 2, px = x.tx + Math.cos(a) * r2, py = x.ty + Math.sin(a) * r2; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); ctx.setLineDash([]);
+      }
       // a small Y antibody at each corner, pointing in
       for (const [cx, cy, a] of corners) {
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(a - Math.PI / 2); ctx.scale(z * 0.9, z * 0.9);
@@ -1464,6 +1500,12 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
       ctx.globalAlpha = fade; ctx.strokeStyle = col; ctx.lineWidth = x.good ? 2.2 : 1.5;
       ctx.beginPath(); ctx.arc(x.tx, x.ty, r, 0, Math.PI * 2); ctx.stroke();
       for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; ctx.beginPath(); ctx.moveTo(x.tx + Math.cos(a) * (r - 4), x.ty + Math.sin(a) * (r - 4)); ctx.lineTo(x.tx + Math.cos(a) * (r + 5 * z), x.ty + Math.sin(a) * (r + 5 * z)); ctx.stroke(); }
+      if ((x.lv ?? 1) >= 3) {
+        // The Last Word ends its strike with a full stop: a blot of ink where it landed, with a few spatters
+        const blot = still ? 1 : Math.min(1, k / 0.16), R = seeded(x.nodeId * 31 + x.pid * 7);
+        ctx.fillStyle = x.good ? '#16467e' : 'rgba(70,62,58,0.9)'; ctx.beginPath(); ctx.arc(x.tx, x.ty, 4.6 * blot * Math.sqrt(z), 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 5; i++) { const a = R() * Math.PI * 2, d = (8 + R() * 9) * blot * z; ctx.beginPath(); ctx.arc(x.tx + Math.cos(a) * d, x.ty + Math.sin(a) * d, 0.9 + R() * 1.1, 0, Math.PI * 2); ctx.fill(); }
+      }
     } else if (x.kind === 'bolt') {
       const col = NODE_COLORS.ige.dark, R = seeded(x.nodeId * 977 + x.pid * 31), dx = x.tx - x.x, dy = x.ty - x.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
       const pts: [number, number][] = [[x.x, x.y]];
@@ -1473,6 +1515,15 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
       ctx.globalAlpha = Math.max(0, 1 - k * 1.4);
       path(); ctx.strokeStyle = 'rgba(255,220,235,0.9)'; ctx.lineWidth = 6 * z; ctx.stroke();
       path(); ctx.strokeStyle = col; ctx.lineWidth = 3 * z * (1 - k * 0.5); ctx.stroke();
+      if ((x.lv ?? 1) >= 3 && !still) {
+        // The Calamity's bolt forks: two lesser branches leave it part of the way along and die in the tissue
+        for (const [u0, sgn] of [[0.38, 1], [0.62, -1]] as const) {
+          const bx = x.x + dx * u0, by = x.y + dy * u0, blen = len * (0.22 + R() * 0.1), ba = Math.atan2(dy, dx) + sgn * (0.55 + R() * 0.3);
+          ctx.beginPath(); ctx.moveTo(bx, by);
+          for (let i = 1; i <= 4; i++) { const u = i / 4, j = (i % 2 ? 1 : -1) * 5 * (1 - u); ctx.lineTo(bx + Math.cos(ba) * blen * u - Math.sin(ba) * j, by + Math.sin(ba) * blen * u + Math.cos(ba) * j); }
+          ctx.strokeStyle = 'rgba(255,220,235,0.85)'; ctx.lineWidth = 3.4 * z; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.5 * z * (1 - k * 0.5); ctx.stroke();
+        }
+      }
       ctx.globalAlpha = fade; ctx.strokeStyle = NODE_COLORS.ige.base; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.arc(x.tx, x.ty, (8 + (still ? 10 : 22 * k)) * z, 0, Math.PI * 2); ctx.stroke();
     } else if (x.kind === 'cascade') {
@@ -1484,6 +1535,8 @@ function drawStrikesOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
         const bx = x.x + dx * u + Math.sin(u * 18 + i) * 3, by = x.y + dy * u + Math.cos(u * 18 + i) * 3, br = (5 - i * 0.45) * (i ? 1 : 1.2) * z;
         ctx.fillStyle = i % 2 ? col.light : col.base; ctx.strokeStyle = col.dark; ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // The Unmaker's chain runs double: a second strand twined round the first
+        if ((x.lv ?? 1) >= 3) { const b2x = x.x + dx * u - Math.sin(u * 18 + i) * 6, b2y = x.y + dy * u - Math.cos(u * 18 + i) * 6; ctx.beginPath(); ctx.arc(b2x, b2y, br * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       }
     } else if (x.kind === 'pore') {
       // the ring closes and punches through: a flash, the complete ring of proteins round a dark hole, and a spray of
@@ -1980,7 +2033,9 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       // what it last fired at, and to its vessel before that)
       const nlv = nodeLevel(node);
       const life = nlv > 1 ? { t: motion.reduced || display.quality === 'low' ? 0 : t + node.id * 1.7, aim: node.aim ?? Math.atan2(site.anchor.y - site.y, site.anchor.x - site.x) } : undefined;
-      drawNodeIcon(ctx, node.type, kx, ky, 1.05, node.flash, nlv, iggSkin(node), true, life);
+      // (it gathers itself in the last moment before it fires: a slight swell from its real cooldown, in a wave only)
+      const gather = motion.reduced || s.phase !== 'combat' || node.off || node.type === 'ifn' || node.type === 'igd' ? 0 : windup(node.cd, CONFIG.nodes[node.type].cooldown, s.pathogens.length > 0);
+      drawNodeIcon(ctx, node.type, kx, ky, 1.05 * (1 + 0.05 * gather), node.flash, nlv, iggSkin(node), true, life);
       ctx.globalAlpha = 1;
       // (the marks it has earned sit at its lower right, clear of its health bar and of an IgD's tag)
       if (!node.off) drawMarkings(ctx, markingsOf(node), site.x + 40, site.y + 24);
@@ -2670,6 +2725,8 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   };
   const crowd = findCrowds(s), scares = motion.reduced ? [] : s.rings.filter((r) => r.kind === 'pop' && r.ptype && r.t < SCARE_FOR && r.r <= 40);
   lastCrowd = crowd;
+  // (where each pathogen in sight is drawn: the white cells look to these)
+  const shownNow: { x: number; y: number }[] = [];
   for (const p of drawOrder(s.pathogens, (x) => x.s / (VESSELS[x.vessel]?.length || 1))) {
     const q = shownPos(p), Z = shownSize(p.type), born = arrival(p, t);
     if (cores.length && !isVirus(p.type)) flushCores();
@@ -2714,6 +2771,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     // (src/personality.ts: the mob jostles and bunches up, the swarm darts and loops, a file of strep sways in step,
     // a charger draws back and lunges, a tank lumbers; struck, each is knocked back; a death beside it makes it start)
     const st = CONFIG.pathogens[p.type], live = !motion.reduced && !hide, persona = personaOf(p.type);
+    if (!hide && p.hp > 0 && !p.disguised) shownNow.push(q);
     const tilt = ((p.id * 2654435761) >>> 0) / 4294967296 - 0.5;
     let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 1.4 : 1.7, dx = 0, dy = 0, sx = 1, sy = 1;
     if (!st.boss && st.taxon?.shape !== 'rod' && !isVirus(p.type)) ang += tilt * 0.5;
@@ -2852,13 +2910,17 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     // (they travel from the organ out along the vessel: the way they face is back down it)
     const way = q.angle + Math.PI, ct = t + c.id * 1.7;
     ctx.fillStyle = 'rgba(30,40,60,0.16)'; ctx.beginPath(); ctx.ellipse(q.x + 3, q.y + 6, 19, 13, 0, 0, Math.PI * 2); ctx.fill();
-    if (c.kind === 'neutrophil') { amoeboid(ctx, q.x, q.y, way, 20, ct, 3, () => drawNeutrophil(ctx, q.x, q.y, 20, t + c.id)); continue; }
+    // (its manner: reaching for what is coming, braced as it arrives, swollen and settling after a meal)
+    const feel = motion.reduced ? null : cellMood(s, q, c.maxHp > 0 ? c.hp / c.maxHp : 1, shownNow), sh = feel?.shape, to = feel && feel.mood.mood !== 'crawl' && feel.mood.mood !== 'spent' ? feel.toward : way;
+    if (c.kind === 'neutrophil') { amoeboid(ctx, q.x, q.y, way, 20, ct * (sh?.pace ?? 1), 3, () => drawNeutrophil(ctx, q.x, q.y, 20, t + c.id), sh, to); continue; }
     if (c.kind === 'basophil') { amoeboid(ctx, q.x, q.y, way, 19, ct, 0, () => drawBasophil(ctx, q.x, q.y, 19, t + c.id)); continue; }
     if (c.kind === 'lymphocyte') { amoeboid(ctx, q.x, q.y, way, 18, ct, 0, () => drawLymphocyte(ctx, q.x, q.y, 18, t + c.id)); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 19, q.y - 17, '#1e3a6e', 14); continue; }
     // a macrophage: the largest, its lobes the longest; worn down, it pales and labours
     const worn = c.maxHp > 0 && c.hp / c.maxHp < 0.35;
     if (worn) ctx.globalAlpha = 0.78;
-    amoeboid(ctx, q.x, q.y, way, 27, worn ? ct * 0.6 : ct, 3, () => drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.6));
+    amoeboid(ctx, q.x, q.y, way, 27, worn ? ct * 0.6 : ct * (sh?.pace ?? 1), 3, () => drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.6), sh, to);
+    // (what it has just taken in: a dark vacuole inside it, shrinking as it digests)
+    if (feel?.mood.mood === 'feed') { const g = 1 - feel.mood.k; ctx.fillStyle = `rgba(74,42,120,${0.55 * g})`; ctx.strokeStyle = `rgba(35,26,20,${0.7 * g})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x - Math.cos(way) * 7, q.y - Math.sin(way) * 7 + 3, 3 + 6 * g, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     ctx.globalAlpha = 1;
     bar(ctx, q.x, q.y - 42, 40, c.hp / c.maxHp, WASH.blue);
   }
@@ -3169,10 +3231,16 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         }
       }
     } else if (r.kind === 'nick') {
-      // an antibody strikes home: a tiny burst of ink ticks on the side it came from
-      const a = r.a ?? 0, z = r.r * (0.6 + 0.6 * k);
-      ctx.globalAlpha = 1 - k; ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      // an antibody strikes home: a burst of ink ticks on the side it came from, heavier the more of its target's
+      // health the blow really took (src/combatFeel.ts): longer ticks, then flecks of ink, then a ring round it
+      const look = IMPACT_LOOK[impactOf(r.w ?? 0, !!r.good)], a = r.a ?? 0, z = r.r * (0.6 + 0.6 * k) * look.scale;
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = INKC; ctx.lineWidth = 2 * Math.sqrt(look.scale); ctx.lineCap = 'round';
       for (const d of [-0.7, -0.25, 0.25, 0.7]) { const b = a + Math.PI + d; ctx.beginPath(); ctx.moveTo(r.x + Math.cos(b) * z * 0.9, r.y + Math.sin(b) * z * 0.9); ctx.lineTo(r.x + Math.cos(b) * z * 1.7, r.y + Math.sin(b) * z * 1.7); ctx.stroke(); }
+      if (look.ring) { ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(r.x, r.y, z * 1.3, 0, Math.PI * 2); ctx.stroke(); }
+      if (look.flecks && !motion.reduced && display.particles > 0) {
+        const R = seeded(Math.round(r.x * 5 + r.y * 11)); ctx.fillStyle = INKC;
+        for (let i = 0; i < look.flecks; i++) { const b = a + Math.PI + (R() - 0.5) * 2.4, d = z * (1.2 + (1.4 + R() * 1.4) * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(b) * d, r.y + Math.sin(b) * d, 1 + R() * 1.2, 0, Math.PI * 2); ctx.fill(); }
+      }
     } else {
       ctx.fillStyle = `rgba(35,26,20,${0.6 * (1 - k)})`;
       for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * r.r * k, r.y + Math.sin(a) * r.r * k, 2.4, 0, Math.PI * 2); ctx.fill(); }

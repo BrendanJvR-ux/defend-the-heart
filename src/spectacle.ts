@@ -6,6 +6,7 @@
 
 import type { State, Ring } from './sim';
 import type { PathogenType } from './config';
+import { noteFeat, freshFeats, FEATS, type Feat, type FeatState } from './combatFeel';
 
 type Vec = { x: number; y: number };
 
@@ -29,12 +30,14 @@ export function causeOf(s: Pick<State, 'fx' | 'rings'>, at: Vec, reach = 44): Ca
 export const CAUSE_INK: Record<Cause, string> = { igm: '176,128,30', igg: '30,95,168', ige: '176,50,110', iga: '24,138,128', cmp: '190,100,40', cell: '40,100,150', burst: '90,50,130', other: '90,40,36' };
 
 // ── A run of kills ──
-/** The words for a run of kills inside WINDOW game seconds, by how many. */
+/** The words for a run of kills inside WINDOW game seconds, by how many. Set from how dense the killing really is
+ *  (tests/balance/densityProbe.ts: in 526 simulated waves, a wave's best 1.6 seconds held 5 kills or more in 71% of
+ *  waves, 8 in 28%, 10 in 8%, and 12 at the very most; twenty never happened, so the old top tier could not show). */
 export const TIERS: { n: number; text: string; cool: number }[] = [
-  { n: 3, text: 'Immune cascade', cool: 7 },
-  { n: 5, text: 'Mass clearance', cool: 9 },
+  { n: 5, text: 'Immune cascade', cool: 7 },
+  { n: 8, text: 'Mass clearance', cool: 9 },
   { n: 10, text: 'Total eradication', cool: 11 },
-  { n: 20, text: 'Overwhelming response', cool: 13 },
+  { n: 12, text: 'Overwhelming response', cool: 13 },
 ];
 /** A run of five or more shared between antibodies and white cells (two of each at least) is named for it instead. */
 export const SYNERGY = { text: 'Perfect synergy', cool: 16 };
@@ -43,7 +46,10 @@ export const WINDOW = 1.6;
 export const CALLOUT = 1.7;
 
 export interface Kill { t: number; x: number; y: number; cause: Cause }
-export interface Callout { text: string; n: number; tier: number; x: number; y: number; t0: number }
+export interface Callout { text: string; n: number; tier: number; x: number; y: number; t0: number;
+  /** A feat's (src/combatFeel.ts): which, and what its slip says in place of the count ('' for none). */ feat?: Feat; tag?: string }
+/** The size a feat's words are drawn at (as the second tier of a run). */
+export const FEAT_TIER = 1;
 export interface Streak {
   kills: Kill[];
   /** When each tier (and the synergy) last showed, and whether the run has dropped back under it since. */
@@ -51,8 +57,10 @@ export interface Streak {
   now: Callout | null;
   /** Stains left where things died: fading ink. */
   stains: (Kill & { r: number })[];
+  /** The feats' own memory, and one waiting while a great run's words are up. */
+  feats: FeatState; pending: Callout | null;
 }
-export const freshStreak = (): Streak => ({ kills: [], last: TIERS.map(() => -1e9), armed: TIERS.map(() => true), lastSynergy: -1e9, lastAny: -1e9, now: null, stains: [] });
+export const freshStreak = (): Streak => ({ kills: [], last: TIERS.map(() => -1e9), armed: TIERS.map(() => true), lastSynergy: -1e9, lastAny: -1e9, now: null, stains: [], feats: freshFeats(), pending: null });
 
 const isCell = (c: Cause) => c === 'cell' || c === 'burst';
 const isNode = (c: Cause) => c === 'igm' || c === 'igg' || c === 'ige' || c === 'iga' || c === 'cmp';
@@ -75,7 +83,9 @@ export function stepStreak(st: Streak, t: number): Callout | null {
   const n = st.kills.length, tier = tierOf(n);
   TIERS.forEach((x, i) => { if (n < x.n) st.armed[i] = true; });
   if (st.now && t - st.now.t0 > CALLOUT) st.now = null;
-  if (st.now && t < st.now.t0) st.now = null;
+  if (st.now && t < st.now.t0) { st.now = null; st.pending = null; }
+  // (a feat that waited for a great run's words to go now has its turn)
+  if (!st.now && st.pending) { st.now = { ...st.pending, t0: t }; st.pending = null; st.lastAny = t; return st.now; }
   if (tier < 0 || !st.armed[tier] || t - st.last[tier] < TIERS[tier].cool) return null;
   // (a lesser tier waits while any callout has shown in the last few seconds; a greater one replaces it at once)
   if (st.now && tier <= st.now.tier) return null;
@@ -83,7 +93,7 @@ export function stepStreak(st: Streak, t: number): Callout | null {
   for (let i = 0; i <= tier; i++) { st.armed[i] = false; st.last[i] = t; }
   const cx = st.kills.reduce((a, k) => a + k.x, 0) / n, cy = st.kills.reduce((a, k) => a + k.y, 0) / n;
   const nodes = st.kills.filter((k) => isNode(k.cause)).length, cells = st.kills.filter((k) => isCell(k.cause)).length;
-  const synergy = tier >= 1 && nodes >= 2 && cells >= 2 && t - st.lastSynergy >= SYNERGY.cool;
+  const synergy = nodes >= 2 && cells >= 2 && t - st.lastSynergy >= SYNERGY.cool;
   if (synergy) st.lastSynergy = t;
   st.lastAny = t;
   st.now = { text: synergy ? SYNERGY.text : TIERS[tier].text, n, tier, x: cx, y: cy, t0: t };
@@ -105,6 +115,24 @@ export function noteRing(s: State, r: Ring & { ptype?: PathogenType }): Cause {
   if (have) return have;
   const cause = causeOf(s, r);
   causes.set(r, cause);
-  if (!seen.has(r)) { seen.add(r); if (r.t < 0.2) noteKill(streakOf(s), { t: s.time, x: r.x, y: r.y, cause }); }
+  if (!seen.has(r)) {
+    seen.add(r);
+    if (r.t < 0.2) {
+      const st = streakOf(s);
+      noteKill(st, { t: s.time, x: r.x, y: r.y, cause });
+      // a feat, if this kill completes one (read from how the game says the kill happened; never a made-up event)
+      if (r.how) { const f = noteFeat(st.feats, { t: s.time, x: r.x, y: r.y, how: r.how }, mapEmpty(s)); if (f) showFeat(st, f, s.time); }
+    }
+  }
   return cause;
+}
+/** Nothing alive on the map and nothing more to come this wave (a mimic's copies do not count). */
+export const mapEmpty = (s: Pick<State, 'pathogens' | 'spawns'>) => s.spawns.length === 0 && !s.pathogens.some((p) => p.hp > 0 && !p.decoy);
+/** Put a feat's words up: at once, unless a great run's words (the third tier or above) are showing, when it waits
+ *  its turn. */
+export function showFeat(st: Streak, f: { feat: Feat; n: number; x: number; y: number }, t: number): Callout {
+  const c: Callout = { text: FEATS[f.feat].text, n: f.n, tier: FEAT_TIER, x: f.x, y: f.y, t0: t, feat: f.feat, tag: f.feat === 'team' ? `${f.n} kinds` : f.feat === 'perfect' ? '' : `×${f.n}` };
+  if (st.now && !st.now.feat && st.now.tier >= 2 && t - st.now.t0 <= CALLOUT) { st.pending = c; return c; }
+  st.now = c; st.lastAny = t;
+  return c;
 }
