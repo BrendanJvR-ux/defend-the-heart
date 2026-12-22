@@ -1,0 +1,12 @@
+── Research held, every organ once, Normal (18 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+no research                  17/18  14/18   2/18   0/18   0/18   0/18   0/18   0/18   0/18   0/18   0/18     17%   11%  17%    21%    74%   0 ranks, 0 gold
+a quarter of every rank      18/18  18/18  15/18   8/18  10/18   7/18   0/18   0/18   0/18   0/18   0/18     38%   31%  42%    41%    76%   50 ranks, 5960 gold
+half of every rank           18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18    100%  100% 100%   100%    96%   112 ranks, 38800 gold
+all research                 18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18  18/18    100%  100% 100%   100%   100%   191 ranks, 196090 gold
+the standard kit             18/18  18/18  16/18  16/18  18/18  12/18  18/18  17/18   8/18  17/18   5/18     82%   71%  83%    91%    64%   58 ranks, 4880 gold
+(657 s)
+── Research held, every organ once, Normal (18 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+the standard kit             18/18  18/18  18/18  18/18  18/18  14/18  18/18  18/18  18/18  18/18  18/18     98%   95%  99%   100%    87%   66 ranks, 5180 gold
+(217 s)

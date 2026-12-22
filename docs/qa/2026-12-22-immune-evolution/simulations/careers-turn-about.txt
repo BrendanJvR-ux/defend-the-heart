@@ -1,0 +1,17 @@
+── policy "mixed": 18 careers, finished 15 ──
+organ       reached  won  tries  first-clear gold  failed-try gold  gold lost/defeat  replays  cumulative earned
+heart          18    18  1.06           250            72             7     0.00         254
+lungs          18    18  1.00           332             -             -     0.00         587
+liver          18    18  1.11           414            48             5     0.00        1006
+kidney         18    18  1.17           516            37             4     0.00        1528
+spleen         18    18  1.00           657             -             -     0.00        2185
+marrow         18    18  1.00           815             -             -     0.00        3001
+stomach        18    18  1.00           688             -             -     0.00        3689
+lymphnode      18    18  1.00          1099             -             -     0.00        4788
+skin           18    18  1.00          1199             -             -     0.00        5987
+knee           18    18  1.00          1343             -             -     0.00        7331
+eye            18    15  4.00          1449            36             5     2.50       10323
+finished careers: earned  9813 gold (min  8614, max 12543), spent  8340, left  1462, games played 15.0
+finished by skill: weak 2/5, middling 7/7, strong 6/6
+(225 s)
+

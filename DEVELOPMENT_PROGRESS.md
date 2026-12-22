@@ -1315,14 +1315,184 @@ for the drawing on rings, strikes and threads; no rule), `src/spectacle.ts` (the
 `src/progress.ts` (feats seen), `src/evolutionUi.ts` and `src/main.ts` (the Field Guide), `src/style.css`,
 `tests/stage.test.ts`, `tests/balance/population.ts` (a hook to watch every step of a simulated game).
 
+## The Immune Evolution Update, phases 5 to 8: the Immune Research Laboratory (2026-12-22)
+
+The shop and the research lab are now one place. It is the same catalogue, the same gold and the same save as
+before, grown and given rooms: nothing was rebuilt, no second shop or second currency was added, and nothing is sold
+for money.
+
+**One laboratory, ten pages** (`src/lab.ts` holds every fact, `src/labUi.ts` builds the page from them, `src/labArt.ts`
+its small inked pictures). The hall shows the seven departments at a glance, each with its progress and how much of
+it is within the visitor's gold. Five are research departments (Antibody Engineering, Cellular Immunity, Organ
+Resilience, Metabolic Research, Advanced Immunology), each an inked tree: a join is drawn only where one research
+really needs another. Then the Doctrines, the Specimen Collection (the sixteen looks, with previews in the map's own
+colours), the Honours (stars, contracts and mastery, as the shop showed them) and a list of every permanent bonus in
+force. A research stands in one of five ways, told apart by drawing and by words: locked, available, affordable,
+purchased, at its maximum. A panel inspects whatever is picked at every rank before anything is bought: what it does
+now, at the next rank and at its most, each rank's price, and whether it works at once or from the next organ.
+Progress is counted by department and over all research, and earns one of six titles (Laboratory Assistant to
+Director of the Laboratory).
+
+**Departments open with the campaign.** Antibodies, metabolism and the collection from the start; cells after one
+organ cleared; the organ's own department after two; doctrines after three; advanced immunology after four. A closed
+department can be read and sells nothing. A save that already owns something in a department finds it open, and it
+stays open if that is handed back.
+
+**The research.** 40 kinds, 191 ranks, 196,090 gold in all. The 23 the shop sold keep their ids, names, prices and
+every rank bought (181,530 gold). 17 are new (57 ranks, 14,560 gold): antibody affinity, rapid synthesis, extended
+recognition, efficient germinal centres, memory response; chemotaxis and the bone marrow reserve; cardiovascular
+reserve, tissue repair, second chance and emergency response; efficient metabolism, research funding and the perfect
+defence bonus; homeostasis, cytokine signalling and affinity maturation. Their numbers are in `LAB` and `LAB_PRICES`
+(`src/career.ts`), outside `CONFIG`, so the rules stamp of old replays is unchanged (`beg31k`); a career with none of
+them plays exactly the game it played before. Research the shop already sold under another name is not sold twice
+(the brief's Cellular Endurance, Efficient Recruitment, Energy Reserves, Immune Coordination, Clonal Expansion and
+Adaptive Memory are White cell training, Cheaper cells, Starting energy, IgD boost, Extra starting node and Memory
+response), and nothing was invented for rules the game does not have (no opsonisation, no barrier, no reclaiming).
+The whole catalogue is printed from the game's own tables by `tests/balance/catalogue.ts`.
+
+**The organ's aid.** Four of the new researches give the organ something of its own: a reserve that absorbs the first
+health breaches would take, a wave with nothing lost giving 1 health back, a second chance that leaves the organ at 1
+health once, and 30 energy the first time it falls to a third. All four are set when an organ starts and never
+refilled in the middle of one; they are shown by the organ's health in the top bar and saved with the game.
+
+**Buying.** One checked transaction (`buyCheck`, `buy`): gold never goes below zero, no rank twice or past its last,
+what grows from other research needs that research first. The moment is shown: the purse counts down, coins cross to
+the research, a stamp, the join to what it opens is lit, a sound, and the number that changed; with Reduced motion
+the page simply shows the result. A purchase of 500 gold or more is asked about first. A breakthrough (a research
+finished with a dear last step, a whole department finished, a doctrine learnt) gets a page from the laboratory's
+journal, put away with one press. A department can be handed back for 75% of today's prices; doctrines and looks
+never are.
+
+**Doctrines** (`src/doctrine.ts`): the brief's specialisations. Ten ways of fighting, each a real gain with a real
+price, both stated with the numbers they run on: The Citadel Doctrine, The Widow's Web, The Executioner, Controlled
+Calamity, The Cellular Army, Fortress Body, Glass Cannon, Rapid Response, The Efficient System, The Last Stand (250
+to 1,000 gold). Learnt once; one is worn; changing is free between organs; it is fixed when an organ's game begins
+and a game is always fought under the one it began with, through reloads and waves tried again. The organs page and
+the endless page carry a small loadout where the doctrine for the next run is chosen with one click.
+
+**Fair play.** The daily challenge, the Daily Outbreak and custom challenges are now played with one standard
+research kit, the same for everyone, and no doctrine (`STANDARD_KIT`: 66 ranks, 5,180 gold at today's prices); their
+cards, the bonuses list and the doctrines' room say so. Duels and Infect a Friend are played with no research, as
+before. One Body, One Life and its challenge links are played with the player's own research and say so. Research
+bought in the middle of an organ is part of that game's recording.
+
+**The end screens** (`src/debrief.ts`). After a run: the gold earned and the gold in all; what is newly open or
+newly within reach in the laboratory; the node that did the most; the pathogen that cost the most health; and one
+research recommended from what really went wrong in that game (fast viruses arriving, a bacterium or a boss getting
+through, a storm that cost health, white cells lost, no energy for the empty sites, breaches), with whether its next
+rank is within the player's gold, or what must be researched first. When the records show no weakness it says what
+worked. Three actions come first (what to play next, Research Laboratory, Infect a Friend) and the rest are under
+More; the laboratory opened from an end screen returns to it.
+
+**Prices, from measured play.** The new research's prices are the brief's ladders (15, 35, 70, 120, 200; 50, 100,
+200, 350, 550; 150, 350, 750), kept after two dearer ladders were played by 18 simulated careers each and fewer
+finished the campaign under both (15 of 18 down to 7 and 9). A campaign played once earns about 8,500 to 10,000
+gold: the first research is within reach after one organ, the top ranks are for long play. The tables are in the QA
+record.
+
+New: `src/lab.ts`, `src/labUi.ts`, `src/labArt.ts`, `src/doctrine.ts`, `src/debrief.ts`, `src/looks.ts` (the looks'
+colours, shared by the map and the collection's previews), `tests/lab.test.ts`, `tests/labUi.test.ts`,
+`tests/debrief.test.ts`, `tests/labHelp.ts`, `tests/balance/researchProbe.ts`, `tests/balance/catalogue.ts`.
+Changed: `src/career.ts` (the new research, departments, the kit, doctrines in the perks, handing back, the save's
+new fields), `src/sim.ts` (the aid, the new perks read by the rules, a resumed game's aid, doctrine and breach
+tally), `src/main.ts` (the laboratory's page and its actions, the loadout, the end screens, the development hooks),
+`src/style.css`, `src/draw.ts` (the looks moved out), `src/howto.ts`, `src/daily.ts`, `src/social.ts`,
+`src/mastery.ts` (words), `src/sound.ts` (the stamp), `index.html` (the aid by the organ's health), the older tests
+that shop (`tests/shop.test.ts`, `tests/career.test.ts`, `tests/features.test.ts`,
+`tests/activationUpgrades.test.ts`) and the balance probes (departments open before their simulated players buy).
+
+## The Immune Evolution Update, phase 9: speed, saves, fair play, the review and the record (2026-12-22)
+
+The record, with pictures and the simulations' own tables: `docs/qa/2026-12-22-immune-evolution/README.md`.
+
+**An independent review.** A second reviewer read the laboratory's code and reported eight findings. All eight were
+acted on, each with a test, and each fix was taken out again to see that test fail:
+1. An endless stage carried on from its save started with no reserve and no doctrine, and with less energy and
+   fewer cells than its own Stage button gives. Such a save is now known as a stage not yet begun and starts as the
+   button starts it.
+2. A smoker or a child patient wrote over the reach or the pathogen health that research or a doctrine had set. The
+   patient's body is now laid over them.
+3. Research handed back in the middle of an organ was said to leave the organ its aid, but a reload dropped it. A
+   resumed game keeps what its save holds, bounded by the most the laboratory can ever give (`AID_MAX`, tied to the
+   catalogue by a test).
+4. The emergency response came late, or not at all, when the breach that took the organ to a third ended the wave.
+   It is also looked at when a wave ends.
+5. A hand-back returns 75% of today's prices, which for ranks bought before the price rise of 9 December 2026 is up
+   to 112.5% of what was paid. Kept, and now said plainly in the code and on the page; nothing can be made by going
+   round, since buying again costs today's price. The owner's call whether to lower the share.
+6. The end screen's findings forgot what got through before a reload or a wave tried again. The tally is saved with
+   the game.
+7. Fortress Body said "2 more breaches"; it is 2 health. The words now say what it does.
+8. Handing back a department that was open only because the save owned something in it closed it. It stays open.
+
+**Checked.** The type check is clean. The full suite on the final code: 56 files and 774 tests pass, 8 skipped (684
+after phase 4; the 90 new ones are `tests/lab.test.ts` 46, `tests/labUi.test.ts` 28 and `tests/debrief.test.ts` 16).
+The old-save check was run again on the final code and passed every line (a save made by the released build's own code: gold, every
+rank, organs, bests, looks, the game in progress and every perk the same; 18 whole organs end the same under the old
+rules and the new; rules stamp `beg31k`). In the windowless Chrome on this Mac (Apple M2, 8 GB), development build,
+real clicks and keys, no console error in any run:
+- **Speed.** 60 frames a second in the four standard scenes at 1363×936, 1440×900, 1920×1080, 1280×720 and 960×540
+  (script 1.8 to 3.9 ms of a 16.7 ms frame; the longest frame 16.8 ms, but for one of 66.6 ms seen once on the skin
+  and not again); at game speeds 1, 1.5, 2 and 3; with all 191 ranks,
+  a doctrine worn and 19 to 22 top-form nodes; and with 134 pathogens on the stomach (3.5 ms of script a frame).
+  Against the released game's own record, script a frame is 2.58 ms for 2.64 on the heart and 3.6 to 3.9 ms for 3.2
+  to 3.4 on the liver, stomach and skin.
+- **Layout.** The laboratory's ten pages at seven window sizes for a new player, a mid career and everything
+  researched: 210 checks, clean after one fix (at 844×390 the open tab's bold name stuck out of its tab by 3 px). The
+  end screens of a first victory and a defeat at the brief's five sizes. In the app's own browser pane: the hall, a
+  research inspected and a closed department, on a new career.
+- **Seen happening.** An endless stage's save carried on with Continue (full energy, cells, reserve and the doctrine
+  worn). "Perfect strike", the one feat not seen before, in a real wave (an aimed IgG taking 65% of a Staph's whole
+  health in one blow), its Field Guide note with it. A purchase under Full motion (coins crossing, the purse counting
+  down) and under Reduced motion (nothing moving, the result at once). A doctrine put on with Tab and Enter; one
+  learnt with a real click in the middle of an organ.
+- **The production bundle** of the final code was built and searched: none of the 19 development hooks' names is in
+  any built file, and its page has no `__` name on its window. Served and used with real clicks: a first game on the
+  heart (an IgM placed, wave 1 played at speed 3 to its end), and the laboratory on a save holding 3,000 gold (a rank
+  bought and still there after a reload, a doctrine learnt and worn, a department handed back for 75% of today's
+  prices). No console error.
+
+**What the simulated players say** (tables in the record). Research held against organs won, every organ once: none
+17%, a quarter of every rank 38%, half 100%, all 100%, the shared kit 98%. The daily with the kit: 73% to 95% by
+twist, except Bare vessels (11%; 30% even with everything researched). Doctrines, on mid-campaign research where no
+doctrine wins 84%: Rapid Response 92, Glass Cannon 92, the Citadel 90, the Last Stand 84, Controlled Calamity 84,
+the Cellular Army 79, Fortress Body 79, the Efficient System 79, the Widow's Web 75, the Executioner 72. These
+players do not change how they play when they wear a doctrine, so a price that falls on what they lean on reads as a
+loss whatever the gain is worth to the play it is meant for: the table shows every doctrine has a real price, not
+what each is worth.
+
+**Not checked.** The update's animation was judged from still frames, tests and measured pixels, not watched running
+by a person; the top form's sound was not heard. Full screen on a real display, Safari, Firefox, another machine and
+an upright phone were not tried (the laboratory is not laid out for an upright phone). The production bundle was not
+timed. The machine was not quiet during the speed runs and has 8 GB, not the brief's 16 GB. The Widow's Web, the
+Executioner and Controlled Calamity were not measured with players of the styles they are for.
+
+**Smaller things.** Found while checking and fixed: the development hook `__swarm` threw on organs whose entries
+fork (it now places its crowds on vessels); the purse could read one more than it held for a single frame at the
+start of a purchase (a frame's own time can precede the click's; the count is now held at its start); a speed
+script's research setting had silently failed, and its rows were measured again. With no research the simulated
+players still do not get past the liver, as before the update. A resumed game's aid is bounded by the most the
+laboratory sells, not by what the career holds today, so a save edited by hand can hold aid it did not buy, as it
+can already hold energy.
+
+New: `docs/qa/2026-12-22-immune-evolution/` (the record, 81 pictures, the generated catalogue, the simulations'
+tables, the old-save check). Changed since phases 5 to 8: `src/sim.ts`, `src/career.ts`, `src/doctrine.ts`,
+`src/lab.ts`, `src/labUi.ts`, `src/main.ts`, `src/style.css` and the three test files (the review's fixes and their
+tests).
+
 ## Next step
 
-All seven phases of the brief are done. Left from the brief, in order of worth:
+The Immune Evolution Update's nine phases are done and committed locally; nothing of it is pushed or deployed (the
+live site is still the release of 2026-12-21). Next, in order of worth:
 
-1. Smaller follow-ups: video export of replays (Phase 5).
-2. From the battlefield overhaul: watch full screen on a real display; entrance and death sequences for bosses (none
-   were added); look at each kill flourish and the larger kill-run callouts in play; try Safari, Firefox and a second
-   machine; the long frame on the liver's first combination (older than the overhaul, cause not found); after leaving
-   a replay the game comes back paused, between waves too (also older).
-3. Outside this repository: playtesting by people on real phones; live online play (the server in
-   docs/MULTIPLAYER.md). Nothing goes to the live site without the owner's say-so.
+1. The owner's decisions: release it (push and deploy, on the owner's say-so only); the hand-back's share (75% of
+   today's prices, which can exceed what was paid for ranks bought before 9 December 2026).
+2. A playtest by people: the first hour with no research (the simulated players stall at the liver without it, as
+   before the update); the Widow's Web, the Executioner and Controlled Calamity in the styles they are for; the
+   update's motion watched running, and its sounds heard.
+3. Ease the daily's Bare vessels twist, or pay more for it (11% of organs won with the shared kit).
+4. Time the production bundle on a quiet 16 GB machine; try Safari, Firefox and full screen on a real display.
+5. Older, still open: after leaving a replay the game comes back paused; one long frame on the liver's first
+   combination; abilities below the panel's fold in Duels' attack mode; "Make the link" below the fold in the Infect
+   a Friend planner; video export of replays.
+6. Outside this repository: playtesting on real phones; live online play (the server in docs/MULTIPLAYER.md).

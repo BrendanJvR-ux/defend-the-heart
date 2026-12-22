@@ -1,0 +1,36 @@
+(trial prices: affinity 25/60/150/400/900, synthesis 25/60/150/400/900, recognition 60/150/400/900/1800, germinal 25/60/150/400/900, memory 100/250/500, chemotaxis 35/70/120, marrow 400/1200, reserve 150/400/900, repair 300/800, rally 350, second 750, metabolism 25/60/150/400/900, funding 60/150/400/900/1800, perfect 35/70/120, homeostasis 150/350/750, cytokines 150/350/750, maturation 150/350/750)
+── policy "mixed": 18 careers, finished 9 ──
+organ       reached  won  tries  first-clear gold  failed-try gold  gold lost/defeat  replays  cumulative earned
+heart          18    18  1.06           246            72             7     0.00         250
+lungs          18    18  1.00           316             -             -     0.00         566
+liver          18    18  1.50           417            48             5     0.22        1040
+kidney         18    18  1.39           518            30             4     0.17        1592
+spleen         18    18  1.00           651             -             -     0.00        2243
+marrow         18    18  1.00           769             -             -     0.00        3012
+stomach        18    18  1.00           664             -             -     0.00        3676
+lymphnode      18    18  1.00          1008             -             -     0.00        4684
+skin           18    18  1.11          1100           124            13     0.00        5798
+knee           18    18  1.00          1204             -             -     0.00        7002
+eye            18     9  6.89          1334            30             4     5.39       11355
+finished careers: earned 10447 gold (min  8388, max 11634), spent  9078, left  1350, games played 19.9
+finished by skill: weak 0/5, middling 4/7, strong 5/6
+(488 s)
+
+(trial prices: affinity 25/60/150/400/900, synthesis 25/60/150/400/900, recognition 60/150/400/900/1800, germinal 25/60/150/400/900, memory 100/250/500, chemotaxis 35/70/120, marrow 400/1200, reserve 150/400/900, repair 300/800, rally 350, second 750, metabolism 25/60/150/400/900, funding 60/150/400/900/1800, perfect 35/70/120, homeostasis 150/350/750, cytokines 150/350/750, maturation 150/350/750)
+── policy "cheapest": 18 careers, finished 15 ──
+organ       reached  won  tries  first-clear gold  failed-try gold  gold lost/defeat  replays  cumulative earned
+heart          18    18  1.06           247            72             7     0.00         251
+lungs          18    18  1.00           313             -             -     0.00         564
+liver          18    16  3.94           388            37             6     2.28        1371
+kidney         16    15  3.38           494            31             6     1.75        2140
+spleen         15    15  1.60           591            50             7     0.20        2799
+marrow         15    15  1.40           749            87            12     0.13        3613
+stomach        15    15  1.60           652            80            12     0.27        4398
+lymphnode      15    15  1.07           920            23             7     0.00        5320
+skin           15    15  1.73          1099           115            19     0.40        6651
+knee           15    15  1.00          1304             -             -     0.00        7955
+eye            15    15  1.00          1322             -             -     0.00        9277
+finished careers: earned  9173 gold (min  8432, max 10523), spent  7676, left  1438, games played 22.3
+finished by skill: weak 3/5, middling 6/7, strong 6/6
+(491 s)
+

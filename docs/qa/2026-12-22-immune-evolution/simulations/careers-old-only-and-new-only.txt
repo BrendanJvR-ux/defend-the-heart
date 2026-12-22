@@ -1,0 +1,30 @@
+── policy "cheapestOld": 18 careers, finished 9 ──
+organ       reached  won  tries  first-clear gold  failed-try gold  gold lost/defeat  replays  cumulative earned
+heart          18    18  1.06           247            72             7     0.00         251
+lungs          18    18  1.11           311            50             6     0.06         577
+liver          18    15  2.89           396            35             6     1.56        1236
+kidney         15    10  4.40           495            29             5     3.07        2140
+spleen         10    10  4.10           574            52             9     2.20        3214
+marrow         10    10  3.20           701            44             8     1.50        4245
+stomach        10    10  6.30           659            22             7     4.40        6191
+lymphnode      10    10  1.00           906             -             -     0.00        7097
+skin           10    10  1.30          1027           120            33     0.00        8160
+knee           10    10  1.90          1117            95            41     0.60        9554
+eye            10     9  1.70          1241            35            56     0.70       11045
+finished careers: earned 10311 gold (min 10013, max 10977), spent  8468, left  1708, games played 34.9
+finished by skill: weak 0/5, middling 4/7, strong 5/6
+(372 s)
+
+── policy "cheapestNew": 18 careers, finished 0 ──
+organ       reached  won  tries  first-clear gold  failed-try gold  gold lost/defeat  replays  cumulative earned
+heart          18    18  1.06           248            72             7     0.00         252
+lungs          18    18  1.00           312             -             -     0.00         564
+liver          18    18  2.17           400            41             7     0.72        1110
+kidney         18    16  2.78           524            26             8     1.33        1808
+spleen         16     2  7.50           596            19            10     6.38        3585
+marrow          2     2  3.00           735            48            12     1.00        4642
+stomach         2     0  8.00             -            22            16     7.00        6720
+finished careers: earned    - gold (min Infinity, max -Infinity), spent    -, left    -, games played NaN
+finished by skill: weak 0/5, middling 0/7, strong 0/6
+(345 s)
+

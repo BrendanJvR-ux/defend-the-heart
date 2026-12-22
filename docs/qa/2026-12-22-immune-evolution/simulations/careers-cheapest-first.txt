@@ -1,0 +1,17 @@
+── policy "cheapest": 18 careers, finished 18 ──
+organ       reached  won  tries  first-clear gold  failed-try gold  gold lost/defeat  replays  cumulative earned
+heart          18    18  1.06           250            72             7     0.00         254
+lungs          18    18  1.06           323            50             7     0.00         580
+liver          18    18  1.44           402            45             6     0.06        1011
+kidney         18    18  1.67           502            24             5     0.44        1600
+spleen         18    18  1.22           605            41             8     0.00        2214
+marrow         18    18  1.56           738            86            12     0.22        3050
+stomach        18    18  1.78           651            39             8     0.39        3845
+lymphnode      18    18  1.06           942            68            14     0.00        4791
+skin           18    18  1.33          1101           116            17     0.06        5956
+knee           18    18  1.00          1290             -             -     0.00        7246
+eye            18    18  1.00          1325             -             -     0.00        8571
+finished careers: earned  8571 gold (min  7995, max  9540), spent  7146, left  1397, games played 15.3
+finished by skill: weak 5/5, middling 7/7, strong 6/6
+(258 s)
+

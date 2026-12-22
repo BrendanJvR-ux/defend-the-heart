@@ -1,0 +1,10 @@
+(trial numbers: {"web":{"reach":0}})
+── Doctrines, with the standard kit's research, every organ once, Normal (12 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+The Widow's Web              12/12  12/12  10/12   8/12  12/12   9/12  12/12  12/12   5/12  12/12   3/12     81%   73%  80%    87%    64%   IgA's slows last 25% longer. / Every lymph node reaches 4% less far.
+(94 s)
+(trial numbers: {"executioner":{"igmRate":0}})
+── Doctrines, with the standard kit's research, every organ once, Normal (12 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+The Executioner              12/12  12/12  11/12   7/12  12/12   9/12  12/12  12/12   6/12  12/12   3/12     82%   76%  80%    87%    65%   IgG hits what it is aimed at 25% harder. / IgM nodes fire 6% slower.
+(93 s)

@@ -1,0 +1,24 @@
+── The daily challenge with the standard kit (12 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+Hard day                     12/12  12/12   6/12   7/12  11/12  10/12  12/12  11/12   5/12   7/12  10/12     78%   64%  86%    80%    70%   Played on Hard: tougher pathogens, and more of them.
+Lean start                   12/12  12/12   1/12   4/12  12/12   7/12  11/12  12/12   5/12  12/12   8/12     73%   73%  73%    73%    77%   The organ starts with half its energy.
+(243 s)
+── The daily challenge with the standard kit (12 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+Fragile organ                12/12  12/12   4/12   7/12  12/12   9/12  11/12  11/12   4/12   9/12   8/12     75%   76%  77%    73%    81%   The organ starts with 60% of its health.
+Bare vessels                 12/12   0/12   0/12   2/12   0/12   0/12   0/12   0/12   0/12   0/12   1/12     11%    9%  11%    13%    86%   No free IgM nodes: every vessel starts unguarded, with 100 more energy to build with.
+Cell rush                    12/12  12/12  12/12  11/12  12/12  10/12  12/12  12/12   9/12  12/12  12/12     95%   91%  98%    96%    91%   Cells cost half the energy, and five white cells are waiting at the start.
+Veterans                     12/12  12/12   8/12   9/12  12/12  12/12  12/12  12/12  12/12  12/12  12/12     95%   97%  93%    95%    91%   The free IgM nodes start at level 3, but the organ has 40% less energy.
+(487 s)
+── The daily challenge with half of every research rank (6 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+Bare vessels                   6/6    1/6    0/6    3/6    0/6    0/6    0/6    0/6    0/6    0/6    0/6     15%   14%  18%    14%    75%   No free IgM nodes: every vessel starts unguarded, with 100 more energy to build with.
+Hard day                       6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    100%  100% 100%   100%    93%   Played on Hard: tougher pathogens, and more of them.
+Lean start                     6/6    6/6    6/6    6/6    6/6    5/6    6/6    6/6    6/6    6/6    5/6     97%   91% 100%   100%    96%   The organ starts with half its energy.
+(100 s)
+── The daily challenge with all of every research rank (6 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+Bare vessels                   6/6    3/6    0/6    5/6    0/6    0/6    2/6    2/6    1/6    0/6    1/6     30%   18%  27%    45%    73%   No free IgM nodes: every vessel starts unguarded, with 100 more energy to build with.
+Hard day                       6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    100%  100% 100%   100%    99%   Played on Hard: tougher pathogens, and more of them.
+Lean start                     6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    6/6    100%  100% 100%   100%   100%   The organ starts with half its energy.
+(114 s)

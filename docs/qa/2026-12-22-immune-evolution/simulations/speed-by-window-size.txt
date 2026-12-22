@@ -1,0 +1,20 @@
+1363x936 heart w10 | pathogens 10→14 combat | 60 fps, p95 16.8 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.47 ms, all tasks 4.41 ms, layout+style 0.86 ms
+1363x936 liver w6 | pathogens 31→25 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.41 ms, all tasks 6.52 ms, layout+style 1.06 ms
+1363x936 stomach w6 | pathogens 47→43 combat | 60 fps, p95 16.8 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.34 ms, all tasks 5.56 ms, layout+style 0.82 ms
+1363x936 skin w6 | pathogens 43→44 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.59 ms, all tasks 5.86 ms, layout+style 0.71 ms
+no console errors or warnings
+1920x1080 heart w10 | pathogens 10→14 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.21 ms, all tasks 4.03 ms, layout+style 0.65 ms
+1920x1080 liver w6 | pathogens 31→25 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.20 ms, all tasks 6.48 ms, layout+style 0.96 ms
+1920x1080 stomach w6 | pathogens 48→42 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.33 ms, all tasks 5.70 ms, layout+style 0.89 ms
+1920x1080 skin w6 | pathogens 43→44 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.52 ms, all tasks 6.24 ms, layout+style 0.83 ms
+no console errors or warnings
+1280x720 heart w10 | pathogens 10→14 combat | 60 fps, p95 16.8 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 1.84 ms, all tasks 3.33 ms, layout+style 0.66 ms
+1280x720 liver w6 | pathogens 31→25 combat | 60 fps, p95 16.8 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.74 ms, all tasks 5.31 ms, layout+style 0.86 ms
+1280x720 stomach w6 | pathogens 48→42 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.83 ms, all tasks 4.84 ms, layout+style 0.74 ms
+1280x720 skin w6 | pathogens 43→44 combat | 60 fps, p95 16.8 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 3.10 ms, all tasks 5.28 ms, layout+style 0.72 ms
+no console errors or warnings
+960x540 heart w10 | pathogens 10→14 combat | 60 fps, p95 16.8 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 1.85 ms, all tasks 3.32 ms, layout+style 0.65 ms
+960x540 liver w6 | pathogens 31→25 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.56 ms, all tasks 4.89 ms, layout+style 0.82 ms
+960x540 stomach w6 | pathogens 48→42 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.67 ms, all tasks 4.49 ms, layout+style 0.69 ms
+960x540 skin w6 | pathogens 43→44 combat | 60 fps, p95 16.7 p99 16.8 max 16.8 ms >20ms 0% >34ms 0% | main thread per frame: script 2.99 ms, all tasks 5.13 ms, layout+style 0.74 ms
+no console errors or warnings

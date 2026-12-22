@@ -1,0 +1,17 @@
+── Doctrines, with the standard kit's research, every organ once, Normal (12 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+no doctrine                  12/12  12/12  11/12  11/12  12/12   9/12  12/12  12/12   5/12  12/12   3/12     84%   76%  84%    89%    64%   
+The Widow's Web              12/12  12/12  11/12   5/12  12/12   9/12  12/12  11/12   3/12  10/12   2/12     75%   64%  75%    82%    65%   IgA's slows last 25% longer. / Every lymph node reaches 4% less far.
+Controlled Calamity          12/12  12/12  11/12  11/12  12/12   9/12  12/12  12/12   5/12  12/12   3/12     84%   76%  84%    89%    64%   IgE strikes 20% harder. / The cytokine storm, and its warning, start 8 points of immune activation sooner.
+Fortress Body                12/12  12/12  10/12   9/12  12/12   9/12  12/12  12/12   5/12  11/12   0/12     79%   79%  75%    82%    67%   Every organ absorbs 2 more of the health that breaches would take. / Kills and cleared waves pay 10% less energy.
+Rapid Response               12/12  12/12  12/12  12/12  12/12   9/12  12/12  12/12  12/12  12/12   5/12     92%   85%  93%    96%    88%   Every lymph node fires 8% faster. / Evolving a node costs 20% more energy.
+The Last Stand               12/12  12/12  11/12  10/12  12/12   9/12  12/12  12/12   5/12  12/12   4/12     84%   76%  82%    91%    61%   One more second chance on every organ: the breach that would end it leaves it at 1 health. / Every pathogen has 3% more health.
+(1578 s)
+── Doctrines, with the standard kit's research, every organ once, Normal (12 players an organ) ──
+row                          heart  lungs  liver kidney spleen marrow stomac lymphn   skin   knee    eye     all  weak  mid strong  health left
+The Citadel Doctrine         12/12  12/12  12/12  12/12  12/12   9/12  12/12  12/12  10/12  12/12   4/12     90%   82%  93%    93%    84%   IgM nodes fire 10% faster. / White cells fight and last 20% less.
+The Executioner              12/12  12/12  10/12   7/12  12/12   9/12  12/12   6/12   2/12  10/12   3/12     72%   67%  68%    78%    61%   IgG hits what it is aimed at 25% harder. / IgM nodes fire 6% slower.
+The Cellular Army            12/12  12/12  11/12   7/12  12/12   8/12  12/12  12/12   5/12  12/12   1/12     79%   73%  75%    85%    64%   Cells cost 20% less energy and travel 15% faster. / Lymph nodes cost 8% more to build.
+Glass Cannon                 12/12  12/12  11/12  11/12  12/12   9/12  12/12  12/12   9/12  11/12  10/12     92%   82%  93%    96%    69%   Every lymph node hits 12% harder. / No free white cell each wave, and the organ has no reserve and no tissue repair.
+The Efficient System         12/12  12/12  12/12  11/12  12/12  11/12  11/12  11/12   3/12   1/12   8/12     79%   67%  80%    85%    64%   Kills and cleared waves pay 8% more energy, and every organ starts with 20 more. / Every lymph node hits 5% less hard.
+(1438 s)
