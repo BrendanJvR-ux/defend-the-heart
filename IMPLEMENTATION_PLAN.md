@@ -418,5 +418,5 @@ State on 2026-12-23: every phase has been worked through and recorded there, wit
 try Safari and Firefox, then say whether to push, deploy and upload. `npm run itch` makes the ZIP again at any time.
 
 The harder game (2026-12-23, the owner's eleven points after rc.1) is built and recorded in RELEASE_CHECKLIST.md
-under "The harder game". Committed locally only: to push and deploy it needs the owner's word. Next, if wanted:
-the route line's vessel names on forked organs, and a playtest at the new pace before it goes live.
+under "The harder game". Committed locally only: to push and deploy it needs the owner's word. The route line's vessel
+names on forked organs are fixed too. Next, if wanted: a playtest at the new pace before it goes live.

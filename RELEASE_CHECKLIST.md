@@ -353,10 +353,14 @@ on, marked as recorded under earlier rules.
 - Not checked: the tutorial played through by hand with a paid white cell; a saved game from the live site opened
   on this build (the move of nodes is tested, not seen); phones; the sounds; frame rate.
 
-### Found, not fixed (outside this request)
+### Found on the way, fixed after (the owner's word: "Fix the names")
 
 - The wave card's route line says "up the vessel and the vessel" on every organ with forks (all but the heart):
-  `vesselWords` in `src/routes.ts` looks a branch's name up among the trunks. Live in rc.1.
+  `vesselWords` in `src/routes.ts` looked a branch's name up among the trunks, and a started wave's pathogens are
+  on their branches. A branch is now named by the vessel it belongs to, once ("up the left vessel and the lower
+  vessel"). The earlier test read the wave before it started, so it never saw a branch; the new one reads a
+  started wave on every organ and wave, and was watched failing. 817 tests pass, exit 0. Not looked at in the
+  browser. Still live in rc.1 until this is shipped.
 
 ## Files modified
 

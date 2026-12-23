@@ -1626,4 +1626,5 @@ standard speed is the old double (`PACE`), the boss's bar is docked under the to
 both bars, Pseudomonas is a slim blue rod, and a node knocked out in a wave is no longer greyed through the build.
 The skin and the eye were eased to keep Normal passable. Rules stamp `vfmp7o`. 816 tests pass.
 
-Open: a playtest by a person at the new pace; the route line's "the vessel and the vessel" on forked organs.
+Open: a playtest by a person at the new pace. (The route line's "the vessel and the vessel" on forked organs
+is fixed in the commit after.)

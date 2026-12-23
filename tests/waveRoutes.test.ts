@@ -2,7 +2,7 @@
 // direction by hand: the hints give advice, and the routes are written from the wave's own spawns.
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
-import { waveSpawns, newGame, wave, mixOf } from '../src/sim';
+import { waveSpawns, newGame, wave, mixOf, startWave } from '../src/sim';
 import { routesOf, routeLine, newVessels } from '../src/routes';
 
 const DIRECTION = /\b(left|right|upper|lower|above|below|top|bottom|middle|north|south|east|west)\b/i;
@@ -49,6 +49,19 @@ describe('the routes of a wave, from its spawns', () => {
     expect(routeLine([], 0)).toBe('');
     const boss = LEVELS[0].waves.length, bl = routesOf(waveSpawns(boss, 0, 0, 'normal', 5), 0);
     expect(CONFIG.pathogens[bl[0].type].boss).toBe(true);
+  });
+  it('on an organ with forks a branch is named by the vessel it belongs to, once: never "the vessel and the vessel"', () => {
+    for (let l = 0; l < LEVELS.length; l++) {
+      const L = LEVELS[l], trunkOf = (id: string) => L.map.vessels.find((v) => v.id === id || v.fork?.branches.some((b) => b.id === id))!;
+      for (let i = 0; i < L.waves.length; i++) {
+        // (as the wave's card reads them: from a started wave, whose pathogens are already on their branches)
+        const g = newGame(l); g.wave = i + 1; startWave(g);
+        const sp = g.spawns, line = routeLine(sp, l).toLowerCase();
+        expect(line, `${L.title} ${i + 1}`).not.toMatch(/the vessel\b/);
+        for (const part of line.split(' · ')) { const names = part.slice(part.indexOf(' up ') + 4).split(/, | and /); expect(new Set(names).size, part).toBe(names.length); }
+        for (const x of sp) expect(line).toContain(trunkOf(x.vessel).name.toLowerCase());
+      }
+    }
   });
   it('the game\'s own wave says the same as its spawns (the hint is advice, the line is the route)', () => {
     const s = newGame(0); s.vary = 3; s.wave = 2;
