@@ -362,6 +362,14 @@ on, marked as recorded under earlier rules.
   started wave on every organ and wave, and was watched failing. 817 tests pass, exit 0. Not looked at in the
   browser. Still live in rc.1 until this is shipped.
 
+## The harder game released to the game's own site (2026-12-23)
+
+- On the owner's "Ship it": main pushed (bca7e68 the harder game, f4d1ec5 the vessel names), then `npm run deploy`.
+  Its own test run passed (817 tests, exit 0); gh-pages is 1f51e60, built from f4d1ec5.
+- All 13 files the live site serves are byte for byte the local build's (checked by script after the deploy).
+- Not done: the live site opened and played in a browser after this deploy (the service worker taking the new
+  files over, a wave played); nothing uploaded to itch.io, whose ZIP is still rc.1's.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)
