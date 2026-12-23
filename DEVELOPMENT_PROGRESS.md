@@ -1506,15 +1506,22 @@ thirteen end pictures.
   was refused the same way; the deploy commit it had made (14 files, the same as the build) was then pushed by hand,
   and the script's temporary worktree and branch were removed.
 - After publishing, all 13 files the live site serves are byte for byte the local build's.
-- Not done: the live site was not played in a browser after the deploy. The same bundle (the same file names and
-  bytes) was played locally with real clicks before it.
+- The live site was played the next morning (2026-12-23) in the windowless Chrome with real clicks, on a new, empty
+  profile. As a first-time visitor: no development hook on the page; Defend, Start playing, Normal, the tutorial
+  skipped, an IgM placed (200 energy to 130), wave 1 played at speed 3 to its end (17 of 20 health, on to wave 2);
+  the laboratory opened from the game's menu (the hall, Antibodies with its 14 researches, the closed Doctrines room
+  and its note); the offline service worker registered, active and in charge of the page. Then with a test save
+  holding 3,000 gold: a rank bought (2,980, kept after a reload), The Citadel Doctrine learnt with its journal page
+  and worn (2,730), Antibody Engineering handed back (2,756, the doctrine kept, the same after a reload). Then an end
+  screen: the spleen left to fail, its plate (try 1 of 3, the debrief, Retry wave 1, Research Laboratory, Infect a
+  Friend, "More") clean at the brief's five window sizes, "More" opened and closed. No console error or warning.
 
 ## Next step
 
 The Immune Evolution Update is released (2026-12-22). Next, in order of worth:
 
 1. The owner's decision: the hand-back's share (75% of today's prices, which can exceed what was paid for ranks
-   bought before 9 December 2026). And one visit to the live site in a browser, which was not made after the deploy.
+   bought before 9 December 2026).
 2. A playtest by people: the first hour with no research (the simulated players stall at the liver without it, as
    before the update); the Widow's Web, the Executioner and Controlled Calamity in the styles they are for; the
    update's motion watched running, and its sounds heard.

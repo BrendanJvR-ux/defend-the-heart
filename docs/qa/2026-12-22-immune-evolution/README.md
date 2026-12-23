@@ -3,8 +3,9 @@
 What was measured and checked for the update's nine phases (named tower evolution, the pathogens' characters, combat
 feedback, the Immune Research Laboratory, doctrines, the end screens), and what was not. It was released on 2026-12-22 on
 the owner's say-so, after everything below was measured (main pushed; the live site built from ef28ce6, its 13 files
-byte for byte the local build's; the live site itself not played afterwards). The game released before it is commit
-3c6a726 (local tag `checkpoint/pre-immune-evolution`).
+byte for byte the local build's; the live site played with real clicks on 2026-12-23: a first game, the laboratory,
+a purchase, a doctrine, a hand-back and an end screen at the five window sizes, no console error). The game released
+before it is commit 3c6a726 (local tag `checkpoint/pre-immune-evolution`).
 
 ## How it was checked
 
