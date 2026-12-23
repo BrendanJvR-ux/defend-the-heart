@@ -292,8 +292,17 @@ Not done from the brief:
 - Phase 12: no new performance setting (five existed); the frame rate was not measured again.
 - Phase 13: small touch targets on short screens.
 
-For the owner before publishing: see "Phase 15" for what was never tested. Nothing has been pushed, deployed or
-uploaded: main is 4 commits ahead of origin, and the live site is still the build of 8418dd7.
+For the owner before publishing on itch.io: see "Phase 15" for what was never tested.
+
+## Released to the game's own site (2026-12-23)
+
+On the owner's "Ship it": main pushed (37cbcb2, four commits, one at a time) and deployed by `npm run deploy`
+(gh-pages 74e4ff9, built from 37cbcb2; its own test run passed, 802 tests, clean exit). All 13 files the live site
+serves are byte for byte the local build's. Opened live: the title with the new shelf, "Defend the Heart —
+v1.0.0-rc.1" and four volume sliders in Settings, no development hook, the loading screen gone. In a windowless
+Chrome on an empty profile: the new service worker registered and in charge of the page, cache `dth-v2`, the start
+page kept under its own address, no console error or warning. Not done: loading the live site with the network off;
+playing a wave on the live site (the same code was played from the itch.io ZIP). Nothing was uploaded to itch.io.
 
 ## Files modified
 
