@@ -1516,9 +1516,26 @@ thirteen end pictures.
   screen: the spleen left to fail, its plate (try 1 of 3, the debrief, Retry wave 1, Research Laboratory, Infect a
   Friend, "More") clean at the brief's five window sizes, "More" opened and closed. No console error or warning.
 
+**After the release: two corrections** (2026-12-23; committed, not pushed and not deployed)
+
+- **The deploy script** (scripts/deploy.sh). On 2026-12-22 its upload was refused and it stopped before its own
+  tidying up, leaving a temporary worktree and the branch gh-pages-tmp behind; run again with that branch there, it
+  stops after its tests and build without a word (seen in a sandbox). It also published whatever dist/ held, a build
+  with no index.html included (seen in a sandbox). Now the commit is made straight from dist/ with an index of its
+  own, with no temporary worktree and no temporary branch, so there is nothing to leave behind; the upload goes over
+  HTTP/1.1 with a 20 MB post buffer and is tried 3 times, 20 s apart (DEPLOY_PUSH_TRIES, DEPLOY_PUSH_PAUSE); when
+  every try fails it says NOT DEPLOYED, fails, and prints the command that sends the same build again; and a build
+  with no index.html is not published. tests/deployScript.test.ts runs the script in a sandbox (a throwaway
+  repository whose only remote is a folder beside it; 7 tests, 6 of which failed against the old script). Given the
+  real build, the old script and the new one publish the same tree, which is also the tree that is live. Not
+  checked: a real upload by the new script (the next deploy will be its first), and a real HTTP 408 (the sandbox's
+  remote refuses uploads with a hook).
+
 ## Next step
 
-The Immune Evolution Update is released (2026-12-22). Next, in order of worth:
+The Immune Evolution Update is released (2026-12-22). The corrections of 2026-12-23 are committed and wait for the
+owner's say-so to go out; that deploy will be the new deploy script's first real upload, so compare the live site's
+files with the build afterwards, as before. Next, in order of worth:
 
 1. The owner's decision: the hand-back's share (75% of today's prices, which can exceed what was paid for ranks
    bought before 9 December 2026).
