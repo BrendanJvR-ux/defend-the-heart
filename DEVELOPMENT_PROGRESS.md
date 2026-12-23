@@ -1530,6 +1530,21 @@ thirteen end pictures.
   real build, the old script and the new one publish the same tree, which is also the tree that is live. Not
   checked: a real upload by the new script (the next deploy will be its first), and a real HTTP 408 (the sandbox's
   remote refuses uploads with a hook).
+- **The health an end screen says was lost** (src/sim.ts). Seen on the live site: a spleen with 22 health, and "12
+  of the 23 health lost to breaches". The game's records of health lost (by vessel, by kind of pathogen, by wave, and
+  the last wave's log) took a breach's whole cost even when the organ had less left, and the cost of every breach
+  landing in the same moment after the last of it was gone; what is lodged in an organ did the same at a wave's end.
+  The end screens print those records as health: "X of the Y health lost to breaches", "Breaches took Y of the
+  organ's H health" (which could say 23 of 22), "cost N health", and the leaks by vessel under "How it went". The
+  records now keep what the organ lost. Only the last moment of an organ that falls is recorded differently, and the
+  game ends there: nothing that happens on the map changes, nor a won organ's records, nor the rules stamp (beg31k).
+  tests/breachTally.test.ts (6 tests, 4 of which failed before). Checked in the windowless Chrome on the development
+  build: a spleen staged with 5 health and left to fall reads "4 of the 5 health lost to breaches", "cost 4 health",
+  and leaks of −4 and −1; no console error. Left as they were: the two other costs taken with a record (the spleen
+  remaking a white cell, and a duel's pincer), which no screen prints as health.
+- The type check passes, and the whole suite was run with both corrections in place: 58 files and 787 tests passed,
+  8 skipped.
+- The live site keeps the old script's build, and so the old figures, until the next deploy.
 
 ## Next step
 

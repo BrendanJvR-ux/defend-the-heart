@@ -1970,7 +1970,9 @@ export function step(s: State, dtRaw: number) {
         s.rings.push({ x: HEART.x, y: HEART.y, r: Math.min(L.map.rx, L.map.ry) * 0.7, t: 0, dur: 0.9, kind: 'lodge' });
         s.notices.push(`${st.plural} ${L.septic && !st.lodges ? 'settled in the joint' : 'lodged'}: −${per} every wave`);
       }
-      const dmg = organAid(s, harm);
+      // (what the organ lost, which is what the records below keep and the end screens print as health: a breach
+      // that costs more than it has left took what was left, and one landing after the last of it took nothing)
+      const dmg = Math.min(organAid(s, harm), s.heartHp);
       s.heartHp = Math.max(0, s.heartHp - dmg);
       s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + dmg;
       const entry = entryOf(p.vessel);
@@ -2253,9 +2255,11 @@ function endWave(s: State) {
   // what is lodged in the organ costs it health at the end of every wave
   const lodgedCost = lodgeCost(s);
   if (lodgedCost) {
-    s.heartHp = Math.max(0, s.heartHp - lodgedCost);
-    s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + lodgedCost;
-    for (const [t, n] of Object.entries(s.lodged) as [PathogenType, number][]) s.leaks.byType[t] = (s.leaks.byType[t] ?? 0) + n * lodgePer(s.level, t);
+    // (the records keep what the organ lost: no more than it had, shared out among the kinds in their order)
+    let left = Math.min(lodgedCost, s.heartHp);
+    s.heartHp -= left;
+    s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + left;
+    for (const [t, n] of Object.entries(s.lodged) as [PathogenType, number][]) { const took = Math.min(n * lodgePer(s.level, t), left); left -= took; s.leaks.byType[t] = (s.leaks.byType[t] ?? 0) + took; }
     s.notices.push(`−${lodgedCost}: infection lodged in the ${LEVELS[s.level].organ.toLowerCase()}`);
     s.heartKick = 1;
     if (s.heartHp <= 0) { s.phase = 'defeat'; return; }

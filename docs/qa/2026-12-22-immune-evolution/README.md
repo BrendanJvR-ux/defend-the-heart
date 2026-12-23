@@ -524,6 +524,14 @@ out again to see that test fail; the end pictures were then taken again and the 
   Friend planner; the wave figure slightly cut at 1024×768; the Panel and pin buttons over the end plate's corner at
   960×540; the One Body run-over heading names the organ, not the run.
 
+## Found after the release
+
+- **An end screen could say that more health was lost than the organ had.** Seen on the live site on 2026-12-23: a
+  spleen with 22 health, and "12 of the 23 health lost to breaches". The game's records of health lost took a
+  breach's whole cost even when the organ had less left. The released build has this. It is corrected in the commit
+  after this record's (the records keep what the organ lost; tests/breachTally.test.ts) and goes out with the next
+  deploy.
+
 ## Recommendations
 
 1. A playtest by people of the three doctrines above, and of the first hour with no research.
