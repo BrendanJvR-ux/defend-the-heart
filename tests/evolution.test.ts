@@ -56,7 +56,8 @@ describe('Evolving a node', () => {
     s.rings = []; s.floaters = [];
     expect(levelUpNode(s, at.id)).toBe(CONFIG.nodeLevels.energy[2]);
     const top = s.floaters.find((f) => f.slip)!;
-    expect([top.text, top.sub, top.slip]).toEqual(['THE CITADEL', 'IgM · Maximum Evolution', 'max']);
+    // (the last form too says the one thing it adds, then that it is the last)
+    expect([top.text, top.sub, top.slip]).toEqual(['THE CITADEL', `${levelGainShort('igm', 3)} · Maximum Evolution`, 'max']);
     expect(s.rings.find((r) => r.kind === 'levelUp')!.lv).toBe(3);
     expect(s.rings.find((r) => r.kind === 'levelUp')!.dur).toBeGreaterThan(0.8); // the top form's moment is a little longer
     expect(s.rings.find((r) => r.kind === 'levelUp')!.dur).toBeLessThanOrEqual(1.1);
@@ -146,5 +147,26 @@ describe('Forms found', () => {
     expect(some).toContain('4 of 6 forms found'); expect(some).toContain('The Citadel'); expect(some).toContain(EVOLUTION.igm.motto);
     expect(some).toContain(levelGain('igm', 3)); expect(some).not.toContain('The Last Word');
     expect(defendersHtml(ALL_FORMS, NODE_TYPES, pic).match(/class="defender"/g)!.length).toBe(NODE_TYPES.length);
+  });
+});
+
+import { formScale, evolveScale } from '../src/evolveAnim';
+describe('an evolved node is larger, and grows into its form', () => {
+  it('the second form is about 15% larger than the first, the third 25 to 35% larger', () => {
+    expect(formScale(1)).toBe(1);
+    expect(formScale(2)).toBeCloseTo(1.15, 2);
+    expect(formScale(3)).toBeGreaterThanOrEqual(1.25); expect(formScale(3)).toBeLessThanOrEqual(1.35);
+  });
+  it('evolving: it draws in below its old size, swells past its new one, and settles on it', () => {
+    const from = formScale(1), to = formScale(2), at = (k: number) => evolveScale(k, from, to);
+    expect(at(0)).toBeCloseTo(from, 5);
+    const xs = Array.from({ length: 101 }, (_, i) => at(i / 100));
+    expect(Math.min(...xs.slice(0, 30))).toBeLessThan(from * 0.92); // contracts first
+    expect(Math.max(...xs)).toBeGreaterThan(to * 1.05); // then swells past its new size
+    expect(xs.indexOf(Math.min(...xs))).toBeLessThan(xs.indexOf(Math.max(...xs)));
+    for (let k = 0.8; k <= 1.0001; k += 0.05) expect(at(k)).toBeCloseTo(to, 3); // and rests there
+    // no jump from one frame to the next (a 60th of a second of a 0.8 s moment)
+    for (let i = 1; i < xs.length; i++) expect(Math.abs(xs[i] - xs[i - 1])).toBeLessThan(0.06);
+    expect(evolveScale(2, from, to)).toBe(to); expect(evolveScale(-1, from, to)).toBe(from);
   });
 });

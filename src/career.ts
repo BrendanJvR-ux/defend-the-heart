@@ -821,8 +821,18 @@ export function freshCareer(): Career {
 const safeGet = (kv: KV, k: string) => { try { return kv.get(k); } catch { return null; } };
 const safeSet = (kv: KV, k: string, v: string) => { try { kv.set(k, v); } catch { /* no storage: this visit only */ } };
 
+/** What the last load found: a save that read, none at all, or one that could not be read (kept aside). */
+let lastLoadState: 'ok' | 'none' | 'unreadable' = 'none';
+export const loadState = () => lastLoadState;
+/** Can this storage keep a save? Written, read back and found again (a browser may refuse, or accept and forget). */
+export function storageState(kv: KV): 'ok' | 'unavailable' {
+  const key = 'dth-storage-check', mark = String(Date.now() % 100000);
+  try { kv.set(key, mark); return kv.get(key) === mark ? 'ok' : 'unavailable'; } catch { return 'unavailable'; }
+}
+
 export function loadCareer(kv: KV): Career {
   const raw = safeGet(kv, SAVE_KEY);
+  lastLoadState = raw == null ? 'none' : 'ok';
   if (raw != null) {
     const c = parse(raw);
     // a save about to be brought up to date is first kept as it was (once: an earlier copy is never overwritten)
@@ -830,6 +840,7 @@ export function loadCareer(kv: KV): Career {
     if (c) return c;
     // unreadable, or from a newer version: keep it aside (beside any kept before), play on with a fresh career
     keepAside(kv, raw);
+    lastLoadState = 'unreadable';
     return freshCareer();
   }
   // older saves kept only how many organs were unlocked (one more than cleared)

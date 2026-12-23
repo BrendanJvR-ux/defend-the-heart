@@ -8,7 +8,8 @@ export default defineConfig({
     // the 3D prototype's page carries Three.js (about 500 kB, 130 kB compressed); the 2D game never loads it
     chunkSizeWarningLimit: 600,
     rollupOptions: {
-      input: { main: 'index.html', play3d: 'play3d.html' },
+      // (the itch.io build, scripts/itch.sh, is the game alone)
+      input: process.env.VITE_TARGET === 'itch' ? { main: 'index.html' } : { main: 'index.html', play3d: 'play3d.html' },
     },
   },
   // (.claude/ holds side sessions' worktrees: their copies of the tests are not this checkout's)

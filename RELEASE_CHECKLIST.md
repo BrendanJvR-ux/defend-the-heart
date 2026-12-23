@@ -106,6 +106,70 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
 - [ ] Left: the free extra node of one research perk is placed by the unshuffled first wave (sim.ts, `extraNode`);
   tips for heart waves 3, 5 and 6 do not look at what is already built.
 
+## Phase 4: tower evolution
+
+- [x] Three sizes: the second form is drawn 15% larger than the first, the third 30% (src/evolveAnim.ts). Drawing
+  only: site, reach, hit area and everything the simulation knows are unchanged.
+- [x] Evolving: the node draws in, swells past its new size and settles (0.6 s of the 0.8 s moment; none with reduced
+  motion), over the bloom, rings and stars that were already there; its new name rises with the one thing the form
+  adds (the last form now says its gain too, then "Maximum Evolution"); the evolve sounds were already there.
+- [x] Tests: tests/evolution.test.ts (sizes; contract before swell; settles; no jump between frames; the slip).
+- [x] Seen in the Browser pane: forms 1, 2 and 3 side by side on the heart. Not watched frame by frame: the animation.
+
+## Phase 5: combat impact
+
+- [x] The ECG in the top bar jolts where the organ was hit and runs red while the hit is fresh (src/vitals.ts
+  `ecgJolt`, src/ecg.ts; tests/vitals.test.ts).
+- Already in the game before this pass, kept: projectiles by kind and form, impact weights (light to decisive),
+  multi-kill tiers, death animations by kind, the critical-health state, screen shake behind a setting, all still
+  with reduced motion. There are no random critical hits by design (an aimed IgG's hit is the "decisive" one).
+
+## Phase 6: enemy personality
+
+- Not changed in this pass. The cosmetic personality layer (src/personality.ts: idle motion, boss lore, tells) was
+  already in; nothing was added. No fungi exist in the game.
+
+## Phase 10: sound
+
+- [x] Four volumes, each saved: Master (new), Music, Sound effects, Ambient (src/settings.ts, src/sound.ts).
+- [x] A tab that is hidden makes no sound (the audio is suspended and comes back with the page).
+- [x] More variation: organ hits, cell losses, jumps, knocks, placing, bursts and mast-cell blasts vary a little in
+  pitch each time (kills and node fire already did). The limiter and the per-sound rate limits were already there.
+- [ ] Not done: separate music for victory and defeat (they keep their stingers, then the calm theme).
+- Not listened to by a person in this pass: only checked that the sliders exist, save and apply without error.
+
+## Phase 11: victory and defeat
+
+- [x] Added to the end screen: Highest damage (node, vessel, damage dealt), Largest combo, and New in the Field
+  Guide (the entries first met in that game). Most effective, Most dangerous, the finding, the recommended research
+  and "How it went" were already there (src/debrief.ts; tests/debrief.test.ts).
+- [x] A daily's end has its own side-panel buttons; no One Body restriction remains anywhere.
+
+## Phase 14: saves
+
+- [x] A save about to be brought up to date for 1.0 is copied first (`dth-career-before-1.0`, once, never overwritten).
+- [x] The player is told, once: when the browser is not keeping saves at all; when a save could not be written
+  part-way through a visit; when the saved game could not be read (it is kept aside, never erased); when a retired
+  mode's run was closed and paid; when a link to a retired mode was opened.
+- Already there, kept: unreadable or newer saves copied to `dth-career-unreadable[-n]`; export and import as a code
+  with validation (Settings → Back up or restore); every field of a save checked on reading.
+- Tests: tests/daily.test.ts ("Saves from before version 1.0", "Saves: the player is told…"), tests/phase7 (saves
+  of three earlier versions load and play on), tests/career.
+
+## Phase 16: itch.io
+
+- [x] `npm run itch` (scripts/itch.sh) builds the game alone and packs `release/defend-the-heart-v1.0.0-rc.1-itch.zip`:
+  index.html at the root, relative paths, no 3D prototype page, no service worker, no development hook; it stops
+  with a reason if any of those fails. `release/` is not part of the source (.gitignore). Trial build: 8 files,
+  384 kB zipped, 1,096 kB unpacked.
+- [x] A loading screen of the page's own (a beating heart and an ECG trace, inline, still with reduced motion), taken
+  away when the game is up; it says so if the game does not arrive.
+- [x] "Defend the Heart — v1.0.0-rc.1" in Settings → About; package.json carries the same version (tested).
+- [x] The service worker keeps each page under its own address (the 3D page could become the offline start page
+  before), clears only its own caches, and is not registered inside another site's frame or in the itch.io build.
+- [x] Shared links can be given the page's public address at build time (`VITE_SITE_URL`): on itch.io the game runs
+  in a frame at another address. A friend can always paste a link into Infect a Friend or Duels.
+
 ## Later phases
 
 ## Bugs found and fixed
@@ -118,6 +182,12 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
 
 
 ## Test results
+
+- 2026-12-23, after phase 3: type check clean; 790 tests pass (59 files).
+- 2026-12-23, after phases 4, 5, 10, 11, 14, 16: type check clean; 801 tests pass (60 files, 8 skipped: the balance
+  lab's long runs). That run ended with a non-zero exit: one "Timeout calling onTaskUpdate" from a test worker while
+  the machine was busy (a dev server and a browser open, 8 GB of memory); no test failed. To be run again quiet.
+
 
 ## Outstanding and unverified
 

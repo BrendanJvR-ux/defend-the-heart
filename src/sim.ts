@@ -1,7 +1,7 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
 import { NO_PERKS, type Perks, type RunSave } from './career';
-import { fullNameOf, titleOf, nodeClass, levelGainShort } from './evolution';
+import { fullNameOf, titleOf, levelGainShort } from './evolution';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
 import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
@@ -759,7 +759,7 @@ export function levelUpNode(s: State, siteId: string): number {
   const top = n.level === 3;
   s.rings.push({ x: site.x, y: site.y, r: 44, t: 0, dur: top ? 1.05 : 0.8, kind: 'levelUp', ntype: n.type, lv: n.level });
   // its new title, and under it the one thing the level really adds (the top form: its class, at its last evolution)
-  s.floaters.push({ x: site.x, y: site.y - 58, text: top ? titleOf(n).toUpperCase() : titleOf(n), sub: top ? `${nodeClass(n.type)} · Maximum Evolution` : levelGainShort(n.type, n.level), slip: top ? 'max' : 'form', t: 0, color: '#6e2622', life: top ? 2.6 : 1.9 });
+  s.floaters.push({ x: site.x, y: site.y - 58, text: top ? titleOf(n).toUpperCase() : titleOf(n), sub: top ? `${levelGainShort(n.type, 3)} · Maximum Evolution` : levelGainShort(n.type, n.level), slip: top ? 'max' : 'form', t: 0, color: '#6e2622', life: top ? 2.6 : 1.9 });
   return price;
 }
 // ── The newer nodes: interferon's field, complement's marks, IgD's boost ──

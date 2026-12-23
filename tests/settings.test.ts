@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { bindKey, assignable, keyName, keyLabel, DEFAULT_KEYS, loadSettings, autoStep, PARTICLE_SHARE, QUALITY_NAME } from '../src/settings';
+import { bindKey, assignable, keyName, keyLabel, DEFAULT_KEYS, loadSettings, autoStep, PARTICLE_SHARE, QUALITY_NAME, settingsHtml } from '../src/settings';
 
 describe('Assignable keys', () => {
   it('the defaults are all different, and none is a vessel key', () => {
@@ -61,5 +61,14 @@ describe('Graphics, particles and the tissue\'s life', () => {
     expect(autoStep('low', 3600, 0, 2)).toBeNull();
     expect(autoStep('low', 3599, 0, 0)).toBeNull();
     expect(autoStep('low', 3600, 72, 0)).toBeNull(); // (2% slow is not smooth enough)
+  });
+  it('a master volume, with the three others: saved, read back, and 100 for a save from before it', () => {
+    expect(saved({ musicVol: 40 }).masterVol).toBe(100);
+    expect(saved({ masterVol: 35 }).masterVol).toBe(35);
+    expect([saved({ masterVol: 250 }).masterVol, saved({ masterVol: -5 }).masterVol, saved({ masterVol: 'loud' }).masterVol]).toEqual([100, 0, 100]);
+    const html = settingsHtml(saved({ masterVol: 35 }));
+    for (const k of ['masterVol', 'musicVol', 'sfxVol', 'ambientVol']) expect(html).toContain(`data-vol="${k}"`);
+    expect(html.indexOf('data-vol="masterVol"')).toBeLessThan(html.indexOf('data-vol="musicVol"'));
+    expect(html).toContain('value="35"');
   });
 });

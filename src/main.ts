@@ -29,11 +29,11 @@ import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
 import { startTitle, stopTitle, setTitleMood } from './titleScene';
 import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
-  dailyStreakNow, starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
+  dailyStreakNow, storageState, loadState, starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, challengeModes, CHALLENGE_GOLD, goldFor, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
 import { placeCallout, pickSpot, type Spot, type Circle } from './callout';
 import { morph } from './morph';
-import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience } from './sound';
+import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience, setAudioHidden } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
 import { presetPlans } from './attackPresets';
@@ -72,14 +72,25 @@ import { createNotices } from './notices';
 // ── The career: organs cleared, the game in progress, saved in this browser ──
 const store: KV = {
   get(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode: progress lasts this visit */ } },
+  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { saveFailed = true; /* no room, or not allowed: the player is told (saveNow) */ } },
 };
+/** A save could not be written this visit (storage full, or the browser will not allow it). */
+let saveFailed = false, saveWarned = false;
+/** Whether this browser keeps saves at all, found out once at the start. */
+const storageOk = storageState(store) === 'ok';
 let career: Career = loadCareer(store);
+/** How the save was found at the start (told to the player once, below). */
+const loadedAs = loadState();
 let unlocked = unlockedCount(career);
 /** The menu's Tutorial, once the career has begun, is a practice wave apart from it: the career and the game it
  *  stepped out of are kept here and come back when it ends, and nothing done in it is saved (src/main.ts startPractice). */
 let practice: { career: Career; s: State; gameShown: boolean } | null = null;
-const saveNow = () => { if (!practice) saveCareer(store, career); };
+const saveNow = () => {
+  if (practice) return;
+  saveCareer(store, career);
+  // a save that failed part-way through a visit (storage filled up): said once, so nothing is lost in silence
+  if (saveFailed && storageOk && !saveWarned) { saveWarned = true; setTimeout(() => toast('The game could not be saved just now (this browser\'s storage is full or blocked). Copy a backup from Settings to keep your progress.'), 0); }
+};
 // permanent progress (seals, Field Guide, Stewardship), kept apart from the career; old careers get their first-clear seals
 let progress: Progress = loadProgress(store, career);
 // play data (telemetry.ts): this browser only, never sent; recorded unless turned off in Settings
@@ -171,7 +182,7 @@ const menuEl = $('menu');
   document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Leave full screen' : 'Full screen'; }); }
 // the volume sliders (Settings): heard at once while dragged, kept when let go; the effects play a sound to judge by
 menuEl.addEventListener('input', (e) => {
-  const el = e.target as HTMLInputElement, k = el.dataset?.vol as 'musicVol' | 'sfxVol' | 'ambientVol' | undefined;
+  const el = e.target as HTMLInputElement, k = el.dataset?.vol as 'masterVol' | 'musicVol' | 'sfxVol' | 'ambientVol' | undefined;
   if (!k) return;
   settings = { ...settings, [k]: Math.round(Number(el.value)) }; applySettings(settings);
   const out = el.nextElementSibling; if (out) out.textContent = `${settings[k]}%`;
@@ -180,7 +191,7 @@ menuEl.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement;
   if (!el.dataset?.vol) return;
   saveSettings(settings);
-  if (el.dataset.vol === 'sfxVol') sfx.place();
+  if (el.dataset.vol === 'sfxVol' || el.dataset.vol === 'masterVol') sfx.place();
 });
 
 const noticesEl = $('notices');
@@ -835,7 +846,9 @@ function closeEndlessRun() {
 }
 
 // ── Sharing (social.ts): an organ's result, as text or as a picture ──
-const siteLink = () => location.origin + location.pathname;
+/** The address a shared link leads to: the page's own, or the one the build was given (VITE_SITE_URL: an itch.io
+ *  page, say, whose game runs in a frame at another address). */
+const siteLink = () => (import.meta.env.VITE_SITE_URL as string | undefined) || location.origin + location.pathname;
 /** Share text as the device allows: its share sheet, else the clipboard, else a box to copy it from. */
 async function shareOut(text: string) {
   try { if (navigator.share) { await navigator.share({ text }); note('shares', 'share sheet', true); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
@@ -2392,6 +2405,8 @@ function startCareer(mode: Difficulty = 'normal') {
 $('btnPause').addEventListener('click', togglePause);
 // switching away mid-wave (another tab, a phone call) pauses the game, so it waits rather than carrying on on return
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveTelemetryNow(); });
+// (no sound from a tab nobody is looking at; it comes back with the page)
+document.addEventListener('visibilitychange', () => setAudioHidden(document.hidden));
 document.addEventListener('visibilitychange', () => { if (document.hidden && !menuPage && s.phase === 'combat' && !s.paused) { s.paused = true; lastSig = ''; } });
 // phones: zoom the map to twice its size inside its frame, and swipe to move around it (remembered)
 const mapScroll = $('mapScroll'), btnZoom = $('btnZoom');
@@ -3016,11 +3031,16 @@ function debriefHtml(earned: string, o: { own?: boolean; gold?: boolean } = {}):
         <div class="goldFact"><dt>Gold in all</dt><dd><b>${career.gold}</b></dd></div>`}
         <div><dt>Most effective</dt><dd>${d.tower ? `<b>${esc(d.tower.name)}</b> on the ${esc(vesselName(d.tower.vessel).toLowerCase())} · ${d.tower.kills} kill${d.tower.kills === 1 ? '' : 's'}` : 'No node made a kill'}</dd></div>
         <div><dt>Most dangerous</dt><dd>${d.danger ? `<b>${esc(d.danger.name)}</b> · cost ${d.danger.health} health` : 'Nothing got through'}</dd></div>
+        ${d.damage ? `<div><dt>Highest damage</dt><dd><b>${esc(d.damage.name)}</b> on the ${esc(vesselName(d.damage.vessel).toLowerCase())} · ${d.damage.dealt.toLocaleString('en')} dealt</dd></div>` : ''}
+        ${d.combo >= 2 ? `<div><dt>Largest combo</dt><dd><b>${d.combo}</b> kills in a chain</dd></div>` : ''}
       </dl>
+      ${(guideNews.get(s) ?? []).length ? `<p class="labNews guideNews"><b>New in the Field Guide:</b> ${guideNews.get(s)!.map(esc).join(' · ')}.</p>` : ''}
       ${news.length ? `<p class="labNews"><b>New in the laboratory:</b> ${news.join(' · ')}.</p>` : ''}${advice}
       <p class="sub when">${when}</p>
     </section>` };
 }
+/** The Field Guide entries first met in each game, for its end screen. */
+const guideNews = new WeakMap<State, string[]>();
 function renderOverlay() {
   if (watching) { renderWatchOverlay(); return; }
   // the organ's last moments play out on the map before the defeat screen
@@ -3272,7 +3292,7 @@ function recordDiscoveries() {
   if (!watching) for (const k of s.kills) if (CONFIG.pathogens[k.type].boss) note('bossWins', CONFIG.pathogens[k.type].name);
   if (watching || s.attack) { s.seen = []; s.kills = []; return; } // what a replay shows is not a discovery; duels keep clear of the Field Guide
   let changed = false;
-  for (const t of s.seen) if (recordSeen(progress, t)) { changed = true; toast(`Field Guide: a new entry, ${CONFIG.pathogens[t].name}.`); }
+  for (const t of s.seen) if (recordSeen(progress, t)) { changed = true; toast(`Field Guide: a new entry, ${CONFIG.pathogens[t].name}.`); guideNews.set(s, [...(guideNews.get(s) ?? []), CONFIG.pathogens[t].name]); }
   for (const k of s.kills) {
     const r = recordKill(progress, k.type, k.method);
     if (r) changed = true;
@@ -3401,6 +3421,9 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 resize();
+// what the player must know about their save, said once, in plain words: no storage here, or a save that could not be read
+if (!storageOk) setTimeout(() => toast('This browser is not keeping saves (private browsing, or storage is blocked or full): progress will last only until this page is closed. Settings has a backup you can copy out.'), 1400);
+else if (loadedAs === 'unreadable') setTimeout(() => toast('Your saved game could not be read, so a new one was started. The old save was not erased: it is kept in this browser.'), 1400);
 // a save brought up to date, or a link to a mode the game no longer has: said once, in plain words
 if (career.migrated) { const m = career.migrated; delete career.migrated; saveNow(); setTimeout(() => toast(m), 900); }
 else if (retiredLinkOpened) { retiredLinkOpened = false; setTimeout(() => toast('That link is to a mode the game no longer has. The Daily Outbreak is on the menu: a new one every day.'), 900); }
@@ -3414,7 +3437,9 @@ requestAnimationFrame(frame);
 
 // test hooks for driving the game from the console: the dev server only, never the published game
 // installable and playable offline (the published site only: the dev server changes its files all the time)
-if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* still plays online */ }); });
+// (offline play, on the game's own site only: never inside another site's frame, nor in the itch.io build, whose
+// host is shared with other games)
+if (import.meta.env.PROD && import.meta.env.VITE_TARGET !== 'itch' && window.top === window.self && 'serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* still plays online */ }); });
 
 if (import.meta.env.DEV) Object.assign(window, {
   __heart: () => s,
@@ -3527,3 +3552,5 @@ if (import.meta.env.DEV) Object.assign(window, {
     return { level: levelDef(s).id, built, started, sent, pathogens: s.pathogens.length, hp: s.heartHp, wave: s.wave, phase: s.phase };
   },
 });
+// the game is up: the page's own loading screen goes
+document.getElementById('loading')?.remove();

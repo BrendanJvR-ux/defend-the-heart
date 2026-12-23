@@ -67,3 +67,14 @@ export function ecgAt(phase: number, n: number, irregular: number, failed = fals
   const ragged = irregular > 0.5 ? (irregular - 0.5) * 0.16 * Math.sin(phase * 97 + n * 3.1) : 0;
   return wave + ragged;
 }
+
+/** How long a hit on the organ shows on the ECG, in seconds. */
+export const JOLT_LAST = 1.4;
+/** A hit on the organ, on the ECG: a sharp jolt in the trace where the hit happened (`hitBack` beats back from now,
+ *  `back` the point being drawn), fading as the hit ages (`age` seconds). From -1 to 1; 0 away from the hit. */
+export function ecgJolt(back: number, hitBack: number, age: number): number {
+  const d = back - hitBack, half = 0.13;
+  if (age >= JOLT_LAST || age < 0 || Math.abs(d) >= half) return 0;
+  const x = d / half;
+  return Math.sin(x * Math.PI * 2.5) * (1 - Math.abs(x)) * 0.95 * (1 - age / JOLT_LAST);
+}

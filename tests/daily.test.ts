@@ -240,3 +240,24 @@ describe('Saves from before version 1.0: the retired modes', () => {
     expect(p.run).toMatchObject({ level: 2, wave: 3 }); expect(p.migrated).toBeUndefined(); expect(kv.data[BEFORE_KEY]).toBeUndefined();
   });
 });
+
+import { storageState, loadState } from '../src/career';
+describe('Saves: the player is told when something is wrong', () => {
+  it('storage that refuses to write, or forgets what was written, is found out at once', () => {
+    expect(storageState(memory())).toBe('ok');
+    expect(storageState({ get: () => null, set: () => { throw new Error('QuotaExceededError'); } })).toBe('unavailable');
+    expect(storageState({ get: () => { throw new Error('SecurityError'); }, set: () => {} })).toBe('unavailable');
+    expect(storageState({ get: () => null, set: () => {} })).toBe('unavailable'); // (accepts the write and keeps nothing)
+    // the probe leaves the save alone
+    const kv = memory({ [SAVE_KEY]: 'x' }); storageState(kv); expect(kv.data[SAVE_KEY]).toBe('x');
+  });
+  it('loading says what it found: a save, none, or one it could not read (kept aside, never erased)', () => {
+    const kv = memory(); loadCareer(kv); expect(loadState()).toBe('none');
+    saveCareer(kv, freshCareer()); loadCareer(kv); expect(loadState()).toBe('ok');
+    const bad = memory({ [SAVE_KEY]: '{"version":1,"organs":' }); const c = loadCareer(bad);
+    expect(loadState()).toBe('unreadable'); expect(c.gold).toBe(0);
+    expect(bad.data['dth-career-unreadable']).toBe('{"version":1,"organs":'); expect(bad.data[SAVE_KEY]).toBe('{"version":1,"organs":'); // still there until a new save is written
+    const newer = memory({ [SAVE_KEY]: JSON.stringify({ ...JSON.parse(JSON.stringify(freshCareer())), version: 99 }) }); loadCareer(newer);
+    expect(loadState()).toBe('unreadable'); expect(newer.data['dth-career-unreadable']).toBeTruthy();
+  });
+});

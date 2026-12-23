@@ -3,7 +3,7 @@
 // Drawn only: nothing here changes the game.
 
 import { type State, heartRate } from './sim';
-import { conditionOf, ecgAt } from './vitals';
+import { conditionOf, ecgAt, ecgJolt, JOLT_LAST } from './vitals';
 
 /** How many beats the strip shows. */
 const SPAN = 2.6;
@@ -22,15 +22,20 @@ export function drawEcg(cv: HTMLCanvasElement, s: State, maxHp: number, fail: nu
   for (let x = 0.5; x < w; x += 6) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
   for (let y = 0.5; y < h; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
   const now = s.fx.beats + s.fx.beat, mid = h * 0.62, amp = h * 0.5;
+  // the hits the organ has just taken: each a jolt on the trace where it happened, and the line red while it is fresh
+  const perSec = Math.max(0.2, heartRate(s) / 60), hits = s.phase === 'defeat' ? [] : s.fx.breaches.filter((b) => b.t < JOLT_LAST);
+  const fresh = hits.some((b) => b.t < 0.45);
   ctx.beginPath();
   for (let x = 0; x <= w; x += 1) {
     const back = ((w - x) / w) * SPAN, at = now - back, n = Math.floor(at), ph = at - n;
     // failing, the newest part of the strip fades to flat; once failed, all of it is flat
     const fade = dead ? 0 : fail > 0 ? Math.max(0, 1 - fail * 1.4 * (1 - back / SPAN) - fail * 0.3) : 1;
-    const y = mid - ecgAt(ph, n, cond.irregular, dead) * amp * fade;
+    let jolt = 0;
+    for (const b of hits) jolt += ecgJolt(back, b.t * perSec, b.t);
+    const y = Math.max(1, Math.min(h - 1, mid - (ecgAt(ph, n, cond.irregular, dead) + jolt) * amp * fade));
     if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = cond.critical || s.phase === 'defeat' ? '#a3202a' : '#2a1d16'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = cond.critical || fresh || s.phase === 'defeat' ? '#a3202a' : '#2a1d16'; ctx.lineWidth = fresh ? 2 : 1.5; ctx.lineJoin = 'round'; ctx.stroke();
 }
 
 /** Beats a minute to show beside the strip (none once the organ has failed). */

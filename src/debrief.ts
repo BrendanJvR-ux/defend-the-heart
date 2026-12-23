@@ -18,6 +18,8 @@ export interface Advice {
 }
 export interface Debrief {
   /** The node with the most kills. */ tower: { name: string; kills: number; vessel: VesselId } | null;
+  /** The node that dealt the most damage (it need not be the same one). */ damage: { name: string; dealt: number; vessel: VesselId } | null;
+  /** The longest chain of kills. */ combo: number;
   /** The kind that cost the organ the most health. */ danger: { type: PathogenType; name: string; health: number } | null;
   finding: Finding | null;
   advice: Advice | null;
@@ -80,12 +82,15 @@ export function adviceFor(c: Career, want: UpgradeId[]): Advice | null {
 /** The debrief of the organ just ended. */
 export function debriefOf(c: Career, s: State): Debrief {
   const top = [...s.nodes].filter((n) => (n.kills ?? 0) > 0).sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0))[0];
+  const hard = [...s.nodes].filter((n) => (n.dealt ?? 0) >= 1).sort((a, b) => (b.dealt ?? 0) - (a.dealt ?? 0))[0];
   const byType = (Object.entries(s.leaks.byType) as [PathogenType, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
   const all = findings(s);
   let finding: Finding | null = null, advice: Advice | null = null;
   for (const f of all) { const a = adviceFor(c, f.want); if (a) { finding = f; advice = a; break; } }
   return {
     tower: top ? { name: fullNameOf(top), kills: top.kills ?? 0, vessel: top.vessel } : null,
+    damage: hard ? { name: fullNameOf(hard), dealt: Math.round(hard.dealt ?? 0), vessel: hard.vessel } : null,
+    combo: s.stats.bestCombo ?? 0,
     danger: byType ? { type: byType[0], name: kindName(byType[0]), health: byType[1] } : null,
     finding: finding ?? all[0] ?? null,
     advice,

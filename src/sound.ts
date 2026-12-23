@@ -9,6 +9,9 @@ import { Music, type Mood } from './music';
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
+/** The master volume (Settings, 0 to 1), over everything; the Sound button's mute is apart from it. */
+let masterGain = 1;
+const MASTER = 0.4;
 try { muted = localStorage.getItem('dth-sound') === 'off'; } catch { /* no storage */ }
 let music: Music | null = null, musicMood: Mood = 'off', musicGain = 1;
 /** Three volumes under the master (Settings' sliders, 0 to 1): the music, the sound effects (the alarm with them), and
@@ -86,7 +89,7 @@ export function unlockAudio() {
   const Ctx = typeof AudioContext !== 'undefined' ? AudioContext : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (ac || !Ctx) { void ac?.resume(); return; }
   try { ac = new Ctx(); } catch { return; /* audio not allowed here: the game plays silently */ }
-  master = ac.createGain(); master.gain.value = muted ? 0 : 0.4;
+  master = ac.createGain(); master.gain.value = muted ? 0 : MASTER * masterGain;
   // a gentle limiter last, so a busy moment (a boss falling amid a combination) swells rather than clips
   let out: AudioNode = ac.destination;
   try {
@@ -124,11 +127,24 @@ export function setMusicLevel(gain: number) {
   music?.setMood(musicGain === 0 || muted ? 'off' : musicMood);
 }
 
+/** How loud everything is (Settings' master volume, 0 to 1). */
+export function setMasterLevel(gain: number) {
+  masterGain = clamp01(gain);
+  if (master && ac && !muted) master.gain.setTargetAtTime(MASTER * masterGain, ac.currentTime, 0.05);
+}
+/** The page was hidden or shown again (another tab, a minimised window): no sound while nobody can see the game,
+ *  and it comes back as it was. */
+export function setAudioHidden(hidden: boolean) {
+  if (!ac) return;
+  try { void (hidden ? ac.suspend() : ac.resume()); } catch { /* this browser will not: the game is paused anyway */ }
+}
+/** A little chance in a sound's pitch, so the same event never sounds stamped out (a semitone or so either way). */
+const vary = (f: number, by = 0.06) => f * (1 - by + Math.random() * by * 2);
 export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
   try { localStorage.setItem('dth-sound', m ? 'off' : 'on'); } catch { /* no storage */ }
-  if (master && ac) master.gain.setTargetAtTime(m ? 0 : 0.4, ac.currentTime, 0.05);
+  if (master && ac) master.gain.setTargetAtTime(m ? 0 : MASTER * masterGain, ac.currentTime, 0.05);
   music?.setMood(musicGain === 0 || m ? 'off' : musicMood); // muted, the music stops scheduling notes too
   setAmbience(bedWant.level, bedWant.bpm);
 }
@@ -199,11 +215,11 @@ export const sfx = {
   /** A rare announcement: a low bell under a bright chord. */
   announce() { tone(131, 1.2, { type: 'sine', vol: 0.12, attack: 0.02 }); [523, 659, 784].forEach((f) => tone(f, 1, { type: 'triangle', vol: 0.05, attack: 0.03 })); },
   /** The organ is hit: a low thud. */
-  hit() { tone(80, 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, 200, 1, 0.25); tone(46, 0.4, { vol: 0.22, slide: 0.7, delay: 0.02 }); noise(0.3, 700, 0.7, 0.12, 0.05); }, // a blow, its sub, and a wet bruise
+  hit() { tone(vary(80), 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, vary(200, 0.15), 1, 0.25); tone(46, 0.4, { vol: 0.22, slide: 0.7, delay: 0.02 }); noise(0.3, 700, 0.7, 0.12, 0.05); }, // a blow, its sub, and a wet bruise
   /** A neutrophil engulfs a bacterium: a bright chime. */
   sacrifice() { tone(880, 0.9, { vol: 0.12 }); tone(1320, 0.7, { vol: 0.07, delay: 0.03 }); tone(1760, 0.5, { vol: 0.04, delay: 0.06 }); },
   /** A white cell lost or infected: a falling note. */
-  cellLost() { tone(420, 0.35, { type: 'triangle', vol: 0.12, slide: 0.5 }); },
+  cellLost() { tone(vary(420), 0.35, { type: 'triangle', vol: 0.12, slide: 0.5 }); },
   /** A boss arrives: a low horn. */
   boss() { drum(62, 0.3); drum(58, 0.22, 0.32); brass(98, 1.4, 0.09, 0.05); brass(147, 1.3, 0.06, 0.1); brass(92.5, 0.9, 0.05, 0.75); },
   /** The heart's two sounds, timed to its drawn beat: a low 'lub' as it contracts, a shorter, higher 'dub' as the
@@ -237,15 +253,15 @@ export const sfx = {
   /** The organ lost. */
   lose() { [392, 349, 311, 262].forEach((f, i) => tone(f, 0.6, { type: 'triangle', vol: 0.12, delay: i * 0.18 })); },
   /** A jumping virus leaps: a quick rising spring. */
-  jump() { tone(260, 0.16, { type: 'triangle', vol: 0.09, slide: 2.6 }); },
+  jump() { tone(vary(260), 0.16, { type: 'triangle', vol: 0.09, slide: 2.6 }); },
   /** An infected cell knocks out a lymph node: a dull clank. */
-  knock() { tone(150, 0.22, { type: 'square', vol: 0.06, slide: 0.7 }); noise(0.07, 900, 3, 0.25); },
+  knock() { tone(vary(150), 0.22, { type: 'square', vol: 0.06, slide: 0.7 }); noise(0.07, vary(900, 0.12), 3, 0.25); },
   /** An infection lodges in the organ: a low, uneasy pair of notes. */
   lodge() { tone(110, 0.7, { type: 'sawtooth', vol: 0.05, attack: 0.05, slide: 0.85 }); tone(117, 0.7, { type: 'sawtooth', vol: 0.04, attack: 0.05, slide: 0.85 }); },
   /** A node cancelled: the pen scratch, backwards and lower. */
   cancel() { noise(0.07, 1400, 1.5, 0.35); tone(600, 0.12, { type: 'triangle', vol: 0.06, slide: 0.6 }); },
   /** The gallbladder bursts: a wet pop, then a sloshing splash. */
-  burst() { tone(70, 0.4, { vol: 0.3, slide: 0.5 }); noise(0.5, 500, 0.8, 0.4); noise(0.35, 1400, 1.2, 0.2); tone(220, 0.5, { type: 'triangle', vol: 0.08, slide: 0.4, delay: 0.08 }); },
+  burst() { tone(vary(70), 0.4, { vol: 0.3, slide: 0.5 }); noise(0.5, vary(500, 0.12), 0.8, 0.4); noise(0.35, 1400, 1.2, 0.2); tone(220, 0.5, { type: 'triangle', vol: 0.08, slide: 0.4, delay: 0.08 }); },
   /** The laboratory's stamp on a finished rank: a soft press of rubber on paper. */
   stamp() { noise(0.05, 900, 1.2, 0.22, 0.16); tone(150, 0.12, { type: 'triangle', vol: 0.09, slide: 0.6, delay: 0.16 }); },
   /** Gold spent: two bright coin notes. */
@@ -265,13 +281,13 @@ export const sfx = {
     else if (type === 'cmp') tone(880 * v, 0.06, { type: 'sine', vol: 0.025, slide: 1.3 }); // a small rising bead
   },
   /** A mast cell bursts: a deep, muffled boom with a spray. */
-  mastBoom() { tone(64, 0.45, { vol: 0.28, slide: 0.5 }); noise(0.3, 400, 0.7, 0.3); noise(0.18, 1600, 1.4, 0.1); },
+  mastBoom() { tone(vary(64), 0.45, { vol: 0.28, slide: 0.5 }); noise(0.3, vary(400, 0.12), 0.7, 0.3); noise(0.18, 1600, 1.4, 0.1); },
   /** A boss turns to its second phase: a low growl rising, with a rasp. */
   bossPhase() { tone(70, 0.6, { type: 'sawtooth', vol: 0.09, slide: 1.6 }); noise(0.4, 500, 0.6, 0.12); },
   /** A boss destroyed: a deep crack, then a falling rumble and a scatter of pieces (a bright hiss). */
   bossDown() { noise(0.08, 3000, 1, 0.22); tone(90, 0.9, { vol: 0.3, slide: 0.4, delay: 0.04 }); noise(0.7, 350, 0.5, 0.25); noise(0.12, 1800, 2, 0.1); },
   /** A lymph node placed: a pen set down on paper, and a soft knock. */
-  place() { noise(0.05, 2200, 2, 0.18); tone(300, 0.1, { type: 'triangle', vol: 0.07, slide: 0.8, delay: 0.02 }); },
+  place() { noise(0.05, vary(2200, 0.1), 2, 0.18); tone(vary(300), 0.1, { type: 'triangle', vol: 0.07, slide: 0.8, delay: 0.02 }); },
   /** A wave cleared: a short rising phrase, gentler than the win. */
   waveClear() { [523, 659, 784].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.07, delay: i * 0.09 })); tone(1047, 1.3, { vol: 0.05, delay: 0.27, attack: 0.01 }); tone(1568, 0.9, { vol: 0.025, delay: 0.3 }); }, // and a bell left ringing
   /** A wave begins. */

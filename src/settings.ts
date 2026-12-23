@@ -1,6 +1,7 @@
 // Player settings, kept in this browser apart from the career: text size, motion and music. Applied to the page at once.
+import { VERSION_LABEL } from './version';
 import { motion, display, type Quality } from './draw';
-import { setMusicLevel, setFxLevels, setAmbientVolume, FX_GAIN, type FxLevel } from './sound';
+import { setMasterLevel, setMusicLevel, setFxLevels, setAmbientVolume, FX_GAIN, type FxLevel } from './sound';
 import { haptics, canVibrate } from './haptics';
 import { experiments, EVENTS, type EventKind } from './experiments';
 
@@ -40,7 +41,7 @@ export type Vibrate = 'on' | 'off';
 export type OnOff = 'on' | 'off';
 export interface Settings { text: TextSize; motion: Motion; vibrate: Vibrate; keys: Record<KeyAction, string>;
   /** The three volumes, 0 to 100: the music, the sound effects, the ambience (the heartbeat and the blood flow under it). */
-  musicVol: number; sfxVol: number; ambientVol: number;
+  masterVol: number; musicVol: number; sfxVol: number; ambientVol: number;
   /** The heartbeat On, Quiet or Off (within the ambience); damage numbers and the map's movement (its shake, and the view leaning in on a combination), On or Off. */
   heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
   /** The critical-condition alarm, On, Quiet or Off; the red edge and greying at low health, On or Off. */
@@ -60,13 +61,14 @@ export const QUALITY_NAME: Record<Quality, string> = { ultra: 'Ultra', high: 'Hi
 const TEXT: TextSize[] = ['compact', 'normal', 'large', 'larger'], GRAPHICS: Graphics[] = ['auto', 'ultra', 'high', 'medium', 'low'], PARTICLES: Particles[] = ['full', 'some', 'few'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: FxLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', particles: 'full', ambient: 'on', telemetry: 'on' };
+  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, masterVol: 100, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', particles: 'full', ambient: 'on', telemetry: 'on' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
     if (MOTION.includes(raw?.motion)) out.motion = raw.motion;
     // the volumes; settings from before the sliders kept On, Quiet or Off for the music and the effects
     const vol = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(0, Math.min(100, x))) : null);
+    out.masterVol = vol(raw?.masterVol) ?? 100;
     out.musicVol = vol(raw?.musicVol) ?? (MUSIC.includes(raw?.music) ? Math.round(FX_GAIN[raw.music as FxLevel] * 100) : 100);
     out.sfxVol = vol(raw?.sfxVol) ?? (MUSIC.includes(raw?.sfx) ? Math.round(FX_GAIN[raw.sfx as FxLevel] * 100) : 100);
     out.ambientVol = vol(raw?.ambientVol) ?? 100;
@@ -103,6 +105,7 @@ export function applySettings(x: Settings) {
   b.classList.toggle('ui-compact', x.text === 'compact');
   motion.reduced = x.motion === 'reduced' || (x.motion === 'system' && systemReduced.matches);
   b.classList.toggle('reduce-motion', motion.reduced);
+  setMasterLevel(x.masterVol / 100);
   setMusicLevel(x.musicVol / 100);
   setFxLevels(x.sfxVol / 100, x.heartbeat, x.alarm);
   setAmbientVolume(x.ambientVol / 100);
@@ -143,7 +146,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
     <div class="settings">
       <h3>Interface and text size</h3><div class="choice3">${choice('text', 'compact', x.text, 'Compact', 'more of the map; in a full window')}${choice('text', 'normal', x.text, 'Normal')}${choice('text', 'large', x.text, 'Large')}${choice('text', 'larger', x.text, 'Larger')}</div>
       <h3>Motion</h3><div class="choice3">${choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now')}${choice('motion', 'reduced', x.motion, 'Reduced', 'no shaking or flashing')}${choice('motion', 'full', x.motion, 'Full')}</div>
-      <h3>Volume</h3><div class="volumes">${slider('musicVol', 'Music', x.musicVol)}${slider('sfxVol', 'Sound effects', x.sfxVol, 'the alarm too')}${slider('ambientVol', 'Ambience', x.ambientVol, 'the heartbeat and the blood flow')}</div>
+      <h3>Volume</h3><div class="volumes">${slider('masterVol', 'Master', x.masterVol, 'everything at once')}${slider('musicVol', 'Music', x.musicVol)}${slider('sfxVol', 'Sound effects', x.sfxVol, 'the alarm too')}${slider('ambientVol', 'Ambient', x.ambientVol, 'the heartbeat and the blood flow')}</div>
       <h3>Heartbeat</h3><div class="choice3">${choice('heartbeat', 'on', x.heartbeat, 'On', 'quickens as the organ weakens')}${choice('heartbeat', 'quiet', x.heartbeat, 'Quiet')}${choice('heartbeat', 'off', x.heartbeat, 'Off')}</div>
       <h3>Alarm</h3><div class="choice3">${choice('alarm', 'on', x.alarm, 'On', 'a soft bell when the organ is critical')}${choice('alarm', 'quiet', x.alarm, 'Quiet')}${choice('alarm', 'off', x.alarm, 'Off')}</div>
       <p class="sub">The Sound button (or M) turns everything off, music included.</p>
@@ -164,7 +167,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>
       <h3>Colour</h3><p class="sub">Every lymph node carries its letter (M, G, A, E, I, C, D) as well as its colour, and each pathogen has its own shape, so the game can be played without telling colours apart.</p>
-      <h3>About</h3><p class="sub">Defend the Heart, an anatomy tower defence. Its drawings, music and sounds are made by the game itself as it runs. <a href="https://github.com/BrendanJvR-ux/defend-the-heart" target="_blank" rel="noopener">Source code</a>.</p>
+      <h3>About</h3><p class="sub versionLine">${VERSION_LABEL}</p><p class="sub">Defend the Heart, an anatomy tower defence. Its drawings, music and sounds are made by the game itself as it runs. <a href="https://github.com/BrendanJvR-ux/defend-the-heart" target="_blank" rel="noopener">Source code</a>.</p>
       <h3>Your career</h3><p class="sub">Kept in this browser only. Back it up as a code to move it to another device or browser.</p>
       <div class="menuButtons"><button data-menu="backup">Back up or restore</button></div>
     </div>

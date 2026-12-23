@@ -1,6 +1,7 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { drawOrganIdle, liverShift } from './organIdle';
 import { newVessels } from './routes';
+import { formScale, evolveScale } from './evolveAnim';
 import { freshLook, stepLook, type VesselLook } from './vesselWear';
 import { envelope, pushLength, shouldPush, viewAt, unview } from './camera';
 import { ATTACK_COMBOS, type AttackComboId } from './attackCombos';
@@ -2059,7 +2060,11 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       const life = nlv > 1 ? { t: motion.reduced || display.quality === 'low' ? 0 : t + node.id * 1.7, aim: node.aim ?? Math.atan2(site.anchor.y - site.y, site.anchor.x - site.x) } : undefined;
       // (it gathers itself in the last moment before it fires: a slight swell from its real cooldown, in a wave only)
       const gather = motion.reduced || s.phase !== 'combat' || node.off || node.type === 'ifn' || node.type === 'igd' ? 0 : windup(node.cd, CONFIG.nodes[node.type].cooldown, s.pathogens.length > 0);
-      drawNodeIcon(ctx, node.type, kx, ky, 1.05 * (1 + 0.05 * gather), node.flash, nlv, iggSkin(node), true, life);
+      // each form is larger than the last, and a node evolving draws in, swells and settles into its new size
+      // (drawing only: its site and reach are what they were; with reduced motion it is simply its new size)
+      const ev = motion.reduced || nlv < 2 ? undefined : s.rings.find((r) => r.kind === 'levelUp' && r.x === site.x && r.y === site.y);
+      const size = ev ? evolveScale(ev.t / ev.dur, formScale(nlv - 1), formScale(nlv)) : formScale(nlv);
+      drawNodeIcon(ctx, node.type, kx, ky, 1.05 * size * (1 + 0.05 * gather), node.flash, nlv, iggSkin(node), true, life);
       ctx.globalAlpha = 1;
       // (the marks it has earned sit at its lower right, clear of its health bar and of an IgD's tag)
       if (!node.off) drawMarkings(ctx, markingsOf(node), site.x + 40, site.y + 24);

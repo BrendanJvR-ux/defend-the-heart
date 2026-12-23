@@ -95,7 +95,7 @@ describe('the debrief: what the run showed', () => {
   it('nothing is made up when the records are empty', () => {
     const s = run('victory'); s.energy = 500; s.stats.waveLoss = [0, 2]; s.heartHp = 18; // (2 health to a storm-free, leak-free cause: nothing to say)
     expect(findings(s)).toEqual([]);
-    expect(debriefOf(rich(), s)).toEqual({ tower: null, danger: null, finding: null, advice: null });
+    expect(debriefOf(rich(), s)).toEqual({ tower: null, damage: null, combo: 0, danger: null, finding: null, advice: null });
   });
 });
 
@@ -133,6 +133,11 @@ describe('the debrief: the research recommended', () => {
     s.nodes[0].kills = 3; s.nodes[2].kills = 9; s.stats.nodeKills = { igm: 12 };
     const d = debriefOf(rich(), s);
     expect(d.tower).toEqual({ name: 'IgM — Guardian', kills: 9, vessel: s.nodes[2].vessel });
+    // the node that dealt the most damage is its own line (it need not be the one with the most kills), and the best combo
+    expect(d.damage).toBeNull(); expect(d.combo).toBe(0);
+    s.nodes[0].dealt = 812.6; s.nodes[2].dealt = 300; s.stats.bestCombo = 7;
+    const d2 = debriefOf(rich(), s);
+    expect(d2.damage).toEqual({ name: 'IgM — Guardian', dealt: 813, vessel: s.nodes[0].vessel }); expect(d2.combo).toBe(7);
     expect(d.danger).toEqual({ type: 'virus', name: 'Virus', health: 6 });
     expect(d.finding!.id).toBe('viruses'); expect(d.advice!.id).toBe('affinity');
     // with that research finished and the rest of the wish list too, the next finding that research can answer is used

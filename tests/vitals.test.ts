@@ -74,3 +74,19 @@ describe('Settings for the alarm and screen effects', () => {
     expect(loadSettings().screenFx).toBe('on');
   });
 });
+
+import { ecgJolt } from '../src/vitals';
+describe('the ECG reacts when the organ is hit', () => {
+  it('a jolt on the trace where the hit happened, fading as it ages; nothing elsewhere', () => {
+    // (positions in beats back from now; the hit was 0.5 beats ago and is 0.2 s old)
+    expect(ecgJolt(0.5, 0.5, 0.2)).toBe(0); // (its very centre crosses zero)
+    const near = [0.42, 0.46, 0.54, 0.58].map((b) => Math.abs(ecgJolt(b, 0.5, 0.2)));
+    expect(Math.max(...near)).toBeGreaterThan(0.35);
+    for (const b of [0, 0.2, 0.8, 1.5]) expect(ecgJolt(b, 0.5, 0.2)).toBe(0);
+    // it fades: weaker when older, gone after 1.4 s
+    const at = (age: number) => Math.max(...[0.42, 0.46, 0.54, 0.58].map((b) => Math.abs(ecgJolt(b, 0.5, age))));
+    expect(at(1)).toBeLessThan(at(0.2)); expect(at(1.4)).toBe(0); expect(at(3)).toBe(0);
+    // and it never leaves the strip
+    for (let b = 0; b < 1; b += 0.01) expect(Math.abs(ecgJolt(b, 0.5, 0))).toBeLessThanOrEqual(1);
+  });
+});
