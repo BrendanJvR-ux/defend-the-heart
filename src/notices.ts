@@ -1,6 +1,7 @@
 // Messages beside the map, never over the play: a strip at the top of the side column holding the boss bar, the
 // wave's hint as each wave starts, short notes (toasts, and what the simulation reports in `s.notices`), the organ's
 // label and one-time tips (those two are filled in by main.ts).
+import { routeLine } from './routes';
 import { CONFIG } from './config';
 import { type State, activeBosses, wave, totalWaves } from './sim';
 import { esc, forTouch } from './text';
@@ -41,9 +42,9 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
       hintFor = key;
       const def = wave(s);
       if (!tutorial && def.hint) {
-        hintEl.innerHTML = `<small>Wave ${s.wave} of ${totalWaves(s)}</small><b>${esc(def.title.replace(/^Stage \d+: /, ''))}</b><span>${esc(forTouch(def.hint))}</span>`;
+        hintEl.innerHTML = `<small>Wave ${s.wave} of ${totalWaves(s)}</small><b>${esc(def.title.replace(/^Stage \d+: /, ''))}</b><span>${esc(forTouch(def.hint))}</span>${s.spawns.length ? `<em class="routeLine">${esc(routeLine(s.spawns, s.level))}</em>` : ''}`;
         hintEl.hidden = false; hintEl.classList.remove('fade');
-        hintT = Math.min(10, 3.5 + def.hint.split(' ').length * 0.28);
+        hintT = Math.min(12, 3.5 + (def.hint.split(' ').length + (s.spawns.length ? routeLine(s.spawns, s.level).split(' ').length * 0.6 : 0)) * 0.28);
       }
     }
     if (s.phase === 'prep' && !hintEl.hidden) hintT = 0;

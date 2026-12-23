@@ -1,5 +1,6 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
 import { drawOrganIdle, liverShift } from './organIdle';
+import { newVessels } from './routes';
 import { freshLook, stepLook, type VesselLook } from './vesselWear';
 import { envelope, pushLength, shouldPush, viewAt, unview } from './camera';
 import { ATTACK_COMBOS, type AttackComboId } from './attackCombos';
@@ -1118,14 +1119,43 @@ function markRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 }
 /** Between waves: where the next wave comes in, a small inked tag on each vessel's mouth with the kinds it brings and
  *  how many (what the wave hint says in words, shown where it will happen). */
-let previewKey = '', previewSpawns: Spawn[] = [];
+let previewKey = '', previewSpawns: Spawn[] = [], previewNew: VesselId[] = [];
 /** The entries the next wave comes up that nothing guards (worked out again when the nodes change). */
 let bareKey = '', bare: VesselId[] = [];
+/** Between waves, the routes themselves: the vessels the next wave comes up carry a warm line and chevrons flowing
+ *  towards the organ (still with reduced motion); the vessels that stay quiet are washed back into the paper. Read
+ *  from the wave's own spawns, so it is right whatever the shuffle. */
+function drawRoutes(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  const active = new Set<VesselId>(), entries = new Set<VesselId>();
+  for (const sp of previewSpawns) if (VESSELS[sp.vessel]) { active.add(sp.vessel); entries.add(entryOf(sp.vessel)); }
+  if (!active.size) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // quiet vessels (a quiet branch of an active trunk is left alone: they share the stem)
+  for (const v of VESSEL_IDS) if (!active.has(v) && !entries.has(entryOf(v))) { ctx.strokeStyle = 'rgba(238,229,208,0.46)'; ctx.lineWidth = vesselWidth(s, v) * VESSEL_DRAW + 8; course(ctx, VESSELS[v]); ctx.stroke(); }
+  const flow = motion.reduced ? 0 : (t * 34) % 44;
+  for (const v of active) {
+    const ves = VESSELS[v], from = Math.min(ves.length * 0.5, Math.max(30, Math.min(...previewSpawns.filter((x) => x.vessel === v).map((x) => x.pos ?? 0)) + 30)), to = Math.min(ves.length - 60, from + 440);
+    for (let d = from + flow; d < to; d += 44) {
+      const q = pointAt(ves, d), k = (d - from) / Math.max(1, to - from), a = Math.min(1, k * 6) * Math.min(1, (1 - k) * 2.5) * 0.95;
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.angle); ctx.globalAlpha = a;
+      ctx.strokeStyle = '#fbf3e2'; ctx.lineWidth = 7.5; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(5, 0); ctx.lineTo(-7, 9); ctx.stroke();
+      ctx.strokeStyle = INK_RED; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(5, 0); ctx.lineTo(-7, 9); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
   // (a duel shows its shared outbreak; the AI's is drawn up only when the wave starts)
   if (s.phase !== 'prep' || (s.attack && !s.plan) || s.wave > totalWaves(s)) return;
   const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
-  if (key !== previewKey) { previewKey = key; previewSpawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+  if (key !== previewKey) {
+    previewKey = key; previewSpawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
+    // the entries that were quiet in the wave before and bring pathogens now (none on a first wave, or in a duel)
+    const entries = (sp: Spawn[]) => [...new Set(sp.filter((x) => VESSELS[x.vessel]).map((x) => entryOf(x.vessel)))];
+    previewNew = s.plan || s.wave <= 1 ? [] : newVessels(entries(waveSpawns(s.wave - 1, s.level, s.stage, s.perks.mode, s.vary)), entries(previewSpawns));
+  }
+  drawRoutes(ctx, s, t);
   const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
   for (const sp of previewSpawns) {
     if (!VESSELS[sp.vessel]) continue;
@@ -1144,6 +1174,11 @@ function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
     const kinds = hide ? [] : [...g.kinds].slice(0, 3), w = (hide ? 40 : 18 + kinds.length * 46) + (danger ? 30 : 0), x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
     ctx.save(); ctx.globalAlpha = 0.92;
     inkTag(ctx, x - w / 2, y - 20, w, 40, danger ? 'rgba(220,110,100,0.9)' : 'rgba(242,233,212,0.95)', 7);
+    // a vessel that was quiet last wave: a small red flag on its tag
+    if (previewNew.includes(entryOf(g.vessel))) {
+      ctx.save(); ctx.fillStyle = INK_RED; ctx.beginPath(); ctx.roundRect(x - w / 2 - 6, y - 31, 34, 15, 4); ctx.fill();
+      ctx.fillStyle = '#fbf3e2'; ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', x - w / 2 + 11, y - 23); ctx.restore();
+    }
     if (danger) {
       // nothing guards this vessel: a red ring that pulses (steady with reduced motion) and a warning mark
       const pulse = motion.reduced ? 1 : 0.55 + 0.45 * Math.sin(t * 6);

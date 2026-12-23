@@ -44,7 +44,7 @@ const sentOther = (t: Tutorial, s: State) => !!t.other && [...s.cells, ...s.mast
 /** Move on when the player has done what the current step asks. Call every frame. */
 export function tutorialTick(t: Tutorial, s: State) {
   switch (t.step) {
-    case 'build': if (s.nodes.length > t.baseNodes) t.step = 'nodes'; break;
+    case 'build': if (s.nodes.length > t.baseNodes) t.step = 'nodes'; else if (s.phase !== 'prep') t.step = 'send'; break; // (the wave was started first: building is locked now, so go on to sending)
     case 'start': if (s.phase !== 'prep') t.step = 'send'; break;
     case 'send':
       if (sent(s)) {
@@ -121,7 +121,7 @@ export function tutorialText(t: Tutorial, s: State, opening = false): { title: s
   switch (t.step) {
     case 'welcome': return { title: 'Defend the heart', body: 'Pathogens travel up the vessels towards the heart. Each one that gets there costs it health. Your job: stop them.', button: 'Next' };
     case 'map': return { title: 'Reading the screen', body: 'The red dots round the heart are its health. Energy, at the top, pays for everything you build and send; every kill earns more.', button: 'Next' };
-    case 'build': return { title: 'Place a lymph node', body: 'Click the glowing + beside the left vessel and choose IgM. Lymph nodes fire antibodies at pathogens on their own vessel.' };
+    case 'build': return { title: 'Place a lymph node', body: `Click the glowing + beside the ${vesselWord(VESSEL)} and choose IgM. Lymph nodes fire antibodies at pathogens on their own vessel.` };
     case 'nodes': if (opening) return { title: 'Your first lymph node', body: `IgM (${CONFIG.nodes.igm.cost} energy) hits anything on its vessel. New kinds open as the waves go on, each marked new. A node placed since the last wave can be cancelled for a full refund: click it.`, button: 'Next' };
       return { title: 'Choosing lymph nodes', body: `IgM (${CONFIG.nodes.igm.cost}) hits anything. IgA (${CONFIG.nodes.iga.cost}) slows fast viruses. IgG (${CONFIG.nodes.igg.cost}) is aimed at one bacterium and hits it twice as hard. IgE (${CONFIG.nodes.ige.cost}) hits hardest, but burns out after ${CONFIG.nodes.ige.burnsOutAfter} waves. Click any node to see its numbers.`, button: 'Next' };
     case 'start': return { title: 'Start the wave', body: 'Press Start wave when you are ready. Between waves you can always build more.' };

@@ -77,9 +77,36 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
   notice shown once, `dth-career-before-1.0` written, the address cleaned, its liver game still there. No console
   error. Not checked: a second win the same day in the browser (covered by tests), midnight UTC rolling over live.
 
-## Phases 2 to 16
+## Phase 2: main menu
 
-(filled in as each is worked)
+- [x] The shelf in the brief's order: Daily Outbreak, Infect a Friend, Research lab, Atlas, Field Guide, Stats &
+  Replays, Settings, How to play; Daily Outbreak has its own inked icon and the wax seal (red, gold once contained).
+- [x] Arrow keys walk every menu (src/menuNav.ts, by geometry; tests/menuNav.test.ts). Tab, Enter and Escape as before.
+- [x] Hover, keyboard focus and press states on the shelf and the Continue card (off with reduced motion).
+- [x] Checked in the Browser pane with real key presses: focus walked down the title to the shelf and along it.
+- Kept as it was: the heart and vessel composition, the living plate (beat, cells, ECG), the page transitions.
+
+## Phase 3: tutorial and routes
+
+- [x] Root cause of the observed bug: wave hints were hand-written with directions ("the left and the lower
+  vessel", "from above") while each game shuffles its vessels; only whole vessel names were swapped. All 71 hints
+  are now advice with no direction in them (37 rewritten), and the routes are written from the wave's own spawns
+  (src/routes.ts): on the wave's card as it starts and in Info during the wave.
+- [x] tests/waveRoutes.test.ts: no hint names a side or a vessel; for every organ, wave and 6 shuffles the route
+  line names exactly the vessels the wave uses with the true counts; the heart's wave 2 over 40 shuffles.
+- [x] On the map before a wave: red chevrons flow towards the organ along every active vessel (still with reduced
+  motion), quiet vessels are washed back, and a vessel that was quiet the wave before carries a red NEW flag.
+  The tags with kinds and counts were already there.
+- [x] Tutorial: the build step no longer stalls when the wave is started first (it goes on to sending), and its
+  text names the vessel from the map. The how-to's list of the heart's waves matches the real ten waves.
+- [x] The stale "You won't see what is coming" tip and Info line are corrected (they contradicted the map's tags);
+  the tip now shows only before a wave that really is hidden. A tip no longer sits over an organ's end screen.
+- [x] Checked in the Browser pane: wave 2's card read "Staph ×10 up the left vessel and the lower vessel" with
+  staph entering at those two mouths; wave 4's build phase showed chevrons on the two active vessels and NEW.
+- [ ] Left: the free extra node of one research perk is placed by the unshuffled first wave (sim.ts, `extraNode`);
+  tips for heart waves 3, 5 and 6 do not look at what is already built.
+
+## Later phases
 
 ## Bugs found and fixed
 

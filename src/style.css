@@ -338,6 +338,8 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
 #bossBar .bar i { background: var(--hatch-x), #dc9a8e; }
 #waveHint { background: var(--paper); border: 1.5px solid var(--ink); border-left: 5px solid var(--red-dark); border-radius: var(--sketch-sm); padding: 4px 9px 6px; cursor: pointer; font-size: 13px; line-height: 1.32; animation: hintIn 0.2s ease-out; transition: opacity 0.5s; }
 #waveHint.fade { opacity: 0; }
+/* (where this wave really comes from, written from its spawns) */
+#waveHint .routeLine { display: block; margin-top: 3px; padding-top: 3px; border-top: 1px dotted rgba(35, 26, 20, 0.35); font-style: normal; font-size: 0.92em; color: var(--walnut); }
 #waveHint small { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
 #waveHint b { display: block; font-size: 14px; font-style: italic; color: var(--red-dark); }
 @keyframes hintIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -1065,6 +1067,14 @@ body.title #menu:has(.titleScreen) { background: none; display: block; padding: 
 .shelfIco .fill { fill: var(--brass-light); }
 .shelfBtn:hover:not([disabled]) .shelfIco { stroke: var(--burgundy); }
 .shelfBtn[disabled] .shelfIco .fill { fill: none; }
+/* (a shelf button rises a little under the pointer or the keyboard's focus, and its picture leans in; pressing sets it down) */
+.shelfBtn, .contCard { transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background-color 0.12s; }
+.shelfBtn .shelfIco { transition: transform 0.16s ease-out, stroke 0.12s; }
+.shelfBtn:hover:not([disabled]), .shelfBtn:focus-visible { transform: translateY(-2px); box-shadow: 3px 4px 0 rgba(59, 38, 24, 0.6); background: #fffaf0; }
+.shelfBtn:hover:not([disabled]) .shelfIco, .shelfBtn:focus-visible .shelfIco { transform: scale(1.1) rotate(-3deg); stroke: var(--burgundy); }
+.shelfBtn:active:not([disabled]) { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(59, 38, 24, 0.7); }
+.contCard:hover, .contCard:focus-visible { transform: translateY(-2px); }
+body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduce-motion .contCard { transition: none; transform: none; }
 .shelfBtn.badge::after { content: ''; position: absolute; }
 .titleFoot { margin: 0; text-align: center; font-style: italic; font-size: 12px; color: var(--walnut); opacity: 0.75; }
 /* a phone held sideways: everything smaller, the shelf one row of eight */

@@ -38,6 +38,19 @@ describe('Tutorial: the guided first wave', () => {
     tutorialNext(t); expect(t.step).toBeNull();
   });
 
+  it('starting the wave before building does not strand the tutorial on "place a node": it moves on to sending', () => {
+    const s = newGame(0); const t = startTutorial(s);
+    tutorialNext(t); tutorialNext(t); expect(t.step).toBe('build');
+    expect(startWave(s)).toBe(true); tutorialTick(t, s);
+    expect(t.step).toBe('send');
+  });
+  it('the build step names the vessel the first wave really comes up, not a fixed one', () => {
+    const s = newGame(0); const t = startTutorial(s);
+    tutorialNext(t); tutorialNext(t);
+    const lead = M.VESSELS[s.spawns.length ? s.spawns[0].vessel : 'left'];
+    expect(tutorialText(t, s)!.body.toLowerCase()).toContain(lead.name.toLowerCase());
+    expect(tutorialText(t, s)!.body).toContain('+');
+  });
   it('skips the send step if the wave ends first', () => {
     const s = newGame(0); const t = startTutorial(s); t.step = 'send';
     startWave(s); s.spawns = []; s.pathogens = [];

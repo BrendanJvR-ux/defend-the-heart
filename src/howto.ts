@@ -17,12 +17,15 @@ export function howToPlayHtml(): string {
         <p>The heart teaches one thing a wave. A guided tutorial plays the first wave with you, and a short note before each wave after it explains what is new.</p>
         <ol class="sub">
           <li><b>Wave 1:</b> place a lymph node, start the wave, send your white cell up the vessel they come up (a few come up a second vessel).</li>
-          <li><b>Wave 2:</b> two vessels at once; IgA slows fast viruses.</li>
-          <li><b>Wave 3:</b> aim an IgG at staph; it hits staph twice as hard (and other bacteria half as hard).</li>
-          <li><b>Wave 4:</b> a virus swarm; evolve your best nodes.</li>
-          <li><b>Wave 5:</b> hijacker viruses; keep your white cells away from them.</li>
-          <li><b>Wave 6:</b> everything at once, before the boss; keep your white cells off the hijackers' vessel.</li>
-          <li><b>Wave 7:</b> the boss; a basophil makes it far easier to kill.</li>
+          <li><b>Wave 2:</b> two vessels at once; your white cell guards the one your node does not.</li>
+          <li><b>Wave 3:</b> fast viruses; an IgA slows what it hits.</li>
+          <li><b>Wave 4:</b> two fronts; evolve a node you have.</li>
+          <li><b>Wave 5:</b> aim an IgG at staph; it hits staph twice as hard (and other bacteria half as hard).</li>
+          <li><b>Wave 6:</b> the neutrophil, and its Immune Net with an IgA.</li>
+          <li><b>Wave 7:</b> a virus swarm up every vessel.</li>
+          <li><b>Wave 8:</b> everything at once; the fever, once an organ.</li>
+          <li><b>Wave 9:</b> immune activation, and the cytokine storm past its red line.</li>
+          <li><b>Wave 10:</b> the boss, a huge bacterial colony that bursts into three.</li>
         </ol>
         <p class="sub">Losing is part of it: every wave you clear pays gold for the Research Laboratory, so a second try is stronger, though failing an organ costs ${Math.round(CONFIG.defeatGoldLoss * 100)}% of the gold you hold (${CONFIG.defeatGoldCap} at most). If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. On the next organ to clear, each one uses one of its three tries (see below). The Tutorial button (under Play on the main menu) replays the guided wave and the notes.</p></section>
       <section><h3>Build between waves</h3>

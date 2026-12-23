@@ -49,6 +49,8 @@ import { intoFootprint, beadRing, shownPos } from './stage';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
 import { organShareText, retiredLink } from './social';
+import { nextInDirection, type Dir } from './menuNav';
+import { routeLine } from './routes';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
@@ -1684,13 +1686,14 @@ const SHELF_ICON: Record<string, string> = {
   atlas: '<path d="M4 5 Q12 3 12 6 Q12 3 20 5 V19 Q12 17 12 20 Q12 17 4 19 Z"/><path d="M12 6 V20"/><path d="M7 10 Q9 8 10 11 Q8 14 7 10 Z" class="fill"/>',
   shop: '<path d="M9 3 H15 M10 3 V9 L5 18 Q4 21 7 21 H17 Q20 21 19 18 L14 9 V3"/><path d="M7 15 H17 L18.5 18 Q19 20 17 20 H7 Q5 20 5.5 18 Z" class="fill"/>',
   guide: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 L20 20"/><circle cx="10" cy="10" r="2.6" class="fill"/><path d="M10 6.2 V5 M13.8 10 H15 M10 13.8 V15 M6.2 10 H5"/>',
-  creator: '<path d="M6 3 H15 L19 7 V21 H6 Z"/><path d="M15 3 V7 H19"/><path d="M9 11 H16 M9 14 H16 M9 17 H13"/><circle cx="16.5" cy="17.5" r="2.5" class="fill"/>',
+  // (a day's page from the calendar, with a germ on it)
+  daily: '<path d="M5 6 H19 V20 H5 Z"/><path d="M5 10 H19 M8.5 4 V7.5 M15.5 4 V7.5"/><circle cx="12" cy="15" r="2.4" class="fill"/><path d="M12 11.6 V12.4 M12 17.6 V18.4 M8.6 15 H9.4 M14.6 15 H15.4 M9.7 12.7 L10.2 13.2 M13.8 16.8 L14.3 17.3 M14.3 12.7 L13.8 13.2 M10.2 16.8 L9.7 17.3"/>',
   infect: '<path d="M3 7 H21 V18 H3 Z"/><path d="M3 7 L12 13 L21 7"/><circle cx="18" cy="17" r="3" class="fill"/><path d="M18 13 V12 M22 17 H23 M18 21 V22 M14 17 H13"/>',
   stats: '<path d="M4 20 H20"/><path d="M6 20 V13 H9 V20 M11 20 V8 H14 V20 M16 20 V11 H19 V20" class="fill"/><path d="M5 10 L10 6 L14 8 L20 4"/>',
   settings: '<circle cx="12" cy="12" r="3.2" class="fill"/><path d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.6 5.6 L7.8 7.8 M16.2 16.2 L18.4 18.4 M5.6 18.4 L7.8 16.2 M16.2 7.8 L18.4 5.6"/><circle cx="12" cy="12" r="6.2"/>',
   howto: '<path d="M5 4 H19 V20 H5 Z"/><path d="M9.5 9 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 9 Q14.5 11 12 12 V14"/><circle cx="12" cy="17" r="1.1" class="fill"/>',
 };
-const SHELF_SHORT: Record<string, string> = { shop: 'Lab', guide: 'Guide', creator: 'Challenge', infect: 'Infect', stats: 'Stats', howto: 'Help' };
+const SHELF_SHORT: Record<string, string> = { shop: 'Lab', guide: 'Guide', daily: 'Daily', infect: 'Infect', stats: 'Stats', howto: 'Help' };
 const shelfIcon = (k: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="shelfIco">${SHELF_ICON[k]}</svg>`;
 
 /** The title screen: the book's title, a Continue card for a game under way, the two great choices (Defend,
@@ -1723,7 +1726,7 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
       <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : `Build an outbreak. Opens once the heart's wave ${UNLOCK_WAVES.infect} is cleared.`}</small></button>
     </div>
     <nav class="shelf" aria-label="More">
-      ${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
+      ${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`)}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
     </nav>
     <p class="titleFoot">${cleared ? `${cleared} of ${LEVELS.length} organs defended` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}</p>
   </div>`;
@@ -2432,6 +2435,15 @@ window.addEventListener('keydown', (e) => {
   }
   const keyed = k.length === 1 && ROUTE_KEYS.includes(k) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(k)] : undefined;
   if (k === K.sound) { toggleSound(); return; }
+  // the arrow keys walk a menu's buttons (not inside a slider, a select or the lab's own tree, which have their own)
+  if (menuPage && e.key.startsWith('Arrow') && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== 'SELECT' && !(e.target as HTMLElement).closest?.('.labTree, [role="slider"], [role="tablist"], [role="radiogroup"]')) {
+    const all = [...$('menu').querySelectorAll<HTMLElement>('button:not([disabled]), a[href], summary')].filter((b) => b.offsetParent !== null && b.getClientRects().length > 0);
+    if (all.length) {
+      const at = nextInDirection(all.map((b) => { const r = b.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }), all.indexOf(document.activeElement as HTMLElement), e.key.slice(5).toLowerCase() as Dir);
+      if (at >= 0) { e.preventDefault(); all[at].focus(); all[at].scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
+  }
   // (on the title, Escape steps back through the pages to the title itself, never off a question that needs an answer)
   if (menuPage) { if (e.key === 'Escape' && menuPage.page === 'shop') labBack(); else if (e.key === 'Escape' && menuPage.page !== 'switch') { if (menuPage.page === 'main') { if (gameShown) closeMenu(); } else if (gameShown || !['importConfirm', 'abandon'].includes(menuPage.page)) menuBack(); } return; }
   // a cell's key picks it to send (the next vessel clicked, or its key, sends it)
@@ -2588,7 +2600,7 @@ function renderPanel() {
     info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
         <div class="levels">${LEVELS.map((l, i) => `<button data-act="level" data-level="${i}" class="${i === s.level ? 'on' : ''}" ${i < unlocked ? '' : 'disabled'} title="${i < unlocked ? (i === s.level ? 'Restart this organ' : `Play ${esc(l.title)}`) : 'Locked: clear the previous organ'}">${i + 1}<small>${i < unlocked ? esc(organTitle(i)) : 'locked'}</small></button>`).join('')}</div></section>
       <h2><small>Prepare · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2>
-      <p class="hint">What comes, and up which vessels, you will see once the wave begins: build for anything. Building locks once the wave begins.</p>
+      <p class="hint">The tags on the map and the list above show what the next wave brings and up which vessels (a hidden wave marks only its vessels). Building locks once the wave begins.</p>
       ${s.borrowed.length ? `<p class="hint small">Borrowed for this organ: ${bugNames(s.borrowed)}. At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium${iggExtra()}.</p>` : `<p class="hint small">At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium on an organ${iggExtra()}.</p>`}
       <section class="card"><h3>Lymph nodes</h3>
         <p class="hint">Click a + site beside a vessel to place a node. Each fires its antibodies at pathogens on its own vessel.</p>
@@ -2604,7 +2616,7 @@ function renderPanel() {
       ${lungsLine()}
       ${feverHtml()}
       ${abxHtml()}`;
-    info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>
+    info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>${s.spawns.length ? `<p class="hint small routeLine"><b>Still to come:</b> ${esc(routeLine(s.spawns, s.level))}.</p>` : ''}
       <section class="card"><h3>Sending cells</h3><p class="hint">Click a vessel (or press its key) to send a waiting white cell up it; to send another kind, pick it in the panel first, then the vessel. Each cell walks out from the organ along the vessel.</p>
         <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b>: ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>
       <section class="card"><h3>White cells</h3><p class="hint">${s.infections ? `${s.infections} infected by hijacker viruses: each goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there.` : 'Keep them clear of hijacker viruses: an infected cell knocks out the first lymph node it reaches.'}</p></section>`;
@@ -3172,8 +3184,8 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string | (()
     body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is for thick-walled (Gram-positive) bacteria, gentamicin for thin-walled (Gram-negative): click a pathogen to see its wall, then pick the drug that matches what is coming.` },
   { id: 'shop', when: () => s.phase === 'victory' || s.phase === 'defeat', title: 'The Research Laboratory',
     body: 'Every run pays gold for each wave it clears, won or lost, and a win adds a bonus. Spend it in the Research Laboratory, from here or the menu at any time, on research that lasts.' },
-  { id: 'hidden', when: () => s.phase === 'prep' && s.level > 0, title: 'You won\'t see what is coming',
-    body: 'A wave\'s pathogens, and the vessels they take, show only once it starts. After each wave, the side panel lists what came up each vessel and what it cost: build for the next from that.' },
+  { id: 'hidden', when: () => s.phase === 'prep' && waveHidden(s), title: 'A hidden wave',
+    body: 'Some waves keep what they bring hidden: the map marks the vessels they come up, not the pathogens. Build for anything. After each wave, the side panel lists what came up each vessel and what it cost.' },
   { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',
     body: 'Click or tap any pathogen (or press I) to see its details: its health, its speed and its tricks.' },
   { id: 'borrowEnergy', when: () => s.phase === 'prep' && missingTargets(s.level, s.perks).some((b) => !s.borrowed.includes(b)), title: 'Borrow an IgG target',
@@ -3207,7 +3219,8 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string | (()
     body: `Energy can make a node stronger for the rest of this organ. Between waves, click a node and Evolve: its second form for ${CONFIG.nodeLevels.energy[1]} energy, its final form for ${CONFIG.nodeLevels.energy[2]} more, each with its own shape and name. IgM, IgG, IgE and complement hit harder; IgA slows harder and for longer; interferon burns and slows more; IgD boosts more. A gold arrow marks the nodes you can afford to evolve. With fewer sites to build on, evolving is how a defence grows.` },
 ];
 function tips() {
-  if (tut || watching || menuPage || !gameShown || inAttack()) { tipEl.hidden = true; placeTip(); return; }
+  // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)
+  if (tut || watching || menuPage || !gameShown || inAttack() || s.phase === 'victory' || s.phase === 'defeat') { tipEl.hidden = true; placeTip(); return; }
   // (a tip hidden while the menu was open comes back once it closes, and until it is dismissed no other is shown)
   if (tipShown) { tipEl.hidden = false; placeTip(); return; }
   placeTip();
