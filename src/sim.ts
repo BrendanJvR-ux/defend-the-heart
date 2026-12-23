@@ -425,8 +425,6 @@ export interface State {
   time: number;
   /** Steps taken since the game began (replay.ts stamps the player's actions with it). */
   ticks?: number;
-  /** A custom challenge (social.ts): its code. Pays nothing and touches nothing in the career. */
-  custom?: string;
   /** A duel's outbreak: the wave's spawns in place of the organ's own (a duel is one wave). */
   plan?: Spawn[] | null;
   /** A duel's game: its pathogens are the attacker's, so the organ's own toughness and the career's are left out. */
@@ -462,11 +460,11 @@ export interface State {
   kills: { type: PathogenType; method: KillMethod }[];
   seen: PathogenType[];
   seenTypes: PathogenType[];
-  /** The daily challenge's date, when this game is one (it pays only its daily gold). */
-  daily?: string;
-  /** An organ of a One Body, One Life run (rogue.ts): no retries, its gold paid when the run ends; `finale`: the run's
-   *  last organ, whose boss is the final boss. */
-  rogue?: boolean; finale?: boolean;
+  /** The Daily Outbreak's date, when this game is one (it pays only its daily gold); `dailyV` 2: begun as a Daily
+   *  Outbreak (absent: as the daily challenge before it, whose dates drew differently: daily.ts). */
+  daily?: string; dailyV?: 2;
+  /** An outbreak's strain (daily.ts): every bacterium of the organ's own waves comes as this kind. */
+  strain?: PathogenType;
   /** Endless: what has killed pathogens in the stages before this one (each node type, and your cells), for the
    *  infection to adapt to. */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
@@ -573,9 +571,8 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
   s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
-  if (typeof run.daily === 'string') s.daily = run.daily.slice(0, 10);
-  if (run.rogue) { s.rogue = true; if (run.finale) s.finale = true; }
-  if (typeof run.custom === 'string') s.custom = run.custom.slice(0, 80);
+  if (typeof run.daily === 'string') { s.daily = run.daily.slice(0, 10); if (run.dailyV === 2) s.dailyV = 2; }
+  if (run.strain && CONFIG.pathogens[run.strain]?.taxon && !CONFIG.pathogens[run.strain].boss) s.strain = run.strain;
   if (run.feverUsed) s.feverUsed = true;
   // the organ's aid is what the save holds of it: what is left of what the organ began with, never a fresh supply
   // from the perks of today. Research handed back since leaves it as it is, as a doctrine changed since leaves the
@@ -598,7 +595,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.bile = (run.bile ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 8);
   if (run.stats && typeof run.stats === 'object') s.stats = { ...freshStats(), ...run.stats, kills: { ...(run.stats.kills ?? {}) }, dosed: [...(run.stats.dosed ?? [])], nodeKills: { ...(run.stats.nodeKills ?? {}) }, sent: { ...(run.stats.sent ?? {}) }, leakBy: { ...(run.stats.leakBy ?? {}) }, doseWaves: Array.isArray(run.stats.doseWaves) ? [...run.stats.doseWaves] : [] };
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
-  if (!run.nodes.length && s.wave === 1 && !run.daily && !run.custom) return s; // (a daily on bare vessels has none on purpose)
+  if (!run.nodes.length && s.wave === 1 && !run.daily) return s; // (a daily on bare vessels has none on purpose)
   s.nodes = [];
   for (const n of run.nodes) {
     const site = SITES.find((x) => x.id === n.site);
@@ -1311,8 +1308,8 @@ export function startWave(s: State): boolean {
     s.spawns = waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
     s.spawns = [...s.spawns, ...gutSpawns(s, s.spawns)].sort((a, b) => a.at - b.at);
   }
-  // a run's finale: its boss gives way to the final boss
-  if (s.finale) for (const x of s.spawns) if (CONFIG.pathogens[x.type].boss) x.type = CONFIG.finalBoss.type;
+  // an outbreak's strain: the organ's own bacteria all come as it (never a boss, a virus or a duel's plan)
+  if (s.strain && !s.plan) for (const x of s.spawns) { const P = CONFIG.pathogens[x.type]; if (P.taxon && !P.boss) x.type = s.strain; }
   s.wounds = woundsFor(s);
   s.warnings = [];
   s.abx = null; s.abxUsed = 0; s.masts = []; s.feverT = 0;
@@ -1523,7 +1520,7 @@ export function newPathogen(s: State, type: PathogenType, vessel: VesselId, at =
   else hp *= CONFIG.waveLength.hp; // longer waves bring more of them, each a little weaker
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  if (!s.attack) hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (s.finale && st.final ? CONFIG.rogue.finaleHp : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
+  if (!s.attack) hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
   if (s.duel) hp *= s.duel.mut.hp; // a duel's mutations
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);

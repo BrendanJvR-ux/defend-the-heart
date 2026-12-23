@@ -18,8 +18,6 @@ import {
 import { activationOf } from '../src/synergy';
 import { RULES } from '../src/replay';
 import { dailyFor, dailyPerks } from '../src/daily';
-import { customPerks } from '../src/social';
-import { newRun, runPerks as rogueRunPerks } from '../src/rogue';
 import { quiet, mk, finishWave } from './players';
 import { opened } from './labHelp';
 
@@ -45,7 +43,7 @@ describe('The laboratory: one catalogue, in departments', () => {
     };
     for (const [id, prices] of Object.entries(was) as [UpgradeId, number[]][]) expect(UPGRADES[id].prices, id).toEqual(prices);
     for (const n of ['igg', 'iga', 'ige', 'ifn', 'cmp', 'igd']) expect(UPGRADES[`dmg-${n}` as UpgradeId].prices).toEqual(was['dmg-igm']);
-    expect(RULES).toBe('beg31k'); // (the research's numbers live outside CONFIG, so old replays still check)
+    expect(RULES).toBe('1f7a2cr'); // (the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
   });
   it('the new research has final prices, set from the ladders, and every one is a whole positive number that rises', () => {
     expect(UPGRADES.affinity.prices).toEqual(LAB_PRICES.common); expect(UPGRADES.recognition.prices).toEqual(LAB_PRICES.specialised); expect(UPGRADES.homeostasis.prices).toEqual(LAB_PRICES.advanced);
@@ -224,16 +222,6 @@ describe('The laboratory: what each research does to a game', () => {
     k.doctrine = { owned: ['laststand', 'fortress', 'efficient'], worn: 'laststand' }; expect(perksOf(k).pathogenHp).toBeCloseTo((1 + N.laststand.hp) * 0.9, 2);
     k.doctrine.worn = 'fortress'; expect(perksOf(k).income).toBeCloseTo((1 - N.fortress.income) * 0.9, 2);
     k.doctrine.worn = 'efficient'; expect(perksOf(k).income).toBeCloseTo((1 + N.efficient.income) * 0.9, 2);
-    // the same in a custom challenge (the standard kit reaches 4% further) and in a One Body run (the player's own research)
-    expect(customPerks(standardPerks(), { level: 0, mode: 'normal', mod: 'none', patient: 'smoker', vary: 0 }).range).toBeCloseTo((1 + STANDARD_KIT.recognition! * LAB.recognition) * 0.95, 3);
-    expect(customPerks(standardPerks(), { level: 0, mode: 'normal', mod: 'none', patient: 'adult', vary: 0 }).range).toBeCloseTo(1 + STANDARD_KIT.recognition! * LAB.recognition, 3);
-    const own = perksOf(withRanks({ recognition: 5 }), {}, false, { level: 0 });
-    expect(rogueRunPerks(own, newRun(7, 'smoker', 'normal', '2026-12-22')).range).toBeCloseTo(far * 0.95, 2);
-    expect(rogueRunPerks(own, newRun(7, 'child', 'normal', '2026-12-22')).range).toBeCloseTo(far, 3);
-    // (there the patient comes last, over the player's doctrine too: a child under the Last Stand, with a trained metabolism)
-    const m = UPGRADES.metabolism.prices.length, stand = withRanks({ metabolism: m }); stand.doctrine = { owned: ['laststand'], worn: 'laststand' };
-    const kid = rogueRunPerks(perksOf(stand, {}, false, { level: 0 }), newRun(7, 'child', 'normal', '2026-12-22'));
-    expect(kid.pathogenHp).toBeCloseTo((1 + N.laststand.hp) * 0.9, 3); expect(kid.income).toBeCloseTo((1 + m * LAB.metabolism) * 0.9, 2);
   });
 });
 
@@ -494,7 +482,6 @@ describe('The laboratory: fairness, gold and the save', () => {
     const s = newGame(d.level, dailyPerks(standardPerks(), d)); s.daily = d.date; s.phase = 'victory'; s.goldEarned = 500;
     const plain = freshCareer(), t = newGame(d.level, dailyPerks(standardPerks(), d)); t.daily = d.date; t.phase = 'victory'; t.goldEarned = 500;
     expect(onOrganEnd(c, s, d.date)).toBe(onOrganEnd(plain, t, d.date));
-    const r = newGame(0, NO_PERKS); r.rogue = true; r.phase = 'victory'; r.goldEarned = 500; expect(onOrganEnd(c, r)).toBe(0);
   });
   it('a save from before the laboratory loads with everything it had, and the laboratory\'s fields come back as saved', () => {
     const kv = store();

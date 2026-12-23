@@ -217,7 +217,7 @@ function doctrineHtml(x: LabCtx, v: LabState): string {
   const none = `<li class="docCard none${worn ? '' : ' on'}"><span class="banner plain">${art('<path d="M13 5 V45"/><path d="M13 8 H38 L32 17 L38 26 H13 Z"/>')}</span><span class="docText"><b>No doctrine</b><i>The immune system as it comes.</i><span class="gain">Nothing gained, nothing given up.</span></span><span class="docAct">${worn ? '<button type="button" data-menu="docWear" data-doc="">Wear none</button>' : '<em class="worn" tabindex="-1">Worn</em>'}</span></li>`;
   return `<div class="roomHead"><span class="emblem">${art(DEPT_ART.doctrine)}</span><div><h3>Doctrines</h3><p class="sub">A doctrine is a way of fighting with a real price: it makes one thing better and another worse. Learn as many as you like; wear one at a time. Changing costs nothing.</p></div><div class="roomProg">${bar(pr.have, pr.of)}<i>${pr.have} of ${pr.of} learnt</i></div></div>
     ${pr.open ? '' : `<p class="labShut">${LOCK}<b>${esc(pr.needs)}</b> You can read them now; none can be learnt yet.</p>`}
-    <p class="sub docRule"><b>A doctrine is fixed when an organ begins.</b> What you wear here takes effect from the next organ you start, never in the middle of one. ${esc(playLine(x))} The daily challenge, the Daily Outbreak and custom challenges are played with no doctrine.</p>
+    <p class="sub docRule"><b>A doctrine is fixed when an organ begins.</b> What you wear here takes effect from the next organ you start, never in the middle of one. ${esc(playLine(x))} The Daily Outbreak is played with no doctrine.</p>
     <ul class="docGrid">${none}${DOCTRINE_IDS.map(cardOf).join('')}</ul>`;
 }
 
@@ -262,7 +262,7 @@ function bonusesHtml(x: LabCtx): string {
   const list = groups.map((g) => `<h4>${esc(g)}</h4><ul class="bonusList">${lines.filter((l) => l.group === g).map((l) => `<li><b>${esc(l.name)}</b><span>${esc(l.text)}</span></li>`).join('')}</ul>`).join('');
   return `<div class="roomHead"><span class="emblem">${art(DEPT_ART.advanced)}</span><div><h3>Every bonus in force</h3><p class="sub">All that is permanent and changes a game, in one list: research, the doctrine worn, star rewards and organ mastery.</p></div></div>
     ${lines.length ? list : '<p class="sub">Nothing yet: a new career fights with the immune system as it comes.</p>'}
-    <h4>Shared challenges</h4><p class="sub">The daily challenge, the Daily Outbreak and custom challenges are not played with the list above. Everyone plays them with the same standard research kit and no doctrine, so nobody's result is bought: ${esc(kitLines().join(' · '))}. Duels and Infect a Friend use a fixed defender, with no research at all.</p>`;
+    <h4>The Daily Outbreak</h4><p class="sub">The Daily Outbreak is not played with the list above. Everyone plays it with the same standard research kit and no doctrine, so nobody's result is bought: ${esc(kitLines().join(' · '))}. Duels and Infect a Friend use a fixed defender, with no research at all.</p>`;
 }
 
 // ── The journal: a page for a breakthrough ──

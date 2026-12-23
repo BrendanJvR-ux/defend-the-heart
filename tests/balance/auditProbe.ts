@@ -11,7 +11,6 @@ import { CONFIG, LEVELS } from '../../src/config';
 import { freshCareer, buy, perksOf, withPatientPerks, PATIENTS, PATIENT_IDS, UPGRADES, type UpgradeId } from '../../src/career';
 import { newGame } from '../../src/sim';
 import { CARDS, chooseCard } from '../../src/experiments';
-import { cardOf } from '../../src/rogue';
 import { ATTACK_COMBO_CFG, ATTACK_COMBO_IDS } from '../../src/attackCombos';
 import { MUTATIONS, MUTATION_IDS, simulateAttack, freshMatch } from '../../src/attack';
 import { makeSkill, playGame, type Skill } from './population';
@@ -87,11 +86,11 @@ if (what === 'runcards') {
   // One Body, One Life's own reward cards (and pairs that work on each other), as the perks an organ is played with
   const base = sweep(undefined, [false]);
   console.log(line('no card', base));
-  const ids = (process.env.AUDIT_CARDS ?? 'run-energy,run-stock,run-memory,run-thymus,run-storm,run-marrow,act-primed,act-gain,run-storm+act-primed,run-storm+act-primed+act-gain').split(',');
+  const ids = (process.env.AUDIT_CARDS ?? 'act-primed,act-gain,act-primed+act-gain').split(',');
   for (const id of ids) {
     // ('x:cooldown*0.9&range*1.03': a made-up card multiplying those perks, to try values)
     const custom = (q: ReturnType<typeof perksOf>, x: string) => x.slice(2).split('&').reduce((r, kv) => { const [k, f] = kv.split('*'); return { ...r, [k]: ((r as unknown as Record<string, number>)[k] ?? 1) * Number(f) }; }, q);
-    const p = id.split('+').reduce((q, x) => (x.startsWith('x:') ? custom(q, x) : cardOf(x)?.perk?.(q) ?? q), perksOf(midCareer()));
+    const p = id.split('+').reduce((q, x) => (x.startsWith('x:') ? custom(q, x) : CARDS.find((c) => c.id === x)?.perk?.(q) ?? q), perksOf(midCareer()));
     console.log(line(id, sweep(undefined, [false], p), base));
   }
 }

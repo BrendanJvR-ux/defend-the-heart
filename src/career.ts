@@ -1,7 +1,5 @@
 // The career: gold, purchases, organs cleared and the game in progress, saved in one versioned
 // localStorage entry. No DOM here, so it is tested directly; the store is passed in.
-import { readRun, type RogueRun, type RogueRecord } from './rogue';
-import type { OutbreakResult } from './social';
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
 import { challengeGold } from './experiments';
 import { adaptAfter, stageNotBegun, type State, type RunStats, type Unit, type Priority, type Aid } from './sim';
@@ -630,10 +628,9 @@ export function resetDept(c: Career, d: Dept): number {
 
 // ── The standard research kit: what the shared challenges are played with, the same for everyone ──
 /** One fixed set of research: 66 ranks, 5,180 gold at today's prices, which is less than a simulated career has
- *  spent by the time it finishes the campaign (7,100 to 8,300; tests/balance/economyProbe.ts). The daily challenge,
- *  the Daily Outbreak and custom challenges are played with exactly this and no doctrine, whatever the player's own
- *  career holds, so nobody's result is bought. (One Body runs and their challenge links are each player's own
- *  research, and say so.)
+ *  spent by the time it finishes the campaign (7,100 to 8,300; tests/balance/economyProbe.ts). The Daily Outbreak
+ *  is played with exactly this and no doctrine, whatever the player's own career holds, so nobody's result is
+ *  bought, and a player who has unlocked little can win the day.
  *  Its strength was set by play, not guessed (tests/balance/researchProbe.ts, the lab's simulated players): plain
  *  organs are won 98% of the time; a Hard day 78%, a Lean start 73%, a Fragile organ 75%; Cell rush and Veterans
  *  95%; Bare vessels 11%, as hard for them with every research there is (30%). Without the last line below the same
@@ -687,10 +684,9 @@ export interface RunSave {
   stats?: RunStats;
   /** A challenge replay's difficulty (absent: the career's). */
   mode?: Difficulty;
-  /** The daily challenge's date, when the game is one. */
-  daily?: string;
-  /** An organ of a One Body, One Life run, and whether it is the finale. */
-  rogue?: boolean; finale?: boolean; custom?: string;
+  /** The Daily Outbreak's date, when the game is one; `dailyV` 2: begun as a Daily Outbreak (absent: as the daily
+   *  challenge before it); `strain`: its outbreak's strain. */
+  daily?: string; dailyV?: 2; strain?: PathogenType;
   /** This organ's fever is used. */
   feverUsed?: boolean;
   /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
@@ -742,16 +738,18 @@ export interface Career {
   resistance?: Partial<Record<BacteriumType, number>>;
   /** Infection spread into uncleared organs (by id) from neighbours that lost health. */
   sepsis?: Record<string, number>;
-  /** One Body, One Life: the run under way (null or absent: none), the best runs, and the seed for the next. */
-  rogue?: RogueRun | null; rogueBoard?: RogueRecord[]; rogueSeed?: number;
-  /** Daily Outbreaks played (social.ts), newest first: the last 30 days. */
-  outbreaks?: OutbreakResult[];
+  /** Records of modes the game no longer has (One Body, One Life's best runs), kept as they were saved: nothing a
+   *  player earned is erased, though nothing reads them now. */
+  retired?: { rogueBoard?: unknown[] };
+  /** A line to show the player once, after a save from an older version was brought up to date (then cleared). */
+  migrated?: string;
   /** The run's patient, the three on offer when one is to be chosen, and the seed for the next offer. */
   patient?: PatientId; patientOffer?: PatientId[]; patientSeed?: number;
   /** Tries used on the next organ to clear (the run ends when the last fails). */
   tries?: { level: number; used: number };
-  /** The daily challenge: the last date its gold was paid, and the streak of days in a row won. */
-  daily?: { won: string; streak: number };
+  /** The Daily Outbreak: the last date its gold was paid, and the streak of days in a row won; the best score of
+   *  the latest day played; and the days played, newest first (the last 30). */
+  daily?: { won: string; streak: number; best?: { date: string; score: number }; log?: DailyDay[] };
   // ── a new player's first hour (src/firstHour.ts) ──
   /** Menu modes opened at least once (no longer marked new). */ seenModes?: string[];
   /** The immune combinations set off at least once, in the order found: the collection in the Field Guide. */ combosFound?: string[];
@@ -827,6 +825,8 @@ export function loadCareer(kv: KV): Career {
   const raw = safeGet(kv, SAVE_KEY);
   if (raw != null) {
     const c = parse(raw);
+    // a save about to be brought up to date is first kept as it was (once: an earlier copy is never overwritten)
+    if (c && holdsOldModes(raw) && safeGet(kv, BEFORE_KEY) == null) safeSet(kv, BEFORE_KEY, raw);
     if (c) return c;
     // unreadable, or from a newer version: keep it aside (beside any kept before), play on with a fresh career
     keepAside(kv, raw);
@@ -947,12 +947,15 @@ function parse(raw: string): Career | null {
   if (typeof o.patient === 'string' && (PATIENT_IDS as string[]).includes(o.patient)) c.patient = o.patient as PatientId;
   if (Array.isArray(o.patientOffer)) { const off = o.patientOffer.filter((x): x is PatientId => (PATIENT_IDS as string[]).includes(x)); if (off.length) c.patientOffer = off.slice(0, 3); }
   if (Number.isInteger(o.patientSeed)) c.patientSeed = o.patientSeed;
-  { const r = readRun(o.rogue); if (r) c.rogue = r; }
-  if (Array.isArray(o.rogueBoard)) c.rogueBoard = o.rogueBoard.filter((x: RogueRecord) => x && Number.isInteger(x.steps) && typeof x.won === 'boolean' && (PATIENT_IDS as string[]).includes(x.patient)).slice(0, CONFIG.rogue.board);
-  if (Number.isInteger(o.rogueSeed)) c.rogueSeed = o.rogueSeed;
-  if (Array.isArray(o.outbreaks)) c.outbreaks = o.outbreaks.filter((x) => x && typeof x.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number.isInteger(x.cleared) && Number.isInteger(x.of)).slice(0, 30)
-    .map((x) => ({ date: x.date, cleared: Math.max(0, x.cleared), of: Math.max(1, x.of), body: Math.max(0, Math.min(100, x.body | 0)), won: !!x.won, grid: typeof x.grid === 'string' ? x.grid.slice(0, 40) : '' }));
-  if (o.daily && typeof o.daily === 'object' && typeof o.daily.won === 'string' && Number.isInteger(o.daily.streak) && o.daily.streak >= 1) c.daily = { won: o.daily.won.slice(0, 10), streak: o.daily.streak };
+  if (o.daily && typeof o.daily === 'object') {
+    // a paid day and its streak, or (days played and never won) neither; then the best score and the days played
+    const d = o.daily, paid = typeof d.won === 'string' && DAY.test(d.won.slice(0, 10)) && Number.isInteger(d.streak) && d.streak >= 1;
+    const b = d.best, log = readDailyLog(d.log), best = b && typeof b === 'object' && typeof b.date === 'string' && DAY.test(b.date) && Number.isInteger(b.score) && b.score >= 0 ? { date: b.date, score: Math.min(2000, b.score) } : null;
+    if (paid || log.length || best) c.daily = { won: paid ? d.won.slice(0, 10) : '', streak: paid ? d.streak : 0, ...(best ? { best } : {}), ...(log.length ? { log } : {}) };
+  }
+  if (o.retired && typeof o.retired === 'object' && Array.isArray(o.retired.rogueBoard)) c.retired = { rogueBoard: o.retired.rogueBoard.slice(0, 10) };
+  if (typeof o.migrated === 'string') c.migrated = o.migrated.slice(0, 300);
+  retireOldModes(o as Record<string, unknown>, c);
   if (o.cosmetics && typeof o.cosmetics === 'object' && Array.isArray(o.cosmetics.owned)) {
     const owned = o.cosmetics.owned.filter((x): x is Cosmetic => (COSMETIC_IDS as string[]).includes(x as string));
     c.cosmetics = { owned };
@@ -1021,8 +1024,8 @@ export const TRIES = 3;
 export const frontier = (c: Career) => LEVELS.findIndex((_, i) => !c.cleared[i]);
 /** Is this game one whose tries count: the next organ to clear, at the career's difficulty (not a replay, a challenge
  *  replay, the daily or endless)? */
-export const countsTries = (c: Career, s: { level: number; endless: boolean; daily?: string; custom?: string; rogue?: boolean; perks: { mode?: Difficulty } }) =>
-  !s.endless && !s.daily && !s.custom && !s.rogue && s.level === frontier(c) && (s.perks.mode ?? c.difficulty) === c.difficulty;
+export const countsTries = (c: Career, s: { level: number; endless: boolean; daily?: string; perks: { mode?: Difficulty } }) =>
+  !s.endless && !s.daily && s.level === frontier(c) && (s.perks.mode ?? c.difficulty) === c.difficulty;
 /** Tries used on an organ (0 if none yet, or it is not the one being tried). */
 export const triesUsed = (c: Career, level: number) => (c.tries?.level === level ? c.tries.used : 0);
 /** A fresh try at an organ begins (a first play, a restart or a retry). False if it is the next organ to clear and its
@@ -1077,9 +1080,8 @@ export function snapshot(s: State): RunSave {
     ...(s.vary ? { vary: s.vary } : {}),
     ...(s.goldEarned ? { goldEarned: s.goldEarned } : {}),
     ...(s.perks.mode !== undefined ? { mode: s.perks.mode } : {}),
-    ...(s.daily ? { daily: s.daily } : {}),
-    ...(s.rogue ? { rogue: true, ...(s.finale ? { finale: true } : {}) } : {}),
-    ...(s.custom ? { custom: s.custom } : {}),
+    ...(s.daily ? { daily: s.daily, ...(s.dailyV ? { dailyV: s.dailyV } : {}) } : {}),
+    ...(s.strain ? { strain: s.strain } : {}),
     ...(s.feverUsed ? { feverUsed: true } : {}),
     ...(s.adapt && Object.keys(s.adapt).length ? { adapt: { ...s.adapt } } : {}),
     ...(s.research?.length ? { research: [...s.research] } : {}),
@@ -1118,24 +1120,24 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
   if (settledGames.has(s)) return 0;
   settledGames.add(s);
   lastGoldLost = 0;
-  if (s.rogue || s.custom) {
-    // an organ of a One Body, One Life run, or a custom challenge: nothing to the career's organs, tries or stars; the run pays when it ends
-    lastExtras = []; lastBests = []; lastStarsGained = 0; lastDaily = null;
-    c.run = null;
-    tally(c, s, 0);
-    return 0;
-  }
   if (s.daily) {
-    // the daily: its gold once a day, on a win; nothing lost, no stars or records
+    // the Daily Outbreak: its gold once a day, on a win; nothing lost, no stars or records. It may be played again
+    // and again: each attempt can better the day's score, none is paid twice. (`again`: a day already paid, or one
+    // before the last paid day, so a save whose dates were local days cannot be paid twice for one.)
     lastExtras = []; lastBests = []; lastStarsGained = 0; lastDaily = null;
     let paid = 0;
-    if (s.phase === 'victory') {
-      const d = c.daily, again = d?.won === s.daily, streak = again ? d!.streak : d && d.won === dayBefore(s.daily) ? d.streak + 1 : 1;
+    const won = s.phase === 'victory', score = dailyScoreOf(s), d0 = c.daily, before = d0?.best?.date === s.daily ? d0.best.score : -1;
+    if (won) {
+      const d = c.daily, again = !!d && !!d.won && d.won >= s.daily, streak = again ? d!.streak : d && d.won === dayBefore(s.daily) ? d.streak + 1 : 1;
       paid = again ? 0 : dailyGold(s.level, streak);
-      if (!again) c.daily = { won: s.daily, streak };
-      lastDaily = { paid, streak, again };
+      if (!again) c.daily = { ...(d ?? {}), won: s.daily, streak };
       c.gold += paid;
-    }
+      lastDaily = { paid, streak, again, score, best: Math.max(score, before), better: score > before };
+    } else lastDaily = { paid: 0, streak: dailyStreakNow(c, s.daily), again: false, score, best: Math.max(score, before), better: score > before, lost: true };
+    const dd = (c.daily ??= { won: '', streak: 0 });
+    if (score > before) dd.best = { date: s.daily, score };
+    const old = dd.log?.find((x) => x.date === s.daily);
+    dd.log = [{ date: s.daily, won: won || !!old?.won, score: Math.max(score, old?.score ?? 0) }, ...(dd.log ?? []).filter((x) => x.date !== s.daily)].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
     c.run = null;
     tally(c, s, paid);
     return paid;
@@ -1218,8 +1220,61 @@ export let lastExtras: string[] = [];
 export let lastStarsGained = 0;
 /** The last organ failed was the last try: the run ended (`lastGoldLost` is the gold it took). */
 export let lastRunEnded = false;
-/** The last daily win: gold paid (0 if today's was already won), and the streak. */
-export let lastDaily: { paid: number; streak: number; again: boolean } | null = null;
+/** The last Daily Outbreak attempt: gold paid (0 if the day was already paid, or it was lost), the streak, the
+ *  attempt's score, the day's best, and whether this attempt bettered it. */
+export let lastDaily: { paid: number; streak: number; again: boolean; score: number; best: number; better: boolean; lost?: boolean } | null = null;
+/** A day of the Daily Outbreak played: won or not, and its best score. */
+export interface DailyDay { date: string; won: boolean; score: number }
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+function readDailyLog(a: unknown): DailyDay[] {
+  if (!Array.isArray(a)) return [];
+  return a.filter((x) => x && typeof x === 'object' && DAY.test(x.date) && Number.isFinite(x.score)).slice(0, 30).map((x) => ({ date: x.date as string, won: !!x.won, score: Math.max(0, Math.min(2000, Math.round(x.score))) }));
+}
+/** An attempt's score (as daily.ts's `dailyScore`, which cannot be imported here: it imports this module). */
+function dailyScoreOf(s: State): number {
+  const of = Math.max(1, LEVELS[s.level].hp);
+  return s.phase === 'victory' ? 1000 + Math.round(1000 * Math.max(0, Math.min(of, s.heartHp)) / of) : Math.round(900 * Math.max(0, s.wave - 1) / Math.max(1, LEVELS[s.level].waves.length));
+}
+/** The streak of days won that is still alive on `date` (0 once a day has been missed). */
+export const dailyStreakNow = (c: Career, date: string) => (c.daily && c.daily.won && (c.daily.won === date || c.daily.won === dayBefore(date)) ? c.daily.streak : 0);
+
+/** A save from before version 1.0 may hold modes the game no longer has: One Body, One Life (a run, its best runs,
+ *  its old Daily Outbreak days) and custom challenges. Brought up to date here, once: a run under way is closed and
+ *  paid for the organs it had cleared, at the old rates (a finished run was paid when it ended); its organ in play,
+ *  or a custom challenge's, is no longer a game that can be resumed; the best runs are kept as they were; the old
+ *  outbreak days join the Daily Outbreak's days played. The old fields are not written back, so none of this can
+ *  happen twice. */
+function retireOldModes(o: Record<string, unknown>, c: Career) {
+  const notes: string[] = [];
+  const r = o.rogue as { over?: unknown; log?: { left?: number }[]; patient?: string; difficulty?: string; outbreak?: unknown } | null | undefined;
+  if (r && typeof r === 'object' && Array.isArray(r.log)) {
+    if (!r.over) {
+      const cleared = r.log.filter((x) => x && typeof x.left === 'number' && x.left > 0).length;
+      const mode = ({ easy: 0.8, normal: 1, hard: 1.4, brutal: 1.8 } as Record<string, number>)[String(r.difficulty)] ?? 1;
+      const gold = Math.max(0, Math.round(25 * Math.min(7, cleared) * (PATIENTS[r.patient as PatientId]?.gold ?? 1) * mode * (r.outbreak ? 1.5 : 1)));
+      c.gold += gold;
+      notes.push(`One Body, One Life has been retired. Your run under way was closed${gold ? ` and paid ${gold} gold for the organs it had cleared` : ''}.`);
+    } else notes.push('One Body, One Life has been retired. Your career, research and gold are as they were.');
+  }
+  if (Array.isArray(o.rogueBoard) && o.rogueBoard.length) c.retired = { rogueBoard: o.rogueBoard.slice(0, 10) };
+  const run = o.run as { rogue?: unknown; custom?: unknown } | null | undefined;
+  if (run && typeof run === 'object' && (run.rogue || run.custom)) { c.run = null; if (run.custom && !notes.length) notes.push('Make a challenge has been retired: the custom challenge you had under way is closed.'); }
+  if (Array.isArray(o.outbreaks)) {
+    const days = (o.outbreaks as { date?: unknown; won?: unknown; cleared?: unknown; of?: unknown; body?: unknown }[])
+      .filter((x) => x && typeof x.date === 'string' && DAY.test(x.date))
+      .map((x): DailyDay => ({ date: x.date as string, won: !!x.won, score: x.won ? 1000 + Math.round(10 * Math.max(0, Math.min(100, Number(x.body) || 0))) : Math.round(900 * Math.max(0, Math.min(1, (Number(x.cleared) || 0) / Math.max(1, Number(x.of) || 1)))) }));
+    if (days.length) {
+      const d = (c.daily ??= { won: '', streak: 0 }), have = new Set((d.log ?? []).map((x) => x.date));
+      d.log = [...(d.log ?? []), ...days.filter((x) => !have.has(x.date))].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
+    }
+  }
+  if (notes.length) c.migrated = notes.join(' ');
+}
+/** Does a stored save hold anything `retireOldModes` will change? (Then a copy is kept before it is brought up to date.) */
+export const BEFORE_KEY = 'dth-career-before-1.0';
+function holdsOldModes(raw: string): boolean {
+  try { const o = JSON.parse(raw) as Record<string, unknown>; return !!o.rogue || Array.isArray(o.rogueBoard) || Array.isArray(o.outbreaks) || !!(o.run && typeof o.run === 'object' && ((o.run as Record<string, unknown>).rogue || (o.run as Record<string, unknown>).custom)); } catch { return false; }
+}
 /** The day before a YYYY-MM-DD date. */
 export function dayBefore(date: string): string {
   const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);

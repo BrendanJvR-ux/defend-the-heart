@@ -199,7 +199,7 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     const perks = src.slice(src.indexOf('const runPerks = (r: RunSave)'), src.indexOf('function perksAfterResearch()'));
     expect(perks).toContain('doctrine: runDoctrine(r)'); expect(perks).not.toContain('r.doctrine ??');
     // the page's five ways back into a saved game (the page loading, Retry wave, Continue, a One Body organ, a save imported) all take those perks
-    expect(count(src, 'resumeGame(')).toBe(5); expect(count(src, ', runPerks(career.run))') + count(src, 'resumeGame(retryRun, runPerks(retryRun))')).toBe(5);
+    expect(count(src, 'resumeGame(')).toBe(4); expect(count(src, ', runPerks(career.run))') + count(src, 'resumeGame(retryRun, runPerks(retryRun))')).toBe(4); // (five before One Body, One Life's own resume went with the mode)
   });
   it('the end screens have the debrief, three actions first and the rest under More; none says Shop', () => {
     expect(src).not.toMatch(/data-act="shop">Shop</);
@@ -228,7 +228,7 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
   it('the organ\'s aid is shown beside its health, and the loadout before a run offers the doctrines owned', () => {
     expect(html).toContain('<span id="aid" hidden></span>');
     expect(src).toContain("$('aid')"); expect(src).toContain('function loadoutHtml()');
-    expect(count(src, 'loadoutHtml()')).toBe(4); // its definition, and the organ, endless and One Body pages
+    expect(count(src, 'loadoutHtml()')).toBe(3); // its definition, and the organ and endless pages
   });
   it('the inspection tools exist only in development', () => {
     const dev = src.indexOf('if (import.meta.env.DEV) Object.assign(window, {');
@@ -257,7 +257,7 @@ describe('Replays of games played with research and a doctrine', () => {
     return s;
   }
   const researched = () => { const c = all(); wearDoctrine(c, 'fortress'); return c; };
-  it('the rules stamp is the one before the laboratory', () => { expect(RULES).toBe('beg31k'); });
+  it('the rules stamp is version 1.0\'s (beg31k before One Body, One Life\'s numbers left CONFIG)', () => { expect(RULES).toBe('1f7a2cr'); });
   for (const level of [0, 4]) it(`a game with every research and a doctrine plays back exactly (organ ${level + 1})`, () => {
     const perks = perksOf(researched(), {}, true, { level });
     expect(perks.doctrine).toBe('fortress'); expect(perks.reserve).toBeGreaterThan(0);

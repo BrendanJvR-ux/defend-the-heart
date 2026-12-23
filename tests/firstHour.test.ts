@@ -17,9 +17,9 @@ describe('the main menu opens up as the career goes', () => {
   it('once playing, the collection shows; clearing the heart opens the rest, each new until visited', () => {
     expect(menuModes({ heartCleared: false, careerDone: false, started: true, seen: [] }).show.collection).toBe(true);
     const m = menuModes({ heartCleared: true, careerDone: false, started: true, seen: ['daily'] });
-    expect(m.show.daily && m.show.rogue && m.show.outbreak && m.show.duels && m.show.creator).toBe(true);
+    expect(m.show.daily && m.show.duels && m.show.infect).toBe(true);
     expect(m.show.endless).toBe(false); expect(m.next).toMatch(/Endless/);
-    expect(m.fresh.daily).toBe(false); expect(m.fresh.rogue).toBe(true); expect(m.fresh.collection).toBe(false);
+    expect(m.fresh.daily).toBe(false); expect(m.fresh.duels).toBe(true); expect(m.fresh.collection).toBe(false);
     const done = menuModes({ heartCleared: true, careerDone: true, started: true, seen: [...MODES] });
     expect(done.show.endless).toBe(true); expect(done.next).toBe(''); expect(Object.values(done.fresh).some(Boolean)).toBe(false);
   });
@@ -36,12 +36,13 @@ describe('the main menu opens up as the career goes', () => {
     const at = (w: number) => menuModes({ heartCleared: false, heartWaves: w, careerDone: false, started: true, seen: [] });
     expect(at(1).show.infect).toBe(false); expect(at(1).next).toMatch(/wave 2 to open Infect a Friend/);
     expect(at(2).show.infect).toBe(true); expect(at(2).show.daily).toBe(false); expect(at(2).show.duels).toBe(false);
-    expect(at(2).next).toMatch(/wave 3 to open the daily challenge and Duels/);
+    expect(at(2).next).toMatch(/wave 3 to open the Daily Outbreak and Duels/);
     expect(at(3).show.daily).toBe(true); expect(at(3).show.duels).toBe(true);
-    expect(at(9).show.rogue).toBe(false); expect(at(9).show.outbreak).toBe(false); expect(at(9).show.creator).toBe(false);
-    expect(at(9).next).toMatch(/Clear the heart to open One Body/);
+    // (nothing waits for the heart itself any more: the two modes that did are gone, and the menu says what is next)
+    expect(at(9).next).toMatch(/Clear every organ to open Endless/);
+    expect(MODES).toEqual(['daily', 'endless', 'duels', 'infect', 'collection']);
     const cleared = menuModes({ heartCleared: true, careerDone: false, started: true, seen: [] });
-    for (const k of ['infect', 'daily', 'duels', 'rogue', 'outbreak', 'creator'] as const) expect(cleared.show[k], k).toBe(true);
+    for (const k of ['infect', 'daily', 'duels'] as const) expect(cleared.show[k], k).toBe(true);
     // a save from before the waves were counted, with the heart cleared, keeps everything open
     expect(menuModes({ heartCleared: true, heartWaves: undefined, careerDone: false, started: true, seen: [] }).show.daily).toBe(true);
   });
@@ -56,17 +57,19 @@ describe('every way to play sits under Defend or Infect', () => {
   const play = block('<h2>Defend</h2>', 'nextOpens');
   const hub = block("<h2 class=\"infectHead\">Infect</h2>", '</div>`;');
   const INFECT_MODES = ['duels', 'infect'];
-  it('the title screen: Continue, then Defend and Infect, then the shelf (atlas, research lab, guide, challenges, Infect a Friend, stats, settings, how to play)', () => {
+  it('the title screen: Continue, then Defend and Infect, then the shelf (atlas, research lab, guide, the Daily Outbreak, Infect a Friend, stats, settings, how to play)', () => {
     expect(actions(title)).toEqual(['continue', 'level', 'play', 'infectHub']); // (the shelf's buttons are made by shelf())
     expect(title).toContain("shelf('atlas', 'atlas'"); expect(title).toContain("shelf('infect', 'infect'"); expect(title).toContain("shelf('stats', 'stats'");
-    for (const k of ['atlas', 'shop', 'guide', 'creator', 'infect', 'stats', 'settings', 'howto']) expect(title).toContain(`'${k}', '`);
+    for (const k of ['atlas', 'shop', 'guide', 'daily', 'infect', 'stats', 'settings', 'howto']) expect(title).toContain(`'${k}', '`);
+    // the two modes the game no longer has are nowhere on it
+    for (const gone of ['creator', 'rogue', 'outbreak']) expect(title).not.toContain(`'${gone}', '`);
   });
   it('the in-game menu has Defend first, then Infect, the shop, the collection, how to play, settings, restarting the organ and the main menu', () => {
     expect(actions(main)).toEqual(['play', 'infectHub', 'shop', 'atlas', 'guide', 'stats', 'replays', 'howto', 'settings', 'restartOrgan', 'mainMenu', 'close']);
     expect(main).not.toContain('nextOpens');
   });
   it('the Defend list has the career, every defending mode and the tutorial, then Back, with the line on what opens next', () => {
-    expect(actions(play)).toEqual(['continue', 'level', 'new', 'organs', 'endless', 'daily', 'rogue', 'outbreak', 'creator', 'tutorial', 'back']);
+    expect(actions(play)).toEqual(['continue', 'level', 'new', 'organs', 'endless', 'daily', 'tutorial', 'back']);
     for (const k of PLAY_MODES.filter((m) => !INFECT_MODES.includes(m))) expect(play).toContain(`isNew('${k}')`);
   });
   it('the Infect page has Duels and Infect a Friend (shown locked until open), then Back', () => {
@@ -74,7 +77,7 @@ describe('every way to play sits under Defend or Infect', () => {
     for (const k of INFECT_MODES) expect(hub).toContain(`mm.fresh.${k}`);
   });
   it('every button on the lists is handled by the menu', () => {
-    for (const a of new Set([...actions(title), ...actions(main), ...actions(play), ...actions(hub), 'atlas', 'shop', 'guide', 'creator', 'infect', 'stats', 'settings', 'howto'])) expect(src).toMatch(new RegExp(`a === '${a}'`));
+    for (const a of new Set([...actions(title), ...actions(main), ...actions(play), ...actions(hub), 'atlas', 'shop', 'guide', 'daily', 'infect', 'stats', 'settings', 'howto'])) expect(src).toMatch(new RegExp(`a === '${a}'`));
   });
   it('Back from the infection\'s pages returns to Infect, from another mode to the Defend list, from the rest to the main menu', () => {
     for (const p of PLAY_PAGES) expect(menuParent(p)).toBe(INFECT_PAGES.includes(p as never) ? 'infectHub' : 'play');

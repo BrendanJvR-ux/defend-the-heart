@@ -7,12 +7,11 @@ import { newGame, startWave, type State } from '../src/sim';
 import { activationOf, activationLevel, activationBoost, activate, tickImmune, immuneOf } from '../src/synergy';
 import { freshCareer, buy, perksOf, UPGRADES } from '../src/career';
 import { CARDS } from '../src/experiments';
-import { cardOf } from '../src/rogue';
 import { opened } from './labHelp';
 
 const A = CONFIG.synergy.activation;
 const game = (perks = perksOf(freshCareer())): State => { const s = newGame(0, perks); startWave(s); return s; };
-const withCard = (id: string) => { const p = perksOf(freshCareer()), c = CARDS.find((x) => x.id === id) ?? cardOf(id)!; return c.perk!(p); };
+const withCard = (id: string) => { const p = perksOf(freshCareer()), c = CARDS.find((x) => x.id === id)!; return c.perk!(p); };
 
 describe('immune activation upgrades', () => {
   it('without any, activation is as configured', () => {
@@ -51,14 +50,5 @@ describe('immune activation upgrades', () => {
     expect(immuneOf(s).act).toBe(A.heightened); expect(activationLevel(s)).toBe('heightened');
     const card = CARDS.find((x) => x.id === 'act-primed')!;
     expect(card.ok!(s)).toBe(false); expect(card.ok!(game())).toBe(true);
-  });
-  it('Controlled inflammation: the storm harms half as often, and activation hits 10% harder', () => {
-    const s = game(withCard('run-storm'));
-    expect(activationOf(s).stormEvery).toBe(A.stormEvery * 2);
-    immuneOf(s).act = A.heightened; expect(activationBoost(s)).toBeCloseTo(A.heightenedDamage + 0.1);
-    // a storm held for 20 s: half the harm of a plain one
-    const harm = (g: State) => { const hp = g.heartHp; for (let i = 0; i < 200; i++) { immuneOf(g).act = 100; tickImmune(g, 0.1); } return hp - g.heartHp; };
-    const plainHarm = harm(game()), heldHarm = harm(s);
-    expect(heldHarm).toBeGreaterThan(0); expect(heldHarm).toBeLessThanOrEqual(Math.ceil(plainHarm / 2));
   });
 });

@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest';
 import { MUTATIONS, abilityStats, swarmOf, launchAttack, attackVessels, type AttackGroup } from '../src/attack';
 import { cardById } from '../src/experiments';
-import { cardOf } from '../src/rogue';
 import { freshCareer, perksOf, PATIENTS, withPatientPerks } from '../src/career';
 import { step, STEP } from '../src/sim';
 
@@ -35,17 +34,11 @@ describe('mutation cards: none far above the rest', () => {
   });
 });
 
-describe('research and run cards: the fire-rate cards in line with the damage cards', () => {
+describe('research cards: the fire-rate cards in line with the damage cards', () => {
   const p = perksOf(freshCareer(), {}, false);
   it('Rapid response and Cytokine storm', () => {
     expect(cardById('cooldown')!.perk!(p).cooldown).toBeCloseTo((p.cooldown ?? 1) * 0.95, 6); // was 0.92
     expect(cardById('cooldown-rare')!.perk!(p).cooldown).toBeCloseTo((p.cooldown ?? 1) * 0.9, 6); // was 0.85
-  });
-  it('Thymic education: 10% more often and cheaper levels, no longer further reach', () => {
-    const q = cardOf('run-thymus')!.perk!(p);
-    expect(q.cooldown).toBeCloseTo((p.cooldown ?? 1) * 0.9, 6); // was 0.8
-    expect(q.levelCost).toBeCloseTo((p.levelCost ?? 1) * 0.9, 6);
-    expect(q.range ?? 1).toBe(p.range ?? 1); // was ×1.1
   });
 });
 

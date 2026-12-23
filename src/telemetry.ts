@@ -49,8 +49,8 @@ export interface Telemetry {
 }
 /** What is counted: the tutorial (started, done, skipped), waves (cleared, lost), restarts (organ, wave), games
  *  started (by mode), shop upgrades and run reward cards chosen (by id), shares (by kind), boss attempts and wins (by boss). */
-export type EventGroup = 'tutorial' | 'waves' | 'restarts' | 'games' | 'upgrades' | 'runCards' | 'shares' | 'bossTries' | 'bossWins';
-export const EVENT_GROUPS: EventGroup[] = ['tutorial', 'waves', 'restarts', 'games', 'upgrades', 'runCards', 'shares', 'bossTries', 'bossWins'];
+export type EventGroup = 'tutorial' | 'waves' | 'restarts' | 'games' | 'upgrades' | 'shares' | 'bossTries' | 'bossWins';
+export const EVENT_GROUPS: EventGroup[] = ['tutorial', 'waves', 'restarts', 'games', 'upgrades', 'shares', 'bossTries', 'bossWins'];
 export type First = 'kill' | 'combo';
 const MAX_DAYS = 120;
 const freshEvents = () => Object.fromEntries(EVENT_GROUPS.map((g) => [g, {}])) as Record<EventGroup, Record<string, number>>;
@@ -124,7 +124,7 @@ const lossWaves = (d: OrganData) => Object.entries(d.lostAt).sort((a, b) => Numb
 const avg = (x: { n: number; sum: number }) => (x.n ? `${Math.round(x.sum / x.n)} s` : '–');
 const listOf = (m: Record<string, number>, name: (k: string) => string = (k) => k) => Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${name(k)} ×${n}`).join(', ') || '–';
 /** The player-experience events, a line each (for the text and the page). */
-export function eventLines(t: Telemetry, cardName: (id: string) => string = (k) => k): [string, string][] {
+export function eventLines(t: Telemetry): [string, string][] {
   const e = t.events, ev = (g: EventGroup, k: string) => e[g][k] ?? 0, ret = retention(t);
   return [
     ['Tutorial', `started ${ev('tutorial', 'started')}, finished ${ev('tutorial', 'done')}, skipped ${ev('tutorial', 'skipped')}`],
@@ -134,7 +134,6 @@ export function eventLines(t: Telemetry, cardName: (id: string) => string = (k) 
     ['Restarts', `organ ${ev('restarts', 'organ')}, wave ${ev('restarts', 'wave')}`],
     ['Organs started, by mode', listOf(e.games)],
     ['Upgrades bought', listOf(e.upgrades)],
-    ['Run cards chosen', listOf(e.runCards, cardName)],
     ['Shares', listOf(e.shares)],
     ['Boss attempts', listOf(e.bossTries)],
     ['Bosses defeated', listOf(e.bossWins)],
@@ -172,7 +171,7 @@ export function telemetryHtml(t: Telemetry, on: boolean, cardName: (id: string) 
     <p class="sub">Kept in this browser only and never sent anywhere. ${on ? 'Recording' : 'Recording is off; this is what was kept'} since ${esc(t.since)}, over ${t.visits} visit${t.visits === 1 ? '' : 's'}.</p>
     ${rows ? `<table class="bestTable"><thead><tr><th>Organ</th><th>Played</th><th>Won</th><th>Health left</th><th>Lost in</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No organ finished yet.</p>'}
     ${cards ? `<h3>Research chosen</h3><p>${cards}</p>` : ''}
-    <h3>How play goes</h3><table class="bestTable"><tbody>${eventLines(t, cardName).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+    <h3>How play goes</h3><table class="bestTable"><tbody>${eventLines(t).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
     ${t.feedback?.length ? `<h3>Your feedback</h3><ul>${t.feedback.map((f) => `<li>${esc(feedbackLine(f))}</li>`).join('')}</ul>` : ''}
     <h3>Drawing</h3><p>${t.frames.n ? `About ${fps(t)} frames a second; ${pct(t.frames.slow, t.frames.n)} of frames slow (over ${SLOW_FRAME} ms). If many are, try Graphics: Medium or Low.` : 'No frames recorded yet.'}</p>
     <textarea id="telemetryText" class="code" readonly rows="5" aria-label="Your play data as text">${esc(telemetryText(t))}</textarea>

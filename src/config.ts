@@ -310,11 +310,6 @@ export const CONFIG = {
       { name: 'Collapse', every: 9, windup: 1.6, break: 0.08, move: { kind: 'shock', radius: 190, for: 3.5 } },
     ],
   } as Partial<Record<PathogenType, BossAttack | BossAttack[]>>,
-  /** One Body, One Life (rogue.ts): `steps` organs, the last the finale (the heart, against the final boss); the
-   *  levels open at each step (`tiers`, inclusive, the last repeated); each organ starts with the body's share of its
-   *  health (never under `minStart`); a won organ costs the body `carry` of the health it lost, then it rests `rest`;
-   *  reward cards by rarity's weight; gold for each organ cleared and for a win; the best `board` runs kept; the
-   *  finale's final boss at `finaleHp` of its health. Open once the heart is cleared. */
   /** Duels (attack.ts): the attacker's live infection and abilities. */
   duel: {
     /** Infection held back from the plan carries into the wave, and grows by this share of the budget a second. */
@@ -332,12 +327,6 @@ export const CONFIG = {
     /** Provoke: a boss on the map starts its signature attack now. */
     provoke: { cooldown: 25 },
   },
-  rogue: { steps: 7, tiers: [[1, 3], [1, 4], [2, 6], [3, 7], [5, 9], [6, 10]] as [number, number][], minStart: 0.35, carry: 0.6, rest: 10,
-    weights: { common: 6, rare: 3, legendary: 1 }, goldPerOrgan: 25, winGold: 150,
-    /** A run's gold by its difficulty: a harder run pays more (unlike a career's replays). */
-    modeGold: { easy: 0.8, normal: 1, hard: 1.4, brutal: 1.8 } as Record<Difficulty, number>,
-    /** The Daily Outbreak (social.ts): a shorter run, the same for everyone that day, paying more. */
-    outbreakSteps: 4, outbreakGold: 1.5, board: 10, finaleHp: 0.7 },
   /** The final boss: endless sends it as the organ's boss every `every` stages (at the stage's toughness). */
   finalBoss: { type: 'pandemic' as PathogenType, every: 5 },
   /** How a boss moves while it winds up (`windupPace` of its speed) and after an interruption (`staggerPace` for

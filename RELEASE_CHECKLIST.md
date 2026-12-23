@@ -1,0 +1,97 @@
+# Defend the Heart: v1.0.0-rc.1 release checklist
+
+The working record of the final pre-publication pass (begun 2026-12-23). Local checkpoint before it: tag
+`checkpoint/pre-rc1` (commit 58d11ff). Nothing here is pushed or deployed without the owner's say-so.
+
+Marks: [x] done and checked as stated · [~] partly done (what is missing is said) · [ ] not done · [n/a] not applicable.
+
+## Decisions
+
+- **The unified Daily Outbreak is one organ a day**, built on the daily challenge's game (its twists, its once-a-day
+  gold and streak), with the outbreak's name, page, score and UTC date. The old Daily Outbreak was a short One Body,
+  One Life run, so it could not outlive that mode's removal.
+- **Dates are UTC** (`today()` in src/daily.ts). A win is paid only for a date later than the last paid one, so the
+  change from local dates cannot pay a day twice.
+- **Removed modes in a save**: a One Body run under way is closed and paid for the organs it had cleared (the old
+  formula); its saved organ and any custom challenge's saved game are dropped; the run records and old outbreak
+  history stay in the save, unread (nothing a player earned is erased). Old `?run=` and `?custom=` links open the
+  menu with a line saying the mode has been retired.
+- **Infection-based daily scenarios**: not in rc.1 (see Outstanding). The infection game (Infect, Infect a Friend)
+  is kept apart from the career and pays no gold; a paid daily on it would need a new reward path.
+- **No fungi and no random critical hits exist in the game**; the brief's fungus and crit items are applied to what
+  does exist (an aimed IgG hit is the game's decisive hit).
+
+## Audit of 2026-12-23 (what already existed, and the gaps this pass works on)
+
+| Phase | Already there | Gaps found |
+|---|---|---|
+| 1 Challenges | daily challenge; Daily Outbreak (a run); creator; One Body | remove creator and One Body; unify |
+| 2 Menu | beating heart, cells in vessels, ECG, beat glow | daily seal; arrow-key navigation; spacing after removals |
+| 3 Tutorial | per-vessel arrival tags, unguarded warning, skip | **wave hints name wrong vessels when vessels are shuffled** (`mixText` only swaps full names; heart wave 2 wrong in about 50% of games, wave 4 about 83%); no highlight of active vessels, no arrows, no "new vessel" mark; tips heart3/5/6 ignore what is built and affordable; build step can stall if Start is pressed first; howto.ts wave numbers stale; `extraNode` perk ignores the shuffle |
+| 4 Evolution | 3 forms a family, distinct silhouettes, bloom and slip, sound | body does not grow by form; no contract-pulse-expand; level 3 slip names no improvement |
+| 5 Combat | Y shots, trails, impacts, cell crawl and engulf, deaths by kind, combos, organ hit, critical state | ECG has no spike on a hit; decisive hit has no sound of its own |
+| 6 Enemies | 8 movement personas, boss entrances, telegraphs, damage states | (cosmetic only: confirmed) |
+| 7 Battlefield | outlines, shadows, vessel beat band, blood flow | selected node only darkens its range ring; quiet vessels not set back |
+| 8 Pacing | first spawn 1.4 s after Start; waves 34 to 61 s | first evolution affordable before wave 1 but taught at wave 4 |
+| 9 HUD | full top bar, prep roster, node popover with now and next | roster has no weaknesses |
+| 10 Sound | all procedural; limiter; heartbeat and flow bed; music, effects, ambience sliders | no master volume; variation on 2 sounds only; no end-screen music; nothing suspends when hidden |
+| 11 End screens | stars, bests, MVP by kills, combos, gold, advice | highest-damage node; new Field Guide entries |
+| 12 Performance | fixed 1/60 step, frame clamp, caches, DPR caps, quality Auto to Low | hidden tab pauses only in combat |
+| 13 Access | focus rings, rebindable keys, shapes and letters | "Full" motion cannot restore some CSS animation on a reduced-motion device |
+| 14 Saves | versioned, unreadable saves kept aside, export and import, validation | no backup before a migration; player not told when storage fails or a save was unreadable |
+| 16 Release | relative base, dev hooks guarded, no console output, no external requests | no loading screen; no version shown; service worker caches play3d as the start page; no zip |
+
+- The rules stamp changed from `beg31k` to `1f7a2cr` when One Body, One Life's numbers left `CONFIG`. Replays
+  recorded before version 1.0 still load and play, marked as recorded under earlier rules (as tests/phase7 checks).
+  Nothing an ordinary game plays by changed in Phase 1.
+
+## Phase 1: challenge system
+
+- [x] Make a Challenge removed: the menu button, the title shelf's "Challenges", the creator page, custom challenge
+  links, their code (src/social.ts is now only an organ's share text), tests and help text.
+- [x] One Body, One Life removed: menu entries, the three run pages, src/rogue.ts (the run engine and its reward
+  cards), `CONFIG.rogue`, the simulation's `rogue`/`finale`/`custom` flags, the end screens, help, styles, tests.
+  No achievement, seal or honour depended on it (checked: none in progress.ts, mastery.ts, lab.ts).
+- [x] Daily Outbreak unified (src/daily.ts): 8 named outbreaks (The Golden Invasion, The Silent Spread, The
+  Resistant Strain, The Last Heartbeat, The Cytokine Storm, The Open Vessels, The Marrow Surge, The Old Guard);
+  UTC days; a draw checked by `validDaily`, giving way to the next outbreak and at last to a safe one; a score
+  (a win 1,000 plus up to 1,000 for health kept; a loss up to 900 for waves cleared); gold once a day; a streak.
+  Two are new mechanics: the Golden Invasion's strain (every bacterium of the organ comes as Staph: `s.strain`)
+  and the Cytokine Storm (activation hits harder, storms harm more often).
+- [x] Daily Outbreak page: name, illustrated pathogen, organ, rating, special rule, reward, best score, time to the
+  next, status with a wax seal (red while it waits, gold once contained), streak, the last 7 days.
+- [x] The title's shelf has Daily Outbreak with the seal in place of Challenges; the Defend list has one daily entry.
+- [x] Save migration (`retireOldModes` in src/career.ts), with a copy of the save kept first under
+  `dth-career-before-1.0`: tests/daily.test.ts "Saves from before version 1.0" and the fixtures of tests/phase7.
+- [x] Every outbreak measured with the standard kit (balance lab, `researchProbe.ts daily 3`: 3 simulated players
+  on each of the 11 organs, 2026-12-23). Wins over all organs: Golden Invasion 82%, Silent Spread 79%, Resistant
+  Strain 76%, Last Heartbeat 82%, Cytokine Storm 91%, Open Vessels 64% (it was 11% as "Bare vessels" and 18% with
+  +180 energy; it now gives the price of the removed nodes), Marrow Surge 94%, Old Guard 97%. The three pairings no
+  simulated player won are never drawn (`DAILY_BARRED`): Open Vessels on the liver and the knee, Resistant Strain
+  on the skin. Simulated players are not people: no person has played these yet.
+- [x] Checked in a browser (Browser pane, dev build, 2026-12-23): the title's red seal and its label; the page;
+  today's outbreak (The Resistant Strain, the knee) started by a real click, resumed after a reload from Continue,
+  its last wave won with the pathogens' health forced low by the dev hook; the end screen (gold seal, score 2000,
+  +507 gold with a 4-day streak); the save (paid once, streak 4, best 2000, run closed); the gold seal and "Paid
+  today" afterwards; a fixture save holding a One Body run opened with an old `?run=` link: gold 855 to 886, the
+  notice shown once, `dth-career-before-1.0` written, the address cleaned, its liver game still there. No console
+  error. Not checked: a second win the same day in the browser (covered by tests), midnight UTC rolling over live.
+
+## Phases 2 to 16
+
+(filled in as each is worked)
+
+## Bugs found and fixed
+
+- Daily game's heading read "Level 10 of 11 · Hard replay": it now reads "Daily Outbreak · <name> · standard research".
+- The side panel at a daily's end offered "Next: The Eye" (the career's next organ): it now offers only the daily again.
+- A day of the daily lost and never won was dropped from the save on loading (found by a new test): kept now.
+- Known, left for Phase 3: a tip card open when an organ ends stays over the end plate; the Continue card shows the
+  career's difficulty pill for a daily played on Hard.
+
+
+## Test results
+
+## Outstanding and unverified
+
+## Files modified

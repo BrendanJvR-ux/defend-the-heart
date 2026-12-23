@@ -1559,6 +1559,25 @@ thirteen end pictures.
   and −2, 22 in all, the health it had; the plate clean at the brief's five window sizes, "More" opened and closed.
   No console error or warning.
 
+## Version 1.0 release candidate, phase 1: one Daily Outbreak, two modes retired (2026-12-23)
+
+The final polish before publication is tracked in RELEASE_CHECKLIST.md (what is done, what is left, decisions, bugs,
+test results). Phase 1:
+
+- Removed: One Body, One Life (src/rogue.ts, its pages, cards, finale and `CONFIG.rogue`) and Make a Challenge
+  (custom challenges and their links; src/social.ts keeps only an organ's share text). Infect a Friend and Duels are
+  untouched.
+- The daily challenge and the old Daily Outbreak are one feature, the Daily Outbreak (src/daily.ts): 8 named
+  outbreaks, UTC days, a checked draw with a safe fallback, a score, gold once a day, a streak, the last 30 days
+  kept. Its page, the wax seal on the title's shelf and its end screen are in src/main.ts and src/style.css.
+- Saves: `retireOldModes` (src/career.ts) closes a run under way and pays it once, drops a saved game of a retired
+  mode, keeps the old best runs unread, folds the old outbreak days into the days played; the save as it was is
+  copied to `dth-career-before-1.0` first. The player is told once.
+- The rules stamp is now `1f7a2cr` (it was `beg31k`): `CONFIG.rogue` was part of it.
+- Tests: the type check passes; the whole suite ran with 776 passing and 2 failing, both the pin of the old rules
+  stamp; with the pin updated those two files pass (the suite was not run whole again after that). Balance lab and
+  browser checks are listed in RELEASE_CHECKLIST.md.
+
 ## Next step
 
 The Immune Evolution Update is released (2026-12-22), and the two corrections of 2026-12-23 after it. Next, in

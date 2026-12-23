@@ -231,6 +231,7 @@ details.borrow summary { font-size: 13px; }
 .board li { margin: 1px 0; }
 .board small { color: var(--soft); margin-left: 4px; }
 #menu .plate:has(.endlessList) { max-width: min(560px, 94%); }
+#menu .plate:has(.outbreakCard) { max-width: min(620px, 96%); }
 
 /* Start wave at the very top of the build panel, with what wave it is beside it */
 .start.top { margin: 0 0 10px; }
@@ -1137,47 +1138,35 @@ body.title #menu:has(.titleScreen) { background: none; display: block; padding: 
 .reduce-motion #immune.act-storm { animation: none; }
 @media (max-width: 980px) { #immune .lab { display: none; } #immune .meter { width: 54px; } #immune { padding: 2px 4px; gap: 3px; } }
 
-/* One Body, One Life */
-.runBody { display: inline-flex; align-items: center; gap: 6px; font-style: italic; }
-.runBody .bar { display: inline-block; width: 90px; height: 9px; border: 1.2px solid var(--ink); border-radius: 2px; background: #fbf3e2; overflow: hidden; vertical-align: middle; }
-.runBody .bar i { display: block; height: 100%; background: repeating-linear-gradient(135deg, #b8403a 0 3px, #d0605a 3px 6px); }
-.runCards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 8px 0; }
-.runCard { display: flex; flex-direction: column; gap: 4px; width: 190px; padding: 10px 12px; text-align: left; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--paper); box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.55); cursor: pointer; font: inherit; color: inherit; }
-.runCard small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--soft); }
-.runCard b { font-size: 16px; }
-.runCard span { font-size: 13px; line-height: 1.3; }
-.runCard.rare { border-color: #2a5a9a; box-shadow: 2px 2px 0 rgba(42, 90, 154, 0.6); }
-.runCard.rare small { color: #2a5a9a; }
-.runCard.legendary { border-color: #a8781a; background: linear-gradient(160deg, #fff6dc, var(--paper)); box-shadow: 2px 2px 0 rgba(168, 120, 26, 0.7), 0 0 10px rgba(220, 170, 60, 0.35); }
-.runCard.legendary small { color: #8a5a10; font-weight: 700; }
-.runCard:not([disabled]):hover { transform: translateY(-2px); }
-.runCards.small .runCard { width: 150px; padding: 6px 8px; cursor: default; }
-.runCards.small .runCard span { display: none; }
-.runPath { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; padding: 0; list-style-position: inside; }
-.runPath li.lost { color: #a3202a; text-decoration: line-through; }
-.runSoFar { font-style: italic; }
-.runModes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; }
-.runModes button { display: inline-flex; flex-direction: column; padding: 4px 10px; }
-.runModes button small { font-size: 11px; }
-.runModes button.on { background: var(--ink); color: var(--paper); }
-
-/* Replays */
-.replayHl { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto; }
-.replayHl button { width: 100%; text-align: left; padding: 3px 8px; font-size: 13px; }
-.replayHl button small { display: inline-block; min-width: 34px; color: var(--soft); font-variant-numeric: tabular-nums; }
-.replayHl button.past { opacity: 0.6; }
-.fileBtn { display: inline-block; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 4px; cursor: pointer; background: var(--paper); }
 .fileBtn input { display: block; margin-top: 4px; font-size: 12px; }
 
-/* Sharing, the Daily Outbreak, custom challenges */
-.outbreakGrid { font-size: 30px; letter-spacing: 4px; margin: 6px 0; }
-.outbreakCell { font-size: 18px; letter-spacing: 2px; }
+/* The Daily Outbreak: its card (a page from the casebook), its wax seal, and sharing */
+.outbreakCard { position: relative; display: grid; grid-template-columns: 132px 1fr; gap: 6px 18px; align-items: start; text-align: left; margin: 10px 0 12px; padding: 14px 18px 14px 14px; border: 1.6px solid var(--ink); border-radius: var(--sketch); background: linear-gradient(170deg, rgba(255, 250, 236, 0.96), rgba(243, 231, 205, 0.96)); box-shadow: 3px 3px 0 rgba(59, 38, 24, 0.35); }
+.outbreakCard.done { border-color: #8a6a1c; }
+.outbreakArt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border: 1.2px solid rgba(35, 26, 20, 0.55); border-radius: var(--sketch-sm); background: repeating-linear-gradient(135deg, rgba(122, 31, 34, 0.05) 0 2px, transparent 2px 7px), #fbf3e2; }
+.outbreakArt .ico { width: 96px; height: 96px; }
+.outbreakArt small { font-style: italic; font-size: 12.5px; color: var(--soft); text-align: center; line-height: 1.2; }
+.outbreakText h3 { margin: 0 56px 2px 0; font-size: 22px; font-style: italic; color: var(--red-dark); letter-spacing: 0.01em; }
+.outbreakText { grid-row: 1 / span 2; } .outbreakText .lead { margin: 0 50px 8px 0; font-style: italic; }
+.outbreakText dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; font-size: 14px; }
+.outbreakText dt { font-variant: small-caps; letter-spacing: 0.04em; color: var(--soft); }
+.outbreakText dd { margin: 0; }
+.ratingPips { letter-spacing: 3px; color: var(--red-dark); } .ratingPips i { font-style: normal; color: rgba(35, 26, 20, 0.22); }
+.outbreakCard > .waxSeal { position: absolute; right: 14px; top: -14px; width: 46px; height: 46px; transform: rotate(-9deg); }
+.outbreakStatus { grid-column: 1; grid-row: 2; text-align: center; font-size: 11px; font-variant: small-caps; letter-spacing: 0.06em; color: var(--soft); }
+.outbreakLog span { font-size: 15px; margin: 0 2px; color: rgba(35, 26, 20, 0.4); } .outbreakLog span.won { color: #a8781a; }
+.outbreakScore { font-size: 17px; margin: 4px 0; } .certLine { display: flex; align-items: center; justify-content: center; gap: 8px; font-style: italic; margin: 4px 0; } .certLine .waxSeal { position: static; width: 26px; height: 26px; }
+/* (a drop of red wax pressed with a mark while the day's outbreak waits; a gold seal with a tick once it is contained) */
+.waxSeal { position: absolute; right: -6px; top: -7px; width: 22px; height: 22px; border-radius: 47% 53% 50% 50% / 52% 48% 52% 48%; background: radial-gradient(circle at 34% 30%, #d2564d, #9a2026 62%, #6f1218); box-shadow: 0 0 0 1.2px #5a0f14, 1px 2px 0 rgba(59, 38, 24, 0.35); display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+.waxSeal svg { width: 62%; height: 62%; fill: none; stroke: #f6d9c8; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.waxSeal.done { background: radial-gradient(circle at 34% 30%, #f0d27a, #c79a2c 62%, #8f6a14); box-shadow: 0 0 0 1.2px #6f5112, 1px 2px 0 rgba(59, 38, 24, 0.35); }
+.waxSeal.done svg { stroke: #4a3608; }
+@media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .shelfBtn .waxSeal:not(.done) { animation: sealBreathe 2.6s ease-in-out infinite; } }
+@keyframes sealBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+@media (max-width: 560px) { .outbreakCard { grid-template-columns: 1fr; } .outbreakArt { flex-direction: row; justify-content: center; } }
 .vs { font-style: italic; }
 .warn { color: #8a2a1a; }
 .shareText { width: 100%; font: 14px/1.4 ui-monospace, Menlo, monospace; padding: 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fbf3e2; resize: vertical; }
-.creator { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 16px; margin: 10px 0; }
-.creator label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
-.creator select { font: inherit; padding: 4px 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--paper); }
 button.link { background: none; border: none; box-shadow: none; text-decoration: underline; padding: 0; cursor: pointer; font: inherit; color: inherit; }
 
 /* ── Duels (phase 6): mutation cards, the pressure meter, squads and abilities, shared codes ── */

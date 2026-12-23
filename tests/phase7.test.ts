@@ -7,7 +7,6 @@ import { loadCareer, saveCareer, perksOf, freshCareer, SAVE_KEY, BACKUP_KEY } fr
 import { loadProgress, PROGRESS_KEY } from '../src/progress';
 import { resumeGame, startWave, step, STEP, newGame } from '../src/sim';
 import * as M from '../src/level';
-import { readRun } from '../src/rogue';
 import { readReplay, startPlayback, playTo, playbackOver, beginRecording, finishRecording, act, sameRules, RULES } from '../src/replay';
 
 const memory = (o: Record<string, string> = {}): KV => { const m = new Map(Object.entries(o)); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
@@ -69,7 +68,8 @@ describe('saves from earlier versions load, keep everything and play on', () => 
     const c = loadCareer(kv);
     expect(c.cleared).toEqual(raw.cleared);
     expect(c.cleared.filter(Boolean)).toHaveLength(2);
-    expect(c.gold).toBe(raw.gold);
+    // (a One Body run under way is closed and paid for the organs it had cleared: checked below)
+    if (raw.rogue) expect(c.gold).toBeGreaterThanOrEqual(raw.gold); else expect(c.gold).toBe(raw.gold);
     expect(c.bought).toEqual(raw.bought);
     expect(c.best).toEqual(raw.best);
     expect(kv.get(BACKUP_KEY)).toBeNull(); // read, not put aside as unreadable
@@ -81,8 +81,9 @@ describe('saves from earlier versions load, keep everything and play on', () => 
     expect(startWave(s)).toBe(true);
     for (let i = 0; i < 60 * 30 && s.phase === 'combat'; i++) step(s, STEP);
     expect(['combat', 'prep', 'victory', 'defeat']).toContain(s.phase);
-    // a One Body, One Life run between organs, where the version had them
-    if (raw.rogue) { expect(readRun(raw.rogue)).toBeTruthy(); expect(c.rogue?.path).toEqual(raw.rogue.path); }
+    // a One Body, One Life run between organs, where the version had them: the mode is retired, so the run is closed
+    // (paid for the organs it had cleared, and the player told once), and nothing of it is written back
+    if (raw.rogue) { expect(c.migrated).toMatch(/One Body, One Life has been retired/); expect((c as unknown as Record<string, unknown>).rogue).toBeUndefined(); expect(c.gold).toBeGreaterThanOrEqual(raw.gold); }
     // the permanent progress, and a save written now reads back the same
     expect(loadProgress(kv, c)).toBeTruthy();
     const kv2 = memory(); saveCareer(kv2, c); expect(loadCareer(kv2)).toEqual(c);

@@ -406,3 +406,8 @@ Phases (the game stays playable after each; each ends with the type check, the f
 - 2026-12-23 After the release, the deploy script corrected (committed, not deployed): it makes its commit straight from dist/ with no temporary worktree or branch, uploads over HTTP/1.1 with a large post buffer, tries a failed upload again, says NOT DEPLOYED when every try fails, and does not publish a build with no index.html; tests/deployScript.test.ts runs it in a sandbox.
 - 2026-12-23 After the release, the records of health lost corrected (committed, not deployed): they keep what the organ lost, so an end screen no longer says that breaches took more health than the organ had (seen on the live site: "12 of the 23 health lost" on a spleen with 22); tests/breachTally.test.ts. 787 tests pass.
 - 2026-12-23 The two corrections released on the owner's say-so: main pushed (8418dd7) and the game deployed by the new script at its first try (gh-pages built from 8418dd7; 787 tests in its own run; nothing left behind); all 13 files the live site serves match the build; the live site played with real clicks, its end screen reading "11 of the 22 health lost to breaches" for the spleen left to fall.
+
+## Version 1.0 release candidate (2026-12-23)
+
+The 16-phase final polish (v1.0.0-rc.1) is planned and tracked in RELEASE_CHECKLIST.md. Phase 1 (one Daily
+Outbreak; One Body, One Life and Make a Challenge retired) is done; the rest follows that file's order.
