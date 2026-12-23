@@ -528,9 +528,10 @@ out again to see that test fail; the end pictures were then taken again and the 
 
 - **An end screen could say that more health was lost than the organ had.** Seen on the live site on 2026-12-23: a
   spleen with 22 health, and "12 of the 23 health lost to breaches". The game's records of health lost took a
-  breach's whole cost even when the organ had less left. The released build has this. It is corrected in the commit
-  after this record's (the records keep what the organ lost; tests/breachTally.test.ts) and goes out with the next
-  deploy.
+  breach's whole cost even when the organ had less left. The build released on 2026-12-22 has this. It is corrected
+  in a commit after this record's (the records keep what the organ lost; tests/breachTally.test.ts), released on
+  2026-12-23: the live site then read "11 of the 22 health lost to breaches" for the same organ left to fall, with
+  leaks of −11, −9 and −2.
 
 ## Recommendations
 

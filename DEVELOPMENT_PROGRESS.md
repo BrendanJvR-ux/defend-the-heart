@@ -1516,7 +1516,7 @@ thirteen end pictures.
   screen: the spleen left to fail, its plate (try 1 of 3, the debrief, Retry wave 1, Research Laboratory, Infect a
   Friend, "More") clean at the brief's five window sizes, "More" opened and closed. No console error or warning.
 
-**After the release: two corrections** (2026-12-23; committed, not pushed and not deployed)
+**After the release: two corrections** (2026-12-23; released the same day)
 
 - **The deploy script** (scripts/deploy.sh). On 2026-12-22 its upload was refused and it stopped before its own
   tidying up, leaving a temporary worktree and the branch gh-pages-tmp behind; run again with that branch there, it
@@ -1527,8 +1527,8 @@ thirteen end pictures.
   every try fails it says NOT DEPLOYED, fails, and prints the command that sends the same build again; and a build
   with no index.html is not published. tests/deployScript.test.ts runs the script in a sandbox (a throwaway
   repository whose only remote is a folder beside it; 7 tests, 6 of which failed against the old script). Given the
-  real build, the old script and the new one publish the same tree, which is also the tree that is live. Not
-  checked: a real upload by the new script (the next deploy will be its first), and a real HTTP 408 (the sandbox's
+  real build, the old script and the new one publish the same tree, which was also the tree then live. Its first
+  real upload, the same day, went through at the first try (below). Not checked: a real HTTP 408 (the sandbox's
   remote refuses uploads with a hook).
 - **The health an end screen says was lost** (src/sim.ts). Seen on the live site: a spleen with 22 health, and "12
   of the 23 health lost to breaches". The game's records of health lost (by vessel, by kind of pathogen, by wave, and
@@ -1544,13 +1544,25 @@ thirteen end pictures.
   remaking a white cell, and a duel's pincer), which no screen prints as health.
 - The type check passes, and the whole suite was run with both corrections in place: 58 files and 787 tests passed,
   8 skipped.
-- The live site keeps the old script's build, and so the old figures, until the next deploy.
+- **Released** on the owner's say-so the same day: main pushed (8418dd7) and the game deployed by the new script
+  (gh-pages 3ab0f54, built from 8418dd7). Its own test run passed (58 files, 787 tests, 8 skipped); the upload went
+  through at the first try, the whole deploy in 3 minutes 4 seconds; it left no worktree, branch or staged file
+  behind. All 13 files the live site serves are byte for byte the local build's (the live page was the new one
+  about half a minute after the upload).
+- The live site was then played in the windowless Chrome with real clicks, on a new, empty profile. As a first-time
+  visitor: no development hook; a new game on the heart, an IgM placed, wave 1 at speed 3 to its end with the same
+  figures as on the build before it (17 of 20 health, 252 energy); the laboratory's hall, Antibodies and the closed
+  Doctrines room; the offline service worker registered, active and in charge of the page. With a test save holding
+  3,000 gold: a rank bought (2,980, kept after a reload), The Citadel Doctrine learnt and worn (2,730), Antibody
+  Engineering handed back (2,756, kept after a reload). And the spleen left to fall, as on the morning it showed the
+  fault: "Staph kept getting through: 11 of the 22 health lost to breaches", "cost 11 health", and leaks of −11, −9
+  and −2, 22 in all, the health it had; the plate clean at the brief's five window sizes, "More" opened and closed.
+  No console error or warning.
 
 ## Next step
 
-The Immune Evolution Update is released (2026-12-22). The corrections of 2026-12-23 are committed and wait for the
-owner's say-so to go out; that deploy will be the new deploy script's first real upload, so compare the live site's
-files with the build afterwards, as before. Next, in order of worth:
+The Immune Evolution Update is released (2026-12-22), and the two corrections of 2026-12-23 after it. Next, in
+order of worth:
 
 1. The owner's decision: the hand-back's share (75% of today's prices, which can exceed what was paid for ranks
    bought before 9 December 2026).
