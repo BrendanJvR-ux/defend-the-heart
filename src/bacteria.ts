@@ -18,7 +18,8 @@ export const BACTERIA_LOOK: Record<BacteriumType, Look> = {
   hpylori: { base: '#b8a838', dark: '#5e5614', light: '#ece4a8', inner: '#7a7020' },
   salmonella: { base: '#e0884a', dark: '#8a4418', light: '#f8d4b0', inner: '#a85a28' },
   spyogenes: { base: '#d85a5a', dark: '#7a1e1e', light: '#f8c8c0', inner: '#9a2a2a' },
-  paeruginosa: { base: '#4aa890', dark: '#1e5a4a', light: '#c0ecdc', inner: '#2a7a64' },
+  // (teal until 2026-12-23, when it was too like E. coli's green: now the blue of its own pigment, pyocyanin)
+  paeruginosa: { base: '#3d7fd0', dark: '#1b3f7a', light: '#c6dcf6', inner: '#28579e' },
   chlamydia: { base: '#b07ac8', dark: '#5a2a78', light: '#ecd4f6', inner: '#7a4a9a' },
 };
 
@@ -76,6 +77,22 @@ function rod(ctx: CanvasRenderingContext2D, len: number, thick: number, look: Lo
 }
 
 /** Flagella that beat: a sine wave travelling down each one. `around` = all over (peritrichous), else one tail. */
+/** The two rods most easily mistaken for each other, kept apart by shape as well as colour: E. coli plump with
+ *  flagella all round, Pseudomonas slim and long with a single whip at one end. */
+export const ROD_SHAPE = {
+  ecoli: { len: 32, thick: 14, flagella: 'around' },
+  paeruginosa: { len: 36, thick: 9.5, flagella: 'whip' },
+} as const;
+
+/** Pseudomonas's one polar flagellum: a single long whip trailing from its rear end, beating. */
+function whip(ctx: CanvasRenderingContext2D, t: number, len: number) {
+  ctx.strokeStyle = INK; ctx.globalAlpha = 0.85; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+  const x0 = -len / 2, L = 21;
+  ctx.beginPath(); ctx.moveTo(x0, 0);
+  for (let i = 1; i <= 12; i++) { const u = i / 12; ctx.lineTo(x0 - L * u, Math.sin(u * 9 - t * 14) * 3.4 * u); }
+  ctx.stroke(); ctx.globalAlpha = 1;
+}
+
 function flagella(ctx: CanvasRenderingContext2D, _look: Look, around: boolean, t: number, len: number, thick: number) {
   ctx.strokeStyle = INK; ctx.globalAlpha = 0.8; ctx.lineWidth = 1; ctx.lineCap = 'round';
   const roots: [number, number, number][] = around
@@ -133,10 +150,15 @@ function drawBody(ctx: CanvasRenderingContext2D, type: BacteriumType, hit: numbe
   } else if (type === 'ecoli') {
     // a Gram-negative rod with fine pili (its flagella all round are drawn live)
     pili(ctx, 17, 8, 12);
-    rod(ctx, 32, 14, look, hit, false);
+    rod(ctx, ROD_SHAPE.ecoli.len, ROD_SHAPE.ecoli.thick, look, hit, false);
   } else if (type === 'paeruginosa') {
-    // Pseudomonas: a slim rod tinged blue-green by its pigment (its single whip-like flagellum is drawn live)
-    rod(ctx, 28, 11, look, hit, false);
+    // Pseudomonas: a slim blue rod in a haze of the blue-green pigment it leaks (its single whip is drawn live)
+    if (hit <= 0) {
+      ctx.fillStyle = 'rgba(96,196,190,0.34)'; ctx.beginPath(); ctx.ellipse(1, 0, 22, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(70,170,180,0.5)';
+      for (const [x, y, r] of [[-15, -8, 1.6], [-4, 9, 1.3], [9, -9, 1.4], [17, 6, 1.7], [20, -4, 1.1]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    }
+    rod(ctx, ROD_SHAPE.paeruginosa.len, ROD_SHAPE.paeruginosa.thick, look, hit, false);
   } else if (type === 'chlamydia') {
     // Chlamydia: a pale inclusion (a bubble inside a host cell) crowded with tiny round elementary bodies
     ctx.fillStyle = hit > 0 ? '#ffffff' : 'rgba(236,212,246,0.85)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 12, 0, 0, Math.PI * 2); ctx.fill();
@@ -210,10 +232,10 @@ export function drawBacterium(ctx: CanvasRenderingContext2D, type: BacteriumType
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(angle);
   // flagella beat, so they are drawn live, under the body
   if (type === 'listeria') flagella(ctx, look, false, t, 24, 11);
-  else if (type === 'ecoli') flagella(ctx, look, true, t, 32, 14);
+  else if (type === 'ecoli') flagella(ctx, look, true, t, ROD_SHAPE.ecoli.len, ROD_SHAPE.ecoli.thick);
   else if (type === 'salmonella') flagella(ctx, look, true, t, 28, 13);
   else if (type === 'hpylori') flagella(ctx, look, false, t, 28, 8);
-  else if (type === 'paeruginosa') flagella(ctx, look, false, t, 28, 11);
+  else if (type === 'paeruginosa') whip(ctx, t, ROD_SHAPE.paeruginosa.len);
   if (hit > 0 || typeof document === 'undefined') drawBody(ctx, type, hit); // the white hit-flash is rare: draw it directly
   else {
     // pick a sprite resolution from the on-screen size (rounded, so only a few sizes are ever made)

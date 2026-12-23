@@ -60,8 +60,8 @@ export function tutorialTick(t: Tutorial, s: State) {
   }
 }
 
-/** The wave's white cell has been sent. */
-const sent = (s: State) => s.cells.length > 0 || s.stock.white === 0;
+/** A white cell has been sent this wave. */
+const sent = (s: State) => s.cells.length > 0 || !canSendWhite(s); // (or it cannot be: no energy left for one)
 
 /** Should time stand still? Only at the moments that can't wait: sending the white cell, and the second one up the
  *  other vessel once its pathogens are on their way in. */
@@ -126,15 +126,15 @@ export function tutorialText(t: Tutorial, s: State, opening = false): { title: s
       return { title: 'Choosing lymph nodes', body: `IgM (${CONFIG.nodes.igm.cost}) hits anything. IgA (${CONFIG.nodes.iga.cost}) slows fast viruses. IgG (${CONFIG.nodes.igg.cost}) is aimed at one bacterium and hits it twice as hard. IgE (${CONFIG.nodes.ige.cost}) hits hardest, but burns out after ${CONFIG.nodes.ige.burnsOutAfter} waves. Click any node to see its numbers.`, button: 'Next' };
     case 'start': return { title: 'Start the wave', body: 'Press Start wave when you are ready. Between waves you can always build more.' };
     case 'send': return tutorialHolds(t, s)
-      ? { title: 'Send your white cell', body: `Click the ${vesselWord(leadVessel(s))} to send your free white cell up it. It fights everything it touches. (Time waits for you.)` }
-      : { title: 'Watch them come', body: `Staph are coming up the ${vesselWord(leadVessel(s))}. When they are a third of the way in, time stops so you can send your white cell.` };
+      ? { title: 'Send a white cell', body: `Click the ${vesselWord(leadVessel(s))} to send a white cell up it (${s.stock.white > 0 ? 'one is waiting' : `${unitPrice(s, 'white')} energy`}). It fights everything it touches. (Time waits for you.)` }
+      : { title: 'Watch them come', body: `Staph are coming up the ${vesselWord(leadVessel(s))}. When they are a third of the way in, time stops so you can send a white cell.` };
     case 'more': {
       const v = vesselWord(t.other ?? VESSEL), price = s.stock.white > 0 ? 'one is waiting' : `it costs ${unitPrice(s, 'white')} energy`;
       return tutorialHolds(t, s)
         ? { title: 'The second front', body: `Staph are on their way up the ${v}. Click it to send a white cell (${price}). (Time waits for you.)`, button: 'Not now' }
         : { title: 'A second front', body: `More staph will come up the ${v} too. Click it to send a white cell there as well (${price}).`, button: 'Not now' };
     }
-    case 'cells': if (opening) return { title: 'Cells to send', body: 'The bar under the map holds your cells: pick one (or press its number), then click a vessel. A white cell comes free every wave; energy buys more, and new kinds join you as the waves go on.', button: 'Got it' };
+    case 'cells': if (opening) return { title: 'Cells to send', body: 'The bar under the map holds your cells: pick one (or press its number), then click a vessel. Every cell is paid for with energy as it goes, and new kinds join you as the waves go on.', button: 'Got it' };
       return { title: 'Cells to send', body: `Pick a cell in the bar above the map (or press its number), then click a vessel. A neutrophil (${CONFIG.cells.neutrophil.energy}) eats a bacterium; a basophil (${CONFIG.cells.basophil.energy}) makes a boss take double damage; a lymphocyte (${CONFIG.cells.lymphocyte.energy}) kills viruses; a mast cell (${CONFIG.mastCell.energy}) bursts in a crowd.`, button: 'Got it' };
     case 'done': return { title: 'You have the basics', body: 'Clear the wave. Before each new wave a short note explains what is new, and the tags where the vessels enter the map show what is coming up each one. Click any pathogen to see what it is.', button: 'Close' };
     default: return null;

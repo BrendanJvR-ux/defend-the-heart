@@ -1615,3 +1615,15 @@ order of worth:
    combination; abilities below the panel's fold in Duels' attack mode; "Make the link" below the fold in the Infect
    a Friend planner; video export of replays.
 6. Outside this repository: playtesting on real phones; live online play (the server in docs/MULTIPLAYER.md).
+
+## The harder game (2026-12-23)
+
+After rc.1 went live the owner asked for a harder game in eleven points. All are built and committed locally;
+nothing is pushed or deployed. RELEASE_CHECKLIST.md, "The harder game", has each point, the measurements and what
+was not checked. In short: about a quarter fewer node sites (the heart 19, 26 before), IgD reaches 420, every bacterium and virus splits
+once after 12 s sharing its health, no free white cell (a white cell is 25 energy), repairs at 85% of the price,
+standard speed is the old double (`PACE`), the boss's bar is docked under the top bar and the map fitted clear of
+both bars, Pseudomonas is a slim blue rod, and a node knocked out in a wave is no longer greyed through the build.
+The skin and the eye were eased to keep Normal passable. Rules stamp `vfmp7o`. 816 tests pass.
+
+Open: a playtest by a person at the new pace; the route line's "the vessel and the vessel" on forked organs.

@@ -6,7 +6,7 @@ import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, t
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
-  type State, type Unit, UNITS, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
+  type State, type Unit, UNITS, PACE, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
   aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpPrice, levelDef, totalWaves, surging,
   hasTarget, borrowCheck, selectableTargets, aimedAt, iggLimit, pathogenPos, cellPos, cancelCheck, sellCheck, sellValue, igeLife,
   lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverCost,
@@ -44,7 +44,7 @@ import { fadeWhenMore } from './moreFade';
 import { ROUTE_KEYS } from './labels';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, SLOW_FRAME, type Telemetry, type EventGroup } from './telemetry';
 import { organScale, draw, setView, vp, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
-import { canvasDensity, frameToScreen, autoScale, NO_INSETS, type Insets } from './viewport';
+import { canvasDensity, frameToScreen, autoScale, spillInset, NO_INSETS, type Insets } from './viewport';
 import { intoFootprint, beadRing, shownPos } from './stage';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
@@ -158,7 +158,7 @@ const cellBar = $('cellBar'), cellSqs = $('cellSqs'), cellInfo = $('cellInfo');
 let cellHover: string | null = null;
 function showCellInfo() {
   const sq = cellHover ? cellSqs.querySelector<HTMLElement>(`.cellSq[data-u="${cellHover}"]`) : null;
-  const u = sq?.dataset.u, text = sq?.dataset.info ?? (s.phase === 'combat' ? `${view.touch ? 'Tap' : 'Pick'} a cell, then a vessel: it goes at once, paid for with energy (a free one waiting goes first).` : 'Cells are sent during a wave. Point at one to see what it does.');
+  const u = sq?.dataset.u, text = sq?.dataset.info ?? (s.phase === 'combat' ? `${view.touch ? 'Tap' : 'Pick'} a cell, then a vessel: it goes at once, paid for with energy.` : 'Cells are sent during a wave. Point at one to see what it does.');
   if (cellInfo.textContent !== text) cellInfo.textContent = text;
   cellInfo.classList.toggle('on', !!u);
 }
@@ -218,11 +218,29 @@ function viewInsets(): Insets {
   if (!document.body.classList.contains('shell')) return NO_INSETS;
   const up = (n: number) => Math.ceil(Math.max(0, n) / 4) * 4;
   const c = canvas.getBoundingClientRect(), hud = $('hud').getBoundingClientRect(), bar = cellBar.hidden ? null : cellBar.getBoundingClientRect();
-  return {
-    top: up(hud.height ? hud.bottom - c.top + 6 : 0), left: 8,
+  const ins = {
+    // (the boss's bar is part of the top bar: the map is fitted below it for the whole of a boss's wave)
+    top: up(hud.height ? hud.bottom - c.top + 6 : 0) + bossRoom(), left: 8,
     bottom: up(bar && bar.height ? c.bottom - bar.top + 6 : 8),
     right: up(document.body.classList.contains('panel-open') ? panel.offsetWidth + 14 : 0),
   };
+  // a vessel that comes in from below the map: its first stretch, where pathogens appear, stays above the bottom bar
+  if (bar && bar.height) ins.bottom += spillInset(vp.ww, vp.wh, c.width, c.height, ins, map.mapSpill().below + SPILL_MARGIN);
+  return ins;
+}
+/** World units kept clear beyond a vessel's first point: about a boss's own radius. */
+const SPILL_MARGIN = 30;
+let bossWave = '', bossStripH = 0;
+/** Room under the top bar for the boss's bar, through the whole of a wave that brings a boss (so the map does not
+ *  move when the boss comes in or dies), in CSS pixels; none in any other wave. */
+function bossRoom(): number {
+  if (!gameShown || s.phase !== 'combat') { bossWave = ''; return 0; }
+  const key = `${s.level}:${s.stage}:${s.wave}`;
+  if (bossWave !== key && (s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) || s.spawns.some((x) => CONFIG.pathogens[x.type].boss))) bossWave = key;
+  if (bossWave !== key) return 0;
+  const el = $('bossBar');
+  if (!el.hidden && el.offsetHeight) bossStripH = el.offsetHeight;
+  return Math.ceil(((bossStripH || 38) + 6) / 4) * 4;
 }
 let viewLaidOut = false, uiAuto = '';
 /** Fit the canvas to its box (as sharp as the screen and the graphics quality allow) and the view to the canvas. */
@@ -735,7 +753,6 @@ let coachSig = '';
 function maybeTutorial() {
   tut = s.level === 0 && s.wave === 1 && (wantTutorial || !career.tutorialSeen) ? startTutorial(s) : null;
   if (tut) { s.vary = 0; note('tutorial', 'started'); } // the tutorial's wave comes up the vessel it talks about
-  if (tut && s.perks.noFreeWhite) s.perks = { ...s.perks, noFreeWhite: undefined }; // (its first lesson is sending the free white cell)
   wantTutorial = false; coachSig = '';
 }
 /** Menu actions that only look around (pages, settings): the practice carries on under them. */
@@ -1274,7 +1291,7 @@ function stopWatching() {
 function watchTick(dt: number) {
   const w = watching!;
   if (w.paused || menuPage) return;
-  w.acc += Math.min(dt, 0.1) * w.speed * (w.p.s.phase === 'prep' ? 6 : 1);
+  w.acc += Math.min(dt, 0.1) * w.speed * PACE * (w.p.s.phase === 'prep' ? 3 : 1);
   while (w.acc >= STEP && !playbackOver(w.p)) { stepPlayback(w.p); w.acc -= STEP; }
   if (playbackOver(w.p)) w.acc = 0;
 }
@@ -2623,7 +2640,7 @@ function renderPanel() {
         <p class="hint small">A node placed since the last wave can be cancelled, for everything paid back: click it.</p>
         <details><summary>Place by list (keyboard)</summary><div class="flist">${empties.map((x) => `<button data-act="site" data-site="${x.id}">${esc(vesselName(x.vessel))} · ${map.siteLabel(x)}</button>`).join('') || '<em>Every site has a node.</em>'}</div></details></section>
       <section class="card"><h3>Cells</h3>
-        <p class="hint">During the wave, send cells up the vessels: click a vessel to send a waiting white cell, or pick a cell in the panel first. One white cell comes free every wave; energy buys more, and neutrophils, basophils and mast cells.</p>
+        <p class="hint">During the wave, send cells up the vessels: click a vessel to send a waiting white cell, or pick a cell in the panel first. Every cell is paid for with energy as it goes: white cells, and neutrophils, basophils and mast cells.</p>
         <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b> (${unitPrice(s, u)}): ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>`;
   } else if (s.phase === 'combat') {
     h = `${targetHtml()}<h2 class="waveTitle"><small>${s.endless ? `Stage ${s.stage} · ` : ''}Wave ${s.wave} of ${totalWaves(s)}</small>${esc(def.title)}</h2><div id="vitalsCard">${vitalsCardHtml()}</div>${lodgedHtml()}
@@ -2766,12 +2783,11 @@ function placeNotices() {
   } else if (tipSpot || tipEl.style.top) { tipSpot = null; tipEl.style.left = tipEl.style.top = tipEl.style.bottom = ''; }
   if (!w) { noteSig = ''; return; }
   const keep = [...play, ...heavy(boxes)];
-  // the boss's bar: along the top, in the middle if no vessel comes in there
+  // the boss's bar: docked under the top bar, in the middle
   if (bossW) {
-    const mid = (x0 + x1 - bossW) / 2, span = Math.max(0, (x1 - x0 - bossW) / 2 - 96);
-    bossSpot = pickSpot([0, -0.5, 0.5, -1, 1].map((u) => ({ left: Math.round(mid + u * span), top: y0 })), bossW, bossH, keep, bossSpot);
+    // (under the top bar, in the room the view keeps for it: never over the map's play)
+    bossSpot = { left: Math.round(Math.max(x0, (x0 + x1 - bossW) / 2)), top: Math.round($('hud').getBoundingClientRect().bottom - c0.top + 4) };
     bossEl.style.left = `${bossSpot.left}px`; bossEl.style.top = `${bossSpot.top}px`;
-    keep.push({ x: bossSpot.left + bossW / 2, y: bossSpot.top + bossH / 2, r: bossW / 2 });
   }
   // the notes: down either side (the panel's tab stands at the top right)
   const span = Math.max(0, y1 - y0 - h), spots: Spot[] = [];
@@ -3185,7 +3201,7 @@ const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
 const TIPS: { id: string; when: () => boolean; title: string; body: string | (() => string) }[] = [
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
-    body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: a free white cell waits every wave, so send it up the other.' },
+    body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: so send a white cell up the other (it costs energy: keep some back).' },
   { id: 'heart3', when: () => heartWave(3), title: 'IgA, the binder',
     body: `Fast viruses next. An IgA (${CONFIG.nodes.iga.cost} energy) is quick and light, and every hit slows what it strikes, so your other nodes can land theirs. Put one where the viruses come in.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',

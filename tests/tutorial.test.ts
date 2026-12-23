@@ -56,6 +56,9 @@ describe('Tutorial: the guided first wave', () => {
     startWave(s); s.spawns = []; s.pathogens = [];
     play(s, t, 20);
     expect(t.step).toBe('done');
+    // and with no energy for a white cell there is nothing to send: the lesson moves on instead of stopping time for ever
+    const s2 = newGame(0); const t2 = startTutorial(s2); t2.step = 'send'; startWave(s2); s2.energy = 0;
+    tutorialTick(t2, s2); expect(t2.step).not.toBe('send'); expect(tutorialHolds(t2, s2)).toBe(false);
   });
 
   it('the second front can be passed over, and is skipped when nothing comes up another vessel', () => {

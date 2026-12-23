@@ -84,6 +84,13 @@ export interface WhiteCell { id: number; kind: CellKind; vessel: VesselId; s: nu
   left?: number }
 /** The viruses (what a lymphocyte kills): not bacteria, an infected cell or a parasite. */
 export const isVirus = (t: PathogenType) => !CONFIG.pathogens[t].taxon && t !== 'infected' && t !== 'plasmodium';
+/** When a pathogen divides and what its daughter has: its own rule (E. coli), or the one every bacterium and every
+ *  virus has; none for a boss or an infected white cell. */
+export function dividesOf(t: PathogenType): { after: number; hp: number } | undefined {
+  const st = CONFIG.pathogens[t];
+  if (st.boss || t === 'infected') return undefined;
+  return st.divides ?? (st.taxon ? CONFIG.splitting.bacterium : isVirus(t) ? CONFIG.splitting.virus : undefined);
+}
 /** What dealt a pathogen its final blow. */
 export type KillMethod = 'node' | 'cell' | 'pulse' | 'antibiotic' | 'organ';
 /** The local antibiotic, working in one vessel. */
@@ -597,7 +604,18 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
   if (!run.nodes.length && s.wave === 1 && !run.daily) return s; // (a daily on bare vessels has none on purpose)
   s.nodes = [];
-  for (const n of run.nodes) {
+  // a node saved on a site the organ no longer has (a vessel had up to seven until 2026-12-23, five at most since) is not lost:
+  // once the others are back it moves to the nearest free site on its vessel, or is paid back in full
+  const here = run.nodes.filter((n) => SITES.some((x) => x.id === n.site)), homeless = run.nodes.filter((n) => !SITES.some((x) => x.id === n.site) && CONFIG.nodes[n.type]);
+  let moved = 0, repaid = 0;
+  for (const n0 of [...here, ...homeless]) {
+    let n = n0;
+    if (homeless.includes(n0)) {
+      const cut = n0.site.lastIndexOf('-'), v = n0.site.slice(0, cut), tail = n0.site.slice(cut + 1), want = tail.startsWith('o') ? -1 : Number(tail) || 0;
+      const to = SITES.filter((x) => x.vessel === v && !s.nodes.some((y) => y.site === x.id)).sort((a, b) => Math.abs(a.index - want) - Math.abs(b.index - want))[0];
+      if (!to) { const back = Math.max(0, (n0.cost ?? 0) | 0) + Math.max(0, (n0.levelPaid ?? 0) | 0); s.energy += back; repaid += back; continue; }
+      n = { ...n0, site: to.id }; moved++;
+    }
     const site = SITES.find((x) => x.id === n.site);
     if (!site || !CONFIG.nodes[n.type] || s.nodes.some((x) => x.site === n.site)) continue;
     // IgG: one target this organ has (S. aureus, or one borrowed for it; S. aureus if none)
@@ -617,6 +635,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   }
   // a save from before every vessel started with a free IgM gets the ones it is missing
   if (!run.freeNodes) giveFreeNodes(s);
+  if (moved || repaid) s.message = `This organ has fewer places to build now${moved ? `: ${moved} node${moved === 1 ? '' : 's'} moved to the nearest free place` : ''}${repaid ? `${moved ? ', and' : ':'} ${repaid} energy paid back for what no longer fits` : ''}.`;
   return s;
 }
 
@@ -1050,7 +1069,7 @@ export function retargetNode(s: State, siteId: string, targets: BacteriumType[])
 export const unitConf = (u: Unit) => (u === 'mast' ? CONFIG.mastCell : CONFIG.cells[u]);
 export const unitName = (u: Unit) => (u === 'mast' ? 'Mast cell' : CONFIG.cells[u].name);
 /** Energy to buy one: the organ's handicap and the shop's cheaper cells change it. */
-export const unitPrice = (s: State, u: Unit) => Math.max(1, Math.round(unitConf(u).energy * (hc(s).cellCost ?? 1) * (1 - 0.1 * (s.perks.cheapCells ?? 0))) - (u === 'basophil' ? s.perks.basoOff ?? 0 : 0));
+export const unitPrice = (s: State, u: Unit) => Math.max(1, Math.round(unitConf(u).energy * (hc(s).cellCost ?? 1) * (u === 'white' ? s.perks.whitePrice ?? 1 : 1) * (1 - 0.1 * (s.perks.cheapCells ?? 0))) - (u === 'basophil' ? s.perks.basoOff ?? 0 : 0));
 /** No white cells, neutrophils or basophils come to the eye (immune privilege); mast cells live in the tissue. */
 export const unitAllowed = (s: State, u: Unit) => u === 'mast' || LEVELS[s.level].cells > 0;
 
@@ -1239,8 +1258,9 @@ export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perk
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** Free white cells given at the start of every wave: one (none on the eye). */
-export const cellCount = (s: State): number => LEVELS[s.level].cells;
+/** Free white cells given at the start of every wave: none since 2026-12-23 (CONFIG.freeCells), but in a duel, where
+ *  the scripted defender still has the one a wave its attacker plans against (none on the eye). */
+export const cellCount = (s: State): number => (s.attack ? LEVELS[s.level].cells : Math.min(LEVELS[s.level].cells, CONFIG.freeCells)); // (a duel's defender keeps its one a wave: the attacker plans against it)
 /** The marrow's white cell grows stronger every wave cleared: its health and damage are multiplied by this. */
 /** White cells' strength (damage and health) ×: the organ's own boost each wave, and the shop's training. */
 export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1)) * (s.perks.whiteBoost ?? 1);
@@ -1525,7 +1545,7 @@ export function newPathogen(s: State, type: PathogenType, vessel: VesselId, at =
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
-  const p: Pathogen = { id: s.nextId++, type, vessel, committed: at >= forkAt(vessel), s: at, hp, maxHp: hp, hit: 0, side: st.boss ? 0 : (rand(s) * 2 - 1) * 7, wob: rand(s) * 6, slow: 1, slowT: 0, shedT: st.sheds?.every, divideT: st.divides?.after };
+  const p: Pathogen = { id: s.nextId++, type, vessel, committed: at >= forkAt(vessel), s: at, hp, maxHp: hp, hit: 0, side: st.boss ? 0 : (rand(s) * 2 - 1) * 7, wob: rand(s) * 6, slow: 1, slowT: 0, shedT: st.sheds?.every, divideT: (s.attack ? st.divides : dividesOf(type))?.after }; // (in a duel only E. coli divides: an attacker pays for every pathogen it sends)
   const mul = hc(s).multiply;
   if (mul && !st.boss) { p.breedT = mul.every; p.breeds = mul.times; }
   s.pathogens.push(p);
@@ -1645,7 +1665,11 @@ export function leakSummary(s: State): LeakSummary | null {
 }
 
 /** Game speeds the Speed button steps through. */
-export const SPEEDS = [1, 1.5, 2, 3];
+/** How much faster than the simulation's own clock the game plays at ×1: the old ×2 is the standard speed since
+ *  2026-12-23. Only the frame loop knows (advance); a step, a wave's times and a replay are what they were. */
+export const PACE = 2;
+/** The speed settings: ×1, ×1.5 and ×2 are the old ×2, ×3 and ×4. */
+export const SPEEDS = [1, 1.5, 2];
 export const nextSpeed = (sp: number) => SPEEDS[(SPEEDS.indexOf(sp) + 1) % SPEEDS.length] ?? 1;
 
 /** The feedback's clocks: tethers, engulfing, breaches, the recoil, marks' pulses, and the heart's beat. */
@@ -1682,7 +1706,7 @@ export const STEP = 1 / 60;
 export const MAX_FRAME = 0.25;
 /** Move the game on by a frame of `dt` real seconds at its speed, in fixed steps. */
 export function advance(s: State, dt: number) {
-  s.acc = (s.acc ?? 0) + Math.min(Math.max(0, dt), MAX_FRAME) * s.speed;
+  s.acc = (s.acc ?? 0) + Math.min(Math.max(0, dt), MAX_FRAME) * (SPEEDS.includes(s.speed) ? s.speed : 1) * PACE;
   // (a hair's tolerance, so a frame of exactly two steps is two steps, not one and a remainder)
   while (s.acc >= STEP - 1e-9) { step(s, STEP); s.acc -= STEP; }
   if (s.acc < 0) s.acc = 0;
@@ -1814,7 +1838,7 @@ export function step(s: State, dtRaw: number) {
       else hurt(s, p, acid!.dps * k * dt, false, 'organ');
     }
     // a divider splits once, a little while after it comes in: a daughter, weaker, just behind it
-    if (st.divides && p.divideT != null && p.hp > 0 && p.s > 0) {
+    if (p.divideT != null && p.hp > 0 && p.s > 0) {
       p.divideT -= dt;
       if (p.divideT <= 0) { delete p.divideT; divided.push(p); }
     }
@@ -1841,7 +1865,13 @@ export function step(s: State, dtRaw: number) {
   for (const p of divided) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
     delete q.divideT; if (p.committed) q.committed = true; q.side = -p.side;
-    q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * CONFIG.pathogens[p.type].divides!.hp));
+    const rule = dividesOf(p.type), share = rule?.hp ?? 0.5;
+    if (CONFIG.pathogens[p.type].divides) q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * share)); // (E. coli: a whole daughter, the mother untouched)
+    else {
+      // fission: what the mother has left is shared between the two, so there are two to stop, each smaller
+      const give = Math.max(1, Math.round(p.hp * share));
+      q.hp = q.maxHp = give; p.hp = Math.max(1, p.hp - give); p.maxHp = Math.max(p.hp, Math.round(p.maxHp * (1 - share)));
+    }
     const at = pathogenPos(q);
     s.rings.push({ x: at.x, y: at.y, r: 22, t: 0, dur: 0.4, kind: 'jump' });
   }
@@ -2289,6 +2319,9 @@ function endWave(s: State) {
   // the laboratory's tissue repair: after a wave in which the organ lost nothing, 1 health back, while repairs are left
   if (s.aid?.mend && !loss && s.heartHp < L.hp) { s.aid.mend -= 1; if (!s.aid.mend) delete s.aid.mend; s.heartHp += 1; regen += 1; s.stats.mended = (s.stats.mended ?? 0) + 1; }
   s.wave += 1;
+  // the wave is over: a node knocked out, trampled or seized in it is itself again at once (it was reset only as the
+  // next wave began, so it stood greyed through the whole build); a broken one stays out until it is repaired
+  for (const n of s.nodes) { n.knocked = false; delete n.heldBy; n.stunT = 0; n.off = broken(n); }
   s.phase = 'prep'; s.masts = [];
   s.wounds = woundsFor(s);
   s.message = `Wave cleared: +${bonus} energy${regen > 0 ? `, the ${L.organ.toLowerCase()} regrows +${regen} health` : ''}. Send cells up the vessels during the next wave.`;

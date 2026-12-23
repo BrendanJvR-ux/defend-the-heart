@@ -54,7 +54,7 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     gain: `Every organ absorbs ${N.fortress.reserve} more of the health that breaches would take.`, cost: `Kills and cleared waves pay ${pc(N.fortress.income)} less energy.`,
     apply: (p) => { p.reserve = (p.reserve ?? 0) + N.fortress.reserve; p.income = r3((p.income ?? 1) * (1 - N.fortress.income)); } },
   glass: { name: 'Glass Cannon', motto: 'Hit first. There is no second.', price: 600,
-    gain: `Every lymph node hits ${pc(N.glass.dmg)} harder.`, cost: 'No free white cell each wave, and the organ has no reserve and no tissue repair.',
+    gain: `Every lymph node hits ${pc(N.glass.dmg)} harder.`, cost: 'The organ has no reserve and no tissue repair.',
     apply: (p) => { allDmg(p, 1 + N.glass.dmg); p.noFreeWhite = true; delete p.reserve; delete p.mend; } },
   rapid: { name: 'Rapid Response', motto: 'Be early; be done.', price: 500,
     gain: `Every lymph node fires ${pc(N.rapid.rate)} faster.`, cost: `Evolving a node costs ${pc(N.rapid.levelCost)} more energy.`,

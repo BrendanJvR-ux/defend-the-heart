@@ -26,6 +26,18 @@ export function fitFrame(ww: number, wh: number, bw: number, bh: number, ins: In
   return { scale, ox: left + (sw - ww * scale) / 2, oy: top + (sh - wh * scale) / 2 };
 }
 
+/** How much more to keep clear at the bottom so that a point `below` the world's bottom edge (world units: where a
+ *  vessel comes in from beyond the map) is still above the bottom inset, and not under the bar there. Nothing when
+ *  the map is as wide as its room and the height to spare already covers it. */
+export function spillInset(ww: number, wh: number, bw: number, bh: number, ins: Insets, below: number): number {
+  if (!(below > 0)) return 0;
+  const sw = Math.max(1, bw - ins.left - ins.right), sh = Math.max(1, bh - ins.top - ins.bottom);
+  const wide = sw / ww, tall = sh / (wh + below);
+  // as wide as its room: the map is centred in the height left, so it rises by half of what is given up here;
+  // as tall as its room: it shrinks until the spill fits too
+  return Math.ceil(wide <= tall ? Math.max(0, (wh + 2 * below) * wide - sh) : (sh * below) / (wh + below));
+}
+
 /** A view part of the way (0 to 1) from one to another. */
 export function mixFrame(a: Frame, b: Frame, k: number): Frame {
   const t = Math.max(0, Math.min(1, k));

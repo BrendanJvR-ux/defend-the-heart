@@ -304,6 +304,60 @@ Chrome on an empty profile: the new service worker registered and in charge of t
 page kept under its own address, no console error or warning. Not done: loading the live site with the network off;
 playing a wave on the live site (the same code was played from the itch.io ZIP). Nothing was uploaded to itch.io.
 
+## The harder game (2026-12-23, after rc.1 went live; not pushed, not deployed)
+
+The owner's eleven points, each as built. Rules stamp `vfmp7o` (`1f7a2cr` at rc.1): replays recorded before play
+on, marked as recorded under earlier rules.
+
+| Asked | Built |
+|---|---|
+| Fewer places for nodes | About a quarter fewer: one outer site a vessel (at 0.7 of the outer stretch; two before) and no spare site (`OUTER_SITES`, `makeSites`). Heart 19 sites (26 before), lungs 29 (40), liver 34 (48), kidney 29 (42), spleen 32 (48), marrow 32 (46), stomach 42 (58), lymph node 34 (51), skin 29 (42), knee 28 (41), eye 27 (39). A saved game with a node on a site that is gone: the node moves to the nearest free site on its vessel with its form and kills, or is paid back in full, and the player is told (`resumeGame`). Old replays drop such nodes and play on. |
+| IgD's wider reach | 420 (300). |
+| Every bacterium and virus splits | `CONFIG.splitting`: 12 s after entering, a bacterium or a virus not yet killed splits in two, once, sharing the health it has left half and half (two to stop, nothing made from nothing). E. coli keeps its own older rule (6 s, a whole daughter at half the mother's full health). Bosses and a hijacked white cell do not. The inspector shows "Divides in N s"; the how-to explains it. |
+| No free white cells | `CONFIG.freeCells = 0`: none at a wave's start on any organ. Every cell is paid for as it goes. With none free and fewer nodes, a white cell is 25 energy (38). The immunocompromised patient's cost becomes "a white cell costs half as much again"; Glass Cannon's text loses the line; the tutorial, the how-to, the hints, the panel and the kidney's research text say what is true now. Duels keep their own rules (the scripted defender's one cell a wave, and only E. coli divides there): an attacker plans and pays against those. |
+| Boss's bar out of the fight | In the full-window layout it is one slim line docked under the top bar, and the map is fitted below it for the whole of a boss's wave (`bossRoom`), so the map does not move when the boss comes or dies. |
+| Dearer repairs | 85% of the node's price for a full repair (60%): still less than a new node (tested for every kind). |
+| Bottom bar not over the fight | Vessels start 40 units below the map on every organ: the view now keeps that stretch, and a boss's radius, above the bar (`spillInset`, `mapSpill`). |
+| Standard speed = the old double | `PACE = 2`: ×1 plays what ×2 played. Speeds are ×1, ×1.5, ×2 (the old ×2, ×3, ×4); the old ×3 step is gone. Replays play at the same pace. |
+| Pseudomonas and E. coli | Pseudomonas is a slim cobalt-blue rod (36 by 9.5) in a blue-green pigment haze with one long whip; E. coli stays the plump green rod with flagella all round. They were teal and green, 68° of hue apart; now 116°. |
+| Greyed nodes | Found: a node knocked out, trampled or seized in a wave was reset only as the next wave began, so it stood at 40% through the whole build though nothing was wrong with it (a reloaded save showed it normal). Now reset as the wave ends; a broken node stays out until repaired. If another case was meant, it has not been found. |
+| Harder | See the measurements. |
+
+### Balance, measured (scripted players, `tests/players.ts`; probes in `.claude/qa-harness/rc1/`)
+
+- First values (five sites, no free cell, splits at 9 s and 4 s with a whole daughter each): Normal lost the heart
+  at wave 4 with both scripted players. A daughter made from nothing doubles a wave: replaced by a shared split.
+- A wall found on the way and removed: with a white cell at 38 the round-building career on Normal stuck at the
+  liver after six tries. With it at 25 and viruses splitting at 12 s it wins on.
+- Two organs eased so the career passes: the skin's pathogen health 0.78 → 0.66 (0.70 loses, 0.702 wins with 3
+  health: a knife edge, so 0.62 to 0.66 was checked, all won with 20), the eye's 0.98 → 0.78 (no white cells come
+  there, and its bacteria divide now).
+- As it stands, the round-building player with the gold it earns: Easy 11 of 11 first try, 247 health kept.
+  Normal 11 of 11 first try, 175 health kept (rc.1: 11 of 11; less kept on the liver 14 of 24, kidney 8 of 20,
+  spleen 16 of 22, eye 4 of 22). Hard 3 organs, then stuck at the kidney (rc.1: 6, stuck at the stomach). Brutal 1
+  organ (the heart, 10 health).
+- The player who builds only for the wave it sees no longer wins the heart on Normal (falls at the boss, wave
+  10); its tests now say so. The two "sensible player wins the heart" tests use the round-building player.
+- Not measured: a person. The scripted players do not feel the doubled pace, which is the largest change for a
+  hand on the mouse. Endless (three seeds): fell on stage 8 with 7 cleared.
+
+### Checked
+
+- Type check clean; 816 tests pass, exit 0 (one full run after the last change); `npm run build` builds.
+- New: `tests/harder.test.ts` (14 tests; the site, greyed-node, fitting and tell-apart tests were watched failing
+  first). Old-rule pins updated with the reason beside each.
+- In the Browser pane, development build: the boss's bar docked and the map below it at 1024×768, 1280×720,
+  1920×1080, 960×540 and 3440×1440; by script, the lowest point where a pathogen appears is above the bottom bar on
+  all 11 organs at 1280×720 (619 against 640) and on three organs at the other sizes; Pseudomonas beside E. coli,
+  drawn large and on the skin's map; no new console error.
+- Not checked: the tutorial played through by hand with a paid white cell; a saved game from the live site opened
+  on this build (the move of nodes is tested, not seen); phones; the sounds; frame rate.
+
+### Found, not fixed (outside this request)
+
+- The wave card's route line says "up the vessel and the vessel" on every organ with forks (all but the heart):
+  `vesselWords` in `src/routes.ts` looks a branch's name up among the trunks. Live in rc.1.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

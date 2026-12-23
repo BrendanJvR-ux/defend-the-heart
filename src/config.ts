@@ -177,13 +177,12 @@ export const CONFIG = {
       blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 6 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
-    igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 300, shotSpeed: 1,
+    igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 420, shotSpeed: 1,
       blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage (25% at level 2, 30% at level 3). Several IgDs add up, to +60% at most.' },
   } as Record<NodeType, NodeStats>,
 
   /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a
-   *  second to each) until it dies or walks off the map's edge. One comes free every wave (none to the eye); more are
-   *  bought with energy. */
+   *  second to each) until it dies or walks off the map's edge. Each is bought with energy as it is sent (none come to the eye). */
   whiteCell: {
     hp: 90,
     speed: 141,
@@ -199,7 +198,7 @@ export const CONFIG = {
    *  then takes `factor` × damage from everything until it dies; the lymphocyte kills the viruses it meets, `kills` of
    *  them, passing bacteria by (a boss virus loses `bossShare` of its health, and counts as one). */
   cells: {
-    white: { name: 'White cell', energy: 38, max: 5 },
+    white: { name: 'White cell', energy: 25, max: 5 },
     neutrophil: { name: 'Neutrophil', role: 'devourer', energy: 30, max: 5, speed: 165, trigger: 30, bossShare: 1 / 4,
       /** TB's waxy wall: a neutrophil does it half the harm (half its full health, or half a boss's share). */ tbFactor: 0.5 },
     basophil: { name: 'Basophil', role: 'amplifier', energy: 30, max: 5, speed: 150, trigger: 30, factor: 2 },
@@ -209,7 +208,13 @@ export const CONFIG = {
   /** Lymph node health: a node damaged by a pathogen (Pseudomonas, HIV, flesh-eating strep) keeps the damage from wave
    *  to wave; at 0 it is broken and silent. Between waves it can be repaired, to full, for `repair` × its price × the
    *  share of health it has lost. */
-  nodeHealth: { max: 100, repair: 0.6 },
+  nodeHealth: { max: 100, repair: 0.85 },
+  /** Every bacterium and every virus divides once, a while after it enters: the mother's health at that moment is shared, `hp` of it
+   *  going to a daughter just behind her, which does not divide again: two to stop, each smaller. (A kind with its own `divides`, E. coli, keeps that; bosses and infected
+   *  white cells do not divide.) A virus is up its vessel in a few seconds, so it divides sooner. */
+  splitting: { bacterium: { after: 12, hp: 0.5 }, virus: { after: 12, hp: 0.5 } },
+  /** Free white cells at a wave's start: none since 2026-12-23 (one before). Every cell is bought with energy. */
+  freeCells: 0,
   /** Every virus (viral bosses too) drains the lymph nodes it passes close by: `dps` of a node's health a second within
    *  `reach` of it, for good, like Pseudomonas' toxin but slight. A node inside an interferon's field is shielded. */
   virusDrain: { dps: 1, reach: 130 },
@@ -434,7 +439,7 @@ export const CONFIG = {
       burrows: { every: 5, for: 1.6, speed: 3 }, phase2: { text: 'the swarm surges, a quarter faster', speed: 1.25 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', common: 'Strep', plural: 'Strep', short: 'in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
-    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'one whip-like tail', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, toxin: { dps: 1.5, reach: 130 }, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
+    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'slim, blue, one long whip', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, toxin: { dps: 1.5, reach: 130 }, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
       resists: { abx: 0.25 }, ability: 'Biofilm: antibiotics do only a quarter of their harm to it.' },
     chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'hides inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
       hides: { every: 5, for: 1.2 }, ability: 'Lives inside cells: every 5 s it ducks out of reach for a moment.' },
@@ -606,10 +611,10 @@ export const LEVELS: LevelDef[] = [
     waves: [
       {
         title: 'First infection',
-        hint: 'Staph is coming: the map marks the vessel. Step 1: click a + beside that vessel and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click their vessel to send your white cell up it to meet them. A few more come up a second vessel later: buy another white cell in the panel and send it up that one.',
+        hint: 'Staph is coming: the map marks the vessel. Step 1: click a + beside that vessel and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click their vessel to send a white cell up it to meet them (it costs energy). A few more come up a second vessel later: send another up that one.',
         groups: [{ type: 'saureus', vessel: 'left', count: 5, start: 1, interval: 3.4 }, { type: 'saureus', vessel: 'lower', count: 2, start: 14, interval: 3.4 }],
       },
-      { title: 'Two vessels', hint: 'Staph up two vessels at once. One node cannot guard both: send your white cell up the vessel your node does not cover.',
+      { title: 'Two vessels', hint: 'Staph up two vessels at once. One node cannot guard both: send a white cell up the vessel your node does not cover.',
         groups: [g('saureus', 'left', 4, 1, 3.4), g('saureus', 'lower', 4, 6, 3.4)] },
       { title: 'Fast viruses', hint: 'Viruses race in, too fast for an IgM alone. Put an IgA beside their vessel: its light hits slow whatever they strike, so your other nodes can land theirs.',
         groups: [g('saureus', 'lower', 3, 1, 4), g('virus', 'right', 9, 3, 0.35), g('virus', 'right', 7, 14, 0.35)] },
@@ -1029,7 +1034,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 0.78, bossToughness: 0.88,
+    toughness: 0.66, bossToughness: 0.88,
     hp: 20, startEnergy: 200, cells: 1, income: 0.87,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -1132,7 +1137,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 0.98,
+    toughness: 0.78, // (0.98 until 2026-12-23: no white cells come here, and its bacteria divide now)
     hp: 22, startEnergy: 180, cells: 0, income: 1.08, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
@@ -1187,7 +1192,8 @@ export const MAP_ZOOM = 1.25;
 export const WORLD = { w: Math.round(1600 * MAP_ZOOM), h: Math.round(1000 * MAP_ZOOM) };
 /** Build sites on the added outer stretch of every vessel, as shares of that stretch (the organ's own sites stay
  *  where they were, measured back from the organ). */
-export const OUTER_SITES = [0.5, 0.9];
+// (one, since 2026-12-23: two before. Fewer places to build, so where a node goes matters more.)
+export const OUTER_SITES = [0.7];
 /** Move one organ's map into the zoomed-out world: shift it to the middle, carry each vessel's first point on out
  *  across the edge it came from. Done once, as the organs load. */
 export function zoomMap(L: LevelDef) {

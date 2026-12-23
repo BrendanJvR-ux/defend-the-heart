@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, advance, placeNode, nodeAt, resumeGame, SPEEDS, STEP, MAX_FRAME, type State } from '../src/sim';
+import { newGame, startWave, advance, placeNode, nodeAt, resumeGame, SPEEDS, STEP, MAX_FRAME, PACE, type State } from '../src/sim';
 import { SAVE_KEY, freshCareer, loadCareer, snapshot, NO_PERKS, type KV, type RunSave } from '../src/career';
 import { experiments } from '../src/experiments';
 import { QUALITY, capped } from '../src/draw';
@@ -32,8 +32,8 @@ describe('Game speed and frame rate never change how a game plays out', () => {
   });
   it('a stalled frame is cut short, not played as one leap; leftover time waits for the next frame', () => {
     const s = newGame(0); startWave(s); s.speed = 1;
-    const t0 = s.time; advance(s, 5); expect(s.time - t0).toBeCloseTo(MAX_FRAME, 6);
-    const t1 = s.time; advance(s, STEP / 2); expect(s.time).toBe(t1); advance(s, STEP / 2); expect(s.time - t1).toBeCloseTo(STEP, 9);
+    const t0 = s.time; advance(s, 5); expect(s.time - t0).toBeCloseTo(MAX_FRAME * PACE, 6); // (a frame's quarter second at most, played at the standard pace)
+    const t1 = s.time; advance(s, STEP / 2 / PACE); expect(s.time).toBe(t1); advance(s, STEP / 2 / PACE); expect(s.time - t1).toBeCloseTo(STEP, 9);
   });
 });
 

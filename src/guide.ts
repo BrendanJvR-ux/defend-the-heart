@@ -10,7 +10,7 @@ const LOOKS: Partial<Record<PathogenType, string>> = {
   nmening: 'Bean-shaped bacteria face to face in pairs, in a heavy capsule.', ecoli: 'Plump rods trailing flagella.', kpneumo: 'Fat rods in a thick, glistening capsule.',
   virus: 'A small faceted capsid studded with spikes.', jumper: 'A lime capsid crowned with knobbed spikes, hopping along on a coiled spring.', hijacker: 'A faceted head on a tail and splayed legs, like a phage.',
   infected: 'One of your own white cells, purple with the virus inside it.', mtb: 'Slender rods in loose cords, waxy-walled.', hpylori: 'A curved, corkscrew rod with flagella at one end.',
-  salmonella: 'Rods ringed with flagella.', spyogenes: 'Cocci in long chains.', paeruginosa: 'Rods with one whip-like flagellum.', chlamydia: 'Tiny round bodies, packed together.',
+  salmonella: 'Rods ringed with flagella.', spyogenes: 'Cocci in long chains.', paeruginosa: 'Slim blue rods in a blue-green haze, each with one long whip.', chlamydia: 'Tiny round bodies, packed together.',
   colony: 'A great clump of staph.', flu: 'A swollen capsid shedding small viruses.', meningo: 'A giant meningococcus pair in its capsule.', hepatitis: 'A huge, slowly mending capsid.',
   sepsis: 'A great hijacker trailing infected cells.', plasmodium: 'A ring-shaped parasite inside a red blood cell.', granuloma: 'A walled ball of bacteria and cells.',
   burrower: 'A seething swarm of H. pylori.', necrotizer: 'A chain of strep tearing at the vessel wall.', herpes: 'A large capsid in a lumpy envelope.', hiv: 'A round virus studded with knobs.',

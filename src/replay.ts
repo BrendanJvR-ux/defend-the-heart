@@ -3,7 +3,7 @@
 // plays the same game again. Pure: no page, no randomness. Highlights are found by playing a replay through once.
 import { reinforce, useAbility, ATTACK, MUTATIONS } from './attack';
 import { CONFIG, LEVELS } from './config';
-import { loadLevel } from './level';
+import { loadLevel, SITES } from './level';
 import {
   step, STEP, stageMap, placeNode, retargetNode, levelUpNode, borrowTarget, cancelNode, sellNode, repairNode, buyUnit, sendUnit,
   feverUp, deployAntibiotic, setPriority, startWave, type State,
@@ -83,7 +83,10 @@ export interface Playback { r: Replay; s: State; next: number }
 /** A replay set up at its start (the organ's map loaded). */
 export function startPlayback(r: Replay): Playback {
   loadLevel(r.level, r.stage ? stageMap(r.stage) : {});
-  return { r, s: JSON.parse(r.start) as State, next: 0 };
+  const s = JSON.parse(r.start) as State;
+  // (a replay recorded when vessels had more places to build: a node on a place that is gone cannot be shown)
+  s.nodes = s.nodes.filter((n) => SITES.some((x) => x.id === n.site));
+  return { r, s, next: 0 };
 }
 /** The actions due now, applied (an action stamped with step n came just before step n + 1). */
 function applyDue(p: Playback) {

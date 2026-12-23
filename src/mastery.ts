@@ -31,7 +31,7 @@ export const SEALS: Record<string, Seal[]> = {
   ],
   lungs: [
     clearSeal('Clear Breathing', 'Clear all six waves of the lungs.'),
-    { id: 'secondWind', title: 'Second Wind', goal: 'Clear the lungs buying three cells at most: lean on the free white cells.',
+    { id: 'secondWind', title: 'Second Wind', goal: 'Clear the lungs buying three cells at most: let the nodes do the work.',
       met: (s) => s.stats.unitsBought <= 3, progress: (s) => `${s.stats.unitsBought} cell${s.stats.unitsBought === 1 ? '' : 's'} bought (three at most)` },
     { id: 'clearAirways', title: 'Clear Airways', goal: 'Lose no health in the last wave, the mother virus.',
       met: (s) => lostIn(s, last(s)) === 0, progress: (s) => (s.wave < last(s) ? 'The last wave is still to come.' : `${lostIn(s, last(s))} health lost in the last wave.`) },

@@ -43,7 +43,7 @@ describe('The laboratory: one catalogue, in departments', () => {
     };
     for (const [id, prices] of Object.entries(was) as [UpgradeId, number[]][]) expect(UPGRADES[id].prices, id).toEqual(prices);
     for (const n of ['igg', 'iga', 'ige', 'ifn', 'cmp', 'igd']) expect(UPGRADES[`dmg-${n}` as UpgradeId].prices).toEqual(was['dmg-igm']);
-    expect(RULES).toBe('1f7a2cr'); // (the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
+    expect(RULES).toBe('vfmp7o'); // (1f7a2cr at version 1.0's release candidate, until the harder rules of 2026-12-23: fewer sites, no free white cell, dividing pathogens, dearer repairs; the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
   });
   it('the new research has final prices, set from the ladders, and every one is a whole positive number that rises', () => {
     expect(UPGRADES.affinity.prices).toEqual(LAB_PRICES.common); expect(UPGRADES.recognition.prices).toEqual(LAB_PRICES.specialised); expect(UPGRADES.homeostasis.prices).toEqual(LAB_PRICES.advanced);

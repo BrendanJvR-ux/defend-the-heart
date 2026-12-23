@@ -257,7 +257,7 @@ describe('Replays of games played with research and a doctrine', () => {
     return s;
   }
   const researched = () => { const c = all(); wearDoctrine(c, 'fortress'); return c; };
-  it('the rules stamp is version 1.0\'s (beg31k before One Body, One Life\'s numbers left CONFIG)', () => { expect(RULES).toBe('1f7a2cr'); });
+  it('the rules stamp is the harder rules\' of 2026-12-23 (1f7a2cr at the release candidate; beg31k before One Body, One Life\'s numbers left CONFIG)', () => { expect(RULES).toBe('vfmp7o'); });
   for (const level of [0, 4]) it(`a game with every research and a doctrine plays back exactly (organ ${level + 1})`, () => {
     const perks = perksOf(researched(), {}, true, { level });
     expect(perks.doctrine).toBe('fortress'); expect(perks.reserve).toBeGreaterThan(0);

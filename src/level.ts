@@ -228,7 +228,9 @@ function makeSites(): Site[] {
       return false;
     };
     wants.forEach((w) => tryPlace(w));
-    for (const f of spare) if (tryPlace({ want: ves.ext + own * f, index: extra, f, id: `${v}-${extra}` })) break;
+    // (the one spot more that every vessel had is gone since 2026-12-23: fewer places to build; an endless stage's
+    // extra sites are part of FRACTIONS and stay)
+    void spare; void extra;
   }
   // list order (the panel's "Place by list"): each vessel's outermost site, then each vessel's next, and so on
   return out.sort((a, b) => a.index - b.index || VESSEL_IDS.indexOf(a.vessel) - VESSEL_IDS.indexOf(b.vessel));
@@ -352,3 +354,11 @@ export function siteLabel(site: Site): string {
 
 export { dist };
 export type { Vec };
+
+/** How far the loaded organ's vessels start beyond the map's top and bottom edges (world units; 0 if none does): a
+ *  pathogen is there as it comes in, so the view is fitted to keep those stretches clear of the bars. */
+export function mapSpill(): { above: number; below: number } {
+  let lo = 0, hi = WORLD.h;
+  for (const v of VESSEL_IDS) for (const p of VESSELS[v].pts) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+  return { above: -lo, below: hi - WORLD.h };
+}

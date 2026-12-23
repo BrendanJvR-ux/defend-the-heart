@@ -14,11 +14,12 @@ describe('IgE lasts two waves; Long-lived IgE makes it three', () => {
     expect(UPGRADES.igeLong.prices.length).toBe(1);
     expect(igeLife(newGame(0, trained({ igeLong: 1 })))).toBe(3);
   });
-  it('cells are not bought ahead: sending one pays its energy as it goes, a free one waiting goes first, and cells cost 50% more', () => {
-    expect([CONFIG.cells.white.energy, CONFIG.cells.neutrophil.energy, CONFIG.cells.basophil.energy, CONFIG.cells.lymphocyte.energy, CONFIG.mastCell.energy]).toEqual([38, 30, 30, 30, 30]);
+  it('cells are not bought ahead: sending one pays its energy as it goes, one waiting goes first, and what each costs', () => {
+    // (a white cell was 38 until 2026-12-23: with none free and fewer places for nodes, it is the cheapest cell now)
+    expect([CONFIG.cells.white.energy, CONFIG.cells.neutrophil.energy, CONFIG.cells.basophil.energy, CONFIG.cells.lymphocyte.energy, CONFIG.mastCell.energy]).toEqual([25, 30, 30, 30, 30]);
     const s = newGame(0); startWave(s); s.spawns = []; s.pathogens = [];
+    s.stock.white = 1; // (one waiting: a researched reserve, or one bought before the wave. None comes free.)
     const v = M.VESSEL_IDS[0], free = s.stock.white;
-    expect(free).toBeGreaterThan(0);
     s.energy = 100; expect(sendUnit(s, 'white', v)).toBe(true); expect(s.energy).toBe(100); expect(s.stock.white).toBe(free - 1); // the free one
     for (let i = 1; i < free; i++) sendUnit(s, 'white', v);
     expect(sendUnit(s, 'white', v)).toBe(true); expect(s.energy).toBe(100 - unitPrice(s, 'white')); expect(s.stock.white).toBe(0);

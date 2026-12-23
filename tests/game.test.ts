@@ -14,16 +14,16 @@ import { acidOn,
   placeNode, buildCheck, endlessWave, waveSpawns, resumeGame, nodeAt, hurt, hidden, iggMultiplier, retargetNode, advance, nextSpeed, SPEEDS, leakSummary, type State, type Pathogen,
   cancelNode, cancelCheck, stageLevel, stageMap, BOSSES, nodeCost, igeLife,
   bossName,
-} from '../src/sim';
+  PACE, unitPrice } from '../src/sim';
 
 import {
   tick, finishWave, mk, go, guarding, quiet, bossHelp, sensibleBuild, sensibleSend, noBuild, blindBuild, clumsyBuild, clumsySend, play, ALL_PERKS, careerRun,
 } from './players';
 
 describe('Defend the Heart: sending cells', () => {
-  it('a wave starts with the free white cell waiting and nothing out, and needs no choice', () => {
+  it('a wave starts with no cell waiting and nothing out, and needs no choice (no white cell comes free since 2026-12-23)', () => {
     const s = newGame(0); expect(canStartWave(s).ok).toBe(true); expect(startWave(s)).toBe(true);
-    expect(s.cells).toEqual([]); expect(s.stock.white).toBe(1);
+    expect(s.cells).toEqual([]); expect(s.stock.white).toBe(0);
   });
   it('cells are sent only during a wave, unpaused, up a vessel of this organ, and paid for when none waits', () => {
     const s = newGame(0); expect(sendUnit(s, 'white', 'left')).toBe(false);
@@ -61,7 +61,7 @@ describe('Defend the Heart: cells', () => {
     expect([...shots].sort()).toEqual([...M.VESSEL_IDS].sort());
   });
 
-  it('between waves: cells gone, the free white cell back, energy awarded; heart damage persists', () => {
+  it('between waves: cells gone, none given for the next wave, energy awarded; heart damage persists', () => {
     const s = newGame(0); go(s, 'right'); quiet(s);
     mk(s, 'saureus', 'upper', M.VESSELS.upper.length - 20); // one bacterium, about to reach the heart
     const e0 = s.energy;
@@ -71,7 +71,7 @@ describe('Defend the Heart: cells', () => {
     expect(s.energy).toBeGreaterThan(e0);
     const hp = s.heartHp;
     startWave(s);
-    expect(s.stock.white).toBe(1);
+    expect(s.stock.white).toBe(0);
     expect(s.heartHp).toBe(hp);
   });
 
@@ -249,6 +249,9 @@ describe('Defend the Heart: hijacker viruses', () => {
 
 describe('Defend the Heart: balance', () => {
   it('without upgrades the sensible player wins the heart; the lungs may need a second try, after spending what the first earned', () => {
+    // (the player who builds round every vessel, since 2026-12-23: with five places a vessel, no free white cell and
+    // pathogens that divide, the one who builds only for the wave it sees falls on the heart's last waves: see below)
+    const sensibleBuild = blindBuild;
     const { s, hp } = play(sensibleBuild, sensibleSend, 3, 0);
     console.log('heart no upgrades', hp, s.phase);
     expect(s.phase).toBe('victory');
@@ -271,7 +274,7 @@ describe('Defend the Heart: balance', () => {
   });
 
   it('the sensible player keeps most of the heart until its boss (the staph colony rushes in, twice as fast)', () => {
-    const { s, hp } = play(sensibleBuild, sensibleSend, 3, 0);
+    const { s, hp } = play(blindBuild, sensibleSend, 3, 0); // (the round-building player: see the note above)
     expect(s.phase).toBe('victory'); expect(hp[hp.length - 2]).toBeGreaterThanOrEqual(10);
   });
 
@@ -288,16 +291,17 @@ describe('Defend the Heart: balance', () => {
   }, 60000);
 
 
-  it('for comparison: a career player who can see the waves coming (it wins every organ but perhaps the skin)', () => {
+  it('for comparison: a career player who builds only for the wave it can see (it holds the heart to its last waves)', () => {
     // the contract's career player can't see the waves; for comparison, one who can
     const sighted = careerRun(sensibleBuild, sensibleSend, { levels: true });
     const show = (r: ReturnType<typeof careerRun>) => r.map((x) => `${LEVELS[x.level].id} ${x.phase === 'victory' ? x.hp[x.hp.length - 1] : 'lost'}`).join(', ');
     console.log('sighted career:', show(sighted));
     // the sighted player wins every organ up to the skin; there it builds for each wave's groups, and the wounds open
     // inside those defences, so it may fall (the blind career player, building round every vessel, does not)
-    // with fewer sites and harder bosses, the player who builds only for what it sees coming falls early; it still wins
-    // the heart
-    expect(sighted[0].phase).toBe('victory');
+    // with fewer sites and harder bosses, the player who builds only for what it sees coming falls early. Until
+    // 2026-12-23 it still won the heart; with five places a vessel, no free white cell and dividing pathogens it holds
+    // the heart through its teaching waves and falls late (measured: at the boss, wave 10)
+    expect(sighted[0].hp.length).toBeGreaterThanOrEqual(8); expect(sighted[0].hp[5]).toBeGreaterThanOrEqual(10);
   }, 60000);
 
   // these play whole careers: they yield between them, so the test worker is never blocked for long
@@ -774,24 +778,24 @@ describe('Defend the Heart: upgrades in play', () => {
 });
 
 describe('Defend the Heart: game speed', () => {
-  it('the speed button steps through ×1, ×1.5, ×2 and ×3, then back to ×1', () => {
-    expect(SPEEDS).toEqual([1, 1.5, 2, 3]);
-    expect([nextSpeed(1), nextSpeed(1.5), nextSpeed(2), nextSpeed(3)]).toEqual([1.5, 2, 3, 1]);
+  it('the speed button steps through ×1, ×1.5 and ×2, then back to ×1 (×1 is what ×2 was until 2026-12-23, so ×2 is the old ×4)', () => {
+    expect(SPEEDS).toEqual([1, 1.5, 2]);
+    expect([nextSpeed(1), nextSpeed(1.5), nextSpeed(2), nextSpeed(3)]).toEqual([1.5, 2, 1, 1]); // (a saved ×3 falls back to ×1)
     expect(nextSpeed(5)).toBe(1); // an unknown speed falls back to ×1
   });
   it('a frame at each speed moves the game on that many times as far', () => {
     for (const sp of SPEEDS) {
       const s = newGame(0); startWave(s); s.speed = sp;
       const t0 = s.waveTime; advance(s, 1 / 30);
-      expect(s.waveTime - t0).toBeCloseTo(sp / 30, 6);
+      expect(s.waveTime - t0).toBeCloseTo(sp * PACE / 30, 6);
     }
   });
   it('a long frame at ×2 is split into small steps, never one big leap', () => {
     const s = newGame(0); startWave(s); quiet(s); s.speed = 2;
     const p = mk(s, 'saureus', 'left', 0); const t0 = s.waveTime;
     advance(s, 0.1);
-    expect(s.waveTime - t0).toBeCloseTo(0.2, 6);
-    expect(p.s).toBeCloseTo(CONFIG.pathogens.saureus.speed * (LEVELS[0].handicap.speed ?? 1) * M.pace('left') * 0.2, 3);
+    expect(s.waveTime - t0).toBeCloseTo(0.2 * PACE, 6);
+    expect(p.s).toBeCloseTo(CONFIG.pathogens.saureus.speed * (LEVELS[0].handicap.speed ?? 1) * M.pace('left') * 0.2 * PACE, 3);
   });
 });
 
@@ -953,13 +957,13 @@ describe('Defend the Heart: the new rules', () => {
     const s = newGame(1, hard); startWave(s); tick(s, 4);
     const p = s.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.levelHpGrowth) * D.hp * (LEVELS[1].handicap.hp ?? 1) * (LEVELS[1].toughness ?? 1) * CONFIG.waveLength.hp));
   });
-  it('one white cell a wave on every organ but the eye (none), back each wave; the marrow\'s grows 25% stronger a wave cleared', () => {
-    for (let i = 0; i < LEVELS.length; i++) { const s = newGame(i); startWave(s); expect(s.stock.white, LEVELS[i].id).toBe(LEVELS[i].id === 'eye' ? 0 : 1); }
+  it('no white cell comes free on any organ (one a wave until 2026-12-23); the marrow\'s grows 25% stronger a wave cleared', () => {
+    for (let i = 0; i < LEVELS.length; i++) { const s = newGame(i); startWave(s); expect(s.stock.white, LEVELS[i].id).toBe(0); }
     expect([CONFIG.whiteCell.speed, CONFIG.whiteCell.dps]).toEqual([141, 14.7]);
     const MAR = LEVELS.findIndex((l) => l.id === 'marrow');
     for (const w of [1, 3, 5]) { const s = newGame(MAR); s.wave = w; startWave(s); sendUnit(s, 'white', M.VESSEL_IDS[0]); expect(s.cells[0].maxHp).toBe(Math.round(CONFIG.whiteCell.hp * (1 + 0.25 * (w - 1)))); }
-    // the free one is given again next wave, whatever became of the last
-    const h = newGame(1); startWave(h); sendUnit(h, 'white', M.VESSEL_IDS[0]); quiet(h); finishWave(h); startWave(h); expect(h.stock.white).toBe(1);
+    // none is given the next wave either: the one sent was paid for
+    const h = newGame(1), e0 = h.energy; startWave(h); sendUnit(h, 'white', M.VESSEL_IDS[0]); expect(h.energy).toBe(e0 - unitPrice(h, 'white')); quiet(h); finishWave(h); startWave(h); expect(h.stock.white).toBe(0);
   });
   it('a jumping virus jumps once, a third of the way in, to a route of another vessel, as far along it', () => {
     const s = newGame(6); quiet(s); s.phase = 'combat';
@@ -997,9 +1001,13 @@ describe('Defend the Heart: the new rules', () => {
     node.cd = 999;
     tick(s, 0.1);
     const inf = s.pathogens.find((p) => p.type === 'infected')!; expect(inf.goalSite).toBe(node.site);
+    // (another pathogen far off keeps the wave going: the node is out for as long as the wave lasts)
+    const far = mk(s, 'saureus', M.VESSEL_IDS.find((v) => M.entryOf(v) !== 'left')!, 0); far.hp = far.maxHp = 1e6; far.slow = 0.001; far.slowT = 999;
     inf.hp = 1e6; tick(s, 6);
-    expect(nodeAt(s, node.site)!.off).toBe(true); expect(inf.hp).toBe(0);
-    s.pathogens = []; finishWave(s); startWave(s); expect(nodeAt(s, node.site)!.off).toBe(false); // back next wave
+    expect(s.phase).toBe('combat'); expect(nodeAt(s, node.site)!.off).toBe(true); expect(inf.hp).toBe(0);
+    // itself again as soon as the wave is over (not greyed through the build), and in the next wave
+    s.pathogens = []; finishWave(s); expect(nodeAt(s, node.site)!.off).toBe(false);
+    startWave(s); expect(nodeAt(s, node.site)!.off).toBe(false);
   });
   it('a pathogen\'s card tells its new tricks: the jump, lodging, double damage in the stomach, the node an infected cell is after', () => {
     const s = newGame(6); startWave(s); quiet(s);

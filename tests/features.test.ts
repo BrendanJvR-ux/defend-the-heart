@@ -359,9 +359,9 @@ describe('Mast cells', () => {
 
 describe('Cells sent up the vessels', () => {
   const ready = (level = 0) => { const s = newGame(level); s.nodes = []; startWave(s); quiet(s); keepAlive(s); return s; };
-  it('one white cell comes free every wave (none to the eye); more are bought with energy, a few waiting at most, kept in the save', () => {
+  it('no white cell comes free (none come to the eye at all); they are bought with energy, a few waiting at most, kept in the save', () => {
     const s = newGame(0); expect(s.stock.white).toBe(0);
-    startWave(s); expect(s.stock.white).toBe(1);
+    startWave(s); expect(s.stock.white).toBe(0);
     const eye = newGame(idx('eye')); startWave(eye); expect(eye.stock.white).toBe(0);
     eye.energy = 999; expect(buyUnitCheck(eye, 'white').reason).toMatch(/No white cells come to the eye/); expect(buyUnit(eye, 'mast')).toBe(true);
     const b = newGame(0); b.energy = 1000;
@@ -370,7 +370,7 @@ describe('Cells sent up the vessels', () => {
     expect(buyUnitCheck(b, 'white').reason).toMatch(/At most/);
     expect(sendUnitCheck(b, 'white').reason).toMatch(/during a wave/);
     expect(resumeGame(snapshot(b)).stock.white).toBe(CONFIG.cells.white.max);
-    startWave(b); expect(b.stock.white).toBe(CONFIG.cells.white.max); // the free one doesn't go past the most that wait
+    startWave(b); expect(b.stock.white).toBe(CONFIG.cells.white.max); // (a wave's start adds none)
   });
   it('prices: the shop\'s cheaper cells take 10% a level; the stomach\'s churning adds 15%', () => {
     expect(unitPrice(newGame(0, { ...NO_PERKS, cheapCells: 2 }), 'basophil')).toBe(Math.round(CONFIG.cells.basophil.energy * 0.8));

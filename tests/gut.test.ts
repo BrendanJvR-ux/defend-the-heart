@@ -47,7 +47,7 @@ describe('The liver\'s gut: E. coli breaks out onto the vessels it runs under', 
     let torn = 0, seen = 0;
     while (s.phase === 'combat' && s.waveTime < 120) {
       const before = new Set(s.pathogens.map((p) => p.id));
-      advance(s, 1 / 60);
+      advance(s, 1 / 120); // (one step: a frame of 1/60 s plays two since standard speed became the old double)
       torn += s.rings.filter((r) => r.kind === 'gut' && r.t === 0).length;
       for (const p of s.pathogens) if (!before.has(p.id) && p.s > M.VESSELS[p.vessel].length * 0.1) seen++;
     }

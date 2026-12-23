@@ -102,15 +102,16 @@ describe('Patients', () => {
     const plain = newGame(1, with_('adult'));
     expect(newGame(1, with_('athlete')).energy).toBe(plain.energy + 20);
     const smoke = newGame(1, with_('smoker')); expect(nodeRange(smoke, smoke.nodes[0])).toBeCloseTo(nodeRange(plain, plain.nodes[0]) * 0.95);
+    // (the immunocompromised patient had no free white cell; nobody has one now, so its white cells cost half as much again)
     const imm = newGame(1, with_('immuno')); startWave(imm); expect(imm.stock.white).toBe(0);
-    const adult = newGame(1, with_('adult')); startWave(adult); expect(adult.stock.white).toBe(1);
+    const adult = newGame(1, with_('adult')); startWave(adult); expect(adult.stock.white).toBe(0);
+    expect(unitPrice(imm, 'white')).toBe(Math.round(unitPrice(adult, 'white') * 1.5)); expect(unitPrice(imm, 'neutrophil')).toBe(unitPrice(adult, 'neutrophil'));
     expect(with_('elderly').cellSpeed).toBe(0.75); expect(with_('diabetic').whiteBoost).toBe(0.75); expect(with_('child').pathogenHp).toBe(0.9);
     // the patient leaves endless and the daily alone
-    const c = freshCareer(); c.patient = 'immuno'; expect(perksOf(c, {}, false).noFreeWhite).toBeUndefined();
+    const c = freshCareer(); c.patient = 'immuno'; expect(perksOf(c, {}, false).whitePrice).toBeUndefined();
     // gold: × the patient's
     const pay = (id: keyof typeof PATIENTS) => { const k = freshCareer(); k.patient = id; const s = newGame(1, perksOf(k)); s.goldEarned = 100; s.phase = 'victory'; return onOrganEnd(k, s); };
     expect(pay('immuno')).toBe(Math.round(pay('adult') * 1.35));
-    expect(unitPrice(plain, 'white')).toBe(unitPrice(newGame(1, with_('immuno')), 'white'));
   });
 });
 
