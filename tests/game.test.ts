@@ -897,14 +897,19 @@ describe('Defend the Heart: endless mode', () => {
     const t = newGame(0, NO_PERKS, undefined, 3); startWave(t); tick(t, 4);
     const p = t.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (LEVELS[0].handicap.hp ?? 1) * (1 + CONFIG.endless.hpGrowth * 2) * CONFIG.difficulty.normal.hp * (LEVELS[0].toughness ?? 1) * CONFIG.waveLength.hp));
   });
-  it('with the career\'s upgrades, endless runs on three seeds clear at least four stages (the middle one), and end', { timeout: 120000 }, () => {
+  it('with the career\'s upgrades, endless runs on three seeds clear at least four stages (the middle one), and end', { timeout: 120000 }, async () => {
+    // (it gives way between stages: 46 s in one piece kept its worker from answering the test runner, which on a busy
+    // machine ended the whole run with "Timeout calling onTaskUpdate" although every test had passed)
+    const pause = () => new Promise((r) => setTimeout(r, 0));
     const perks = careerRun().at(-1)!.perks, cleared: number[] = [];
+    await pause();
     for (const seed of [undefined, 104729, 209458]) {
       let stage = 1, s = newGame(stageLevel(1), perks, seed, 1);
       while (stage <= 40) {
         while (s.phase === 'prep') { repairWorn(s); blindBuild(s); startWave(s); finishWave(s, (st) => { sensibleSend(st); bossHelp(3)(st); }); }
         if (s.phase !== 'victory') break;
         stage++; s = newGame(stageLevel(stage), perks, seed === undefined ? undefined : seed + stage, stage);
+        await pause();
       }
       console.log(`endless: fell on stage ${stage} (${LEVELS[s.level].id}), ${stage - 1} cleared`);
       cleared.push(stage - 1); expect(stage).toBeLessThanOrEqual(30);

@@ -1578,6 +1578,27 @@ test results). Phase 1:
   stamp; with the pin updated those two files pass (the suite was not run whole again after that). Balance lab and
   browser checks are listed in RELEASE_CHECKLIST.md.
 
+## Version 1.0 release candidate, phases 2 to 16 (2026-12-23)
+
+The whole record, phase by phase, with what was tested and what was not, is RELEASE_CHECKLIST.md. In short:
+
+- Phases 2 and 3 (f5ead64): the menu's order, icon, states and arrow keys; every wave hint free of directions, and
+  what comes up which vessel written from the wave's own spawns (src/routes.ts), on the wave's card, in Info and on
+  the map (chevrons, NEW flags, quiet vessels washed).
+- Phases 4, 5, 10, 11, 14, 16 (5b2de14): larger evolved forms and the evolve swell (src/evolveAnim.ts); the ECG's
+  jolt; a Master volume, silence when hidden, more varied sounds; Highest damage, Largest combo and new Field Guide
+  entries on end screens; the player told when saves cannot be kept, written or read; the version
+  (src/version.ts, "Defend the Heart — v1.0.0-rc.1"), the page's loading screen, the service worker's corrections,
+  `VITE_SITE_URL`, and `npm run itch` (scripts/itch.sh → release/defend-the-heart-v1.0.0-rc.1-itch.zip).
+- Phases 7, 9, 12, 13, 15 (this commit): a gilt ring on the selected node; "weak to …" under each pathogen of the
+  next wave (src/vitalsPanel.ts `weakTo`); the ten window sizes checked; the itch.io ZIP played inside a frame from
+  a nested folder; and the test run's false failure found and corrected (tests/setup.ts: a turn of the event loop
+  after every test; several long tests back to back had kept a worker silent for over a minute).
+- Decided and left: pacing (measured, unchanged, so the rules stamp stays 1f7a2cr), enemy personality and combat
+  effects (nothing added), separate end-screen music, infection-based dailies.
+
+The type check passes; 802 tests pass with a clean exit; both builds build. Nothing pushed, deployed or uploaded.
+
 ## Next step
 
 The Immune Evolution Update is released (2026-12-22), and the two corrections of 2026-12-23 after it. Next, in

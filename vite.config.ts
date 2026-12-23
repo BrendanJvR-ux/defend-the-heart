@@ -14,5 +14,6 @@ export default defineConfig({
   },
   // (.claude/ holds side sessions' worktrees: their copies of the tests are not this checkout's)
   // the game's tests play whole simulated games; under a full parallel run they need more than vitest's 5 s default
-  test: { environment: 'node', testTimeout: 30000, exclude: ['**/node_modules/**', '.claude/**'] },
+  // (tests/setup.ts: every test gives way to the event loop once it is done, so the runner always hears from its workers)
+  test: { environment: 'node', testTimeout: 30000, exclude: ['**/node_modules/**', '.claude/**'], setupFiles: ['tests/setup.ts'] },
 } as never);

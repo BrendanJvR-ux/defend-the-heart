@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { idleStrength, liverShift, perfusionPhase, peristalsis, marrowCells, gaze, drawOrganIdle } from '../src/organIdle';
 import { invasion, scar, stepLook, freshLook } from '../src/vesselWear';
 import { pressureOf, notesAt } from '../src/music';
-import { roster, comboStatus, vitalsHtml, type VitalsIn } from '../src/vitalsPanel';
+import { roster, comboStatus, vitalsHtml, weakTo, type VitalsIn } from '../src/vitalsPanel';
 import { conditionOf } from '../src/vitals';
 import { LEVELS } from '../src/config';
 
@@ -135,6 +135,22 @@ describe('the vitals card', () => {
     expect(by.antiviral).toBeUndefined();
     // neutrophils not on this organ: the net isn't offered
     expect(comboStatus([], ['white'], [...known], {}).some((c) => c.id === 'net')).toBe(false);
+  });
+  it('says what each coming pathogen is weak to, from the nodes the player has met', () => {
+    // a bacterium: an IgG aimed at it; thin-walled ones also complement, once it is known
+    expect(weakTo('saureus', ['igm', 'igg'])).toBe('weak to IgG aimed at it');
+    expect(weakTo('ecoli', ['igm', 'igg'])).toBe('weak to IgG aimed at it');
+    expect(weakTo('ecoli', ['igm', 'igg', 'cmp'])).toBe('weak to IgG aimed at it, Complement');
+    // not a bacterium: IgG does a quarter, so the others are named (only those met)
+    expect(weakTo('virus', ['igm', 'igg'])).toBe('weak to IgM (IgG does little)');
+    expect(weakTo('virus', ['igm', 'igg', 'ige', 'ifn'])).toBe('weak to IgM, IgE, Interferon (IgG does little)');
+    // a boss has its own card; a player who has met no IgG yet is told nothing untrue
+    expect(weakTo('colony', ['igm', 'igg'])).toBe('');
+    expect(weakTo('saureus', ['igm'])).toBe('');
+    const h = vitalsHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5, nodes: ['igm', 'igg'] }));
+    expect(h).toContain('<small>weak to IgG aimed at it</small>'); expect(h).toContain('<small>weak to IgM (IgG does little)</small>');
+    // in a wave the list is only what is still to come: no advice there, the map is busy enough
+    expect(vitalsHtml(base({ inWave: true, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm', 'igg'] }))).not.toContain('weak to');
   });
   it('shows the condition, health, activation and combo, with what is coming folded as the player left it', () => {
     const h = vitalsHtml(base({ inWave: true, combo: 5, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3 }));

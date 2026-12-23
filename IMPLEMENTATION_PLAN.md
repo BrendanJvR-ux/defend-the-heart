@@ -411,3 +411,8 @@ Phases (the game stays playable after each; each ends with the type check, the f
 
 The 16-phase final polish (v1.0.0-rc.1) is planned and tracked in RELEASE_CHECKLIST.md. Phase 1 (one Daily
 Outbreak; One Body, One Life and Make a Challenge retired) is done; the rest follows that file's order.
+
+State on 2026-12-23: every phase has been worked through and recorded there, with what was left undone on purpose
+(infection-based dailies, new combat and enemy animation, pacing, end-screen music) and what was never tested
+(other browsers, real phones, itch.io itself, the sounds by ear). What remains is the owner's: listen and play,
+try Safari and Firefox, then say whether to push, deploy and upload. `npm run itch` makes the ZIP again at any time.

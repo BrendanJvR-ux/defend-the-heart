@@ -2819,7 +2819,7 @@ function vitalsCardHtml(): string {
   return vitalsHtml({
     hp: s.heartHp, max: L.hp, bpm: ecgRate(s), act: im?.act ?? 0, actLevel: activationLevel(s), combo: im?.comboT && im.comboT > 0 ? im.combo : 0, inWave,
     coming: hide ? null : roster(spawns), comingCount: spawns.length,
-    combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}), vesselName, open: vitalsOpen,
+    combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}), vesselName, open: vitalsOpen, nodes: known.nodes,
   });
 }
 function renderVitalsCard() {

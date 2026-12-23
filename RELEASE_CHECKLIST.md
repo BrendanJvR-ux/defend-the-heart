@@ -170,6 +170,83 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
 - [x] Shared links can be given the page's public address at build time (`VITE_SITE_URL`): on itch.io the game runs
   in a frame at another address. A friend can always paste a link into Infect a Friend or Duels.
 
+## Phase 7: battlefield
+
+- [x] The node whose card is open wears a gilt dashed ring (it turns slowly; still with reduced motion), sized to
+  its form. Seen in the Browser pane.
+- [x] From phase 3: quiet vessels washed back, active ones carrying red chevrons, NEW flags.
+- Not changed: unit sizes, outlines, shadows, vessel walls (the audit found them already distinct; nothing was
+  enlarged in this pass).
+
+## Phase 8: early game pacing
+
+- Measured before changing anything (heart, Normal, speed ×1, one scripted run): the first pathogen appears 1.4 s
+  after Start; waves 1 to 5 lasted 44, 43, 34, 46 and 61 s. Decision: no change. Each wave is under about a minute,
+  speed ×2 and ×3 are one click away, and any change to the waves would change the rules stamp and every recorded
+  replay. Not measured: a person's real time including building.
+
+## Phase 9: HUD and sidebar
+
+- [x] The side panel's "Next wave" list says what each coming pathogen is weak to, naming only nodes the player has
+  met ("weak to IgG aimed at it", "weak to IgM, IgE, Interferon (IgG does little)"); nothing for a boss, nothing in
+  a wave (src/vitalsPanel.ts `weakTo`; tests/livingVisuals.test.ts). Seen in the Browser pane.
+- Already there, kept: which vessels a wave uses (phase 3), the selected node's card with now → next figures and a
+  prominent Evolve button, and a disabled button saying why when clicked or tapped (its reason is its title).
+
+## Phase 12: performance
+
+- Already there, kept: Graphics Auto / Ultra / High / Medium / Low (drawing only: the simulation is a fixed 1/60 step
+  and never reads them); a frame's time is capped at 0.1 s, so a tab switched back to does not jump; a wave pauses
+  when the page is hidden (seen in this pass: the framed build paused itself in a background tab).
+- New in this pass: no sound from a hidden page (phase 10).
+- Measured in this pass (development build, Browser pane, Apple M2, 2048×1536 canvas, the eye's wave 9 with 13 nodes
+  and 8 to 20 pathogens): 1.9 ms of script a frame on average, 3.1 ms at the 95th percentile, 300 frames. That is
+  the game's own work only, not the browser's painting.
+- NOT measured in this pass: the real frame rate. The pane draws a background page slowly and gave 2.8 frames a
+  second for the same scene, which says nothing about the game. The last real measurements are those of 2026-12-20
+  (docs/qa/2026-12-20-battlefield/README.md: 60 a second on this machine), made before this pass.
+
+## Phase 13: sizes
+
+- Checked by script in the Browser pane (development build), at each size: the title, the Daily Outbreak page,
+  Settings, and the heart's wave 3 in its build phase. Looked for: any button, input or top-bar figure outside the
+  window (unless inside a scrolling page), and page scroll bars. None found at 1280×720, 1366×768, 1440×900,
+  1920×1080, 2560×1440, 3440×1440 (ultrawide), 960×540 (an itch.io frame), 1024×768 (tablet), 844×390 and 667×375
+  (phones on their side). Looked at by eye: 1280×720, 3440×1440, 960×540, 844×390.
+- Known: on screens 540 px high or less the panel's Mastery and Info buttons are 23 px high, and on phones the top
+  bar's figures are 21 px high: small for a finger. Not changed.
+- Not checked: a real phone or tablet, portrait, Safari, Firefox.
+
+## Phase 15: QA of 2026-12-23
+
+Done in a real browser (the app's Browser pane, real clicks and key presses unless said):
+
+1. Title: the shelf in its new order, the Daily's seal, arrow keys walking the buttons (development build).
+2. Daily Outbreak: the page; today's outbreak started by a click, resumed after a reload, won (its last wave forced
+   by the development hook), its end screen, the save paid once.
+3. An old save with a One Body run, opened from an old link: paid once, told once, copy kept, address cleaned.
+4. Heart wave 2: the card's route line and the mouths the staph came in by agree.
+5. Wave 4's build phase: chevrons on the active vessels, a NEW flag, quiet vessels washed.
+6. Evolve, by a real click: 35 energy taken, "Bastion · +10% damage" slip, the larger form, the gilt ring.
+7. Next wave list with its "weak to" lines.
+8. A lost heart (staged by the development hook, then left to play): the end screen with Most effective, Most
+   dangerous, Highest damage, Largest combo, "New in the Field Guide: Staph colony", the advice, the buttons.
+9. Settings: four volume sliders, the version line.
+10. The ten window sizes of phase 13.
+11. The itch.io ZIP, unpacked under /html/4821/dth/ and shown in a 960×540 frame of another page: loads, no file
+    refused, no development hook, no service worker, no console output; the loading screen goes; the version line;
+    a new game started by clicks (Defend → Start playing → Normal), the tutorial skipped, wave 1 started; the save
+    written; the wave paused itself while the tab was in the background.
+
+Covered by automated tests only, not seen in a browser: a second win on the same day paying nothing; the day's
+roll-over at midnight UTC; the messages for storage that is unavailable, a save that failed and a save that could
+not be read; the ECG's jolt; the evolve animation's frames; saves of three earlier versions loading.
+
+Not tested at all: Safari, Firefox, Edge; a real phone or tablet; itch.io itself (nothing was uploaded); full
+screen inside a frame (the button is there and the browser reports it allowed, but it was not pressed); the
+sounds, by ear; a whole campaign played by a person on this build; the installed (offline) app after the service
+worker change.
+
 ## Later phases
 
 ## Bugs found and fixed
@@ -177,8 +254,18 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
 - Daily game's heading read "Level 10 of 11 · Hard replay": it now reads "Daily Outbreak · <name> · standard research".
 - The side panel at a daily's end offered "Next: The Eye" (the career's next organ): it now offers only the daily again.
 - A day of the daily lost and never won was dropped from the save on loading (found by a new test): kept now.
-- Known, left for Phase 3: a tip card open when an organ ends stays over the end plate; the Continue card shows the
-  career's difficulty pill for a daily played on Hard.
+- A tip card open when an organ ends stayed over the end plate: tips are no longer shown on an end screen.
+- The heart's wave 2 (and 36 other hints) named vessels by hand while the game shuffles them: see phase 3.
+- The tutorial's build step stalled if the wave was started first.
+- The service worker stored every page it was asked for as the start page, so the 3D prototype page could become
+  the offline game; and it deleted every cache on its origin, its own or not.
+- The test run could end as failed with every test passed ("Timeout calling onTaskUpdate"): several long tests that
+  never give way ran back to back in one worker for over a minute. It failed 4 runs of 4 on 2026-12-23; with a turn
+  of the event loop after every test (tests/setup.ts) the next run was clean. One clean run: watch it. The deploy
+  script runs the tests first, so this would have stopped a deploy.
+- Known, left: the Continue card shows the career's difficulty pill for a daily played on Hard; the free node of the
+  `extraNode` research is placed by the unshuffled first wave; tips for the heart's waves 3, 5 and 6 do not look
+  at what is built; `dth-storage-check`, a five-character key, is left in the browser's storage by the save check.
 
 
 ## Test results
@@ -187,8 +274,34 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
 - 2026-12-23, after phases 4, 5, 10, 11, 14, 16: type check clean; 801 tests pass (60 files, 8 skipped: the balance
   lab's long runs). That run ended with a non-zero exit: one "Timeout calling onTaskUpdate" from a test worker while
   the machine was busy (a dev server and a browser open, 8 GB of memory); no test failed. To be run again quiet.
+- 2026-12-23, three more runs, one of them quiet: 802 pass, the same time-out each time. Cause found and corrected
+  (see Bugs).
+- 2026-12-23, final: type check clean; 802 tests pass (60 files, 8 skipped); exit 0. `npm run build` and
+  `npm run itch` both build.
 
 
 ## Outstanding and unverified
 
+Not done from the brief:
+- Phase 1: infection-based daily scenarios (the daily is defensive only in rc.1; Infect a Friend and Duels are as
+  they were).
+- Phase 5 and 6: no new projectile, death or enemy animation was added; what was there was judged enough.
+- Phase 7: no unit was enlarged, no outline or shadow changed.
+- Phase 8: no pacing change (measured, left).
+- Phase 10: no separate victory or defeat music.
+- Phase 12: no new performance setting (five existed); the frame rate was not measured again.
+- Phase 13: small touch targets on short screens.
+
+For the owner before publishing: see "Phase 15" for what was never tested. Nothing has been pushed, deployed or
+uploaded: main is 4 commits ahead of origin, and the live site is still the build of 8418dd7.
+
 ## Files modified
+
+(since 58d11ff; `git diff --stat 58d11ff` has the whole list)
+New: src/daily.ts (rewritten), src/routes.ts, src/menuNav.ts, src/evolveAnim.ts, src/version.ts, scripts/itch.sh,
+tests/release.test.ts, tests/waveRoutes.test.ts, tests/menuNav.test.ts, tests/setup.ts, RELEASE_CHECKLIST.md.
+Removed: src/rogue.ts, tests/rogue.test.ts.
+Changed most: src/main.ts, src/career.ts, src/sim.ts, src/config.ts (hints, `rogue` removed), src/draw.ts,
+src/style.css, src/settings.ts, src/sound.ts, src/debrief.ts, src/vitalsPanel.ts, src/ecg.ts, src/vitals.ts,
+src/notices.ts, src/tutorial.ts, src/howto.ts, src/social.ts, public/sw.js, index.html, vite.config.ts,
+package.json, .gitignore.

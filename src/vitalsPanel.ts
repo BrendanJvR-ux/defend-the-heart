@@ -54,10 +54,25 @@ export interface VitalsIn {
   combos: ComboStatus[];
   vesselName: (v: VesselId) => string;
   open: { coming: boolean; combos: boolean };
+  /** The kinds of node the player has met (for what each coming pathogen is weak to; none said without it). */ nodes?: NodeType[];
 }
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const ACT_WORD = { calm: 'calm', heightened: 'heightened', storm: 'cytokine storm' };
+
+/** What a coming pathogen is weak to, in a few words, naming only nodes the player has met: a bacterium falls to an
+ *  IgG aimed at it (and a thin-walled one to complement's marks); IgG does a quarter to anything else, so the others
+ *  are named. Nothing for a boss (its own card says more), nor when there is nothing true to say yet. */
+export function weakTo(t: PathogenType, nodes: NodeType[]): string {
+  const st = CONFIG.pathogens[t], has = (n: NodeType) => nodes.includes(n);
+  if (st.boss) return '';
+  if (st.taxon) {
+    if (!has('igg')) return '';
+    return `weak to IgG aimed at it${st.taxon.gram === '-' && has('cmp') ? ', Complement' : ''}`;
+  }
+  const good = (['igm', 'ige', 'ifn'] as NodeType[]).filter(has).map((n) => CONFIG.nodes[n].short);
+  return good.length ? `weak to ${good.join(', ')}${has('igg') ? ' (IgG does little)' : ''}` : '';
+}
 
 export function vitalsHtml(x: VitalsIn): string {
   const frac = x.hp / Math.max(1, x.max), band = bandOf(frac), beat = x.bpm > 0 ? (60 / x.bpm).toFixed(2) : '0';
@@ -69,7 +84,7 @@ export function vitalsHtml(x: VitalsIn): string {
   if (x.inWave && x.combo >= 2) rows.push(`<div class="vrow"><span>Combo</span><b class="combo">×${x.combo}</b></div>`);
   let coming = '';
   if (x.comingCount > 0) {
-    const list = x.coming ? `<ul class="roster">${x.coming.map((a) => `<li${a.boss ? ' class="boss"' : ''}><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? CONFIG.pathogens[a.type].name : CONFIG.pathogens[a.type].plural)}</li>`).join('')}</ul>` : '<p class="hint small">What they are is hidden this wave: build for anything.</p>';
+    const list = x.coming ? `<ul class="roster">${x.coming.map((a) => `<li${a.boss ? ' class="boss"' : ''}><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? CONFIG.pathogens[a.type].name : CONFIG.pathogens[a.type].plural)}${!x.inWave && x.nodes && weakTo(a.type, x.nodes) ? ` <small>${esc(weakTo(a.type, x.nodes))}</small>` : ''}</li>`).join('')}</ul>` : '<p class="hint small">What they are is hidden this wave: build for anything.</p>';
     coming = `<details data-v="coming"${x.open.coming ? ' open' : ''}><summary>${x.inWave ? 'Still to come' : 'Next wave'}: ${x.comingCount} pathogen${x.comingCount === 1 ? '' : 's'}</summary>${list}</details>`;
   }
   let combos = '';

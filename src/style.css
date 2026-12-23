@@ -1227,6 +1227,7 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .vitalsCard .roster li { padding: 1px 0; }
 .vitalsCard .roster li.boss { color: #a3202a; font-weight: 700; }
 .vitalsCard .roster b { display: inline-block; min-width: 2.6em; }
+.vitalsCard .roster small { display: block; margin: -1px 0 2px 2.6em; font-style: italic; color: var(--ink-soft, #5b4636); font-size: 0.86em; line-height: 1.2; }
 .vitalsCard .combos li { display: grid; grid-template-columns: 10px 1fr; column-gap: 7px; padding: 3px 0; opacity: 0.6; }
 .vitalsCard .combos li.ready { opacity: 1; }
 .vitalsCard .combos li i { width: 10px; height: 10px; margin-top: 4px; border: 1.2px solid var(--ink); border-radius: 50%; }

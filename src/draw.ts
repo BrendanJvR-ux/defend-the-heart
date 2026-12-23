@@ -2066,6 +2066,16 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       const size = ev ? evolveScale(ev.t / ev.dur, formScale(nlv - 1), formScale(nlv)) : formScale(nlv);
       drawNodeIcon(ctx, node.type, kx, ky, 1.05 * size * (1 + 0.05 * gather), node.flash, nlv, iggSkin(node), true, life);
       ctx.globalAlpha = 1;
+      // the node whose card is open wears a gilt ring (its dashes turn slowly; still with reduced motion), so it is
+      // found at a glance among its neighbours
+      if (view.selectedSite === site.id) {
+        const r = 44 * size, turn = motion.reduced ? 0 : t * 0.5;
+        ctx.save(); ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 5.4; ctx.setLineDash([13, 9]); ctx.lineDashOffset = -turn * 22;
+        ctx.beginPath(); ctx.arc(site.x, site.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#c9a03f'; ctx.lineWidth = 3.2; ctx.stroke();
+        ctx.restore();
+      }
       // (the marks it has earned sit at its lower right, clear of its health bar and of an IgD's tag)
       if (!node.off) drawMarkings(ctx, markingsOf(node), site.x + 40, site.y + 24);
       if (node.type === 'ige') igeWear(ctx, s, node.wavesFought, site.x, site.y, node.id, t);
