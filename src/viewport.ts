@@ -26,18 +26,6 @@ export function fitFrame(ww: number, wh: number, bw: number, bh: number, ins: In
   return { scale, ox: left + (sw - ww * scale) / 2, oy: top + (sh - wh * scale) / 2 };
 }
 
-/** How much more to keep clear at the bottom so that a point `below` the world's bottom edge (world units: where a
- *  vessel comes in from beyond the map) is still above the bottom inset, and not under the bar there. Nothing when
- *  the map is as wide as its room and the height to spare already covers it. */
-export function spillInset(ww: number, wh: number, bw: number, bh: number, ins: Insets, below: number): number {
-  if (!(below > 0)) return 0;
-  const sw = Math.max(1, bw - ins.left - ins.right), sh = Math.max(1, bh - ins.top - ins.bottom);
-  const wide = sw / ww, tall = sh / (wh + below);
-  // as wide as its room: the map is centred in the height left, so it rises by half of what is given up here;
-  // as tall as its room: it shrinks until the spill fits too
-  return Math.ceil(wide <= tall ? Math.max(0, (wh + 2 * below) * wide - sh) : (sh * below) / (wh + below));
-}
-
 /** A view part of the way (0 to 1) from one to another. */
 export function mixFrame(a: Frame, b: Frame, k: number): Frame {
   const t = Math.max(0, Math.min(1, k));
@@ -51,7 +39,7 @@ export const frameToWorld = (f: Frame, sx: number, sy: number) => ({ x: (sx - f.
 export const frameVisible = (f: Frame, bw: number, bh: number): Rect => ({ x: -f.ox / f.scale, y: -f.oy / f.scale, w: bw / f.scale, h: bh / f.scale });
 
 /** Seconds a change of view takes (the brief's 150 to 250 ms). */
-export const VIEW_EASE = 0.22;
+export const VIEW_EASE = 0.25;
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
 /** The live view of one canvas. */
@@ -61,6 +49,7 @@ export class Viewport {
   bw = 0; bh = 0; insets: Insets = { ...NO_INSETS };
   /** The view as drawn now, the one it is easing from and to, and how far along (1: at rest). */
   now: Frame; from: Frame; to: Frame; k = 1;
+  /** The view this window will take in a wave, while it is not taking it yet (`foresee`). */ ahead: Frame | null = null;
   constructor(ww: number, wh: number) { this.ww = ww; this.wh = wh; this.now = this.from = this.to = { scale: 1, ox: 0, oy: 0 }; }
 
   /** The canvas's box or what covers it has changed. A new box size is taken at once (the window was resized: easing
@@ -74,6 +63,11 @@ export class Viewport {
     this.from = this.now; this.to = to; this.k = 0;
     return true;
   }
+  /** What will cover the canvas in a wave: the picture kept of the map is painted for that view too, beforehand, so
+   *  the wave does not start with a repaint. */
+  foresee(insets: Insets) { this.ahead = fitFrame(this.ww, this.wh, this.bw, this.bh, insets); }
+  /** The largest scale the canvas shows the world at, now or in the view foreseen. */
+  get sharpest() { return Math.max(this.from.scale, this.to.scale, this.ahead?.scale ?? 0); }
   /** A frame on: `dt` seconds of the easing. Returns whether the view is still moving. */
   step(dt: number, instant = false): boolean {
     if (this.k >= 1) return false;
@@ -91,12 +85,12 @@ export class Viewport {
   get restScale() { return this.to.scale; }
   /** The part of the world on screen now. */
   visible(): Rect { return frameVisible(this.now, this.bw, this.bh); }
-  /** Everything the canvas shows from the view it is leaving to the one it is settling on: what a picture kept across
-   *  the change has to cover. */
+  /** Everything the canvas shows from the view it is leaving to the one it is settling on, and in the view foreseen:
+   *  what a picture kept across the change has to cover. */
   reach(): Rect {
-    const a = frameVisible(this.from, this.bw, this.bh), b = frameVisible(this.to, this.bw, this.bh);
-    const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
-    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    const all = [this.from, this.to, ...(this.ahead ? [this.ahead] : [])].map((f) => frameVisible(f, this.bw, this.bh));
+    const x0 = Math.min(...all.map((r) => r.x)), y0 = Math.min(...all.map((r) => r.y));
+    return { x: x0, y: y0, w: Math.max(...all.map((r) => r.x + r.w)) - x0, h: Math.max(...all.map((r) => r.y + r.h)) - y0 };
   }
   /** The safe box (CSS pixels): the canvas less what covers its edges. */
   safe(): Rect { const i = this.insets; return { x: i.left, y: i.top, w: Math.max(1, this.bw - i.left - i.right), h: Math.max(1, this.bh - i.top - i.bottom) }; }

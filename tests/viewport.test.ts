@@ -95,6 +95,19 @@ describe('the live view', () => {
     expect(covers(reach, a)).toBe(true); expect(covers(reach, b)).toBe(true);
     while (v.step(1 / 60)) expect(covers(roundOut({ x: reach.x - 40, y: reach.y - 40, w: reach.w + 80, h: reach.h + 80 }, 80), v.visible())).toBe(true);
   });
+  it('foresees the view a wave will take, so the kept picture of the map is painted for it beforehand', () => {
+    const v = new Viewport(W, H);
+    v.layout(1440, 900, open);
+    expect(v.sharpest).toBeCloseTo(v.to.scale, 9);
+    v.foresee(closed);
+    const wave = fitFrame(W, H, 1440, 900, closed);
+    expect(v.sharpest).toBeCloseTo(wave.scale, 9); expect(wave.scale).toBeGreaterThan(v.to.scale);
+    expect(covers(v.reach(), frameVisible(wave, 1440, 900))).toBe(true); expect(covers(v.reach(), v.visible())).toBe(true);
+    // the wave starts: nothing more is asked of the picture than was foreseen
+    const before = { reach: v.reach(), sharp: v.sharpest };
+    v.layout(1440, 900, closed);
+    expect(v.sharpest).toBeCloseTo(before.sharp, 9); expect(covers(before.reach, v.reach())).toBe(true);
+  });
   it('gives the uncovered part of the canvas, where cards are kept', () => {
     const v = new Viewport(W, H);
     v.layout(1440, 900, open);

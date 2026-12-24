@@ -626,9 +626,9 @@ export const LEVELS: LevelDef[] = [
         groups: [g('saureus', 'left', 7, 1, 2.8), g('saureus', 'lower', 6, 6, 3), g('virus', 'right', 8, 10, 0.35)] },
       { title: 'Swarm', hint: 'Fast viruses up every vessel. IgA slows them long enough for the rest to land.',
         groups: [g('virus', 'upper', 11, 2, 0.35), g('virus', 'right', 13, 8, 0.3), g('saureus', 'lower', 7, 4, 3), g('virus', 'left', 11, 16, 0.3), g('virus', 'upper', 9, 22, 0.35)] },
-      { title: 'Fever', hint: 'Everything at once. If the wave gets away from you, raise a fever (the golden square under the map, once an organ): for a few seconds every pathogen slows and burns, for a little of the heart\'s health.',
+      { title: 'Fever', hint: 'Everything at once. If the wave gets away from you, raise a fever (the golden square with your cells, once an organ): for a few seconds every pathogen slows and burns, for a little of the heart\'s health.',
         groups: [g('saureus', 'upper', 8, 1, 3), g('virus', 'left', 12, 2, 0.3), g('virus', 'right', 10, 6, 0.3), g('virus', 'lower', 12, 10, 0.3), g('saureus', 'left', 6, 14, 3), g('virus', 'right', 10, 20, 0.3)] },
-      { title: 'Immune activation', hint: 'Combinations raise immune activation, the meter beside your energy: past its first line your defences hit harder. Past the red line a cytokine storm hits harder still, but hurts the heart.',
+      { title: 'Immune activation', hint: 'Combinations raise immune activation, the meter with your cells: past its first line your defences hit harder. Past the red line a cytokine storm hits harder still, but hurts the heart.',
         groups: [g('saureus', 'left', 8, 1, 2.8), g('saureus', 'lower', 8, 4, 2.8), g('virus', 'right', 12, 6, 0.3), g('saureus', 'upper', 6, 10, 3), g('virus', 'upper', 10, 18, 0.35)] },
       {
         title: 'Boss: the staph colony',

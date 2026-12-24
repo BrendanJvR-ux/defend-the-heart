@@ -46,9 +46,18 @@ describe('the next move, for a player attacking', () => {
     const nx = nextMove(s)!;
     expect('squad' in nx && nx.text).toMatch(/full/);
     // and the live panel shows it, with a button that makes it
-    const html = attackPanelHtml(s, { level: 0, groups: [], cards: [] } as never, freshMatch(0), null);
+    const html = attackPanelHtml(s, freshMatch(0), null);
     expect(html).toContain('Next move');
     expect(html).toContain(`data-vessel="${'squad' in nx ? nx.vessel : ''}"`);
+    // one button does it and says why, not a card with a heading, a paragraph and a button
+    expect(html).toMatch(/<button[^>]*class="nextMove[^"]*"[^>]*>.*?Next move.*?<\/button>/s);
+    // what the player acts with comes first: the suggestion, the abilities, the squads; then how it is going
+    const at = (t: string) => { const i = html.indexOf(t); expect(i, t).toBeGreaterThan(-1); return i; };
+    expect(at('Next move')).toBeLessThan(at('data-act="ability"'));
+    expect(at('data-act="ability"')).toBeLessThan(at('data-act="aim"'));
+    expect(at('data-act="aim"')).toBeLessThan(at('Infection pressure'));
+    // the organ's health and how many are in the vessels are in the top bar and on the map: not repeated here
+    expect(html).not.toContain('health</span>'); expect(html).not.toContain('in the vessels');
   });
 });
 

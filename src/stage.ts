@@ -61,6 +61,11 @@ export function classOf(type: PathogenType): PathogenClass {
 /** How much larger than before each class is drawn (its place, speed, reach and health are the game's, unchanged). */
 export const PATHOGEN_SHOW: Record<PathogenClass, number> = { small: 1.28, standard: 1.26, cell: 1.24, boss: 1.3 };
 export const shownSize = (type: PathogenType) => PATHOGEN_SHOW[classOf(type)];
+/** How much larger than before a white cell on the map is drawn. */
+export const CELL_SHOW = 1.12;
+/** On a small window the whole map is drawn small: the figures on it (pathogens, cells, nodes) are then drawn a little
+ *  larger again, so they can still be told apart. `scale`: how large the view draws the map. */
+export const figureScale = (scale: number) => Math.max(1, Math.min(1.15, 1 + (0.56 - scale) * 1.25));
 
 /** How much further across its vessel a pathogen is drawn than the game places it (× its own seeded side, ±7 units):
  *  a crowd then reads as bodies side by side, not a string of beads. A boss keeps the middle; each family keeps its

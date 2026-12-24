@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { idleStrength, liverShift, perfusionPhase, peristalsis, marrowCells, gaze, drawOrganIdle } from '../src/organIdle';
 import { invasion, scar, stepLook, freshLook } from '../src/vesselWear';
 import { pressureOf, notesAt } from '../src/music';
-import { roster, comboStatus, vitalsHtml, weakTo, type VitalsIn } from '../src/vitalsPanel';
+import { roster, comboStatus, waveCardHtml, weakTo, type WaveCardIn } from '../src/wavePanel';
 import { conditionOf } from '../src/vitals';
 import { LEVELS } from '../src/config';
 
@@ -118,11 +118,17 @@ describe('music that follows the pressure', () => {
   });
 });
 
-describe('the vitals card', () => {
-  const base = (over: Partial<VitalsIn> = {}): VitalsIn => ({ hp: 18, max: 20, bpm: 72, act: 30, actLevel: 'calm', combo: 0, inWave: false, coming: [], comingCount: 0, combos: [], vesselName: (v) => `${v} vessel`, open: { coming: true, combos: false }, ...over });
+describe('the wave card', () => {
+  const base = (over: Partial<WaveCardIn> = {}): WaveCardIn => ({ title: 'Two vessels', inWave: false, coming: [], comingCount: 0, combos: [], vesselName: (v) => `${v} vessel`, combosOpen: false, pic: (t) => `[${t}]`, ...over });
   it('lists who is coming, by kind in the order they arrive, a boss marked', () => {
     expect(roster([{ type: 'saureus' }, { type: 'ecoli' }, { type: 'saureus' }])).toEqual([{ type: 'saureus', n: 2, boss: false }, { type: 'ecoli', n: 1, boss: false }]);
     expect(roster([{ type: 'colony' }])[0].boss).toBe(true);
+  });
+  it('keeps its rows in one order while a wave is fought, however the arrivals thin out', () => {
+    const of = (ts: string[]) => roster(ts.map((type) => ({ type: type as 'saureus' })), true).map((a) => a.type);
+    const full = of(['virus', 'ecoli', 'saureus', 'ecoli']);
+    expect(of(['ecoli', 'saureus', 'virus'])).toEqual(full);
+    expect(of(['saureus', 'ecoli'])).toEqual(full.filter((t) => t !== 'virus'));
   });
   it('finds the combinations the build can set off, and where', () => {
     const known = ['igg', 'igm', 'cmp', 'iga'] as const;
@@ -147,28 +153,44 @@ describe('the vitals card', () => {
     // a boss has its own card; a player who has met no IgG yet is told nothing untrue
     expect(weakTo('colony', ['igm', 'igg'])).toBe('');
     expect(weakTo('saureus', ['igm'])).toBe('');
-    const h = vitalsHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5, nodes: ['igm', 'igg'] }));
-    expect(h).toContain('<small>weak to IgG aimed at it</small>'); expect(h).toContain('<small>weak to IgM (IgG does little)</small>');
+  });
+  it('shows it as those nodes\' own pictures, one short row to a kind, the words kept for a hover and a screen reader', () => {
+    const h = waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5, nodes: ['igm', 'igg'], nodePic: (n) => `{${n}}` }));
+    expect(h).toContain('role="img" aria-label="weak to IgG aimed at it" title="weak to IgG aimed at it">{igg}</span>');
+    // the node that does little against it is there too, struck through, so it is not built by mistake
+    expect(h).toContain('role="img" aria-label="weak to IgM (IgG does little)" title="weak to IgM (IgG does little)">{igm}<i class="poor">{igg}</i></span>');
+    // the column says once what it is, not on every row
+    expect(h.match(/>weak to</g)).toHaveLength(1);
     // in a wave the list is only what is still to come: no advice there, the map is busy enough
-    expect(vitalsHtml(base({ inWave: true, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm', 'igg'] }))).not.toContain('weak to');
+    expect(waveCardHtml(base({ inWave: true, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm', 'igg'], nodePic: (n) => `{${n}}` }))).not.toContain('weak to');
+    // nothing to say yet (no IgG met): no empty column
+    expect(waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm'], nodePic: (n) => `{${n}}` }))).not.toContain('weak to');
   });
-  it('shows the condition, health, activation and combo, with what is coming folded as the player left it', () => {
-    const h = vitalsHtml(base({ inWave: true, combo: 5, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3 }));
-    expect(h).toContain('Stable'); expect(h).toContain('18/20'); expect(h).toContain('72 a min'); expect(h).toContain('×5');
-    expect(h).toContain('Still to come: 3 pathogens'); expect(h).toContain('<details data-v="coming" open>');
-    expect(h).toContain('--beat:0.83s');
-    expect(vitalsHtml(base({ coming: null, comingCount: 9 }))).toContain('hidden');
-    expect(vitalsHtml(base({ open: { coming: false, combos: false }, coming: [{ type: 'ecoli', n: 1, boss: false }], comingCount: 1 }))).toContain('<details data-v="coming">');
-    expect(vitalsHtml(base({ comingCount: 0 }))).not.toContain('data-v="coming"');
-    // between waves, an empty immune meter is left out; in a wave (or with activation left over) it shows
-    expect(vitalsHtml(base({ act: 0 }))).not.toContain('Immune'); expect(vitalsHtml(base({ act: 0, inWave: true }))).toContain('Immune');
+  it('shows a picture of each pathogen that is coming, and how many', () => {
+    const h = waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5 }));
+    expect(h).toContain('[saureus]'); expect(h).toContain('[virus]'); expect(h).toContain('×3'); expect(h).toContain('5 pathogens');
   });
-  it('flags the critical band and a stopped pulse', () => {
-    const h = vitalsHtml(base({ hp: 2, bpm: 0 }));
-    expect(h).toContain('Critical'); expect(h).toContain('no pulse'); expect(h).toContain('pulse flat');
+  it('gives the wave its name and its advice between waves, when there is still time to build', () => {
+    const w = { title: 'Fast viruses', hint: 'Put an IgA beside their vessel.' };
+    expect(waveCardHtml(base({ ...w }))).toContain('Fast viruses'); expect(waveCardHtml(base({ ...w }))).toContain('Put an IgA beside their vessel.');
+    expect(waveCardHtml(base({ ...w, inWave: true }))).not.toContain('Put an IgA');
+  });
+  it('says what a boss does in its own row, so it needs no card of its own', () => {
+    const h = waveCardHtml(base({ coming: [{ type: 'colony', n: 4, boss: true }], comingCount: 4, bossNote: () => 'Burst it and three staph spill out.' }));
+    expect(h).toContain('class="boss"'); expect(h).toContain('Boss'); expect(h).toContain('Burst it and three staph spill out.');
+  });
+  it('repeats nothing the top bar and the rail of cells already show: no health, pulse or immune meter', () => {
+    const h = waveCardHtml(base({ inWave: true, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3 }));
+    for (const w of ['Health', 'a min', 'Stable', 'Immune', 'Combo<']) expect(h).not.toContain(w);
+    expect(h).toContain('Still to come'); expect(h).toContain('3 pathogens');
+  });
+  it('keeps a hidden wave hidden, but for a boss in it', () => {
+    const h = waveCardHtml(base({ coming: null, comingCount: 9, hint: 'Viruses first.' }));
+    expect(h).toContain('hidden'); expect(h).not.toContain('Viruses first.');
+    expect(waveCardHtml(base({ comingCount: 0, title: '', combos: [] }))).toBe('');
   });
   it('names the vessels a combination is ready on', () => {
-    const h = vitalsHtml(base({ combos: [{ id: 'cascade', ready: true, where: ['left'], fired: 0 }, { id: 'agglut', ready: false, where: [], fired: 2 }] }));
+    const h = waveCardHtml(base({ combos: [{ id: 'cascade', ready: true, where: ['left'], fired: 0 }, { id: 'agglut', ready: false, where: [], fired: 2 }] }));
     expect(h).toContain('Combinations: 1 of 2 ready'); expect(h).toContain('ready on the left vessel'); expect(h).toContain('set off 2×');
   });
 });

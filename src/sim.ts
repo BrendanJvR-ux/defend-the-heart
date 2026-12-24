@@ -712,6 +712,11 @@ export function surging(s: State): boolean {
   if (!sg || s.phase !== 'combat') return false;
   return s.waveTime % sg.every >= sg.every - sg.length;
 }
+/** Lungs: seconds until the next inhale of this wave (0 while they inhale, and anywhere else). */
+export function nextBreath(s: State): number {
+  const sg = LEVELS[s.level].surge;
+  return !sg || s.phase !== 'combat' || surging(s) ? 0 : sg.every - sg.length - (s.waveTime % sg.every);
+}
 /** Kidney: true when a pathogen is in the filtered last stretch of its vessel. */
 export function filtered(s: State, p: { vessel: VesselId; s: number }): boolean {
   const f = LEVELS[s.level].filtration;

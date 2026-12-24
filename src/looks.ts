@@ -3,7 +3,7 @@
 
 /** The vessel colourings: wall wash, lumen, lumen centre. */
 export const VESSEL_LOOKS: Record<string, [string, string, string]> = {
-  plain: ['#e6c2b6', '#efd2c6', '#f2ddd2'],
+  plain: ['#d59a8b', '#f0d3c8', '#f7e6dc'],
   vesselCrimson: ['#c8665a', '#e09a8c', '#eebcb0'],
   vesselBlue: ['#9fb4cf', '#c6d4e6', '#dae4f0'],
   vesselInk: ['#b9b0a4', '#d9d2c6', '#e8e2d8'],

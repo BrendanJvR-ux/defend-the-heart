@@ -13,7 +13,7 @@ import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, pointAt, ent
 import { drawBacterium } from './bacteria';
 import { hidden, wallLeft, nodeHp, broken } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
+import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, nextBreath, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, paper, hatchPattern, seeded } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -21,7 +21,7 @@ import { markingsOf, type Marking } from './evolution';
 import { personaOf, poseOf, poseOffset, bossLore, entrancePose, ARMOUR, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
 import { impactOf, IMPACT_LOOK, windup, moodOf, moodShape, MEAL_FOR } from './combatFeel';
 import { conditionOf, beatStrength, type Condition } from './vitals';
-import { organShow, beadRing, shownPos, shownSize, drawOrder } from './stage';
+import { organShow, beadRing, shownPos, shownSize, drawOrder, figureScale, CELL_SHOW } from './stage';
 import { noteRing, streakOf, stepStreak, CALLOUT, CAUSE_INK, type Cause } from './spectacle';
 import { drawOrganImpacts, drawBossArrivals, drawWaveTide, drawWaveCleared } from './battleFx';
 import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
@@ -217,6 +217,16 @@ function drawDrift(ctx: CanvasRenderingContext2D, dt: number, t: number, beat = 
   ctx.restore();
 }
 
+/** Fade a picture out towards its four edges, over `d` of its pixels. */
+function sinkEdges(c: CanvasRenderingContext2D, w: number, h: number, d: number) {
+  c.save(); c.globalCompositeOperation = 'destination-out';
+  for (const [x0, y0, x1, y1] of [[0, 0, d, 0], [w, 0, w - d, 0], [0, 0, 0, d], [0, h, 0, h - d]]) {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, '#000'); g.addColorStop(0.25, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(Math.min(x0, x1), Math.min(y0, y1), x1 === x0 ? w : d, y1 === y0 ? h : d);
+  }
+  c.restore();
+}
 /** What lies on an organ's ground besides its tissue: the small bowel looping behind the map (named along its long
  *  stretches) where the organ has one, and the gut drawn in the liver's corner. */
 function groundExtras(ctx: CanvasRenderingContext2D, L: LevelDef) {
@@ -226,11 +236,16 @@ function groundExtras(ctx: CanvasRenderingContext2D, L: LevelDef) {
     const courses = gutCourses(L.gut.courses);
     drawIntestine(tube.getContext('2d', { willReadFrequently: true })!, courses);
     inkify(tube, { px: 1 });
-    ctx.save(); ctx.globalAlpha = 0.9; ctx.drawImage(tube, 0, 0, W, H); ctx.restore();
-    // named along each long stretch, written the way the tube runs (never upside down)
+    sinkEdges(tube.getContext('2d')!, W, H, 130); // (where a loop leaves the map it dips under the tissue, not cut off)
+    ctx.save(); ctx.globalAlpha = 0.72; ctx.drawImage(tube, 0, 0, W, H); ctx.restore();
+    // named along each long stretch, written the way the tube runs (never upside down), where no vessel crosses the
+    // words and they lie well inside the map
+    const room = (q: Vec) => Math.min(q.x, q.y, W - q.x, H - q.y) - 90 > 0 && VESSEL_IDS.every((v) => { for (let d = 0; d < VESSELS[v].length; d += 20) { const p = pointAt(VESSELS[v], d); if (Math.hypot(p.x - q.x, p.y - q.y) < 120) return false; } return true; });
     for (const c of courses) {
       if (c.length < 300) continue;
-      const i = Math.round(c.length * 0.42), a0 = Math.atan2(c[i + 8].y - c[i - 8].y, c[i + 8].x - c[i - 8].x);
+      const u = [0.42, 0.55, 0.3, 0.66, 0.2, 0.8].find((k) => room(c[Math.round(c.length * k)]));
+      if (u === undefined) continue;
+      const i = Math.round(c.length * u), a0 = Math.atan2(c[i + 8].y - c[i - 8].y, c[i + 8].x - c[i - 8].x);
       const a = Math.abs(a0) > Math.PI / 2 ? a0 + Math.PI : a0;
       ctx.save(); ctx.translate(c[i].x, c[i].y); ctx.rotate(a); inkText(ctx, 'small intestine', 0, 8, '#5e3a1c', 25); ctx.restore();
     }
@@ -430,9 +445,9 @@ function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, h
   if (hover) { ctx.strokeStyle = 'rgba(74,184,216,0.35)'; ctx.lineWidth = w + 40; run(); ctx.stroke(); }
   if (rest) {
     // the tissue left pale either side, so the vessel stands clear of the ground; then its shadow, down and right
-    ctx.strokeStyle = 'rgba(250,240,224,0.2)'; ctx.lineWidth = w + 86; run(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(250,240,224,0.22)'; ctx.lineWidth = w + 50; run(); ctx.stroke();
-    ctx.save(); ctx.translate(6, 9); ctx.strokeStyle = 'rgba(70,40,26,0.2)'; ctx.lineWidth = w + 22; run(); ctx.stroke(); ctx.strokeStyle = 'rgba(70,40,26,0.1)'; ctx.lineWidth = w + 38; run(); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(252,243,228,0.2)'; ctx.lineWidth = w + 84; run(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(252,243,228,0.26)'; ctx.lineWidth = w + 48; run(); ctx.stroke();
+    ctx.save(); ctx.translate(6, 9); ctx.strokeStyle = 'rgba(62,32,22,0.28)'; ctx.lineWidth = w + 22; run(); ctx.stroke(); ctx.strokeStyle = 'rgba(62,32,22,0.12)'; ctx.lineWidth = w + 38; run(); ctx.stroke(); ctx.restore();
   }
   // the outline, then the wall: a wash, cross-hatched, darker along its lower side
   ctx.strokeStyle = C.ink; ctx.lineWidth = w + 18; run(); ctx.stroke();
@@ -531,7 +546,7 @@ const GROUND_DETAIL: Record<string, number> = { low: 0.5, medium: 0.8, high: 1, 
 function restingMap(ctx: CanvasRenderingContext2D, t: number) {
   const dens = density(ctx);
   // as sharp as it is ever shown (a little over on a screen of one pixel to the point, where shrinking it shows)
-  const want = Math.max(vp.from.scale, vp.to.scale) * dens * (dens < 1.5 ? 1.25 : 1);
+  const want = vp.sharpest * dens * (dens < 1.5 ? 1.25 : 1);
   const reach = vp.reach(), need = { x: reach.x - 40, y: reach.y - 40, w: reach.w + 80, h: reach.h + 80 };
   const have = restLayer, sig = `${display.quality}:${look.paper ?? ''}:${organScale()}`;
   if (have && have.key === VESSELS && have.sig === sig) {
@@ -1123,16 +1138,37 @@ function markRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 let previewKey = '', previewSpawns: Spawn[] = [], previewNew: VesselId[] = [];
 /** The entries the next wave comes up that nothing guards (worked out again when the nodes change). */
 let bareKey = '', bare: VesselId[] = [];
-/** Between waves, the routes themselves: the vessels the next wave comes up carry a warm line and chevrons flowing
- *  towards the organ (still with reduced motion); the vessels that stay quiet are washed back into the paper. Read
- *  from the wave's own spawns, so it is right whatever the shuffle. */
-function drawRoutes(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  const active = new Set<VesselId>(), entries = new Set<VesselId>();
-  for (const sp of previewSpawns) if (VESSELS[sp.vessel]) { active.add(sp.vessel); entries.add(entryOf(sp.vessel)); }
+/** Whether there is a coming wave to show on the map (a duel shows its shared outbreak; the AI's is drawn up only when
+ *  the wave starts), and what it brings, worked out again when it changes. */
+function previewing(s: State): boolean {
+  if (s.phase !== 'prep' || (s.attack && !s.plan) || s.wave > totalWaves(s)) return false;
+  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
+  if (key !== previewKey) {
+    previewKey = key; previewSpawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
+    // the entries that were quiet in the wave before and bring pathogens now (none on a first wave, or in a duel)
+    const entries = (sp: Spawn[]) => [...new Set(sp.filter((x) => VESSELS[x.vessel]).map((x) => entryOf(x.vessel)))];
+    previewNew = s.plan || s.wave <= 1 ? [] : newVessels(entries(waveSpawns(s.wave - 1, s.level, s.stage, s.perks.mode, s.vary)), entries(previewSpawns));
+  }
+  return true;
+}
+/** Between waves, the vessels that stay quiet in the coming one are washed back into the paper (under the organ and the
+ *  sites, which stand on them). A quiet branch of an active trunk is left alone: they share the stem. */
+function drawQuietVessels(ctx: CanvasRenderingContext2D, s: State) {
+  if (!previewing(s)) return;
+  const entries = new Set<VesselId>();
+  for (const sp of previewSpawns) if (VESSELS[sp.vessel]) entries.add(entryOf(sp.vessel));
+  if (!entries.size) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(240,231,211,0.5)';
+  for (const v of VESSEL_IDS) if (!entries.has(entryOf(v))) { ctx.lineWidth = vesselWidth(s, v) * VESSEL_DRAW + 8; course(ctx, VESSELS[v]); ctx.stroke(); }
+  ctx.restore();
+}
+/** Between waves, the routes themselves: the vessels the next wave comes up carry chevrons flowing towards the organ
+ *  (still with reduced motion). Read from the wave's own spawns, so it is right whatever the shuffle. */
+function drawRoutes(ctx: CanvasRenderingContext2D, t: number) {
+  const active = new Set<VesselId>();
+  for (const sp of previewSpawns) if (VESSELS[sp.vessel]) active.add(sp.vessel);
   if (!active.size) return;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // quiet vessels (a quiet branch of an active trunk is left alone: they share the stem)
-  for (const v of VESSEL_IDS) if (!active.has(v) && !entries.has(entryOf(v))) { ctx.strokeStyle = 'rgba(238,229,208,0.46)'; ctx.lineWidth = vesselWidth(s, v) * VESSEL_DRAW + 8; course(ctx, VESSELS[v]); ctx.stroke(); }
   const flow = motion.reduced ? 0 : (t * 34) % 44;
   for (const v of active) {
     const ves = VESSELS[v], from = Math.min(ves.length * 0.5, Math.max(30, Math.min(...previewSpawns.filter((x) => x.vessel === v).map((x) => x.pos ?? 0)) + 30)), to = Math.min(ves.length - 60, from + 440);
@@ -1147,16 +1183,9 @@ function drawRoutes(ctx: CanvasRenderingContext2D, s: State, t: number) {
   ctx.restore();
 }
 function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  // (a duel shows its shared outbreak; the AI's is drawn up only when the wave starts)
-  if (s.phase !== 'prep' || (s.attack && !s.plan) || s.wave > totalWaves(s)) return;
-  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
-  if (key !== previewKey) {
-    previewKey = key; previewSpawns = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary);
-    // the entries that were quiet in the wave before and bring pathogens now (none on a first wave, or in a duel)
-    const entries = (sp: Spawn[]) => [...new Set(sp.filter((x) => VESSELS[x.vessel]).map((x) => entryOf(x.vessel)))];
-    previewNew = s.plan || s.wave <= 1 ? [] : newVessels(entries(waveSpawns(s.wave - 1, s.level, s.stage, s.perks.mode, s.vary)), entries(previewSpawns));
-  }
-  drawRoutes(ctx, s, t);
+  if (!previewing(s)) return;
+  const key = previewKey;
+  drawRoutes(ctx, t);
   const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
   for (const sp of previewSpawns) {
     if (!VESSELS[sp.vessel]) continue;
@@ -1710,7 +1739,7 @@ function groundShadow(ctx: CanvasRenderingContext2D, L: LevelDef, K: number) {
   const m = L.map, heart = L.id === 'heart', rx = (heart ? 112 : m.rx) * K, ry = (heart ? 128 : m.ry) * K;
   ctx.save(); ctx.translate(m.center.x + rx * 0.07, m.center.y + ry * 0.16 + (heart ? 14 : 0)); ctx.scale(rx, ry);
   const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 1.55);
-  g.addColorStop(0, 'rgba(58,30,22,0.42)'); g.addColorStop(0.45, 'rgba(58,30,22,0.2)'); g.addColorStop(1, 'rgba(58,30,22,0)');
+  g.addColorStop(0, 'rgba(52,26,20,0.62)'); g.addColorStop(0.42, 'rgba(52,26,20,0.34)'); g.addColorStop(0.7, 'rgba(52,26,20,0.1)'); g.addColorStop(1, 'rgba(52,26,20,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1.55, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
@@ -1754,6 +1783,9 @@ function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
       ctx.save(); ctx.font = '900 30px Palatino, Georgia, serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(244,234,216,0.92)'; ctx.fillRect(m.center.x - 90, m.center.y - 395, 180, 44);
       ctx.fillStyle = '#1e6a8a'; ctx.fillText('INHALE', m.center.x, m.center.y - 362); ctx.restore();
+    } else if (s.phase === 'combat' && s.pathogens.length) {
+      const next = Math.ceil(nextBreath(s)); // (the two seconds before a breath, in ink where it will be written)
+      if (next <= 2) inkText(ctx, `breath in ${next}`, m.center.x, m.center.y - 364, '#1e6a8a', 24);
     }
   } else {
     // a slow perfused swell with the pulse, stronger and less even as it weakens
@@ -2064,12 +2096,12 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       // (drawing only: its site and reach are what they were; with reduced motion it is simply its new size)
       const ev = motion.reduced || nlv < 2 ? undefined : s.rings.find((r) => r.kind === 'levelUp' && r.x === site.x && r.y === site.y);
       const size = ev ? evolveScale(ev.t / ev.dur, formScale(nlv - 1), formScale(nlv)) : formScale(nlv);
-      drawNodeIcon(ctx, node.type, kx, ky, 1.05 * size * (1 + 0.05 * gather), node.flash, nlv, iggSkin(node), true, life);
+      drawNodeIcon(ctx, node.type, kx, ky, 1.05 * size * figure * (1 + 0.05 * gather), node.flash, nlv, iggSkin(node), true, life);
       ctx.globalAlpha = 1;
       // the node whose card is open wears a gilt ring (its dashes turn slowly; still with reduced motion), so it is
       // found at a glance among its neighbours
       if (view.selectedSite === site.id) {
-        const r = 44 * size, turn = motion.reduced ? 0 : t * 0.5;
+        const r = 44 * size * figure, turn = motion.reduced ? 0 : t * 0.5;
         ctx.save(); ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 5.4; ctx.setLineDash([13, 9]); ctx.lineDashOffset = -turn * 22;
         ctx.beginPath(); ctx.arc(site.x, site.y, r, 0, Math.PI * 2); ctx.stroke();
@@ -2115,7 +2147,7 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       const g = view.ghost, reach = CONFIG.nodes[g.type].range;
       ctx.fillStyle = 'rgba(74,184,216,0.08)'; ctx.strokeStyle = 'rgba(30,106,138,0.7)'; ctx.lineWidth = 2.2; ctx.setLineDash([8, 7]);
       ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      ctx.globalAlpha = 0.55; drawNodeIcon(ctx, g.type, site.x, site.y, 1.05, 0, 1, 'classic', false); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.55; drawNodeIcon(ctx, g.type, site.x, site.y, 1.05 * figure, 0, 1, 'classic', false); ctx.globalAlpha = 1;
     } else if (s.phase === 'prep') {
       const k = 0.5 + 0.5 * Math.sin(t * 3 + site.index);
       ctx.fillStyle = hot ? 'rgba(74,184,216,0.25)' : 'rgba(255,255,255,0.55)';
@@ -2620,7 +2652,30 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: num
   ctx.restore();
 }
 
+/** An active white cell on the map: its own kind's figure, crawling, reaching, braced or feeding, with its health where
+ *  it has any to lose. */
+function drawCell(ctx: CanvasRenderingContext2D, s: State, c: State['cells'][number], q: { x: number; y: number; angle: number }, t: number, shownNow: { x: number; y: number }[]) {
+  // (they travel from the organ out along the vessel: the way they face is back down it)
+  const way = q.angle + Math.PI, ct = t + c.id * 1.7;
+  ctx.fillStyle = 'rgba(30,40,60,0.16)'; ctx.beginPath(); ctx.ellipse(q.x + 3, q.y + 6, 19, 13, 0, 0, Math.PI * 2); ctx.fill();
+  // (its manner: reaching for what is coming, braced as it arrives, swollen and settling after a meal)
+  const feel = motion.reduced ? null : cellMood(s, q, c.maxHp > 0 ? c.hp / c.maxHp : 1, shownNow), sh = feel?.shape, to = feel && feel.mood.mood !== 'crawl' && feel.mood.mood !== 'spent' ? feel.toward : way;
+  if (c.kind === 'neutrophil') { amoeboid(ctx, q.x, q.y, way, 20, ct * (sh?.pace ?? 1), 3, () => drawNeutrophil(ctx, q.x, q.y, 20, t + c.id), sh, to); return; }
+  if (c.kind === 'basophil') { amoeboid(ctx, q.x, q.y, way, 19, ct, 0, () => drawBasophil(ctx, q.x, q.y, 19, t + c.id)); return; }
+  if (c.kind === 'lymphocyte') { amoeboid(ctx, q.x, q.y, way, 18, ct, 0, () => drawLymphocyte(ctx, q.x, q.y, 18, t + c.id)); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 19, q.y - 17, '#1e3a6e', 14); return; }
+  // a macrophage: the largest, its lobes the longest; worn down, it pales and labours
+  const worn = c.maxHp > 0 && c.hp / c.maxHp < 0.35;
+  if (worn) ctx.globalAlpha = 0.78;
+  amoeboid(ctx, q.x, q.y, way, 27, worn ? ct * 0.6 : ct * (sh?.pace ?? 1), 3, () => drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.6), sh, to);
+  // (what it has just taken in: a dark vacuole inside it, shrinking as it digests)
+  if (feel?.mood.mood === 'feed') { const g = 1 - feel.mood.k; ctx.fillStyle = `rgba(74,42,120,${0.55 * g})`; ctx.strokeStyle = `rgba(35,26,20,${0.7 * g})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x - Math.cos(way) * 7, q.y - Math.sin(way) * 7 + 3, 3 + 6 * g, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  bar(ctx, q.x, q.y - 42, 40, c.hp / c.maxHp, WASH.blue);
+}
+/** How much larger the figures are drawn on this window (stage.ts). */
+let figure = 1;
 function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
+  figure = figureScale(vp.scale);
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
   // the blood moves in pulses, surging with each beat and easing between (steady with reduced motion); it stops
   // when the organ has failed
@@ -2636,6 +2691,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   frameLooks = updateLooks(s, dt);
   for (const v of VESSEL_IDS) drawVessel(ctx, s, v, view, t, flowT);
   for (const v of VESSEL_IDS) if (isFinite(forkAt(v)) && routesOf(entryOf(v))[0] === v) drawJunction(ctx, s, v);
+  drawQuietVessels(ctx, s);
   drawTreatment(ctx, s, view, t);
   drawWaveTide(ctx, s, motion.reduced); // a wave beginning: ink running in along every vessel (battleFx.ts)
   // skin wounds: a dark cut across the vessel where this wave's pathogens come in (they move every wave)
@@ -2767,7 +2823,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   // (where each pathogen in sight is drawn: the white cells look to these)
   const shownNow: { x: number; y: number }[] = [];
   for (const p of drawOrder(s.pathogens, (x) => x.s / (VESSELS[x.vessel]?.length || 1))) {
-    const q = shownPos(p), Z = shownSize(p.type), born = arrival(p, t);
+    const q = shownPos(p), Z = shownSize(p.type) * figure, born = arrival(p, t);
     if (cores.length && !isVirus(p.type)) flushCores();
     // (what is measured in the game's own units is drawn before the body is enlarged: an infected cell's line to the
     // lymph node it is after, and the reach of a rallying kind)
@@ -2946,26 +3002,13 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   for (const c of s.cells) {
     if (c.hp <= 0 || c.infected) continue;
     const q = cellPos(c);
-    // (they travel from the organ out along the vessel: the way they face is back down it)
-    const way = q.angle + Math.PI, ct = t + c.id * 1.7;
-    ctx.fillStyle = 'rgba(30,40,60,0.16)'; ctx.beginPath(); ctx.ellipse(q.x + 3, q.y + 6, 19, 13, 0, 0, Math.PI * 2); ctx.fill();
-    // (its manner: reaching for what is coming, braced as it arrives, swollen and settling after a meal)
-    const feel = motion.reduced ? null : cellMood(s, q, c.maxHp > 0 ? c.hp / c.maxHp : 1, shownNow), sh = feel?.shape, to = feel && feel.mood.mood !== 'crawl' && feel.mood.mood !== 'spent' ? feel.toward : way;
-    if (c.kind === 'neutrophil') { amoeboid(ctx, q.x, q.y, way, 20, ct * (sh?.pace ?? 1), 3, () => drawNeutrophil(ctx, q.x, q.y, 20, t + c.id), sh, to); continue; }
-    if (c.kind === 'basophil') { amoeboid(ctx, q.x, q.y, way, 19, ct, 0, () => drawBasophil(ctx, q.x, q.y, 19, t + c.id)); continue; }
-    if (c.kind === 'lymphocyte') { amoeboid(ctx, q.x, q.y, way, 18, ct, 0, () => drawLymphocyte(ctx, q.x, q.y, 18, t + c.id)); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 19, q.y - 17, '#1e3a6e', 14); continue; }
-    // a macrophage: the largest, its lobes the longest; worn down, it pales and labours
-    const worn = c.maxHp > 0 && c.hp / c.maxHp < 0.35;
-    if (worn) ctx.globalAlpha = 0.78;
-    amoeboid(ctx, q.x, q.y, way, 27, worn ? ct * 0.6 : ct * (sh?.pace ?? 1), 3, () => drawWhiteCell(ctx, q.x, q.y, c.hit, t + c.id, 1.6), sh, to);
-    // (what it has just taken in: a dark vacuole inside it, shrinking as it digests)
-    if (feel?.mood.mood === 'feed') { const g = 1 - feel.mood.k; ctx.fillStyle = `rgba(74,42,120,${0.55 * g})`; ctx.strokeStyle = `rgba(35,26,20,${0.7 * g})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x - Math.cos(way) * 7, q.y - Math.sin(way) * 7 + 3, 3 + 6 * g, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    bar(ctx, q.x, q.y - 42, 40, c.hp / c.maxHp, WASH.blue);
+    ctx.save(); ctx.translate(q.x, q.y); ctx.scale(CELL_SHOW * figure, CELL_SHOW * figure); ctx.translate(-q.x, -q.y);
+    drawCell(ctx, s, c, q, t, shownNow);
+    ctx.restore();
   }
 
   // mast cells: a round cell packed with dark purple granules, racing out along their vessels
-  for (const m of s.masts) { const q = mastPos(m); ctx.fillStyle = 'rgba(30,20,50,0.16)'; ctx.beginPath(); ctx.ellipse(q.x + 3, q.y + 6, 21, 14, 0, 0, Math.PI * 2); ctx.fill(); drawMastCell(ctx, q.x, q.y, 23, t + m.id); }
+  for (const m of s.masts) { const q = mastPos(m); ctx.fillStyle = 'rgba(30,20,50,0.16)'; ctx.beginPath(); ctx.ellipse(q.x + 3, q.y + 6, 21, 14, 0, 0, Math.PI * 2); ctx.fill(); drawMastCell(ctx, q.x, q.y, 23 * CELL_SHOW * figure, t + m.id); }
 
   if (view.coachAt) {
     // the tutorial points here
@@ -3190,7 +3233,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       }
       if (big) { ctx.globalAlpha = fade * 0.6; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.6 + 0.6 * e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (r.ptype && !big) {
-        const Z = shownSize(r.ptype), cause = noteRing(s, r);
+        const Z = shownSize(r.ptype) * figure, cause = noteRing(s, r);
         ctx.save(); ctx.translate(r.x, r.y); ctx.scale(Z, Z); ctx.translate(-r.x, -r.y);
         deathOf(ctx, r.ptype, r.x, r.y, k, R, still);
         killFlourish(ctx, cause, r.x, r.y, k, seeded(Math.round(r.x * 5 + r.y * 11)), still);

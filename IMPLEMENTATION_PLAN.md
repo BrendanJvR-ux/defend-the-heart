@@ -423,3 +423,17 @@ names on forked organs are fixed too. Next, if wanted: a playtest at the new pac
 
 The ranking (2026-12-24) is built and committed locally; see RELEASE_CHECKLIST.md, "The ranking". Next, if wanted:
 play a duel, a Daily and an endless run to their end screens, then tune the numbers from real play.
+
+## The final refinement (2026-12-24)
+
+Seven phases, each committed locally when its checks pass; results in RELEASE_CHECKLIST.md, "The final refinement".
+
+1. Battlefield and screen use (done).
+2. Combat readability: friend from foe at a glance (IgM against Staphylococcus first), elites and bosses, one mark
+   for one thing, hits that land.
+3. Tower evolution: form II a specialisation and form III a mastery for each of the seven kinds; a compact node card;
+   balance measured before and after with the scripted players.
+4. Faults: the practice kept apart from the campaign, Back and Escape by the way one came, polish on every screen.
+5. Redundancy in menus, the top bar and panel, rules and code.
+6. Every mode and window size tested; speed before and after.
+7. Visual review, before and after.

@@ -116,28 +116,18 @@ describe('a game saved before the sites were thinned', () => {
   });
 });
 
-import { fitFrame, frameToScreen, spillInset } from '../src/viewport';
-describe('the bars never lie over the fight', () => {
-  it('a vessel that enters below (or above) the map is fitted so that its first point is clear of the bar on that side', () => {
-    for (const [bw, bh] of [[1280, 720], [1024, 768], [1920, 1080], [3440, 1440], [960, 540], [844, 390]]) {
-      const ins = { top: 80, left: 8, right: 0, bottom: 92 }, ww = 1600, wh = 1000, below = 70;
-      const plain = fitFrame(ww, wh, bw, bh, ins);
-      // as it was: the point 70 below the map falls under the bottom bar on a wide window
-      if (bw / bh > 1.7) expect(frameToScreen(plain, 200, wh + below).y).toBeGreaterThan(bh - ins.bottom);
-      const more = spillInset(ww, wh, bw, bh, ins, below), f = fitFrame(ww, wh, bw, bh, { ...ins, bottom: ins.bottom + more });
-      expect(frameToScreen(f, 200, wh + below).y, `${bw}×${bh}`).toBeLessThanOrEqual(bh - ins.bottom + 0.5);
-      // and no smaller than it has to be: the map still fills the width, or its lowest point reaches the bar
-      const tight = Math.abs(frameToScreen(f, 0, wh + below).y - (bh - ins.bottom)) < 2.5 || Math.abs(f.scale - (bw - ins.left - ins.right) / ww) < 1e-6;
-      expect(tight, `${bw}×${bh} wastes room`).toBe(true);
-    }
-    expect(spillInset(1600, 1000, 1280, 720, { top: 80, left: 8, right: 0, bottom: 92 }, 0)).toBe(0);
+import { readFileSync } from 'node:fs';
+describe('no bar lies along the foot of the field', () => {
+  // (the cells once stood in a tray across the foot of the map, over the fight: they stand in a rail down its side)
+  const css = readFileSync('src/style.css', 'utf8');
+  const rule = (sel: string) => { const i = css.indexOf(`\n${sel} {`); expect(i, sel).toBeGreaterThan(-1); return css.slice(i, css.indexOf('}', i)); };
+  it('the cells stand in a column at the right edge of the full window', () => {
+    const r = rule('body.shell #app #cellBar');
+    expect(r).toContain('flex-direction: column'); expect(r).toMatch(/right: calc\(var\(--dock-r\)/); expect(r).toMatch(/top: calc\(/); expect(r).not.toMatch(/bottom:/);
   });
-  it('on every organ the lowest point a pathogen can be at is known to the fit (the heart\'s lower vessel starts below the map)', () => {
-    M.loadLevel(0);
-    const sp = M.mapSpill();
-    expect(sp.below).toBeGreaterThan(30);
-    for (let i = 0; i < LEVELS.length; i++) { M.loadLevel(i); const q = M.mapSpill(); expect(q.below).toBeGreaterThanOrEqual(0); expect(q.above).toBeGreaterThanOrEqual(0); expect(q.below).toBeLessThan(120); }
-    M.loadLevel(0);
+  it('on a phone they stand at the foot of the side column, no wider than it', () => {
+    const r = rule('body.shell.compact #app #cellBar');
+    expect(r).toContain('width: var(--col-w)'); expect(r).toMatch(/right: max\(/);
   });
 });
 

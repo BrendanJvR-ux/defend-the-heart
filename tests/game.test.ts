@@ -10,7 +10,7 @@ import { repairWorn } from '../src/defender';
 // live bindings: always the currently loaded organ
 const M = map;
 import { acidOn,
-  newGame, sendUnit, sendUnitCheck, buyUnit, covers, infect, surging, activeBoss, filtered, totalWaves, canStartWave, startWave, step, aliveCells, pathogenPos,
+  newGame, sendUnit, sendUnitCheck, buyUnit, covers, infect, surging, nextBreath, activeBoss, filtered, totalWaves, canStartWave, startWave, step, aliveCells, pathogenPos,
   placeNode, buildCheck, endlessWave, waveSpawns, resumeGame, nodeAt, hurt, hidden, iggMultiplier, retargetNode, advance, nextSpeed, SPEEDS, leakSummary, type State, type Pathogen,
   cancelNode, cancelCheck, stageLevel, stageMap, BOSSES, nodeCost, igeLife,
   bossName,
@@ -446,6 +446,10 @@ describe('Defend the Heart: organ levels', () => {
     const p = mk(s, 'saureus', r, 50);
     s.waveTime = 0.5; const a = p.s; step(s, 0.1); const calm = p.s - a;
     expect(surging(s)).toBe(false);
+    // how long until the next breath, for the note by the lungs: it counts down, and is 0 while they inhale
+    s.waveTime = 0; const first = nextBreath(s);
+    s.waveTime = 1; expect(nextBreath(s)).toBeCloseTo(first - 1);
+    s.waveTime = first; expect(nextBreath(s)).toBe(0); expect(surging(s)).toBe(true);
     s.waveTime = sg.every - sg.length + 0.2; const b = p.s; step(s, 0.1); const surge = p.s - b;
     expect(surge / calm).toBeCloseTo(sg.factor, 1);
   });

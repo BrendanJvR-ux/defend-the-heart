@@ -82,6 +82,10 @@ const PALETTES: Record<string, Palette> = {
   eye: { base: '206,140,70', baseA: 0.2, blooms: [['214,130,60', 0.22], ['190,84,50', 0.16], ['236,190,110', 0.22], ['150,90,70', 0.12]], ink: '120,62,34', hatch: '96,44,24' },
 };
 export const tissuePalette = (id: string): Palette => PALETTES[id] ?? PALETTES.heart;
+/** The colour an organ's ground comes to, taken as a whole: its wash over the parchment. */
+const groundTone = (P: Palette) => { const b = P.base.split(',').map(Number), k = P.baseA + 0.08; return [242, 233, 212].map((v, i) => Math.round(v * (1 - k) + b[i] * k)).join(','); };
+/** How much of that is laid back over the tissue's fine drawing. */
+const GROUND_VEIL = 0.36;
 
 // ── Each organ's own structure ──────────────────────────────────────────────────────────────────────────────────
 
@@ -391,8 +395,9 @@ function eyeTissue(c: Ctx, ext: Rect, P: Palette, D: number, O: { x: number; y: 
     if (d > 7 || w < 0.7 || Math.hypot(x - O.x, y - O.y) > far + 100) return;
     const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len, mx = (x + x2) / 2 + Math.cos(a + 1.3) * len * 0.16, my = (y + y2) / 2 + Math.sin(a + 1.3) * len * 0.16;
     c.lineCap = 'round';
-    c.strokeStyle = rgba(P.ink, 0.4); c.lineWidth = w + 1.4; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, x2, y2); c.stroke();
-    c.strokeStyle = vein ? rgba('140,40,50', 0.62) : rgba('206,70,56', 0.66); c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, x2, y2); c.stroke();
+    // (faint: a pathogen's way in is drawn as a vessel too, and these are only the ground)
+    c.strokeStyle = rgba(P.ink, 0.2); c.lineWidth = w + 1.4; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, x2, y2); c.stroke();
+    c.strokeStyle = vein ? rgba('140,40,50', 0.36) : rgba('206,70,56', 0.38); c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, x2, y2); c.stroke();
     branch(x2, y2, a + 0.34 + R() * 0.24, len * 0.86, w * 0.74, d + 1, vein); branch(x2, y2, a - 0.34 - R() * 0.24, len * 0.86, w * 0.74, d + 1, vein);
   };
   for (let k = 0; k < 8; k++) branch(O.x, O.y, (k / 8) * TAU + 0.3 + (k & 1 ? 0.12 : 0), 210, k & 1 ? 7 : 5.4, 0, !!(k & 1));
@@ -430,13 +435,16 @@ export function paintTissue(c: Ctx, L: LevelDef, ext: Rect, detail = 1) {
   }
   // shade, cross-hatched in the pen's manner, in patches
   cells(ext, 540, 9, (R, cx, cy) => { if (R() < 0.8) hatchPatch(c, R, cx + R() * 540, cy + R() * 540, 90 + R() * 90, P.hatch, 0.1 + R() * 0.05); });
+  // a thin wash of the ground's own colour over all of it: the structure stays, but quiet, as a plate's ground does
+  // under what the plate is about (the vessels, the nodes and what comes up them)
+  c.fillStyle = rgba(groundTone(P), GROUND_VEIL); c.fillRect(ext.x, ext.y, ext.w, ext.h);
   // light from the upper left, a little shade to the lower right (laid on the world, so it never slides)
   const light = c.createLinearGradient(-400, -300, 2400, 1550);
   light.addColorStop(0, 'rgba(255,250,235,0.2)'); light.addColorStop(0.5, 'rgba(255,250,235,0)'); light.addColorStop(1, 'rgba(70,40,26,0.14)');
   c.fillStyle = light; c.fillRect(ext.x, ext.y, ext.w, ext.h);
   // the organ's place: the paper left paler round it, so the organ and what comes at it stand clear of the ground
   const r1 = Math.max(L.map.rx, L.map.ry) + 380, clear = c.createRadialGradient(O.x, O.y, 40, O.x, O.y, r1);
-  clear.addColorStop(0, 'rgba(250,240,222,0.62)'); clear.addColorStop(0.55, 'rgba(250,240,222,0.3)'); clear.addColorStop(1, 'rgba(250,240,222,0)');
+  clear.addColorStop(0, 'rgba(252,243,226,0.8)'); clear.addColorStop(0.5, 'rgba(252,243,226,0.44)'); clear.addColorStop(1, 'rgba(252,243,226,0)');
   c.fillStyle = clear; c.fillRect(O.x - r1, O.y - r1, r1 * 2, r1 * 2);
   // the far tissue sinks into shade, so the eye is led to the organ and a wide window's extra tissue frames the play
   const far = c.createRadialGradient(O.x, O.y, 560, O.x, O.y, 1800);

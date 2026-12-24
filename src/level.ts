@@ -355,10 +355,3 @@ export function siteLabel(site: Site): string {
 export { dist };
 export type { Vec };
 
-/** How far the loaded organ's vessels start beyond the map's top and bottom edges (world units; 0 if none does): a
- *  pathogen is there as it comes in, so the view is fitted to keep those stretches clear of the bars. */
-export function mapSpill(): { above: number; below: number } {
-  let lo = 0, hi = WORLD.h;
-  for (const v of VESSEL_IDS) for (const p of VESSELS[v].pts) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
-  return { above: -lo, below: hi - WORLD.h };
-}

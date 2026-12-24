@@ -68,8 +68,7 @@
             <div id="coach" hidden role="status" aria-live="polite"></div>
           </div>
           <div id="cellBar" hidden><div id="cellEnergy" role="status" aria-live="off" title="Energy: builds and levels nodes between waves, and sends cells during a wave"><i aria-hidden="true"></i><b id="cellEnergyN">0</b><small>energy</small></div><div id="immune" hidden role="status" aria-live="off" title="Immune activation: immune combinations and fever raise it. Past the first line nodes and cells hit harder; past the red line a cytokine storm hits harder still, but costs the organ health."><span class="lab">Immune</span><i class="meter"><b id="immuneFill"></b><u class="m1"></u><u class="m2"></u></i><small id="immuneWord">calm</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
-          <button id="btnPanel" type="button" aria-pressed="false" title="Hide the side panel: the map takes its room">Panel ▸</button>
-          <button id="btnPin" type="button" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3h6l-1 5 3 3H5l3-3z"/><path d="M10 11v6"/></svg><span class="vh">Pin the panel open</span></button>
+          <div id="panelTab"><button id="btnPin" type="button" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3h6l-1 5 3 3H5l3-3z"/><path d="M10 11v6"/></svg><span class="vh">Pin the panel open</span></button><button id="btnPanel" type="button" aria-pressed="false" title="Hide the side panel: the map takes its room">Panel ▸</button></div>
           <button id="fieldStart" type="button" class="primary" hidden>Start wave</button>
           <button id="btnZoom" type="button" aria-pressed="false" title="Zoom the map in: swipe to move around it">Zoom</button>
           <div id="tip" hidden role="status" aria-live="polite"></div>

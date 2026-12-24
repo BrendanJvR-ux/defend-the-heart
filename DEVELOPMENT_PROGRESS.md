@@ -1636,3 +1636,10 @@ friend's ranking travels in the link), the Daily Outbreak's first result of the 
 loss costs, more against a stronger opponent and by the health taken or kept. Eight ranks, Student to Chief of
 Immunology. Shown on rated end screens, the Infect page and Stats. 829 tests pass. Details, what was seen in the
 browser and what was not, in RELEASE_CHECKLIST.md under "The ranking". Committed locally only.
+
+## The final refinement (2026-12-24)
+
+The owner's seven-phase brief: refine, simplify, make ready for release; no new modes, currencies or engine. Record,
+figures and what was not checked: RELEASE_CHECKLIST.md, "The final refinement". Phase 1 (battlefield and screen use)
+is done: a full-window field in every wide window, a panel that folds itself in a wave, three layouts
+(`src/panelState.ts`), a quieter ground, figures up to 21% larger in a wave, controls first in an attack.

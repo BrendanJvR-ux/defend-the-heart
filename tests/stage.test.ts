@@ -5,7 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { LEVELS, CONFIG, type PathogenType } from '../src/config';
 import { loadLevel, SITES, LEVEL, VESSEL_IDS, VESSELS, pointAt } from '../src/level';
-import { organShow, beadRing, ringRoom, intoFootprint, SITE_ROOM, shownPos, shownSize, classOf, drawOrder, PATHOGEN_SHOW, SPREAD_MAX } from '../src/stage';
+import { pathogenAt } from '../src/inspect';
+import { organShow, beadRing, ringRoom, intoFootprint, SITE_ROOM, shownPos, shownSize, classOf, drawOrder, PATHOGEN_SHOW, SPREAD_MAX, figureScale } from '../src/stage';
 import { newGame, pathogenPos, step, STEP, type Pathogen, type State } from '../src/sim';
 import { act } from '../src/replay';
 import { causeOf, noteKill, stepStreak, freshStreak, tierOf, TIERS, WINDOW, CALLOUT, SYNERGY, type Cause } from '../src/spectacle';
@@ -73,6 +74,16 @@ describe('pathogens drawn larger and spread across the vessel', () => {
     expect(PATHOGEN_SHOW.standard).toBeGreaterThanOrEqual(1.2); expect(PATHOGEN_SHOW.standard).toBeLessThanOrEqual(1.3);
     expect(PATHOGEN_SHOW.boss).toBeGreaterThanOrEqual(1.25); expect(PATHOGEN_SHOW.boss).toBeLessThanOrEqual(1.5);
     for (const t of Object.keys(CONFIG.pathogens) as PathogenType[]) expect(shownSize(t)).toBe(PATHOGEN_SHOW[classOf(t)]);
+  });
+  it('where a small window draws the whole map small, the figures on it are drawn a little larger again', () => {
+    expect(figureScale(0.66)).toBe(1); // 1440 × 900 in a wave: the view alone makes them large enough
+    expect(figureScale(0.46)).toBeGreaterThan(1.1); // 1024 × 768
+    expect(figureScale(0.3)).toBeCloseTo(1.15, 9); // a phone held sideways: never more than that, or neighbours cover each other
+    for (let x = 0.3, was = 2; x < 0.8; x += 0.01) { const k = figureScale(x); expect(k).toBeLessThanOrEqual(was + 1e-9); was = k; }
+    // a click finds a pathogen as large as it is drawn
+    const s = fight(), p = s.pathogens.find((q) => q.hp > 0 && q.s > 0)!, at = shownPos(p); s.pathogens = [p];
+    const edge = (k: number) => { let d = 0; while (pathogenAt(s, { x: at.x + d, y: at.y }, 0, k)) d++; return d; };
+    expect(edge(1.15) / edge(1)).toBeGreaterThan(1.08);
   });
   it('a pathogen is never drawn further than SPREAD_MAX from where the game has it, a boss exactly there', () => {
     const s = fight();

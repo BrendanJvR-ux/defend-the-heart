@@ -450,6 +450,54 @@ and endless runs, with effectiveness measured by damage done.
   exit 0); gh-pages is ba8c403, built from e86b1ed. All 13 live files are byte for byte the local build's.
 - Not done: the live site opened in a browser after this deploy.
 
+## The final refinement (2026-12-24; not pushed, not deployed)
+
+The owner's brief in seven phases: battlefield and screen, combat readability, tower evolution, faults (the tutorial's
+state, navigation, polish), redundancy, testing, a visual review. Each phase is committed locally as it is done.
+Before anything was changed: 830 tests passed (150.7 s); pictures and measurements of the untouched build (420fbcc)
+were taken in a headless Chrome at each size, to compare with.
+
+### Phase 1: battlefield and screen use
+
+- The canvas fills the window in every wide window. The panel is a card as tall as what it holds: open while
+  building, folded by itself when a wave starts (a slim rail of cells and the immune meter stays), pinned open with
+  the pin if wanted, or kept slim. Which of the three is remembered. `src/panelState.ts` decides; the page follows.
+- Three layouts instead of a page of media queries (`layoutFor`): `shell` (laptops, desktops), `compact` (phones held
+  sideways and every small wide window, such as itch.io's 640×480 and 960×540 frames) and `stacked` (upright and
+  square windows). Below 900 wide or 560 high the figures are drawn up to 15% larger as well (`figureScale`).
+- The panel says each thing once: Start wave, the wave with its make-up and what each pathogen is weak to (small
+  pictures of the nodes, struck through where IgG does little), the node prices, the cells. The vitals card, the
+  fever card, the boss card and the end-of-organ copy in the panel are gone; so are "Your attack" and "The defender"
+  in an attack, whose controls (the next move, abilities, squads) now come first.
+- Quieter ground: a wash of its own colour over the tissue's fine drawing, a paler clearing round the organ, deeper
+  vessel walls with a paler lumen, the small bowel faded at the map's edge, the retina's vessels paler. The quiet
+  vessels' wash before a wave now lies under the sites and the organ.
+- White cells and mast cells are drawn 12% larger. No rule of the game changed: reach, speed, sizes for hits and the
+  rules stamp (`vfmp7o`) are as they were.
+- The view a wave will take is painted beforehand, so a wave's start no longer hitches: 67 ms for the longest frame
+  on the heart at double density (97 ms before this phase, 173 ms at its worst during it).
+- The lungs' breath is written by the lungs ("breath in 2", then INHALE), not in a panel that is folded in a wave.
+- Words that still spoke of "the bar under the map" say where things are now.
+
+Share of the canvas left uncovered in a wave, and the size the map is drawn at (before → after):
+
+| Window | Uncovered in a wave | Map scale in a wave |
+| --- | --- | --- |
+| 1920×1080 | 91.1% → 91.8% | 0.685 → 0.794 (+16%) |
+| 1440×900 | 90.3% → 91.5% | 0.560 → 0.656 (+17%) |
+| 1366×768 | 88.4% → 89.7% | 0.460 → 0.550 (+20%) |
+| 1280×720 | 87.4% → 89.4% | 0.424 → 0.512 (+21%) |
+| 1024×768 | 87.7% → 90.1% | 0.460 → 0.464 (figures +12%) |
+| 844×390 | 72.1% → 87.3% | 0.273 → 0.306 (+12%, figures +15%) |
+
+Checked in the headless Chrome with real mouse events: the layout at those six sizes and at 800×600, 640×480,
+960×540, 768×1024, 1000×1000 and 390×844 (the notice to turn the phone), building and in a wave, no control cut off
+or covered and no console errors; the whole tutorial at 1366×768 and 844×390, its callout never over what it points
+at; a boss's wave on both layouts; the largest text; clicks on sites and pathogens at 1920×1080, 1366×768, 1024×768
+and 844×390 opening what is under the pointer (a click under an open notice goes to the notice); the attack planner
+and an attack at two sizes; the end card on a phone. Tests: 848 pass, 8 skipped, exit 0; type check clean.
+Not checked: a real phone or tablet, Safari, Firefox.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

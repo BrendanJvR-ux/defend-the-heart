@@ -352,11 +352,12 @@ export function reinforce(s: State, t: PathogenType, entry: VesselId): boolean {
 }
 
 export type Ability = 'surge' | 'cloak' | 'divide' | 'provoke';
-export const ABILITIES: Record<Ability, { name: string; text: string }> = {
-  surge: { name: 'Surge', text: `Everything of yours moves ${Math.round((CONFIG.duel.surge.speed - 1) * 100)}% faster for ${CONFIG.duel.surge.for} s.` },
-  cloak: { name: 'Cloak', text: `Lymph nodes lose sight of your pathogens (not bosses) for ${CONFIG.duel.cloak.for} s.` },
-  divide: { name: 'Divide', text: `Your ${CONFIG.duel.divide.n} healthiest pathogens (not bosses) each split off a copy with half their health.` },
-  provoke: { name: 'Provoke', text: 'A boss of yours on the map starts its signature attack now.' },
+/** `brief`: the same in a few words, for its button (the whole of it is the button's description). */
+export const ABILITIES: Record<Ability, { name: string; text: string; brief: string }> = {
+  surge: { name: 'Surge', text: `Everything of yours moves ${Math.round((CONFIG.duel.surge.speed - 1) * 100)}% faster for ${CONFIG.duel.surge.for} s.`, brief: `all ${Math.round((CONFIG.duel.surge.speed - 1) * 100)}% faster` },
+  cloak: { name: 'Cloak', text: `Lymph nodes lose sight of your pathogens (not bosses) for ${CONFIG.duel.cloak.for} s.`, brief: 'nodes lose sight' },
+  divide: { name: 'Divide', text: `Your ${CONFIG.duel.divide.n} healthiest pathogens (not bosses) each split off a copy with half their health.`, brief: `the ${CONFIG.duel.divide.n} healthiest split` },
+  provoke: { name: 'Provoke', text: 'A boss of yours on the map starts its signature attack now.', brief: 'your boss strikes' },
 };
 export const ABILITY_IDS = Object.keys(ABILITIES) as Ability[];
 /** An ability's cooldown and strength, with the mutations in force. */
@@ -478,7 +479,7 @@ export function nextMove(s: State): NextMove | null {
     if (!v) continue;
     const name = CONFIG.pathogens[t].taxon ? CONFIG.pathogens[t].plural : CONFIG.pathogens[t].name;
     const vn = (attackVessels(s.level).find((x) => x.id === v)?.name ?? v).toLowerCase();
-    return { squad: t, vessel: v, text: `${d.infection >= cap ? 'Your infection is full and has stopped growing' : 'Infection to spend'}: send ${squadOf(t)} × ${name} up the ${vn}, the least guarded vessel with room.` };
+    return { squad: t, vessel: v, text: `${d.infection >= cap ? 'Infection full, and no longer growing' : 'Infection to spend'}: send ${squadOf(t)} × ${name} up the ${vn}, the least guarded.` };
   }
   return null;
 }

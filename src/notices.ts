@@ -1,9 +1,9 @@
 // Messages beside the map, never over the play: a strip at the top of the side column holding the boss bar, the
-// wave's hint as each wave starts, short notes (toasts, and what the simulation reports in `s.notices`), the organ's
-// label and one-time tips (those two are filled in by main.ts).
+// coming wave's advice while the panel that says it is folded away, short notes (toasts, and what the simulation
+// reports in `s.notices`), the organ's label and one-time tips (those two are filled in by main.ts).
 import { routeLine } from './routes';
 import { CONFIG } from './config';
-import { type State, activeBosses, wave, totalWaves } from './sim';
+import { type State, type Spawn, activeBosses, wave, totalWaves } from './sim';
 import { esc, forTouch } from './text';
 import { bossLore } from './personality';
 import { fadeWhenMore } from './moreFade';
@@ -35,32 +35,34 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
     if (html !== bossSig) { bossSig = html; bossBarEl.innerHTML = html; bossBarEl.hidden = !html; }
   }
 
-  /** The wave's hint as it starts, long enough to read (a little longer for a longer hint); it waits while paused. */
-  function waveHint(s: State, dt: number, tutorial: boolean) {
+  /** The coming wave's advice, between waves while there is time to build on it, long enough to read (a little longer
+   *  for a longer one). `coming`: the wave's arrivals to say it for; null where it is not wanted (the side panel says it,
+   *  a duel, the tutorial, a hidden wave). */
+  function waveHint(s: State, dt: number, coming: Spawn[] | null) {
     const key = `${s.level}:${s.stage}:${s.wave}`;
-    if (s.phase === 'combat' && hintFor !== key) {
+    if (!coming || s.phase !== 'prep') hintT = 0;
+    else if (hintFor !== key) {
       hintFor = key;
-      const def = wave(s);
-      if (!tutorial && def.hint) {
-        hintEl.innerHTML = `<small>Wave ${s.wave} of ${totalWaves(s)}</small><b>${esc(def.title.replace(/^Stage \d+: /, ''))}</b><span>${esc(forTouch(def.hint))}</span>${s.spawns.length ? `<em class="routeLine">${esc(routeLine(s.spawns, s.level))}</em>` : ''}`;
+      const def = wave(s), route = coming.length ? routeLine(coming, s.level) : '';
+      if (def.hint) {
+        hintEl.innerHTML = `<small>Wave ${s.wave} of ${totalWaves(s)}</small><b>${esc(def.title.replace(/^Stage \d+: /, ''))}</b><span>${esc(forTouch(def.hint))}</span>${route ? `<em class="routeLine">${esc(route)}</em>` : ''}`;
         hintEl.hidden = false; hintEl.classList.remove('fade');
-        hintT = Math.min(12, 3.5 + (def.hint.split(' ').length + (s.spawns.length ? routeLine(s.spawns, s.level).split(' ').length * 0.6 : 0)) * 0.28);
+        hintT = Math.min(14, 4.5 + (def.hint.split(' ').length + route.split(' ').length * 0.6) * 0.28);
       }
     }
-    if (s.phase === 'prep' && !hintEl.hidden) hintT = 0;
     if (hintT > 0) {
-      if (!s.paused) hintT -= dt;
+      hintT -= dt;
       hintEl.classList.toggle('fade', hintT < 0.6);
       if (hintT <= 0) hintEl.hidden = true;
     } else if (!hintEl.hidden) hintEl.hidden = true;
   }
 
   /** Every frame: take the simulation's notes, count the toast down, keep the boss bar and the hint current. */
-  function tick(s: State, dt: number, tutorial: boolean) {
+  function tick(s: State, dt: number, coming: Spawn[] | null) {
     if (s.notices.length) { toast(s.notices.join(' ')); s.notices = []; }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.hidden = true; }
     bossBar(s);
-    waveHint(s, dt, tutorial);
+    waveHint(s, dt, coming);
   }
   return { toast, tick };
 }
