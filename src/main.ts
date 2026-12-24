@@ -1831,7 +1831,7 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
     <nav class="shelf" aria-label="More">
       ${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`)}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
     </nav>
-    <p class="titleFoot">${cleared ? `${cleared} of ${LEVELS.length} organs defended` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}</p>
+    <p class="titleFoot">${cleared ? `${cleared} of ${LEVELS.length} organs defended` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}${mm.show.duels || mm.show.infect || mm.show.daily || ratingSave.games ? ` · <button data-menu="stats" class="titleRank" title="Your ranking: open Stats">Ranking <b>${ratingSave.rating}</b> · ${esc(rankOf(ratingSave.rating).name)}</button>` : ''}</p>
   </div>`;
 }
 

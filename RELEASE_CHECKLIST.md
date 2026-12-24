@@ -416,6 +416,11 @@ and endless runs, with effectiveness measured by damage done.
   decided…"); attack 2 held, the match lost 0–2: "Ranking 968 −32 · Intern", one rated match; a rematch left
   after one attack for another organ: 938 (−30), once. Not seen: the notice (added after), a match won, a code's
   match. Closing the game in the middle of a match costs nothing.
+- **On the title screen (2026-12-24, the owner's word):** the foot line reads "2 of 11 organs defended · Normal ·
+  Ranking 1000 · Intern"; the ranking is a link that opens Stats. Shown once Duels, Infect a Friend or the Daily
+  is open, or a match has been rated. Seen in the Browser pane at the pane's size and at 1024×768: one line, no
+  page scroll, the click opens Stats with the card. On a phone held sideways the foot line is hidden, as before,
+  and the ranking with it.
 - **Known limits:** with no server the number is the player's own (a save can be edited, and a link says what its
   sender's game says). A player on a copy of the game cached before this update cannot open a link that carries a
   ranking until their game updates ("damaged"). The backup code does not carry the ranking (nor the duel record).

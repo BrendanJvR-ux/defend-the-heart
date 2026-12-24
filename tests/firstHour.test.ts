@@ -58,7 +58,8 @@ describe('every way to play sits under Defend or Infect', () => {
   const hub = block("<h2 class=\"infectHead\">Infect</h2>", '</div>`;');
   const INFECT_MODES = ['duels', 'infect'];
   it('the title screen: Continue, then Defend and Infect, then the shelf (atlas, research lab, guide, the Daily Outbreak, Infect a Friend, stats, settings, how to play)', () => {
-    expect(actions(title)).toEqual(['continue', 'level', 'play', 'infectHub']); // (the shelf's buttons are made by shelf())
+    // (the last is the ranking in the foot line, a second way to Stats, which is on the shelf too: since 2026-12-24)
+    expect(actions(title)).toEqual(['continue', 'level', 'play', 'infectHub', 'stats']); // (the shelf's buttons are made by shelf())
     expect(title).toContain("shelf('atlas', 'atlas'"); expect(title).toContain("shelf('infect', 'infect'"); expect(title).toContain("shelf('stats', 'stats'");
     for (const k of ['atlas', 'shop', 'guide', 'daily', 'infect', 'stats', 'settings', 'howto']) expect(title).toContain(`'${k}', '`);
     // the two modes the game no longer has are nowhere on it

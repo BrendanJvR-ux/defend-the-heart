@@ -1984,3 +1984,8 @@ body.shell #app #notices > #bossBar.peek { opacity: 1; }
 .rankCard .sub { margin: 2px 0; }
 .rankLog { list-style: none; margin: 6px 0; padding: 0; text-align: left; font-size: 13px; }
 .rankLog li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-top: 1px dotted rgba(59, 38, 24, 0.3); font-variant-numeric: tabular-nums; }
+/* the ranking in the title screen's foot line: it opens Stats */
+.titleRank { all: unset; cursor: pointer; font: inherit; color: var(--burgundy); border-bottom: 1px dotted currentColor; }
+.titleRank b { font-style: normal; font-variant-numeric: tabular-nums; }
+.titleRank:hover, .titleRank:focus-visible { border-bottom-style: solid; }
+.titleRank:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
