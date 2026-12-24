@@ -213,7 +213,7 @@ describe('Play-test: a mixed late-game wave', () => {
 });
 
 describe('Node levels, bought with energy', () => {
-  it('a node goes to level 2 for 35 energy and level 3 for 85 more, between waves only, and no further', async () => {
+  it('an IgM goes to level 2 for 35 energy and level 3 for 85 more, between waves only, and no further', async () => {
     const { levelUpNode, levelUpCheck, nodeLevel, nodeRange, nodeAt: at, placeNode: place, startWave: start } = await import('../src/sim');
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!;
     expect(place(s, site.id, 'igm')).toBe(true);
@@ -221,11 +221,11 @@ describe('Node levels, bought with energy', () => {
     const left = s.energy; s.energy = 30;
     expect(levelUpCheck(s, site.id).ok).toBe(false); // too little energy
     s.energy = left;
-    expect(levelUpNode(s, site.id)).toBe(CONFIG.nodeLevels.energy[1]); expect(nodeLevel(n)).toBe(2); expect(s.energy).toBe(left - CONFIG.nodeLevels.energy[1]);
+    expect(levelUpNode(s, site.id)).toBe(CONFIG.nodeLevels.energy.igm[1]); expect(nodeLevel(n)).toBe(2); expect(s.energy).toBe(left - CONFIG.nodeLevels.energy.igm[1]);
     const r2 = nodeRange(s, n);
-    expect(levelUpNode(s, site.id)).toBe(CONFIG.nodeLevels.energy[2]); expect(nodeLevel(n)).toBe(3);
+    expect(levelUpNode(s, site.id)).toBe(CONFIG.nodeLevels.energy.igm[2]); expect(nodeLevel(n)).toBe(3);
     expect(nodeRange(s, n)).toBeCloseTo(r2 * CONFIG.nodeLevels.range[2], 5);
-    expect(CONFIG.nodeLevels.energy).toEqual([0, 35, 85]);
+    expect(CONFIG.nodeLevels.energy.igm).toEqual([0, 35, 85]);
     expect(levelUpNode(s, site.id)).toBe(0); expect(n.levelPaid).toBe(120);
     // during a wave, no levelling
     const t = newGame(0); t.energy = 500; place(t, site.id, 'igm'); start(t);
@@ -234,7 +234,7 @@ describe('Node levels, bought with energy', () => {
   it('a node placed this build can still be cancelled after levelling, for everything back', async () => {
     const { levelUpNode, nodeAt: at, placeNode: place, cancelNode } = await import('../src/sim');
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!; place(s, site.id, 'igm'); levelUpNode(s, site.id);
-    expect(cancelNode(s, site.id)).toBe(CONFIG.nodes.igm.cost + CONFIG.nodeLevels.energy[1]); expect(s.energy).toBe(500);
+    expect(cancelNode(s, site.id)).toBe(CONFIG.nodes.igm.cost + CONFIG.nodeLevels.energy.igm[1]); expect(s.energy).toBe(500);
   });
   it('IgA levels deepen its slow, not its damage', async () => {
     const { levelUpNode, nodeAt: at, placeNode: place } = await import('../src/sim');
@@ -312,7 +312,7 @@ describe('The gameplay rework', () => {
     expect(new Set(plain.map((t) => CONFIG.pathogens[t].ability)).size).toBe(plain.length);
   });
   it('the tricks work: E. coli divides, Salmonella bolts when hit, S. pneumoniae shrugs off IgM, viruses shrug off white cells', () => {
-    const s = combat(1); const e = mk(s, 'ecoli', M.VESSEL_IDS[0], 10); e.hp = e.maxHp = 1e6; e.slow = 0.01; e.slowT = 99; e.divideT = CONFIG.pathogens.ecoli.divides!.after; // (mk skips the spawn's own set-up)
+    const s = combat(1); const e = mk(s, 'ecoli', M.VESSEL_IDS[0], 10); e.hp = e.maxHp = 1e6; e.slow = 0.01; e.slowT = 99; e.divideT = CONFIG.pathogens.ecoli.divides!.after * 0.01; // (mk skips the spawn's own set-up; what is slowed splits as much later)
     tick(s, CONFIG.pathogens.ecoli.divides!.after + 0.3);
     expect(s.pathogens.filter((p) => p.type === 'ecoli').length).toBe(2);
     const sal = mk(s, 'salmonella', M.VESSEL_IDS[1], 10); hurt(s, sal, 1, true, 'node', 'igm'); expect(sal.sprintT).toBeGreaterThan(0);

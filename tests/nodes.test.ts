@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IGD, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, nodeDamage, hurt, type State } from '../src/sim';
+import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, hitDamage, hurt, type State } from '../src/sim';
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -66,15 +66,15 @@ describe('Complement', () => {
 });
 
 describe('IgD', () => {
-  it('fires nothing, and every other node in its reach, on any vessel, does 20% more (25%, 30% with its levels)', () => {
+  it('fires nothing, and every other node in its reach, on any vessel, does 20% more (25% in its top form)', () => {
     const s = newGame(3); s.nodes = []; s.energy = 9999;
     const v = M.VESSEL_IDS[0], a = siteOn(s, v, 0), b = siteOn(s, v, 1);
     placeNode(s, a.id, 'igm'); const m = nodeAt(s, a.id)!;
-    const before = nodeDamage(s, m, 'saureus');
+    const before = hitDamage(s, m, 'saureus');
     placeNode(s, b.id, 'igd'); const d = nodeAt(s, b.id)!;
     expect(boostOf(s, m)).toBe(0.2); expect(boostOf(s, d)).toBe(0);
-    expect(nodeDamage(s, m, 'saureus')).toBeCloseTo(before * 1.2);
-    d.level = 3; expect(boostOf(s, m)).toBe(0.3);
+    expect(hitDamage(s, m, 'saureus')).toBeCloseTo(before * 1.2);
+    d.level = 2; expect(boostOf(s, m)).toBe(0.2); d.level = 3; expect(boostOf(s, m)).toBe(0.25);
     expect(CONFIG.nodes.igd.kind).toBe('support'); expect(LEVELS[CONFIG.nodes.igd.from!].id).toBe('kidney');
     // a node on another vessel is boosted too, if it is in reach; one out of reach is not
     const other = M.SITES.filter((x) => M.entryOf(x.vessel) !== M.entryOf(v) && !nodeAt(s, x.id)), dd = (x: M.Site) => M.dist(x, M.siteById(b.id));
@@ -82,7 +82,7 @@ describe('IgD', () => {
     const far = other.filter((x) => dd(x) > CONFIG.nodes.igd.range * CONFIG.nodeLevels.range[2])[0];
     expect(near && far).toBeTruthy();
     placeNode(s, near.id, 'igm'); placeNode(s, far.id, 'igm');
-    expect(boostOf(s, nodeAt(s, near.id)!)).toBe(0.3); expect(boostOf(s, nodeAt(s, far.id)!)).toBe(0);
+    expect(boostOf(s, nodeAt(s, near.id)!)).toBe(0.25); expect(boostOf(s, nodeAt(s, far.id)!)).toBe(0);
   });
   it('several IgDs in reach add up, to a cap, and each is credited with the damage its boost adds', () => {
     const s = newGame(3); s.nodes = []; s.energy = 9999;
@@ -93,7 +93,7 @@ describe('IgD', () => {
     const ds = s.nodes.filter((n) => n.type === 'igd');
     for (const d of ds) d.level = 3; // the widest reach: all three take in the IgM
     expect(boostersOf(s, m).length).toBe(3);
-    expect(boostOf(s, m)).toBe(IGD.cap); // 3 × 30% = 90%, capped
+    expect(boostOf(s, m)).toBe(CONFIG.evolve.igd.cap); // 3 × 30% = 90%, capped
     s.nodes = s.nodes.filter((n) => n !== ds[2]); for (const d of ds) delete d.level;
     expect(boostOf(s, m)).toBeCloseTo(0.4); // two at level 1: 20% + 20%
     // a fight: the IgM's hits credit both IgDs, equally (same level)

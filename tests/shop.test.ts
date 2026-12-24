@@ -101,7 +101,7 @@ describe('Shop: stars, mastery, contracts, challenges, flawless wins', () => {
     expect(newGame(1, p).energy).toBe(newGame(1).energy + 10);
     const s = newGame(1, p);
     expect(unitPrice(s, 'basophil')).toBe(unitPrice(newGame(1), 'basophil') - 5);
-    expect(levelUpPrice({}, s)).toBe(Math.round(CONFIG.nodeLevels.energy[1] * 0.9));
+    expect(levelUpPrice({ type: 'igm' }, s)).toBe(Math.round(CONFIG.nodeLevels.energy.igm[1] * 0.9));
     expect(igeLife(s)).toBe(igeLife(newGame(1)) + 1);
     expect(s.stock.white).toBe(1);
     expect(income({ ...newGame(1, perksOf(c, allSeals('liver'))), wave: 1 } as State)).toBeCloseTo(income({ ...newGame(1), wave: 1 } as State) * 1.05);

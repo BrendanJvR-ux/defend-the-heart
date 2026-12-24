@@ -3,7 +3,7 @@ import { attackOf } from './bossAi';
 import { CONFIG, describeBug, type NodeType } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { shownPos, drawnSize } from './stage';
-import { type State, type Pathogen, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes } from './sim';
+import { type State, type Pathogen, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes, bleeding, hindered } from './sim';
 import { esc } from './text';
 import { nodeFit } from './guide';
 
@@ -30,7 +30,7 @@ export function inspectHtml(s: State, q: Pathogen): string {
   const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * (q.swarm?.speed ?? 1) * (s.duel?.mut.speed ?? 1) * 10) / 10;
   // a boss-wave boss does its share of the boss's harm; a duel's lone boss does its full harm (q.harm)
   const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * (q.harm ?? 1) * (s.duel?.mut.harm ?? 1) * mul);
-  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed by IgA to ×${q.slow})</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}</p>`);
+  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed to ${Math.round(q.slow * 100)}%)</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}</p>`);
   if (st.contactDps) rows.push(`<p><b>Harms a white cell</b> ${Math.round(st.contactDps * mul * 10) / 10} a second on contact</p>`);
   // how hard your IgG hits it: the best match among the targets you can aim at
   if (tx) {
@@ -48,8 +48,12 @@ export function inspectHtml(s: State, q: Pathogen): string {
   if ((q.surgeT ?? 0) > 0) traits.push('<b>Surging now</b>: its partner fell.');
   if (st.blebs) traits.push(q.bleb ? `Carries a decoy bleb: the next antibody strike only pops it (another grows ${st.blebs.every} s later).` : `Its decoy bleb is spent: another grows in ${Math.max(0, q.blebT ?? 0).toFixed(1)} s.`);
   if (st.partners) traits.push(`When it dies, the nearest of its kind surges ${Math.round((st.partners.factor - 1) * 100)}% faster for ${st.partners.for} s.`);
-  if (q.divideT != null) traits.push(`Divides in ${Math.ceil(q.divideT)} s.`);
-  if (q.breeds && q.breedT != null) traits.push(`Splits in ${Math.ceil(q.breedT)} s (the kidney: ${q.breeds} more time${q.breeds === 1 ? "" : "s"}).`);
+  if ((q.holdT ?? 0) > 0) traits.push('<b>Held still</b> for a moment.');
+  if (bleeding(q)) traits.push(`<b>Bleeding</b> through an open pore: ${Math.round((st.boss ? CONFIG.evolve.cmp.bossBleed : CONFIG.evolve.cmp.bleed) * 100)}% of its full health a second.`);
+  // (what is slowed splits later: the time as it goes now)
+  const splitsIn = (t: number) => Math.ceil(t / Math.max(0.1, hindered(q)));
+  if (q.divideT != null) traits.push(`Divides in ${splitsIn(q.divideT)} s.`);
+  if (q.breeds && q.breedT != null) traits.push(`Splits in ${splitsIn(q.breedT)} s (the kidney: ${q.breeds} more time${q.breeds === 1 ? "" : "s"}).`);
   if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
   if (st.acidProof && !st.ability) traits.push('Acid-proof: stomach acid heals it.');
   if (st.slowImmune && st.boss) traits.push('IgA cannot slow it.');

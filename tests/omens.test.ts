@@ -44,7 +44,7 @@ describe('What it is about to do', () => {
 describe('What has split is seen as two', () => {
   const divided = (type: PathogenType) => {
     const s = newGame(0); s.nodes = []; startWave(s); quiet(s);
-    const p = mk(s, type, M.VESSEL_IDS[0], 300); p.hp = p.maxHp = 1000; p.divideT = 0.01; p.slow = 1e-6; p.slowT = 1e9; tick(s, 0.05);
+    const p = mk(s, type, M.VESSEL_IDS[0], 300); p.hp = p.maxHp = 1000; p.divideT = 0; p.slow = 1e-6; p.slowT = 1e9; tick(s, 0.05);
     const both = s.pathogens.filter((x) => x.type === type); expect(both.length, type).toBe(2);
     return { mother: p, daughter: both.find((x) => x !== p)! };
   };

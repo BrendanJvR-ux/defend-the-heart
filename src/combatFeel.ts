@@ -8,7 +8,6 @@
 // rules themselves make the strongest: an IgG's strike on what it is aimed at, which does double.
 
 import type { KillHow } from './sim';
-import type { NodeType } from './config';
 
 // ── How heavy a blow is ──
 export type Impact = 'light' | 'medium' | 'heavy' | 'decisive';
@@ -138,16 +137,6 @@ export function moodShape(m: { mood: Mood; k: number }): { reach: number; sx: nu
     default: return { reach: 0, sx: 1, sy: 1, pace: 1 };
   }
 }
-
-// ── A top form's own mark on its strike ──
-/** What a node's top form adds to its strike, by kind (drawn in src/draw.ts): the words are the Field Guide's. */
-export const SIGNATURE: Partial<Record<NodeType, string>> = {
-  igm: 'The Citadel\'s net lands as two rings, one inside the other.',
-  igg: 'The Last Word ends its strike with a full stop: a blot of ink where it landed.',
-  iga: 'The Widow\'s thread splits into a web as it catches.',
-  ige: 'The Calamity\'s bolt forks.',
-  cmp: 'The Unmaker\'s chain runs double.',
-};
 
 // ── The Field Guide's page of feats ──
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');

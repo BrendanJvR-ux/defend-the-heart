@@ -110,11 +110,6 @@ button.danger { color: var(--red-dark); }
 .popover .sub { color: var(--soft); font-size: 13px; }
 .popover .x { position: absolute; top: 4px; right: 4px; min-height: 30px; padding: 0 9px; border: none; box-shadow: none; background: transparent; font-size: 20px; }
 .newTag { font-style: normal; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #fff; background: #2c6a2c; border-radius: 6px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
-.nodeStats { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 13px; }
-.nodeStats th { text-align: left; font-weight: 600; color: var(--soft); padding: 1px 6px 1px 0; width: 30%; }
-.nodeStats td { padding: 1px 4px; font-variant-numeric: tabular-nums; }
-.nodeStats td.up { color: #2c6a2c; font-weight: 700; }
-.nodeStats td.head { font-size: 11px; color: var(--soft); }
 .prio { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 6px; }
 .prio button { min-height: 28px; padding: 2px 8px; font-size: 12.5px; }
 .prio button.on { background: var(--ink); color: var(--paper); }
@@ -1324,13 +1319,11 @@ body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body
 .plate .opens p { margin: 3px 0; }
 
 /* what a placed IgG node is aimed at: the pathogen's picture and name */
-.aimCards { display: grid; gap: 6px; margin: 6px 0 8px; }
-.aimCard { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; background: rgba(255, 252, 240, 0.75); border: 1.5px solid var(--ink); border-radius: var(--sketch); }
-.aimCard .aimPic { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff7e6, #ead8b8); border: 1.5px solid rgba(42, 30, 24, 0.45); }
-.aimCard > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.aimCard small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft, #6b5a4a); }
-.aimCard b { font-size: 16px; color: var(--red-dark); }
-.aimCard .sub { font-size: 12.5px; }
+.aimCard { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 4px 8px 4px 4px; background: rgba(255, 252, 240, 0.75); border: 1.5px solid var(--ink); border-radius: var(--sketch); }
+.aimCard .aimPic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff7e6, #ead8b8); border: 1.5px solid rgba(42, 30, 24, 0.45); }
+.aimCard .aimWho { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.aimCard small { font-size: 11px; color: var(--soft); }
+.aimCard .aimWho b { font-size: 15.5px; line-height: 1.1; color: var(--red-dark); }
 .aimCard .gram { align-self: flex-start; margin-top: 2px; }
 
 /* ── The top bar's three groups (who, vitals, yours), and its newer buttons: in the older layouts the groups are not
@@ -1532,22 +1525,43 @@ body.shell #app #tip.onPanel { left: auto; top: auto; right: max(8px, env(safe-a
 body.shell #app #panel.tipped::after { content: ''; flex: none; height: var(--tip-h, 0px); }
 
 /* ── The Immune Evolution Update: a lymph node's three forms ── */
-/* the strip in a node's own panel: its three forms in a row, the one it has now ringed in gold */
-.evoStrip { list-style: none; display: flex; align-items: stretch; justify-content: center; gap: 2px; margin: 6px 0 8px; padding: 0; }
-.evoStrip li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px 4px; border: 1.5px solid transparent; border-radius: var(--sketch-sm); text-align: center; }
-.evoStrip li img { width: 74px; height: 58px; max-width: 100%; object-fit: contain; }
-.evoStrip li b { font-size: 12px; line-height: 1.15; color: var(--soft); font-weight: 600; }
-.evoStrip li.now { border-color: #a8741a; background: linear-gradient(#fff9e6, #f4e4b4); box-shadow: inset 0 0 0 2px rgba(255, 250, 235, 0.9); }
-.evoStrip li.now b { color: var(--red-dark); font-weight: 700; font-size: 13px; }
-.evoStrip li.past img { opacity: 0.55; filter: saturate(0.6); }
-.evoStrip li.hidden b { font-style: italic; }
-.evoStrip li.evoArrow { flex: 0 0 12px; align-self: center; padding: 0; border: 0; font-size: 20px; color: var(--soft); }
+/* a placed node's card (src/nodeCard.ts): what it is, its few numbers, what it can do, the next form and its price */
+.popover.nodeCard { width: 330px; padding: 10px 12px; }
+.popover.nodeCard:focus { outline: none; }
+.nodeCard p { margin: 5px 0; }
+.ncHead { display: flex; align-items: center; gap: 8px; margin-right: 24px; }
+.ncHead img { flex: none; width: 74px; height: 58px; object-fit: contain; }
+.nodeCard .ncHead h3 { margin: 0; line-height: 1.15; }
+.nodeCard .ncHead .sub { margin: 2px 0 0; line-height: 1.25; }
+.ncFigs { list-style: none; display: flex; margin: 6px 0; padding: 5px 0; border-block: 1px solid rgba(35, 26, 20, 0.4); }
+.ncFigs li { flex: 1 1 0; min-width: 0; padding: 0 4px; text-align: center; }
+.ncFigs li + li { border-left: 1px solid rgba(35, 26, 20, 0.2); }
+.ncFigs b { display: block; font-size: 18px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ncFigs small { display: block; margin-top: 1px; font-size: 11px; line-height: 1.15; color: var(--soft); }
+.ncAbility { font-size: 13px; }
+.ncAbility b { color: var(--red-dark); }
+.ncAbility.won b::before { content: '◆ '; color: #a8741a; }
+/* (the next form: its picture beside its name and price, then what it brings across the whole width) */
+.nodeCard button.evolve { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 1px 8px; width: 100%; margin: 7px 0; padding: 4px 9px 6px 6px; text-align: left; line-height: 1.25; }
+.nodeCard button.evolve img { width: 54px; height: 42px; object-fit: contain; }
+.nodeCard button.evolve > b { font-size: 14.5px; line-height: 1.15; }
+.nodeCard button.evolve em { font-style: normal; font-weight: 700; color: var(--red-dark); white-space: nowrap; }
+.nodeCard button.evolve small { grid-column: 1 / -1; padding-left: 3px; font-size: 12.5px; opacity: 1; }
+.nodeCard button.evolve .why { color: #a02a20; }
+/* (what cannot be paid for yet is still there to be read) */
+.nodeCard button.evolve[disabled] { opacity: 1; color: #5c4b40; background: rgba(255, 252, 240, 0.5); }
+.nodeCard button.evolve[disabled] img { opacity: 0.6; }
+.nodeCard .prio { gap: 3px; margin: 6px 0; }
+.nodeCard .prio button { min-height: 25px; padding: 1px 7px; font-size: 12px; }
+.nodeCard [data-act="repair"] { width: 100%; margin: 4px 0; }
+.ncLast { display: flex; align-items: center; gap: 8px; }
+.ncLast p { flex: 1; min-width: 0; font-size: 12.5px; color: var(--soft); }
+.ncLast button { flex: none; min-height: 34px; padding: 2px 12px; }
 #popover .motto, .motto { margin: 6px 0 4px; font-style: italic; color: #7a5412; text-align: center; font-size: 13.5px; }
 .motto small { display: block; font-style: normal; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
 button.evolve { background: linear-gradient(#fff8e2, #f3dfa8); border-color: #6a4a10; }
 button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(#fff8e2, #f0d894); }
 /* the marks a node has earned on this organ */
-.evoMarks { margin: 4px 0; font-size: 12.5px; }
 .evoMark { display: inline-block; padding: 0 7px; margin: 1px 1px; border: 1.3px solid currentColor; border-radius: 10px; font-size: 11.5px; font-weight: 700; background: rgba(255, 252, 240, 0.8); white-space: nowrap; }
 .evoMark.firstBlood { color: #8a2a1a; } .evoMark.veteran { color: #3a5a8a; } .evoMark.centurion { color: #8a5a12; }
 .evoMark.giantSlayer { color: #6a1e4a; } .evoMark.lastStand { color: #b8321e; } .evoMark.mvp { color: #a8741a; }
@@ -1565,8 +1579,6 @@ button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(
 .evoForms li small.gain { color: #2c6a2c; font-weight: 700; }
 .evoForms li.hidden b { font-style: italic; color: var(--soft); }
 .defender .motto { margin: 6px 0 0; font-size: 13px; }
-.defender .sign { margin: 3px 0 0; font-size: 12.5px; color: var(--soft); }
-@media (max-height: 640px) { .evoStrip li img { width: 56px; height: 44px; } .evoStrip { margin: 3px 0 4px; } }
 
 /* ── The Immune Evolution Update: the pathogens' characters ── */
 /* a boss's title beside its name (the introduction card, the boss bar, the Field Guide) and its line */
@@ -1938,6 +1950,12 @@ body.shell.compact #app #tip.onPanel { right: var(--dock-r); max-height: calc(10
 body.shell.compact #app .popover { width: min(270px, 42vw); max-height: calc(100% - 12px); padding: 9px 11px; font-size: 13px; }
 body.shell.compact #app .popover.wide { width: min(560px, 74vw); }
 body.shell.compact #app .popover.planPop { width: min(340px, 50vw); }
+/* (a placed node's card, on a small window: what it is and does on the left, what can be done with it on the right) */
+body.shell.compact #app .popover.nodeCard:not([hidden]) { display: grid; grid-template-columns: 1fr 1.12fr; gap: 0 12px; align-items: start; width: min(500px, 70vw); padding: 7px 10px; }
+body.shell.compact #app .nodeCard .ncDo { padding: 3px 22px 0 0; }
+body.shell.compact #app .nodeCard .ncDo > .evolve, body.shell.compact #app .nodeCard .ncDo > .ncLast { width: calc(100% + 18px); }
+body.shell.compact #app .nodeCard .ncHead { margin-right: 0; gap: 5px; }
+body.shell.compact #app .nodeCard .ncHead img { width: 58px; height: 46px; }
 body.shell.compact #app #notices { width: min(290px, 31vw); }
 body.shell.compact #app :is(#toast, #waveHint, #organTag, #bossBar) { font-size: 12px; padding: 3px 8px 4px; border-left-width: 4px; }
 body.shell.compact #app #waveHint b { font-size: 13px; }

@@ -432,7 +432,7 @@ Seven phases, each committed locally when its checks pass; results in RELEASE_CH
 2. Combat readability: friend from foe at a glance (IgM against Staphylococcus first), elites and bosses, one mark
    for one thing, hits that land (done).
 3. Tower evolution: form II a specialisation and form III a mastery for each of the seven kinds; a compact node card;
-   balance measured before and after with the scripted players.
+   balance measured before and after with the scripted players (done).
 4. Faults: the practice kept apart from the campaign, Back and Escape by the way one came, polish on every screen.
 5. Redundancy in menus, the top bar and panel, rules and code.
 6. Every mode and window size tested; speed before and after.

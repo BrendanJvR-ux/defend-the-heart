@@ -43,7 +43,7 @@ describe('The laboratory: one catalogue, in departments', () => {
     };
     for (const [id, prices] of Object.entries(was) as [UpgradeId, number[]][]) expect(UPGRADES[id].prices, id).toEqual(prices);
     for (const n of ['igg', 'iga', 'ige', 'ifn', 'cmp', 'igd']) expect(UPGRADES[`dmg-${n}` as UpgradeId].prices).toEqual(was['dmg-igm']);
-    expect(RULES).toBe('vfmp7o'); // (1f7a2cr at version 1.0's release candidate, until the harder rules of 2026-12-23: fewer sites, no free white cell, dividing pathogens, dearer repairs; the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
+    expect(RULES).toBe('11p98km'); // (vfmp7o until the evolved forms' own abilities of 2026-12-24; 1f7a2cr at version 1.0's release candidate, until the harder rules of 2026-12-23: fewer sites, no free white cell, dividing pathogens, dearer repairs; the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
   });
   it('the new research has final prices, set from the ladders, and every one is a whole positive number that rises', () => {
     expect(UPGRADES.affinity.prices).toEqual(LAB_PRICES.common); expect(UPGRADES.recognition.prices).toEqual(LAB_PRICES.specialised); expect(UPGRADES.homeostasis.prices).toEqual(LAB_PRICES.advanced);
@@ -194,7 +194,7 @@ describe('The laboratory: what each research does to a game', () => {
     expect(nodeCost(s, 'igm')).toBe(Math.round(CONFIG.nodes.igm.cost * 0.9)); expect(nodeCost(base, 'igm')).toBe(CONFIG.nodes.igm.cost);
     for (const t of Object.keys(CONFIG.nodes) as (keyof typeof CONFIG.nodes)[]) expect(nodeCost(s, t)).toBeGreaterThan(0);
     const tiny = newGame(0, { ...NO_PERKS, nodeCost: 0.0001 }); expect(nodeCost(tiny, 'igm')).toBe(1); // a discount never reaches nothing
-    expect(levelUpPrice(n, s)).toBe(Math.round(CONFIG.nodeLevels.energy[1] * 0.91)); expect(levelUpPrice(b, base)).toBe(CONFIG.nodeLevels.energy[1]);
+    expect(levelUpPrice(n, s)).toBe(Math.round(CONFIG.nodeLevels.energy[n.type][1] * 0.91)); expect(levelUpPrice(b, base)).toBe(CONFIG.nodeLevels.energy[n.type][1]);
     const both = perksOf(c, { lymphnode: ['clear', 'a', 'b'] }); expect(both.levelCost).toBeCloseTo(0.9 * 0.91, 3); // with the lymph node's mastery
   });
   it('chemotaxis, the marrow reserve, efficient metabolism, homeostasis and cytokine signalling', () => {

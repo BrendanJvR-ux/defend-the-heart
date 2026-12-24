@@ -6,24 +6,25 @@ import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, t
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
-  type State, type Unit, UNITS, PACE, repairCheck, repairPrice, nodeHp, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
-  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, nodeLevel, levelUpCheck, levelUpPrice, levelDef, totalWaves,
-  hasTarget, borrowCheck, selectableTargets, aimedAt, iggLimit, pathogenPos, cellPos, cancelCheck, sellCheck, sellValue, igeLife,
-  lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, CMP, boostOf, boostersOf, IGD, adaptation, type Adapter, feverCheck, feverCost,
-  STEP, abxAvailable, abxCheck, abxCost, play, nodeRange, prioritiesFor, PRIORITIES, type Priority,
+  type State, type Unit, type LymphNode, UNITS, PACE, broken, newGame, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
+  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, levelUpCheck, levelDef, totalWaves,
+  hasTarget, borrowCheck, aimedAt, iggLimit, pathogenPos, cellPos, igeLife,
+  lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, adaptation, type Adapter, feverCheck, feverCost,
+  STEP, abxAvailable, abxCheck, abxCost, play, nodeRange, PRIORITIES, type Priority,
 } from './sim';
 // every game this page starts shuffles which vessels the pathogens take
 play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, recordForm, recordFeat, exportBackup, importBackup, type Progress } from './progress';
 import { FEATS, FEAT_IDS, featsHtml, type Feat } from './combatFeel';
 import { streakOf } from './spectacle';
-import { EVOLUTION, MAX_LEVEL, ALL_FORMS, formKnown, nodeTitle, nodeFullName, fullNameOf } from './evolution';
+import { EVOLUTION, MAX_LEVEL, ALL_FORMS, formKnown, nodeFullName, fullNameOf } from './evolution';
 import { linksOf, linkLit, effectAt, breakthrough, roman, DEPT_INFO, labProgress, titleOf, bonusLines, withinGold } from './lab';
 import { labHtml, journalFor, journalForDoctrine, asksFirst, isResearchDept, type LabState, type LabCtx, type LabRoom } from './labUi';
 import { DOCTRINES, DOCTRINE_IDS, type DoctrineId } from './doctrine';
 import { debriefOf, trainedKind } from './debrief';
 import { RESEARCH_ART, DEPT_ART, art as labArt, COIN } from './labArt';
-import { evolutionStrip, markingsHtml, defendersHtml, roleBeside } from './evolutionUi';
+import { defendersHtml, roleBeside } from './evolutionUi';
+import { nodeCardHtml } from './nodeCard';
 import { bossLore } from './personality';
 import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
@@ -62,7 +63,7 @@ import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf
 import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, infectCardLine, strikeToSender } from './infectUi';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
-import { IGG_SKIN_OF, IGG_SKINS, iggSkin } from './nodeArt';
+import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, slowerQuality, autoStep, autoGraphics, QUALITY_NAME, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
@@ -316,7 +317,7 @@ const onOrgan = (p: { x: number; y: number }) => map.organClearance(intoFootprin
 function openOrgan() {
   const L = levelDef(s), lodged = lodgeCost(s);
   view.selectedSite = null; organCardOpen = true;
-  popover.classList.remove('wide', 'planPop'); popover.classList.add('organCard');
+  popoverIs('organCard');
   popover.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button><h3>${esc(L.title)}</h3>
     <div class="hpRow"><b>${s.heartHp}/${L.hp}</b><i><b style="width:${(s.heartHp / L.hp) * 100}%"></b></i><small>health</small></div>
     <p><b>${esc(L.feature)}.</b> ${esc(L.twist)}</p><p class="sub needs">${esc(L.handicap.text)}</p>
@@ -416,27 +417,22 @@ const bugNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathoge
 const targetNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(' and ');
 const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatch.other} on every other bacterium, ×${CONFIG.iggMatch.nonBacterium} on viruses.`;
 
-/** What an IgG node is aimed at, as a card for each target: the pathogen's picture, its name, its shape and stain. */
-function aimCards(targets: BacteriumType[]): string {
-  return `<div class="aimCards">${targets.map((b) => {
-    const st = CONFIG.pathogens[b], gram = st.taxon?.gram;
-    return `<div class="aimCard"><span class="aimPic">${icon(b, 58)}</span><span><small>Aimed at</small><b><i>${esc(st.plural ?? st.name)}</i></b><span class="sub">${esc([st.taxon ? shapeName(st.taxon.shape) : '', st.short].filter(Boolean).join(' · '))}</span>${gram ? `<em class="gram ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'thick-walled' : 'thin-walled'}</em>` : ''}</span></div>`;
-  }).join('')}</div>`;
-}
+/** What the one popover over the map holds now, as its class: a site's ring of kinds to build, a placed node's card, the
+ *  IgG target list, the organ's card, a vessel of an attack being planned, or (touch) the list of kinds. */
+function popoverIs(kind: '' | 'radial' | 'wide' | 'nodeCard' | 'organCard' | 'planPop') { popover.className = kind ? `popover ${kind}` : 'popover'; }
 function openSite(id: string, mode: View['popMode'] = 'main') {
   if (s.phase !== 'prep') {
     // during a wave a placed node can be looked at (what it is, and what an IgG is aimed at), not changed
     const node = nodeAt(s, id);
     if (!node || s.phase !== 'combat') { toast('Lymph nodes can only be placed between waves.'); return; }
-    view.selectedSite = id; view.popMode = 'main'; organCardOpen = false; nodePeek = true; popover.classList.remove('organCard', 'radial', 'up', 'wide');
-    popover.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button><h3>${esc(fullNameOf(node))} <i class="role">${esc(roleBeside(node.type, nodeLevel(node)))}</i></h3>${node.type === 'igg' ? aimCards(node.targets) : ''}<p class="sub">Form ${nodeLevel(node)} of ${MAX_LEVEL} · ${node.kills ?? 0} kill${node.kills === 1 ? '' : 's'} on this organ. It can be changed between waves.</p>${markingsHtml(node)}`;
+    view.selectedSite = id; view.popMode = 'main'; organCardOpen = false; nodePeek = true; popoverIs('nodeCard'); showPeek(node);
     placePopover(siteById(id));
     return;
   }
-  view.selectedSite = id; view.popMode = mode; organCardOpen = false; nodePeek = false; popover.classList.remove('organCard', 'radial', 'up');
-  popover.classList.toggle('wide', mode === 'aim' || mode === 'reaim'); // the target list: wide, so all twelve fit without scrolling
+  view.selectedSite = id; view.popMode = mode; organCardOpen = false; nodePeek = false;
   const site = siteById(id);
   const node = nodeAt(s, id);
+  popoverIs(mode !== 'main' ? 'wide' : node ? 'nodeCard' : view.touch ? '' : 'radial'); // (the target list is wide, so all twelve fit without scrolling)
   const x = `<button class="x" data-act="close" aria-label="Close">×</button>`;
   const back = `<p><button data-act="back">Back</button></p>`;
   if (mode === 'aim') {
@@ -446,55 +442,11 @@ function openSite(id: string, mode: View['popMode'] = 'main') {
     popover.innerHTML = `${x}<h3>Re-aim the IgG node</h3><p class="sub">Now aimed at ${targetNames(node.targets)}. Re-aiming costs ${CONFIG.iggRetarget} energy.</p>
       ${targetButtons('reaim', (b) => node.targets.includes(b) ? 'Already aimed here.' : retargetCheck(s, id, [b]).reason)}${back}`;
   } else if (node) {
-    const st = CONFIG.nodes[node.type];
-    const left = igeLife(s) - node.wavesFought;
-    const life = node.type === 'ige' ? `<p class="notice">Burns out after ${left} more wave${left === 1 ? '' : 's'}.</p>` : '';
-    const reaim = selectableTargets(s).length > 1 ? `<button data-act="toreaim">Re-aim (${CONFIG.iggRetarget} energy)</button>` : '';
-    const aim = node.type === 'igg' ? `${aimCards(node.targets)}${reaim ? `<p>${reaim}</p>` : ''}` : '';
-    const lv = nodeLevel(node), NL = CONFIG.nodeLevels, kills = node.kills ?? 0, price = levelUpPrice(node, s);
-    // what it does now: its level, the shop's upgrades and any IgD boost all counted
-    const dmg = st.damage * s.perks.dmg[node.type] * (node.type === 'iga' ? 1 : NL.damage[lv - 1]) * (1 + (node.off ? 0 : boostOf(s, node)));
-    const iga = node.type === 'iga', slowTo = (l: number) => Math.round((st.slow ?? 1) * NL.igaSlow[l - 1] * 100), slowFor = (l: number) => Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[l - 1] * 10) / 10;
-    const gain = node.type === 'igd' ? `+${[25, 30][lv - 1] ?? 30}% for the nodes it boosts${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
-      : iga ? `slows to ${slowTo(lv + 1)}% speed for ${slowFor(lv + 1)}s${lv === 2 ? `, +${Math.round((NL.range[2] - 1) * 100)}% reach` : ''}`
-      : lv === 1 ? `+${Math.round((NL.damage[1] - 1) * 100)}% damage` : `+${Math.round((NL.damage[2] - 1) * 100)}% damage, +${Math.round((NL.range[2] - 1) * 100)}% reach`;
-    // which nodes an IgD is strengthening, or what strengthens this one
-    const boosted = node.type === 'igd' ? s.nodes.filter((o) => !o.off && boostersOf(s, o).includes(node)) : [];
-    const by = node.type === 'igd' || node.off ? [] : boostersOf(s, node), added = Math.round(node.boostDealt ?? 0);
-    const boostLine = node.type === 'igd'
-      ? (node.off ? '' : `<p class="notice boostNote">${boosted.length ? `Boosting <b>${boosted.length} node${boosted.length === 1 ? '' : 's'}</b> now: each wears a gold tag on the map.` : 'Boosting no nodes yet: build others in its reach.'}</p>`)
-      : by.length ? `<p class="notice boostNote">Boosted by ${by.length === 1 ? `a level ${nodeLevel(by[0])} IgD` : `${by.length} IgDs`} nearby (gold threads run here): <b>+${Math.round(boostOf(s, node) * 100)}% damage</b>${by.length > 1 && boostOf(s, node) >= IGD.cap ? ` (the most IgDs can add)` : ''}.</p>` : '';
-    const lvChk = levelUpCheck(s, id);
-    // its numbers, and (below level 3) what the next level makes them: damage, how often, a second, reach
-    const fires = !st.kind, reach = Math.round(nodeRange(s, node)), every = st.cooldown;
-    const nextDmg = lv < 3 && !iga ? dmg * NL.damage[lv] / NL.damage[lv - 1] : dmg, nextReach = lv < 3 ? Math.round(reach * NL.range[lv] / NL.range[lv - 1]) : reach;
-    const fmt = (v: number) => (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
-    // complement: the most its four marks add on a thin-walled bacterium, at this strength
-    const markPct = (d: number) => Math.round(CMP.perMark * CMP.max * CMP.thin * (d / CONFIG.nodes.cmp.damage) * 100);
-    const row = (label: string, now: string, next: string) => `<tr><th>${label}</th><td>${now}</td>${lv < 3 ? `<td class="${next !== now ? 'up' : ''}">${next !== now ? `→ ${next}` : ''}</td>` : ''}</tr>`;
-    const statTable = fires ? `<table class="nodeStats">${lv < 3 ? `<tr><th></th><td></td><td class="head">next form</td></tr>` : ''}
-      ${node.type === 'iga' ? '' : row('Damage', fmt(dmg) + (node.type === 'igg' ? ' × match' : ''), fmt(nextDmg) + (node.type === 'igg' ? ' × match' : ''))}
-      ${node.type === 'cmp' ? row('Marks', `up to +${markPct(dmg)}%`, `up to +${markPct(nextDmg)}%`) : ''}
-      ${row('Every', `${every}s`, `${every}s`)}${node.type === 'iga' ? '' : row('A second', fmt(dmg / every), fmt(nextDmg / every))}${row('Reach', String(reach), String(nextReach))}
-      <tr><th>Dealt</th><td colspan="2">${Math.round(node.dealt ?? 0)} damage on this organ</td></tr></table>` : '';
-    // which pathogen in reach it fires at (set between waves)
-    const prio = fires && prioritiesFor(node.type).length ? `<div class="prio"><span class="sub">Fires at:</span> ${PRIORITIES.filter((p) => prioritiesFor(node.type).includes(p.id)).map((p) => `<button data-act="prio" data-prio="${p.id}" class="${(node.priority ?? 'first') === p.id ? 'on' : ''}" aria-pressed="${(node.priority ?? 'first') === p.id}" title="${esc(p.blurb)}">${p.label}</button>`).join('')}</div>` : '';
-    // (the top form's name is kept back until one has been reached: it is a silhouette in the strip above)
-    const nextName = lv < 3 ? (lv + 1 < MAX_LEVEL || progress.forms?.includes(`${node.type}:${lv + 1}`) ? nodeTitle(node.type, lv + 1) : 'its final form') : '';
-    const levelBtn = lv < 3 ? `<p><button data-act="levelUp" class="evolve" ${lvChk.ok ? '' : 'disabled'} title="${esc(lvChk.reason)}">Evolve into ${esc(nextName)} · ${price} energy<small>${gain}, for the rest of this organ${lvChk.ok ? '' : ` · ${esc(lvChk.reason)}`}</small></button></p>` : `<p class="motto">“${esc(EVOLUTION[node.type].motto)}”</p>`;
-    // damage pathogens have done it, for good: repaired between waves for energy
-    const rp = repairPrice(s, node), rpChk = repairCheck(s, id), hpNow = Math.round(nodeHp(node));
-    const health = node.wear ? `<p class="sub nodeHealth"><b>Health ${hpNow} of ${CONFIG.nodeHealth.max}</b>${broken(node) ? ': broken, silent until repaired' : ''}. Damage from pathogens stays until it is repaired.</p>${s.phase === 'prep' ? `<p><button data-act="repair" ${rpChk.ok ? '' : 'disabled'} title="${esc(rpChk.reason)}">Repair to full · ${rp} energy${rpChk.ok ? '' : `<small>${esc(rpChk.reason)}</small>`}</button></p>` : ''}` : '';
-    const level = `${health}<p class="sub"><b>Form ${lv} of ${MAX_LEVEL}</b>${lv === 3 ? ' (its last evolution)' : ''} · ${node.type === 'igd' ? `its boost has added ${added} damage` : `${kills} pathogen${kills === 1 ? '' : 's'} destroyed`} on this organ.</p>${markingsHtml(node)}${levelBtn}`;
-    // a node placed since the last wave can be taken back, for everything paid for it
-    const cancel = cancelCheck(s, id).ok ? `<p><button data-act="cancel" class="danger">Cancel this node<small>+${node.paid} energy back</small></button></p>`
-      : sellCheck(s, id).ok ? `<p><button data-act="sell" class="danger">Sell this node<small>+${sellValue(node)} energy back${sellValue(node) ? ', half what it cost' : ' (it came free)'}</small></button></p>` : '';
-    popover.innerHTML = `${x}<h3>${esc(fullNameOf(node))} <i class="role">${esc(roleBeside(node.type, lv))}</i></h3><p class="sub">Guards the ${esc(vesselName(site.vessel).toLowerCase())}.</p>${evolutionStrip(node.type, lv, progress.forms, iggSkin(node))}${aim}<p>${esc(forTouch(st.blurb))}</p><p class="sub">${node.type === 'igd' ? `Every other node in its reach, on any vessel, does ${[20, 25, 30][lv - 1]}% more damage` : node.type === 'ifn' ? `${Math.round(dmg * 10) / 10} a second to every virus in its field, which it slows to ${[60, 50, 45][lv - 1]}% speed; white cells in it can't be hijacked` : `${Math.round(dmg * 10) / 10} damage${node.type === 'igg' ? ' × match' : node.type === 'cmp' ? `, marking it to burst for ${CMP.perMark} a mark` : ''} every ${st.cooldown}s`}${st.slow ? `, slows to ${Math.round(st.slow * NL.igaSlow[lv - 1] * 100)}% speed for ${Math.round((st.slowSeconds ?? 2) * NL.igaSlowTime[lv - 1] * 10) / 10}s` : ''}.</p>${statTable}${prio}${boostLine}${level}${life}${cancel}`;
+    popover.innerHTML = nodeCardHtml(s, node, { vessel: vesselName(site.vessel), found: progress.forms });
   } else if (!view.touch) {
     // with a pointer: the kinds of node in a ring round the site; pointing at one (or focusing it) previews it on the
     // site, reach and all, and describes it under the ring, with the combinations it would join here
     const kinds = shown().nodes, n = kinds.length, R = 75;
-    popover.classList.add('radial');
     const btns = kinds.map((t, i) => {
       const st = CONFIG.nodes[t], c = t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
       const a = -Math.PI / 2 + (i / n) * Math.PI * 2, x = 104 + Math.cos(a) * R, y = 104 + Math.sin(a) * R;
@@ -536,16 +488,23 @@ function placePopover(site: ReturnType<typeof siteById>) {
   const wide = popover.classList.contains('wide'), left = wide ? a.x + (a.w - pw) / 2 : cx > a.x + a.w * 0.6 ? cx - pw - 30 : cx + 30;
   const at = inSafe(left, wide ? a.y + (a.h - ph) / 2 : cy - ph / 2, pw, ph);
   popover.style.left = `${at.left}px`; popover.style.top = `${at.top}px`;
-  (popover.querySelector('button:not([disabled]):not(.x)') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+  // (the card itself takes the focus, not its first button: a press of the space bar must never buy something)
+  popover.setAttribute('aria-label', popover.querySelector('h3')?.textContent ?? '');
+  popover.focus({ preventScroll: true });
 }
 /** A duel's planner: the vessel whose pop-up is open. */
 let planVessel: VesselId | null = null;
 /** A placed node looked at during a wave (its popover open, read-only). */
-let nodePeek = false;
+let nodePeek = false, peekHtml = '', peekAt = 0;
+/** That card, with the node as it is now: its kills, its health. */
+function showPeek(n: LymphNode) {
+  const h = nodeCardHtml(s, n, { vessel: vesselName(siteById(n.site).vessel), found: progress.forms });
+  if (h !== peekHtml || popover.hidden) { peekHtml = h; popover.innerHTML = h; }
+}
 function closeSite() {
   nodePeek = false;
   if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popover.classList.remove('wide', 'organCard', 'planPop', 'radial', 'up');
+  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popoverIs('');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
 let preloadedLast = -1;
@@ -598,7 +557,6 @@ popover.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
   const id = view.selectedSite;
   if (!el || el.disabled || !id) { if (el?.dataset.act === 'close') closeSite(); return; }
-  popover.classList.remove('organCard');
   const what = el.dataset.act;
   if (what === 'close') closeSite();
   else if (what === 'back') openSite(id, 'main');
@@ -694,6 +652,8 @@ canvas.addEventListener('pointerdown', (e) => {
     else if (siteAt(p)) openSite(siteAt(p)!);
   }
 });
+// (a card opened by a press keeps the focus: the press itself would give it back to the page)
+canvas.addEventListener('mousedown', (e) => { if (document.activeElement === popover) e.preventDefault(); });
 canvas.addEventListener('pointermove', (e) => {
   const p = toMap(e);
   peekCards(e.clientX, e.clientY);
@@ -1082,7 +1042,7 @@ function openPlanVessel(entry: VesselId) {
   planVessel = entry; view.selectedSite = null;
   const y = popover.querySelector('.attackGroups')?.scrollTop ?? 0;
   popover.innerHTML = vesselPopHtml(adraft, entry);
-  popover.classList.add('planPop');
+  popoverIs('planPop');
   popover.hidden = false;
   // beside the vessel's middle, on the side with more room, kept inside the map
   const v = map.VESSELS[map.routesOf(entry)[0]], at = map.pointAt(v, v.length * 0.45);
@@ -3215,6 +3175,7 @@ function refresh(now: number) {
   // (a node looked at during a wave stays open until the wave ends; anything else open closes when one starts)
   if (s.phase !== 'prep' && !popover.hidden && !organCardOpen && !(s.phase === 'combat' && nodePeek && view.selectedSite && nodeAt(s, view.selectedSite))) closeSite();
   else if (s.phase === 'prep' && nodePeek) closeSite(); // (the wave over: its read-only view goes)
+  else if (nodePeek && !popover.hidden && now - peekAt > 400) { peekAt = now; showPeek(nodeAt(s, view.selectedSite!)!); }
   // the music follows the game: calm between waves and in the menu, quicker in a wave, darker under a boss
   setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
   setMusicPressure(menuPage ? 0 : musicPressure());
@@ -3315,8 +3276,8 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string | (()
   { id: 'hiv', when: () => s.phase === 'prep' && levelDef(s).id === 'lymphnode' && s.wave === levelDef(s).waves.length, title: 'HIV is coming',
     body: 'The last wave sends HIV up every vessel. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave: kill it far out, with IgM and IgE.' },
   // (levelling up comes after the newer things a fresh organ brings)
-  { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.length > 0 && s.energy >= CONFIG.nodeLevels.energy[1], title: 'Evolve your lymph nodes',
-    body: `Energy can make a node stronger for the rest of this organ. Between waves, click a node and Evolve: its second form for ${CONFIG.nodeLevels.energy[1]} energy, its final form for ${CONFIG.nodeLevels.energy[2]} more, each with its own shape and name. IgM, IgG, IgE and complement hit harder; IgA slows harder and for longer; interferon burns and slows more; IgD boosts more. A gold arrow marks the nodes you can afford to evolve. With fewer sites to build on, evolving is how a defence grows.` },
+  { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.some((n) => levelUpCheck(s, n.site).ok), title: 'Evolve your lymph nodes',
+    body: 'Energy can make a node stronger for the rest of this organ. Between waves, click a node and Evolve: each of its two later forms has its own shape and name, hits harder and learns something new, and its card says exactly what. A gold arrow marks the nodes you can afford to evolve. With so few sites to build on, evolving is how a defence grows.' },
 ];
 function tips() {
   // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)

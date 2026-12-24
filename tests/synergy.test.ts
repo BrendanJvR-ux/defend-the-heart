@@ -52,14 +52,14 @@ describe('Agglutination (IgM + Complement)', () => {
     p.cmp = 2; p.cmpT = 3;
     const ha = a.hp;
     onIgmHit(s, p, 10, n.id);
-    expect(a.slow).toBeLessThanOrEqual(S.agglut.hold); expect(b.slow).toBeLessThanOrEqual(S.agglut.hold);
+    for (const q of [a, b]) { expect(q.hold).toBeLessThanOrEqual(S.agglut.hold); expect(q.holdT).toBeGreaterThan(0); }
     expect(a.hp).toBeCloseTo(ha - 10 * S.agglut.share, 5);
     expect(s.stats.combos?.agglut).toBe(1);
     onIgmHit(s, p, 10, n.id); expect(s.stats.combos?.agglut).toBe(1); // cooling down
   });
   it('takes a clump: one pathogen alone is not bound', () => {
     const s = bare(), { n } = nodeAt(s, 'igm'), p = mk(s, 'saureus', M.VESSEL_IDS[0], 200); p.cmp = 3; p.cmpT = 3;
-    onIgmHit(s, p, 10, n.id); expect(s.stats.combos?.agglut).toBeUndefined(); expect(p.slow).toBe(1);
+    onIgmHit(s, p, 10, n.id); expect(s.stats.combos?.agglut).toBeUndefined(); expect(p.holdT ?? 0).toBe(0);
   });
 });
 

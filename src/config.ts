@@ -169,7 +169,7 @@ export const CONFIG = {
     igm: { name: 'IgM lymph node', short: 'IgM', role: 'guardian', cost: 70, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
     igg: { name: 'IgG lymph node', short: 'IgG', role: 'sniper', cost: 45, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
       blurb: 'Cheap and aimed at one bacterium you pick: double damage on it, but half on every other bacterium and almost nothing on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike, buying your other nodes time. Good against fast viruses.' },
+    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike (it splits later, too), buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs ──
@@ -178,7 +178,7 @@ export const CONFIG = {
     cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 420, shotSpeed: 1,
-      blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage (25% at level 2, 30% at level 3). Several IgDs add up, to +60% at most.' },
+      blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage. Several IgDs add up, to +60% at most.' },
   } as Record<NodeType, NodeStats>,
 
   /** A white cell, sent up a vessel: it walks out from the organ, stopping to fight everything it touches (`dps` a
@@ -251,11 +251,37 @@ export const CONFIG = {
     announceGap: 8, bigCatch: 5, lastLine: 0.92,
   },
   vitals: { bands: [0.8, 0.6, 0.4, 0.2] as [number, number, number, number], weakBeat: 0.55, dropped: 0.18, fail: 2.2, failReduced: 0.7, recover: 1.6, alarmEvery: 2.6 },
-  /** Lymph node levels: every node starts at level 1; between waves the player can raise it, with energy, to level 2
-   *  and then 3, for the rest of the organ (the next organ starts afresh). `energy`: the price of each step (to level 2,
-   *  to level 3); `damage` and `range`: × at each level. IgA levels deepen its slow instead of its damage: its target's
-   *  speed × `igaSlow` more, for `igaSlowTime` × as long. */
-  nodeLevels: { energy: [0, 35, 85], damage: [1, 1.1, 1.2], range: [1, 1, 1.1], igaSlow: [1, 0.8, 0.62], igaSlowTime: [1, 1.25, 1.5] },
+  /** Lymph node evolution: every node starts in its first form; between waves the player can raise it, with energy, to its
+   *  second and then its third, for the rest of the organ (the next organ starts afresh). `energy`: the price of each
+   *  step, by kind: about half what the node costs, then a little more than its price again. `damage` and `range`: × at each form.
+   *  IgA's forms deepen its slow instead of its damage: its target's speed × `igaSlow` more, for `igaSlowTime` × as long. */
+  nodeLevels: {
+    energy: { igm: [0, 35, 85], igg: [0, 25, 55], iga: [0, 20, 50], ige: [0, 35, 85], ifn: [0, 30, 65], cmp: [0, 25, 60], igd: [0, 25, 55] } as Record<NodeType, [number, number, number]>,
+    damage: [1, 1.1, 1.2], range: [1, 1, 1.1], igaSlow: [1, 0.8, 0.62], igaSlowTime: [1, 1.25, 1.5],
+  },
+  /** What each kind learns as it evolves: one ability at its second form, one more at its third (their names and words are
+   *  in src/evolution.ts). Three numbers in a row are for the three forms.
+   *  IgM: every `every`th shot strikes up to `strikes` pathogens in reach at once.
+   *  IgG: from form 2 each hit in a row on the same pathogen does `per` more, up to `max`; form 3 finishes what it is
+   *  aimed at when a hit leaves it under `finish` of its health (a boss `bossFinish`).
+   *  IgA: its slow also takes `strands` more pathogens, the nearest within `radius` of its target.
+   *  IgE: from form 2 each hit does `burst` of its damage to every pathogen within `radius` of its target; `waves` are added
+   *  to its life; form 3 strikes `blaze` times as fast in its last wave.
+   *  Interferon: `slow` is the speed it leaves viruses; no virus a form 2 field has touched splits again, and nothing in it
+   *  sheds viruses; form 3 holds each virus still for `hold` s as it enters (a boss `bossHold`).
+   *  Complement: `marks` left by each hit; a full set from form 3 opens a pore, and the pathogen loses `bleed` of its full
+   *  health a second (a boss `bossBleed`) while the marks last.
+   *  IgD: `boost` to the damage of every node in its reach, all of them together `cap` at most; with a form 2 near, nodes
+   *  waste no shot on a pathogen that is already as good as dead; every `beat` s a form 3 has them all fire at once. */
+  evolve: {
+    igm: { every: 3, strikes: [1, 2, 4] },
+    igg: { per: 0.12, max: 0.6, finish: 1 / 3, bossFinish: 0.1 },
+    iga: { strands: [0, 1, 99], radius: 60 },
+    ige: { burst: 0.3, radius: 60, waves: [0, 1, 2], blaze: 2 },
+    ifn: { slow: [0.6, 0.5, 0.45], hold: 1.2, bossHold: 0.5 },
+    cmp: { marks: [1, 2, 2], bleed: 0.03, bossBleed: 0.01 },
+    igd: { boost: [0.2, 0.2, 0.25], cap: 0.6, beat: 8 },
+  },
   /** IgG damage multipliers: `target` on the bacterium it is aimed at (its boss too), `other` on every other bacterium,
    *  `nonBacterium` on viruses and the rest. */
   iggMatch: { target: 2, other: 0.5, nonBacterium: 0.25 },
@@ -372,7 +398,7 @@ export const CONFIG = {
   mastCell: { role: 'bomb', energy: 30, max: 5, speed: 170, trigger: 36, radius: 90, damage: 50 },
   /** Every wave of an organ is tougher than the last: pathogens have this much more health a wave after the first
    *  (on top of any growth the organ has of its own). */
-  waveHpGrowth: 0.045,
+  waveHpGrowth: 0.05,
   /** The local antibiotics: bought once in the shop, then used on any organ. One dose a wave, for `cost` energy (× the
    *  organ's own `abxCost`), into one vessel: every bacterium on it takes damage (a bacterial boss ×`bossFactor`);
    *  viruses and your own cells are untouched. Two drugs to choose from at each dose: each works fully on one Gram
@@ -1229,6 +1255,11 @@ export function describeBug(t: PathogenType): string {
   const st = CONFIG.pathogens[t], tx = st.taxon;
   if (!tx) return st.short ?? '';
   return [wallName(tx.gram), shapeName(tx.shape), st.short].filter(Boolean).join(', ');
+}
+/** What an IgA's hit does at a form: the speed it slows to (a share) and for how long, the player's research counted. */
+export function igaHold(form: number, perks: { igaSlow?: number; slowTime?: number; igaTime?: number } = {}): { to: number; sec: number } {
+  const NL = CONFIG.nodeLevels, st = CONFIG.nodes.iga;
+  return { to: st.slow! * NL.igaSlow[form - 1] * (perks.igaSlow ?? 1), sec: st.slowSeconds! * NL.igaSlowTime[form - 1] * (perks.slowTime ?? 1) * (perks.igaTime ?? 1) };
 }
 /** A lymph node type with its role: "IgM · guardian". */
 export const nodeLabel = (t: NodeType) => `${CONFIG.nodes[t].short} · ${CONFIG.nodes[t].role}`;

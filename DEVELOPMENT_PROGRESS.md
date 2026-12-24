@@ -1644,4 +1644,7 @@ figures and what was not checked: RELEASE_CHECKLIST.md, "The final refinement". 
 is done: a full-window field in every wide window, a panel that folds itself in a wave, three layouts
 (`src/panelState.ts`), a quieter ground, figures up to 21% larger in a wave, controls first in an attack. Phase 2 (combat readability) is
 done: nodes and pathogens told apart by rim, shape and measured colour, five kinds of shot, one mark for our cells and
-one for bosses, signs before a split, a leap, a seizure and a trampling, fewer words and numbers on the map.
+one for bosses, signs before a split, a leap, a seizure and a trampling, fewer words and numbers on the map. Phase 3
+(tower evolution) is done: an ability of its own for each kind at its second and third form (`CONFIG.evolve`), each
+drawn; one compact card for a placed node (`src/nodeCard.ts`); evolving measured as a real second way to play beside
+building wide, the game as hard as it was; rules stamp `11p98km`.

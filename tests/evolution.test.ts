@@ -1,12 +1,12 @@
 // The Immune Evolution Update, part 2: the lymph nodes' named forms. Their titles and what each form really adds, the
 // forms found (saved with the Field Guide), the marks a node earns, and where the names are shown.
 import { describe, it, expect } from 'vitest';
-import { CONFIG, LEVELS, NODE_TYPES, type NodeType } from '../src/config';
+import { CONFIG, LEVELS, NODE_TYPES, igaHold, type NodeType } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, resumeGame, placeNode, levelUpNode, nodeAt, nodeLevel, IGD, type State } from '../src/sim';
+import { newGame, startWave, step, resumeGame, placeNode, levelUpNode, nodeAt, nodeLevel, PACE, type State } from '../src/sim';
 import { snapshot } from '../src/career';
-import { EVOLUTION, MAX_LEVEL, ALL_FORMS, MARKINGS, MARKING_IDS, MARK_KILLS, nodeTitle, nodeFullName, fullNameOf, levelGain, levelGainShort, formKey, formKnown, markingsOf } from '../src/evolution';
-import { evolutionStrip, defendersHtml, markingsHtml, roleBeside } from '../src/evolutionUi';
+import { EVOLUTION, MAX_LEVEL, ALL_FORMS, MARKINGS, MARKING_IDS, MARK_KILLS, nodeTitle, nodeFullName, fullNameOf, levelGain, levelGainShort, abilitiesOf, formKey, formKnown, markingsOf } from '../src/evolution';
+import { defendersHtml, markingsHtml, roleBeside } from '../src/evolutionUi';
 import { freshProgress, parseProgress, recordForm, exportBackup, importBackup } from '../src/progress';
 import { freshCareer } from '../src/career';
 import { organSummaryHtml } from '../src/summary';
@@ -17,8 +17,8 @@ const site = (s: State, vessel?: string) => M.SITES.find((x) => !nodeAt(s, x.id)
 
 describe('Named forms', () => {
   it('every kind of node has three titles, a line for its top form and a note on each form', () => {
-    expect(MAX_LEVEL).toBe(CONFIG.nodeLevels.energy.length);
     for (const t of NODE_TYPES) {
+      expect(MAX_LEVEL, t).toBe(CONFIG.nodeLevels.energy[t].length);
       const e = EVOLUTION[t];
       expect(e.titles.length, t).toBe(3); expect(e.forms.length, t).toBe(3); expect(e.motto.length, t).toBeGreaterThan(20);
       expect(e.titles[2], t).toMatch(/^The /);
@@ -35,32 +35,47 @@ describe('Named forms', () => {
     // the role is said beside a title only where it adds something
     expect(roleBeside('igm')).toBe(''); expect(roleBeside('igg')).toBe('sniper'); expect(roleBeside('igm', 2)).toBe('guardian');
   });
-  it('what a form adds is read from the rules, never made up', () => {
-    const NL = CONFIG.nodeLevels, pct = (x: number) => Math.round((x - 1) * 100);
-    expect(levelGain('igm', 2)).toBe(`+${pct(NL.damage[1])}% damage`);
-    expect(levelGain('igm', 3)).toBe(`+${pct(NL.damage[2])}% damage, +${pct(NL.range[2])}% reach`);
-    expect(levelGainShort('ige', 3)).toBe(`+${pct(NL.damage[2])}% damage`);
-    expect(levelGain('iga', 2)).toBe(`slows to ${Math.round(CONFIG.nodes.iga.slow! * NL.igaSlow[1] * 100)}% speed for ${Math.round(CONFIG.nodes.iga.slowSeconds! * NL.igaSlowTime[1] * 10) / 10}s`);
-    expect(levelGain('igd', 2)).toBe(`+${Math.round(IGD.boost[1] * 100)}% for the nodes it boosts`);
-    expect(levelGain('igd', 3)).toBe(`+${Math.round(IGD.boost[2] * 100)}% for the nodes it boosts, +${pct(NL.range[2])}% reach`);
+  it('what a form adds is read from the rules, never made up: its new ability first, then what grows', () => {
+    const NL = CONFIG.nodeLevels, E = CONFIG.evolve, pc = (x: number) => `${Math.round(x * 100)}%`;
+    expect(levelGain('igm', 2)).toBe(`Volley: strikes ${E.igm.strikes[1]} every ${E.igm.every}rd shot, +${pc(NL.damage[1] - 1)} damage`);
+    expect(levelGain('igm', 3)).toBe(`Full volley: strikes up to ${E.igm.strikes[2]} every ${E.igm.every}rd shot, +${pc(NL.damage[2] - 1)} damage, +${pc(NL.range[2] - 1)} reach`);
+    const h = igaHold(2); expect(levelGain('iga', 2)).toContain(`slows to ${pc(h.to)} speed for ${Math.round(h.sec * 10) / 10} s`);
+    expect(levelGain('igd', 3)).toContain(`+${pc(E.igd.boost[2])} for the nodes it boosts, +${pc(NL.range[2] - 1)} reach`);
+    expect(levelGain('ifn', 2)).toContain(`slows viruses to ${pc(E.ifn.slow[1])} speed`);
+    // (over the node as it evolves: only the new ability, short enough for the slip)
+    for (const t of NODE_TYPES) for (const to of [2, 3] as const) { expect(levelGain(t, to).startsWith(levelGainShort(t, to)), `${t} ${to}`).toBe(true); expect(levelGainShort(t, to).length, `${t} ${to}`).toBeLessThan(48); }
+  });
+  it('a node keeps what it learned, unless its last form\'s ability takes the place of the one before', () => {
+    const names = (t: NodeType, l: number) => abilitiesOf(t, l).map((a) => a.name);
+    for (const t of NODE_TYPES) { expect(names(t, 1), t).toEqual([]); expect(names(t, 2).length, t).toBe(1); expect(names(t, 3).length, t).toBeGreaterThan(0); }
+    expect(names('igm', 3)).toEqual(['Full volley']); expect(names('iga', 3)).toEqual(['Web']);
+    expect(names('igg', 3)).toEqual(['Zeroing in', 'Finishing shot']); expect(names('cmp', 3)).toEqual(['Double bite', 'Open pore']);
+    // the numbers said are the rules'
+    expect(abilitiesOf('igg', 2)[0].text).toContain(`${Math.round(CONFIG.evolve.igg.per * 100)}% more, up to ${Math.round(CONFIG.evolve.igg.max * 100)}%`);
+    expect(abilitiesOf('ige', 2)[0].text).toContain(`${Math.round(CONFIG.evolve.ige.burst * 100)}% of its damage`);
+    expect(abilitiesOf('ifn', 3)[1].text).toContain(`${CONFIG.evolve.ifn.hold} s`); expect(abilitiesOf('igd', 3)[1].text).toContain(`${CONFIG.evolve.igd.beat} s`);
   });
 });
 
 describe('Evolving a node', () => {
   it('shows its new title and its real gain, and no new rule: price, damage and reach are as before', () => {
     const s = newGame(0); s.energy = 500; const at = site(s); placeNode(s, at.id, 'igm');
-    expect(levelUpNode(s, at.id)).toBe(CONFIG.nodeLevels.energy[1]);
+    expect(levelUpNode(s, at.id)).toBe(CONFIG.nodeLevels.energy.igm[1]);
     const ring = s.rings.find((r) => r.kind === 'levelUp')!, slip = s.floaters.find((f) => f.slip)!;
     expect([ring.ntype, ring.lv, ring.dur]).toEqual(['igm', 2, 0.8]);
     expect([slip.text, slip.sub, slip.slip]).toEqual(['Bastion', levelGainShort('igm', 2), 'form']);
     s.rings = []; s.floaters = [];
-    expect(levelUpNode(s, at.id)).toBe(CONFIG.nodeLevels.energy[2]);
+    expect(levelUpNode(s, at.id)).toBe(CONFIG.nodeLevels.energy.igm[2]);
     const top = s.floaters.find((f) => f.slip)!;
     // (the last form too says the one thing it adds, then that it is the last)
     expect([top.text, top.sub, top.slip]).toEqual(['THE CITADEL', `${levelGainShort('igm', 3)} · Maximum Evolution`, 'max']);
     expect(s.rings.find((r) => r.kind === 'levelUp')!.lv).toBe(3);
     expect(s.rings.find((r) => r.kind === 'levelUp')!.dur).toBeGreaterThan(0.8); // the top form's moment is a little longer
     expect(s.rings.find((r) => r.kind === 'levelUp')!.dur).toBeLessThanOrEqual(1.1);
+  });
+  it('the slip over an evolving node can be read as long at every speed: its life is on the clock, not in the game\'s time', () => {
+    const secs = [1, 1.5, 2].map((speed) => { const s = newGame(0); s.speed = speed; s.energy = 999; const at = site(s); placeNode(s, at.id, 'igm'); levelUpNode(s, at.id); const f = s.floaters.find((x) => x.slip)!; return f.life! / (PACE * speed); });
+    expect(secs[0]).toBeGreaterThanOrEqual(1.8); expect(secs[1]).toBeCloseTo(secs[0]); expect(secs[2]).toBeCloseTo(secs[0]);
   });
   it('a node remembers the boss it felled, the kill it made at critical health and the wave it led, through a reload', () => {
     const s = newGame(0); s.nodes = []; s.energy = 999;
@@ -128,16 +143,6 @@ describe('Forms found', () => {
     expect(parseProgress(JSON.stringify(old))).toEqual({ ...freshProgress(), seals: { heart: ['clear'] }, seen: ['virus'] });
     const back = importBackup(exportBackup(freshCareer(), p))!;
     expect(back.progress!.forms).toEqual(['igm:2', 'ige:3']);
-  });
-  it('the strip in a node\'s panel marks the form it has, and keeps the top form a silhouette with no name until it is found', () => {
-    const one = evolutionStrip('igm', 1, undefined, 'classic', pic);
-    expect(one).toContain('pic:igm1'); expect(one).toContain('pic:igm2'); expect(one).toContain('pic:igm3:silhouette');
-    expect(one).toContain('Guardian'); expect(one).toContain('Bastion'); expect(one).not.toContain('Citadel'); expect(one).toContain('Final form');
-    expect(one).toMatch(/<li class="now"[^>]*><img alt="" src="pic:igm1"/);
-    const found = evolutionStrip('igm', 2, ['igm:3'], 'classic', pic);
-    expect(found).toContain('The Citadel'); expect(found).not.toContain('silhouette'); expect(found).toMatch(/<li class="now"[^>]*><img alt="" src="pic:igm2"/);
-    // a node at its top form shows it, found or not (it is on the map in front of the player)
-    expect(evolutionStrip('iga', 3, undefined, 'classic', pic)).toContain('The Widow');
   });
   it('the Field Guide lists every kind shown so far, its forms found and the top form\'s line once it is found', () => {
     const none = defendersHtml(undefined, ['igm', 'igg'], pic);

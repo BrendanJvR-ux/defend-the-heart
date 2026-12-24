@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../src/config';
 import * as M from '../src/level';
 import { freshCareer, perksOf, loadCareer, SAVE_KEY, TRAIN, IGE_SECOND_REFUND, UPGRADES, COSMETICS, COSMETIC_IDS, COSMETIC_SLOTS, buyCosmetic, wearCosmetic, type KV } from '../src/career';
-import { newGame, placeNode, nodeAt, startWave, step, igeLife, boostOf, nodeDamage, aimed, sendUnit, sendUnitCheck, unitPrice, type State } from '../src/sim';
+import { newGame, placeNode, nodeAt, startWave, step, igeLife, boostOf, hitDamage, aimed, sendUnit, sendUnitCheck, unitPrice, type State } from '../src/sim';
 
 const memory = (o: Record<string, string> = {}): KV => { const m = new Map(Object.entries(o)); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
 const trained = (bought: Record<string, number>) => { const c = freshCareer(); c.bought = bought; return perksOf(c); };
@@ -58,7 +58,7 @@ describe('Node training: each kind trains what it does best', () => {
     expect(aimed(s, 'igg', ['saureus'], 'virus')).toBe(1);
     expect(aimed(s, 'igm', ['saureus'], 'saureus')).toBe(1);
     const n = { id: 1, site: M.SITES[0].id, vessel: M.SITES[0].vessel, type: 'igg' as const, cd: 0, flash: 0, targets: ['saureus' as const], wavesFought: 0 };
-    expect(nodeDamage(s, n, 'saureus') / nodeDamage(newGame(0), n, 'saureus')).toBeCloseTo(1 + 5 * TRAIN.iggAimed);
+    expect(hitDamage(s, n, 'saureus') / hitDamage(newGame(0), n, 'saureus')).toBeCloseTo(1 + 5 * TRAIN.iggAimed);
   });
   it('IgA slows harder and longer, and its damage stays', () => {
     const p = trained({ 'dmg-iga': 10 });

@@ -530,6 +530,69 @@ boss's wind-up, breach and wave's end; all forms and pathogens side by side, in 
 console errors. Tests: 864 pass, 8 skipped, exit 0; type check clean.
 Not checked: how it reads to a person with colour blindness, beyond the grey pictures.
 
+### Phase 3: tower evolution
+
+Three forms a kind, as before; no new currency, branch or menu. What was missing was a reason to evolve: on the old
+rules a third form was worth about half as much per unit of energy as a new node (now about four fifths), and a player
+who evolved on purpose lost the heart on every difficulty. Now each form learns something of its own (`CONFIG.evolve`; words made from the same
+numbers in `src/evolution.ts`):
+
+| Kind | Second form | Third form |
+| --- | --- | --- |
+| IgM | Volley: every 3rd shot strikes 2 | Full volley: every 3rd shot strikes up to 4 |
+| IgG | Zeroing in: +12% a hit in a row on one pathogen, up to 60% | Finishing shot: finishes what it is aimed at under a third of its health (a boss, a tenth) |
+| IgA | Second strand: slows the nearest one too | Web: slows all close to its target |
+| IgE | Burst: 30% of each hit on all close by; a wave longer | Blaze: twice as fast in its last wave; another wave longer |
+| Interferon | Alarm: a virus it has touched never splits again | Cordon: holds each virus still 1.2 s as it enters (a boss 0.5 s) |
+| Complement | Double bite: two marks a hit | Open pore: a full set of marks bleeds 3% of its full health a second (a boss 1%) |
+| IgD | Held fire: no node in its reach wastes a shot | The beat: every 8 s all in its reach fire at once |
+
+- The plain growth stays as it was (damage +10% and +20%, reach +10% at the third form), but for three: interferon slows
+  viruses to 50% and 45% speed at its later forms (60% before), IgE lasts a wave longer with each, and an IgD's boost
+  is 20, 20 and 25% (it was 20, 25 and 30%). An evolution costs by the node's own price: half of it, then a little more
+  than its price again (IgM and IgE 35 and 85 as before, IgA 20 and 50), never above the old 35 and 85, so shared
+  defences still build. Against that, each wave's pathogens are 5% tougher than the last instead of 4.5%.
+- A slowed or held pathogen now splits later by as much as it is slowed. Its clock used to run on at full speed, so
+  slowing one only gave it time to split, and one IgA more could make an overloaded defence worse.
+- Every ability is drawn: chambers that light towards a volley whose stars fan out, a sight that closes and two strokes
+  of the pen, strands and a web of silk, a ring of embers and tongues of flame in the last wave, posts shut round a held
+  virus, a dark pore that bleeds, a gold ring that rolls out with the beat. All stand still with reduced motion.
+- One card for a placed node (`src/nodeCard.ts`): name and form, damage, time between shots and reach, its trait and
+  abilities, whom it fires at, then the next form with exactly what changes, from and to, and its price. It replaces the
+  strip of forms, the four statistics and the aiming cards. In a wave it is a card to read, and stays true as the wave
+  goes on. It no longer puts the keyboard on its first button, so Space cannot buy anything by accident.
+- The Field Guide tells each ability once its form has been found; its older line on the look of a third form's strike
+  is gone, the ability says it.
+
+Balance, scripted players, old rules against new (probes in `.claude/qa-harness/rc1/`):
+
+| | Old | New |
+| --- | --- | --- |
+| Damage over all eleven organs, % of their health, building wide: Normal, Hard | 1118, 1764 | 1063, 1765 |
+| The same, evolving on purpose: Normal, Hard | 4207, 5504 | 1566, 2373 |
+| Share of an overloaded wave destroyed per 100 energy, forms I / II / III: IgM | 3.2 / 2.2 / 1.4 | 2.9 / 2.8 / 2.4 |
+| IgG on its target | 5.0 / 2.8 / 1.7 | 8.9 / 6.3 / 4.8 |
+| IgA | 5.2 / 4.6 / 2.3 | 5.1 / 5.4 / 4.4 |
+| IgE | 5.2 / 3.8 / 2.4 | 6.3 / 5.6 / 3.6 |
+| Interferon | 2.8 / 2.7 / 2.0 | 2.2 / 2.6 / 2.0 |
+| Complement | 4.7 / 3.8 / 1.9 | 4.2 / 4.5 / 4.3 |
+| IgD | 4.6 / 3.7 / 2.7 | 3.7 / 3.4 / 3.6 |
+| The 34 ready-made attacks on the computer's defence: won when played live, mean damage | 15, 79.9% | 15, 79.9% |
+
+So building wide is as hard as it was, evolving is now a real second way to play and still the harder one, no kind
+wins everywhere (IgG only on the one bacterium it is aimed at), and attacks on the computer are untouched (it never
+evolves). A whole career, scripted: Easy 11 of 11 for both players; Normal 11 of 11 for the wide one; Hard stops at the
+liver in one go and at the skin after retries, Brutal at the lungs.
+
+Rules changed, so the stamp is `11p98km` (was `vfmp7o`): older replays still play and are marked as recorded under
+earlier rules, as before. Older saves load; a node already at its second or third form has the new abilities at once.
+
+Checked in the headless Chrome with real mouse events, no console errors: strips of every ability, with and without
+reduced motion; four kinds evolving by their own button; the card of every kind at 1440×900 or 1024×768 and in two
+columns at 844×390; in a wave, a press on a node opens its card and spends nothing.
+Tests: 901 pass, 8 skipped, exit 0; type check clean (`tests/evolve.test.ts` and `tests/nodeCard.test.ts` are new).
+Not checked: a person judging the new abilities by eye over whole campaigns.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

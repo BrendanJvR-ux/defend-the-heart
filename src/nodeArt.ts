@@ -418,11 +418,21 @@ const WEB = '#3cc4c0', WEB_D = '#14706e';
 
 /** What moves on a node, drawn round its inked body every frame (the body itself is inked once and kept): an IgG's
  *  arm turning to what it is aimed at, an IgA's strands and web swaying, a beacon's bulbs lighting in turn, a cordon
- *  that never stops turning, a conductor's beads beating time, a calamity letting granules go. `t` in seconds (a still
- *  pose at 0, as the menus and reduced motion draw it); `aim`: the way an IgG points. `under`: the part behind the
- *  body (false: the part in front). Level 1 has none. */
-export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, under: boolean, t = 0, aim = -0.55, skin: IggSkin = 'classic') {
+ *  that never stops turning, a conductor's beads beating time, a calamity letting granules go, a bastion's chambers
+ *  lighting towards its next volley. `under`: the part behind the body (false: the part in front). Level 1 has none. */
+export interface NodeLife {
+  /** Seconds (a still pose at 0, as the menus and reduced motion draw it). */
+  t: number;
+  /** The way an IgG points. */
+  aim?: number;
+  /** An IgM: how far it is towards its next volley (0 to 1: ready). */
+  charge?: number;
+  /** An IgE in its last wave at its top form: it burns. */
+  blaze?: boolean;
+}
+export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, under: boolean, life: NodeLife = { t: 0 }, skin: IggSkin = 'classic') {
   if (level === 1) return;
+  const t = life.t, aim = life.aim ?? -0.55;
   const stroke2 = (pts: number[][], c: string, w: number, ink = INK) => {
     for (const [style, lw] of [[ink, w + 1.7], [c, w]] as const) { ctx.strokeStyle = style; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
   };
@@ -471,6 +481,25 @@ export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, leve
       const on = t ? Math.max(0, Math.sin(t * 2.6 - i * 0.7)) ** 4 : 0.3;
       glow(x1, y1, 8, 'rgba(255,236,170,0.95)', 0.9 * on);
     });
+  } else if (type === 'igm' && !under && life.charge) {
+    // its chambers light in turn as the shots go by; all five lit, the next one is a volley
+    const top = level === 3, lit = life.charge >= 1 ? 5 : Math.max(1, Math.round(life.charge * 5));
+    for (let i = 0; i < lit; i++) {
+      const b = -Math.PI / 2 + (i / 5) * Math.PI * 2, x = Math.cos(b) * (top ? 26.5 : 25.5), y = 2 + Math.sin(b) * (top ? 19 : 18);
+      ctx.fillStyle = life.charge >= 1 ? '#fff0b0' : GOLD_L; ctx.strokeStyle = NODE_COLORS.igm.dark; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, y, life.charge >= 1 ? 5 : 3.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  } else if (type === 'ige' && under && level === 3 && life.blaze) {
+    // its last wave: tongues of ember stand up all round it, flickering (still with reduced motion)
+    for (let i = 0; i < 13; i++) {
+      const b = (i / 13) * Math.PI * 2 + 0.1, u = t ? 0.5 + 0.5 * Math.sin(t * (6 + (i % 3)) + i * 2.3) : 0.5, h = 9 + 9 * u + (i % 2) * 4;
+      const x = Math.cos(b) * 38, y = Math.sin(b) * 28, nx = Math.cos(b), ny = Math.sin(b) * 0.9, w = 6, lean = t ? Math.sin(t * 5 + i) * 3 : 0;
+      for (const [c, k] of [[INK, 1.16], [i % 2 ? '#b8321e' : EMBER, 1], ['#f6c25a', 0.5]] as const) {
+        ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - ny * w * k, y + nx * w * k);
+        ctx.quadraticCurveTo(x + nx * h * 0.5 * k - ny * w * 0.7 * k, y + ny * h * 0.5 * k + nx * w * 0.7 * k, x + nx * h * k + lean, y + ny * h * k);
+        ctx.quadraticCurveTo(x + nx * h * 0.5 * k + ny * w * 0.7 * k, y + ny * h * 0.5 * k - nx * w * 0.7 * k, x + ny * w * k, y - nx * w * k); ctx.fill();
+      }
+    }
   } else if (type === 'ige' && !under && level === 3) {
     // it lets a granule go, now and then
     for (let i = 0; i < 3; i++) {
@@ -516,15 +545,15 @@ function gild(c: HTMLCanvasElement, px: number, rx: number, ry: number) {
 /** A lymph node at (x, y), scaled by k (and swelling while it flashes): inked once, then its letter and level stars set
  *  crisp. Stars are shown only for a placed node (`stars`), not for the icons of the build menu. `life`: the time and
  *  the way it is aimed, for what moves on it (absent: a still pose). */
-export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false, life?: { t: number; aim?: number }) {
+export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false, life?: NodeLife) {
   if (type !== 'igg') skin = 'classic';
   // (the Calamity is never quite still)
   const throb = type === 'ige' && level === 3 && life?.t ? 0.022 * (Math.sin(life.t * 5.3) + 0.6 * Math.sin(life.t * 8.9 + 1)) : 0;
   ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12 + throb), k * (1 + flash * 0.12 + throb));
   const [rx, ry] = extent(type, skin);
-  drawNodeLife(ctx, type, level, true, life?.t ?? 0, life?.aim, skin);
+  drawNodeLife(ctx, type, level, true, life, skin);
   inkSprite(ctx, `node:${type}:${level}:${skin}`, level === 1 ? 66 : 74, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => { sculptSprite(c, px, (rx + ry) / 2, true, RIM); if (level === 3) gild(c, px, rx, ry); });
-  drawNodeLife(ctx, type, level, false, life?.t ?? 0, life?.aim, skin);
+  drawNodeLife(ctx, type, level, false, life, skin);
   const ox = type === 'igg' && skin === 'inclusion' ? 20 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(({ igm: 'M', igg: 'G', iga: 'A', ige: 'E', ifn: 'I', cmp: 'C', igd: 'D' } as Record<NodeType, string>)[type], ox, 3);

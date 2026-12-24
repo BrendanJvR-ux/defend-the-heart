@@ -5,10 +5,11 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../src/config';
 import * as M from '../src/level';
 import { newGame, startWave, step, hurt, placeNode, type KillHow, type State } from '../src/sim';
-import { impactOf, IMPACT_AT, IMPACT_LOOK, windup, WINDUP, noteFeat, freshFeats, FEATS, FEAT_IDS, FEAT_NEEDS, PERFECT_SHARE, defenderOf, moodOf, moodShape, featsHtml, REACH_AT, BRACE_AT, MEAL_FOR, SPENT_AT, SIGNATURE, type FeatKill } from '../src/combatFeel';
+import { impactOf, IMPACT_AT, IMPACT_LOOK, windup, WINDUP, noteFeat, freshFeats, FEATS, FEAT_IDS, FEAT_NEEDS, PERFECT_SHARE, defenderOf, moodOf, moodShape, featsHtml, REACH_AT, BRACE_AT, MEAL_FOR, SPENT_AT, type FeatKill } from '../src/combatFeel';
 import { freshStreak, noteKill, showFeat, stepStreak, mapEmpty, CALLOUT, FEAT_TIER, TIERS } from '../src/spectacle';
 import { freshProgress, parseProgress, recordFeat } from '../src/progress';
 import { defendersHtml } from '../src/evolutionUi';
+import { abilitiesOf } from '../src/evolution';
 import { mk, quiet } from './players';
 
 const how = (o: Partial<KillHow> = {}): KillHow => ({ by: 'node', node: 'igm', bound: false, share: 0.2, ...o });
@@ -197,20 +198,13 @@ describe('A white cell\'s manner', () => {
   });
 });
 
-describe('A top form\'s mark on its strike', () => {
-  it('every kind of node that strikes has one', () => {
-    for (const t of ['igm', 'igg', 'iga', 'ige', 'cmp'] as const) expect(SIGNATURE[t]!.length).toBeGreaterThan(20);
-    expect(SIGNATURE.ifn).toBeUndefined(); expect(SIGNATURE.igd).toBeUndefined();
+describe('A form\'s ability in the Field Guide', () => {
+  const pic = () => 'x.png';
+  it('is told only once that form has been found', () => {
+    const before = defendersHtml([], ['igm'], pic), after = defendersHtml(['igm:2', 'igm:3'], ['igm'], pic);
+    for (const a of abilitiesOf('igm', 3)) { expect(before).not.toContain(a.name); expect(after).toContain(a.name); }
   });
-  it('the Field Guide tells of it only once that top form has been found', () => {
-    const pic = () => 'x.png';
-    expect(defendersHtml([], ['igm'], pic)).not.toContain('Its mark');
-    expect(defendersHtml(['igm:2'], ['igm'], pic)).not.toContain('Its mark');
-    const found = defendersHtml(['igm:3'], ['igm'], pic);
-    expect(found).toContain('Its mark:'); expect(found).toContain('two rings');
-    // (interferon strikes nothing: no mark to tell of)
-    expect(defendersHtml(['ifn:3'], ['ifn'], pic)).not.toContain('Its mark');
-  });
+  it('and once: no second line says what the top form does', () => { expect(defendersHtml(['igm:2', 'igm:3'], ['igm'], pic)).not.toContain('Its mark'); });
 });
 
 /** Nothing the drawing's facts carry changes a game: two games played alike end alike. */

@@ -5,7 +5,7 @@
 // a wave on its own. Nothing here uses the game's random source, so a game still plays out the same every time.
 
 import { CONFIG, LEVELS, type NodeType } from './config';
-import { type State, type Pathogen, type WhiteCell, type KillMethod, hurt, pathogenPos, hidden, isVirus, isBacterium, nodeRange, unitPrice } from './sim';
+import { type State, type Pathogen, type WhiteCell, type KillMethod, hurt, pathogenPos, hidden, isVirus, isBacterium, nodeRange, unitPrice, holdStill, clearMarks } from './sim';
 import { entryOf, dist, siteById, alongOwn } from './level';
 
 export type ComboId = 'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut';
@@ -106,7 +106,7 @@ export function onIggHit(s: State, p: Pathogen) {
   let frontier: Pathogen[] = [p], caught = 0;
   const burst = (q: Pathogen, per: number) => {
     const marks = q.cmp ?? 0, node = s.nodes.find((n) => n.id === q.cmpNode), h0 = q.hp;
-    delete q.cmp; delete q.cmpT; delete q.cmpNode; delete q.cmpPow; // the marks are spent in the burst
+    clearMarks(q); // the marks are spent in the burst
     hurt(s, q, per * marks * (s.perks.dmg.cmp ?? 1), false, 'node', 'cmp');
     if (node) node.dealt = (node.dealt ?? 0) + Math.max(0, h0 - Math.max(0, q.hp));
     caught++;
@@ -135,7 +135,7 @@ export function onIgmHit(s: State, p: Pathogen, dmg: number, nodeId: number) {
   if (bound.length < 2) return; // it takes a clump
   n.aggCd = s.time + A.cooldown;
   for (const q of bound) {
-    if (!CONFIG.pathogens[q.type].slowImmune) { q.slow = Math.min(q.slow, A.hold); q.slowT = Math.max(q.slowT, A.for); }
+    holdStill(q, A.hold, A.for);
     if (q !== p) hurt(s, q, dmg * A.share, true, 'node', 'igm');
   }
   fired(s, 'agglut', at.x, at.y, A.radius, bound.length);
