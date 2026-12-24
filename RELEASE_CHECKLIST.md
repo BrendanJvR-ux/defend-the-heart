@@ -444,6 +444,12 @@ and endless runs, with effectiveness measured by damage done.
   exit 0); gh-pages is ce81ce9, built from c51285c. All 13 live files are byte for byte the local build's.
 - Not done: the live site opened and a duel played in a browser after this deploy.
 
+## The title screen's ranking released (2026-12-24)
+
+- On the owner's "Ship it": main pushed (e86b1ed), then `npm run deploy`. Its own test run passed (830 tests,
+  exit 0); gh-pages is ba8c403, built from e86b1ed. All 13 live files are byte for byte the local build's.
+- Not done: the live site opened in a browser after this deploy.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)
