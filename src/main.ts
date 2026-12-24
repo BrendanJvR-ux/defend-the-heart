@@ -967,7 +967,7 @@ const ratingLine = (g: State, why = '') => { const r = ratedBy.get(g); return r 
 /** The ranking as a card: the rating, its rank, the way to the next, and the last matches. */
 function rankCardHtml(full = false): string {
   const v = ratingSave, rk = rankOf(v.rating);
-  const log = v.log.slice(-(full ? 8 : 0)).reverse().map((e) => `<li><span>${esc(KIND_WORDS[e.kind])}${e.vs ? ` · ${esc(e.vs)}` : ''}${e.won === undefined ? '' : e.won ? ' · won' : ' · lost'}</span><b class="${e.delta > 0 ? 'up' : e.delta < 0 ? 'down' : ''}">${signed(e.delta)}</b></li>`).join('');
+  const log = (full ? v.log.slice(-8) : []).reverse().map((e) => `<li><span>${esc(KIND_WORDS[e.kind])}${e.vs ? ` · ${esc(e.vs)}` : ''}${e.won === undefined ? '' : e.won ? ' · won' : ' · lost'}</span><b class="${e.delta > 0 ? 'up' : e.delta < 0 ? 'down' : ''}">${signed(e.delta)}</b></li>`).join('');
   return `<section class="rankCard"><p class="kicker">Your ranking</p><p class="rankNow"><b>${v.rating}</b> · ${esc(rk.name)}</p>
     <p class="sub">${rk.next ? `${rk.next.from - v.rating} to ${esc(rk.next.name)}` : 'The highest rank'}${v.games ? ` · best ${v.peak} · ${v.games} rated match${v.games === 1 ? '' : 'es'}, ${v.wins} won` : ' · no rated match yet'}</p>
     ${log ? `<ol class="rankLog">${log}</ol>` : ''}

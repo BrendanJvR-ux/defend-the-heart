@@ -402,6 +402,12 @@ and endless runs, with effectiveness measured by damage done.
 - **Not checked:** the lines on a duel attack's, a Daily's and an endless run's end screens (wired the same way,
   not played); the result of one's own outbreak coming back; the card on the Infect page and at the top of Stats
   after it was moved there; phones. No balance pass on the numbers: they are first values.
+- **Played to their end screens afterwards (2026-12-24, Browser pane, development build):** a Daily Outbreak lost
+  ("Ranking 982 −18 · Intern"; started again and lost again: "The ranking took today's first result.", the
+  rating unchanged); a duel attack on the heart that was held ("Ranking 951 −31 · Intern", attack 1 of 3); an
+  endless run that fell on stage 1 ("Ranking 935 −16 · Intern"); the card on the Infect page. Found there and
+  fixed: the Infect page's card listed every rated match (it was meant to show none; the list is on Stats).
+  Still not played: a won duel, a won Daily, a duel defence against the computer, one's own outbreak's result.
 - **Known limits:** with no server the number is the player's own (a save can be edited, and a link says what its
   sender's game says). A player on a copy of the game cached before this update cannot open a link that carries a
   ranking until their game updates ("damaged"). The backup code does not carry the ranking (nor the duel record).
