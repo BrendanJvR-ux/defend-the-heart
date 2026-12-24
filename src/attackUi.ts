@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, BACTERIA, describeBug, type PathogenType } from './conf
 import { organBacteria } from './career';
 import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, nextMove, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, nextCards, type AttackGroup, type AttackMatch } from './attack';
 import { type State } from './sim';
-import { esc, destroyed } from './text';
+import { backRow, esc, destroyed } from './text';
 import { timeline } from './attackPreview';
 import { presetPlans } from './attackPresets';
 import { ATTACK_COMBOS, ATTACK_COMBO_IDS } from './attackCombos';
@@ -41,9 +41,12 @@ export function organPickerHtml(kind: PickFor = 'attack'): string {
   return `<h2>${k.title}</h2><p class="kicker">${k.kicker}</p>
     <p class="sub">${k.text}</p>${k.points ? `<ul class="pickPoints">${k.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     <p class="sub small">Standard conditions: no career upgrades on either side. Nothing here touches your career.</p>
-    <div class="menuButtons attackOrgans">${LEVELS.map((l, i) => `<button data-menu="duelPick" data-for="${kind}" data-level="${i}">${i + 1}. ${esc(organName(i))}<small>${l.hp} health · ${l.map.vessels.length} vessels · ${kind === 'attack' || kind === 'buildOutbreak' ? `budget ${attackBudget(i)}` : `${l.startEnergy} energy`}</small></button>`).join('')}</div>
-    <p><button data-menu="duels">Back</button></p>`;
+    ${organChoices(`data-menu="duelPick" data-for="${kind}"`, kind === 'attack' || kind === 'buildOutbreak')}
+    ${backRow()}`;
 }
+/** Every organ as a button to choose it by, with what an attack (its budget) or a defence (its energy) there has to spend. */
+export const organChoices = (action: string, attack: boolean) => `<div class="menuButtons attackOrgans">${LEVELS.map((l, i) =>
+  `<button ${action} data-level="${i}">${i + 1}. ${esc(organName(i))}<small>${l.hp} health · ${l.map.vessels.length} vessels<br>${attack ? `budget ${attackBudget(i)}` : `${l.startEnergy} energy`}</small></button>`).join('')}</div>`;
 
 /** The Duels page: the four ways to play, a code to open, and the duels played. */
 export function duelsHtml(records: DuelRecord[], codeError = ''): string {
@@ -59,10 +62,8 @@ export function duelsHtml(records: DuelRecord[], codeError = ''): string {
     <h3>Open a challenge code</h3>
     <p class="codeIn"><input id="duelCodeIn" type="text" placeholder="D1.… or O1.…" autocomplete="off" spellcheck="false" aria-label="Challenge code"><button data-menu="duelOpen">Open</button></p>
     ${codeError ? `<p class="needs small">${esc(codeError)}</p>` : ''}
-    <h3>Your duels</h3>
-    ${rows ? `<table class="board"><tr><th>Date</th><th>Duel</th><th>Organ</th><th>Result</th><th></th></tr>${rows}</table>` : '<p class="hint">None yet.</p>'}
-    <p class="hint small">Live matches against other players online need a game server, which this version does not have: duels here are against the AI, or by code and link.</p>
-    <p><button data-menu="back">Back</button></p>`;
+    ${rows ? `<h3>Your duels</h3><table class="board"><tr><th>Date</th><th>Duel</th><th>Organ</th><th>Result</th><th></th></tr>${rows}</table>` : ''}
+    ${backRow()}`;
 }
 
 /** A shared code, opened: what it is, before taking it on. */
@@ -74,7 +75,7 @@ export function duelCodeHtml(c: DuelCode, vs: string): string {
       <p class="sub">Someone built this defence with the ${esc(organName(d.level).toLowerCase())}'s standard energy and dares you to break it: a best of ${ATTACK.rounds} attacks, with their nodes on the map while you plan. Its white cell is played by the AI.</p>
       <p><b>${d.nodes.length} lymph nodes</b>: ${Object.entries(by).map(([t, n]) => `${n} ${esc(CONFIG.nodes[t as keyof typeof CONFIG.nodes].short)}`).join(', ')}</p>
       ${vs ? `<p class="vs">Their result to beat: <b>${esc(vs)}</b></p>` : ''}
-      <div class="menuButtons"><button data-menu="duelCodeYes" class="primary">Plan the attack</button><button data-menu="duels">Not now</button></div>`;
+      ${backRow('<button data-menu="duelCodeYes" class="primary">Plan the attack</button>', 'Not now')}`;
   }
   const o = c.outbreak, sent = o.plan.reduce((a, g) => a + g.count, 0);
   return `<h2>Survive this outbreak</h2><p class="kicker">A shared outbreak · ${esc(LEVELS[o.level].title)}</p>
@@ -82,7 +83,7 @@ export function duelCodeHtml(c: DuelCode, vs: string): string {
     <p><b>${sent} pathogens</b> up ${new Set(o.plan.map((g) => g.vessel)).size} vessel${new Set(o.plan.map((g) => g.vessel)).size === 1 ? '' : 's'}${o.cards.length ? ` · mutation: ${esc(MUTATIONS[o.cards[0]].name)}` : ''}</p>
     ${outbreakList(o)}
     ${vs ? `<p class="vs">Their result to beat: <b>${esc(vs)}</b></p>` : ''}
-    <div class="menuButtons"><button data-menu="duelCodeYes" class="primary">Defend</button><button data-menu="duels">Not now</button></div>`;
+    ${backRow('<button data-menu="duelCodeYes" class="primary">Defend</button>', 'Not now')}`;
 }
 /** An outbreak's groups, for its preview and for the defender's build phase. */
 export function outbreakList(o: Outbreak): string {
@@ -265,7 +266,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
       ${d.groups.length ? timingNote(d) : ''}
       <p class="hint small">Bring the organ's health to 0 to win an attack; win ${Math.ceil(ATTACK.rounds / 2)} to take the organ. After each attack the defender reinforces the vessels you came up.</p></details>
     ${atkCombosCard(null)}
-    <div class="flist"><button data-menu="attack">Another organ</button></div>`;
+    <div class="flist"><button data-menu="duelFor" data-for="attack">Another organ</button></div>`;
 }
 
 /** The ready-made plans for this organ, each replacing the plan when chosen (src/attackPresets.ts). */

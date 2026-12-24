@@ -90,7 +90,7 @@ describe('The laboratory\'s page: every room, for every career', () => {
     expect(asksFirst(CONFIRM_FROM)).toBe(true); expect(asksFirst(CONFIRM_FROM - 1)).toBe(false);
     const c = rich();
     const h = labHtml(ctx(c), { room: 'antibody', pick: 'igeLong', ask: { kind: 'buy', id: 'igeLong' } });
-    expect(h).toContain('data-menu="buyYes" data-up="igeLong"'); expect(h).toContain('data-menu="labNo"');
+    expect(h).toContain('data-menu="buyYes" data-up="igeLong"'); expect(h).toContain('data-menu="labBack">Not now');
     expect(h).toMatch(/Spend <b>750<\/b> of your [\d,]+ gold on Long-lived IgE\?/);
     expect(h).not.toContain('data-menu="buy" data-up="igeLong"');
   });
@@ -151,7 +151,7 @@ describe('The laboratory\'s page: every room, for every career', () => {
     const c = rich(); buy(c, 'igeLong');
     const b = breakthrough(c, 'igeLong')!; expect(b).toBeTruthy();
     const h = labHtml(ctx(c), { room: 'antibody', journal: journalFor(b, 'igeLong') });
-    expect(h).toContain('class="journal" data-menu="labJournal" role="dialog"'); expect(h).toContain('Long-lived IgE');
+    expect(h).toContain('class="journal" data-menu="labBack" role="dialog"'); expect(h).toContain('Long-lived IgE');
     expect(labHtml(ctx(c), { room: 'doctrine', journal: journalForDoctrine('glass') })).toContain('A doctrine learnt');
   });
   it('words from outside the page are escaped, and Back says where it leads', () => {
@@ -160,6 +160,9 @@ describe('The laboratory\'s page: every room, for every career', () => {
     expect(odd).toContain('&lt;b&gt;&quot;met&quot; &amp; more&lt;/b&gt;'); expect(odd).not.toContain('<b>"met"');
     expect(labHtml(ctx(c), { room: 'hall' })).toContain('>Back<'); expect(labHtml(ctx(c), { room: 'organ' })).toContain('>Back to the hall<');
     expect(labHtml(ctx(c, { fromEnd: true }), { room: 'hall' })).toContain('>Back to the result<');
+    // (opened straight into a department, at the research recommended: Back leaves from there too, not by way of the hall)
+    expect(labHtml(ctx(c, { fromEnd: true, entry: 'antibody' }), { room: 'antibody' })).toContain('>Back to the result<');
+    expect(labHtml(ctx(c, { fromEnd: true, entry: 'antibody' }), { room: 'cellular' })).toContain('>Back to the hall<');
     expect(isResearchDept('organ')).toBe(true); expect(isResearchDept('doctrine')).toBe(false); expect(isResearchDept('hall')).toBe(false);
   });
   it('the joins are drawn where the stylesheet puts the medals', () => {
@@ -181,13 +184,13 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     const ui = readFileSync('src/labUi.ts', 'utf8');
     const offered = new Set([...ui.matchAll(/data-menu="([a-zA-Z]+)"/g)].map((m) => m[1]));
     for (const a of offered) expect(src, a).toMatch(new RegExp(`a === '${a}'`));
-    expect([...offered].sort()).toEqual(['askCos', 'buy', 'buyCos', 'buyYes', 'docBuy', 'docBuyYes', 'docWear', 'labBack', 'labJournal', 'labNo', 'labPick', 'labReset', 'labResetYes', 'labRoom', 'wearCos'].sort());
+    expect([...offered].sort()).toEqual(['askCos', 'buy', 'buyCos', 'buyYes', 'docBuy', 'docBuyYes', 'docWear', 'labBack', 'labPick', 'labReset', 'labResetYes', 'labRoom', 'wearCos'].sort());
   });
   it('Escape puts away a journal page or a question, then returns to the hall, then leaves', () => {
-    expect(src).toMatch(/if \(e\.key === 'Escape' && menuPage\.page === 'shop'\) labBack\(\);/);
+    expect(src).toMatch(/const stepBack = \(\) => \{ if \(menuPage\?\.page === 'shop'\) labBack\(\); else menuBack\(\); \};/);
     const back = src.slice(src.indexOf('function labBack()'), src.indexOf('function closeMenu()'));
     expect(back.indexOf('if (lab.journal)')).toBeLessThan(back.indexOf('else if (lab.ask)')); expect(back.indexOf('else if (lab.ask)')).toBeLessThan(back.indexOf("lab.room !== 'hall'"));
-    expect(back).toContain('labFromEnd'); expect(back).toContain('menuBack()');
+    expect(back).toContain('menuBack()');
   });
   it('a purchase is one checked transaction, re-reads the game\'s perks, and its motion respects reduced motion', () => {
     const buyFn = src.slice(src.indexOf('function labBuy('), src.indexOf('function labLearn('));
@@ -199,7 +202,7 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     const perks = src.slice(src.indexOf('const runPerks = (r: RunSave)'), src.indexOf('function perksAfterResearch()'));
     expect(perks).toContain('doctrine: runDoctrine(r)'); expect(perks).not.toContain('r.doctrine ??');
     // the page's five ways back into a saved game (the page loading, Retry wave, Continue, a One Body organ, a save imported) all take those perks
-    expect(count(src, 'resumeGame(')).toBe(4); expect(count(src, ', runPerks(career.run))') + count(src, 'resumeGame(retryRun, runPerks(retryRun))')).toBe(4); // (five before One Body, One Life's own resume went with the mode)
+    expect(count(src, 'resumeGame(')).toBe(4); expect([...src.matchAll(/resumeGame\(([\w.]+), runPerks\(\1\)\)/g)]).toHaveLength(4); // (five before One Body, One Life's own resume went with the mode)
   });
   it('the end screens have the debrief, three actions first and the rest under More; none says Shop', () => {
     expect(src).not.toMatch(/data-act="shop">Shop</);
@@ -217,7 +220,7 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     expect(deb).toMatch(/won \|\| lastRunEnded \|\| !canRetry\(\) \? 'Research bought now counts from the next organ you start\.'/); // (a run that has ended offers no retry)
     expect(deb).toContain('standard research kit');
     // the laboratory opened from an end screen returns to it
-    expect(src).toMatch(/openLab\(ok \? DEPT_OF\[at!\] : 'hall', s\.phase === 'victory' \|\| s\.phase === 'defeat'/);
+    expect(src).toMatch(/openLab\(ok \? DEPT_OF\[at!\] : 'hall', ok \? at : undefined\)/); expect(src).toContain("fromEnd: !trail.length && gameShown && (s.phase === 'victory' || s.phase === 'defeat')");
   });
   it('wearing a doctrine or a look keeps the keyboard on the card now worn', () => {
     expect(src).toContain("renderLab('.docCard.on .worn')");

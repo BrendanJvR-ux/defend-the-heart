@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { idleStrength, liverShift, perfusionPhase, peristalsis, marrowCells, gaze, drawOrganIdle } from '../src/organIdle';
 import { invasion, scar, stepLook, freshLook } from '../src/vesselWear';
 import { pressureOf, notesAt } from '../src/music';
-import { roster, comboStatus, waveCardHtml, weakTo, type WaveCardIn } from '../src/wavePanel';
+import { roster, comboStatus, waveCardHtml, weakTo, borrowHtml, type WaveCardIn } from '../src/wavePanel';
 import { conditionOf } from '../src/vitals';
 import { LEVELS } from '../src/config';
 
@@ -157,14 +157,23 @@ describe('the wave card', () => {
   it('shows it as those nodes\' own pictures, one short row to a kind, the words kept for a hover and a screen reader', () => {
     const h = waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5, nodes: ['igm', 'igg'], nodePic: (n) => `{${n}}` }));
     expect(h).toContain('role="img" aria-label="weak to IgG aimed at it" title="weak to IgG aimed at it">{igg}</span>');
-    // the node that does little against it is there too, struck through, so it is not built by mistake
-    expect(h).toContain('role="img" aria-label="weak to IgM (IgG does little)" title="weak to IgM (IgG does little)">{igm}<i class="poor">{igg}</i></span>');
+    // under "weak to" stand only the nodes it is weak to: that IgG does little is said in the words, never drawn there
+    expect(h).toContain('role="img" aria-label="weak to IgM (IgG does little)" title="weak to IgM (IgG does little)">{igm}</span>');
     // the column says once what it is, not on every row
     expect(h.match(/>weak to</g)).toHaveLength(1);
     // in a wave the list is only what is still to come: no advice there, the map is busy enough
     expect(waveCardHtml(base({ inWave: true, coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm', 'igg'], nodePic: (n) => `{${n}}` }))).not.toContain('weak to');
     // nothing to say yet (no IgG met): no empty column
     expect(waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm'], nodePic: (n) => `{${n}}` }))).not.toContain('weak to');
+  });
+  it('a bacterium no IgG can aim at yet is told once, with its button beside it and the price said once', () => {
+    expect(borrowHtml([], () => true)).toBe('');
+    const h = borrowHtml(['ecoli', 'kpneumo'], (b) => b === 'ecoli');
+    expect(h).toContain('No IgG target for <i>E. coli</i> or <i>Klebsiella</i> here yet.');
+    expect(h.match(/40 energy/g)).toHaveLength(1);
+    expect(h).toMatch(/data-act="borrow" data-target="ecoli" ><i>E\. coli<\/i><\/button>/);
+    expect(h).toMatch(/data-act="borrow" data-target="kpneumo" disabled><i>Klebsiella<\/i><\/button>/);
+    expect(h).not.toContain('<details'); // (one thing to do: it is there to press, not folded away under a second sentence)
   });
   it('shows a picture of each pathogen that is coming, and how many', () => {
     const h = waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5 }));

@@ -4,6 +4,7 @@ import { motion, display, type Quality } from './draw';
 import { setMasterLevel, setMusicLevel, setFxLevels, setAmbientVolume, FX_GAIN, type FxLevel } from './sound';
 import { haptics, canVibrate } from './haptics';
 import { experiments, EVENTS, type EventKind } from './experiments';
+import { backRow, esc } from './text';
 
 export type TextSize = 'compact' | 'normal' | 'large' | 'larger';
 /** The Graphics setting: one of the qualities, or Automatic (it settles on one by how the game is drawing). */
@@ -140,29 +141,33 @@ const choice = (key: string, value: string, now: string, label: string, sub = ''
 /** A volume slider, 0 to 100 in fives, with its value beside it. */
 const slider = (key: string, label: string, v: number, sub = '') =>
   `<label class="vol"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="range" min="0" max="100" step="5" value="${v}" data-vol="${key}" aria-label="${label} volume"><output>${v}%</output></label>`;
+/** One setting: its name (and what it is), and its choices beside it. */
+const row = (name: string, note: string, choices: string, cls = 'choice3', head = 'h3') => `<${head}><span>${name}${note ? `<small>${note}</small>` : ''}</span></${head}><div class="${cls}">${choices}</div>`;
+const onOff = (key: string, now: string) => choice(key, 'on', now, 'On') + choice(key, 'off', now, 'Off');
 /** The Settings page of the menu. `waiting`: the action whose new key is being pressed. */
 export function settingsHtml(x: Settings, waiting: KeyAction | null = null): string {
   return `<h2>Settings</h2>
     <div class="settings">
-      <h3>Interface and text size</h3><div class="choice3">${choice('text', 'compact', x.text, 'Compact', 'more of the map; in a full window')}${choice('text', 'normal', x.text, 'Normal')}${choice('text', 'large', x.text, 'Large')}${choice('text', 'larger', x.text, 'Larger')}</div>
-      <h3>Motion</h3><div class="choice3">${choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now')}${choice('motion', 'reduced', x.motion, 'Reduced', 'no shaking or flashing')}${choice('motion', 'full', x.motion, 'Full')}</div>
-      <h3>Volume</h3><div class="volumes">${slider('masterVol', 'Master', x.masterVol, 'everything at once')}${slider('musicVol', 'Music', x.musicVol)}${slider('sfxVol', 'Sound effects', x.sfxVol, 'the alarm too')}${slider('ambientVol', 'Ambient', x.ambientVol, 'the heartbeat and the blood flow')}</div>
-      <h3>Heartbeat</h3><div class="choice3">${choice('heartbeat', 'on', x.heartbeat, 'On', 'quickens as the organ weakens')}${choice('heartbeat', 'quiet', x.heartbeat, 'Quiet')}${choice('heartbeat', 'off', x.heartbeat, 'Off')}</div>
-      <h3>Alarm</h3><div class="choice3">${choice('alarm', 'on', x.alarm, 'On', 'a soft bell when the organ is critical')}${choice('alarm', 'quiet', x.alarm, 'Quiet')}${choice('alarm', 'off', x.alarm, 'Off')}</div>
-      <p class="sub">The Sound button (or M) turns everything off, music included.</p>
-      <h3>Damage numbers</h3><div class="choice3">${choice('numbers', 'on', x.numbers, 'On', 'on a strong IgG match')}${choice('numbers', 'off', x.numbers, 'Off')}</div>
-      <h3>Screen movement</h3><div class="choice3">${choice('shake', 'on', x.shake, 'On', 'a small shake for mast cells and organ hits; the view leans in on a big combination')}${choice('shake', 'off', x.shake, 'Off')}</div><p class="sub">Never moves with reduced motion.</p>
-      <h3>Screen effects</h3><div class="choice3">${choice('screenFx', 'on', x.screenFx, 'On', 'a red edge at low health, greying when critical')}${choice('screenFx', 'off', x.screenFx, 'Off')}</div>
-      <h3>Graphics</h3><div class="choice3">${choice('graphics', 'auto', x.graphics, 'Automatic', x.graphics === 'auto' ? `now ${QUALITY_NAME[autoGraphics.now]}` : 'lowers itself if drawing is slow')}${choice('graphics', 'ultra', x.graphics, 'Ultra', 'sharpest on a large screen')}${choice('graphics', 'high', x.graphics, 'High')}${choice('graphics', 'medium', x.graphics, 'Medium', 'fewer effects at once')}${choice('graphics', 'low', x.graphics, 'Low', 'for slower devices')}</div><p class="sub">Only the drawing changes: the game plays the same at every level.</p>
-      <h3>Particles</h3><div class="choice3">${choice('particles', 'full', x.particles, 'All', 'every burst in full')}${choice('particles', 'some', x.particles, 'Fewer')}${choice('particles', 'few', x.particles, 'Fewest')}</div>
-      <h3>Living tissue</h3><div class="choice3">${choice('ambient', 'on', x.ambient, 'On', 'drifting cells, flowing blood, the tissue moving')}${choice('ambient', 'off', x.ambient, 'Off', 'a still background')}</div>
-      ${canVibrate() ? `<h3>Vibration</h3><div class="choice3">${choice('vibrate', 'on', x.vibrate, 'On', 'leaks, bosses, a failed organ')}${choice('vibrate', 'off', x.vibrate, 'Off')}</div><p class="sub">On phones that can vibrate; never with reduced motion.</p>` : ''}
-      <h3>Play data</h3><div class="choice3">${choice('telemetry', 'on', x.telemetry, 'Record', 'organs, research, smoothness')}${choice('telemetry', 'off', x.telemetry, 'Off')}<button data-menu="telemetry">See it<small>copy or clear</small></button><button data-menu="feedbackPage">Give feedback<small>how the game is going</small></button></div><p class="sub">Kept in this browser only, never sent anywhere.</p>
+      ${row('Interface and text size', '', choice('text', 'compact', x.text, 'Compact', 'more map') + choice('text', 'normal', x.text, 'Normal') + choice('text', 'large', x.text, 'Large') + choice('text', 'larger', x.text, 'Larger'))}
+      ${row('Volume', '', slider('masterVol', 'Master', x.masterVol, 'everything at once') + slider('musicVol', 'Music', x.musicVol) + slider('sfxVol', 'Sound effects', x.sfxVol, 'the alarm too') + slider('ambientVol', 'Ambient', x.ambientVol, 'heartbeat, blood flow'), 'volumes')}
+      ${row('Heartbeat', 'quickens as the organ weakens', choice('heartbeat', 'on', x.heartbeat, 'On') + choice('heartbeat', 'quiet', x.heartbeat, 'Quiet') + choice('heartbeat', 'off', x.heartbeat, 'Off'))}
+      ${row('Alarm', 'a soft bell when the organ is critical', choice('alarm', 'on', x.alarm, 'On') + choice('alarm', 'quiet', x.alarm, 'Quiet') + choice('alarm', 'off', x.alarm, 'Off'))}
+      <p class="sub">The Sound button (or ${esc(keyLabel(x.keys.sound))}) turns everything off, music included.</p>
+      ${row('Motion', 'reduced: no shaking, no flashing', choice('motion', 'system', x.motion, 'As my device', systemReduced.matches ? 'reduced now' : 'full now') + choice('motion', 'reduced', x.motion, 'Reduced') + choice('motion', 'full', x.motion, 'Full'))}
+      ${row('Screen movement', 'a small shake for mast cells and organ hits; the view leans in on a big combination', onOff('shake', x.shake))}
+      ${row('Screen effects', 'a red edge at low health, greying when critical', onOff('screenFx', x.screenFx))}
+      ${row('Damage numbers', 'on a strong IgG match', onOff('numbers', x.numbers))}
+      ${row('Graphics', 'only the drawing changes; Automatic lowers itself when it is slow', choice('graphics', 'auto', x.graphics, 'Automatic', x.graphics === 'auto' ? `now ${QUALITY_NAME[autoGraphics.now]}` : '') + choice('graphics', 'ultra', x.graphics, 'Ultra') + choice('graphics', 'high', x.graphics, 'High') + choice('graphics', 'medium', x.graphics, 'Medium') + choice('graphics', 'low', x.graphics, 'Low'))}
+      ${row('Particles', 'the pieces of a burst', choice('particles', 'full', x.particles, 'All') + choice('particles', 'some', x.particles, 'Fewer') + choice('particles', 'few', x.particles, 'Fewest'))}
+      ${row('Living tissue', 'drifting cells, flowing blood, the tissue moving', onOff('ambient', x.ambient))}
+      ${canVibrate() ? row('Vibration', 'on leaks, bosses and a failed organ; never with reduced motion', onOff('vibrate', x.vibrate)) : ''}
+      ${row('Play data', 'organs, research and smoothness; kept in this browser', choice('telemetry', 'on', x.telemetry, 'Record') + choice('telemetry', 'off', x.telemetry, 'Off') + '<button data-menu="telemetry">See it</button>')}
+      <h3>Feedback</h3><div class="menuButtons"><button data-menu="feedbackPage">Say how the game is going</button></div>
       <h3>Experimental</h3><p class="sub">New systems still being tuned, all off at first. Each takes effect from the next build phase or organ; what you have already chosen is kept.</p>
-      <h4>Research cards</h4><div class="choice3">${choice('research', 'on', x.research, 'On', 'choose one of three after each cleared wave')}${choice('research', 'off', x.research, 'Off')}</div>
-      <h4>Events</h4><div class="choice3">${choice('events', 'on', x.events, 'On', 'surges, clots and more, announced 5 s ahead')}${choice('events', 'off', x.events, 'Off')}</div>
+      ${row('Research cards', 'choose one of three after each cleared wave', onOff('research', x.research), 'choice3', 'h4')}
+      ${row('Events', 'surges, clots and more, announced 5 s ahead', onOff('events', x.events), 'choice3', 'h4')}
       ${x.events === 'on' ? `<div class="keyList">${(Object.keys(EVENTS) as EventKind[]).map((k) => `<button data-menu="eventKind" data-kind="${k}" aria-pressed="${!x.eventsOff.includes(k)}" class="${x.eventsOff.includes(k) ? '' : 'on'}">${EVENTS[k].name}<small>${EVENTS[k].good ? 'helps' : 'hinders'}: ${EVENTS[k].text}</small></button>`).join('')}</div>` : ''}
-      <h4>Optional challenges</h4><div class="choice3">${choice('challenges', 'on', x.challenges, 'On', 'harder rules before an organ, for more gold')}${choice('challenges', 'off', x.challenges, 'Off')}</div>
+      ${row('Optional challenges', 'harder rules before an organ, for more gold', onOff('challenges', x.challenges), 'choice3', 'h4')}
       <h3>Keys</h3><p class="sub">Click an action, then press the key you want for it (Escape to keep the old one). The vessels keep the letter row, Q to ], in their order: picking a cell lists them with their keys.</p>
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>
@@ -171,7 +176,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <h3>Your career</h3><p class="sub">Kept in this browser only. Back it up as a code to move it to another device or browser.</p>
       <div class="menuButtons"><button data-menu="backup">Back up or restore</button></div>
     </div>
-    <p><button data-menu="back">Back</button></p>`;
+    ${backRow()}`;
 }
 
 /** A device drawing slowly: after `frames` frames of play with `slow` of them slow (over SLOW_FRAME ms), the Graphics

@@ -17,3 +17,6 @@ export function forTouch(x: string, touch = touchScreen): string {
 
 /** "1 pathogen destroyed", "12 pathogens destroyed". */
 export const destroyed = (n: number) => `${n} pathogen${n === 1 ? '' : 's'} destroyed`;
+/** The foot of every page of the menu, in view however long the page is: its one way back (see pageTrail.ts), and
+ *  beside it the one thing the page is for, if there is one. */
+export const backRow = (action = '', back = 'Back') => `<p class="backRow">${action}<button data-menu="back">${back}</button></p>`;

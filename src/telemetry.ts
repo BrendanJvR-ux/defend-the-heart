@@ -8,7 +8,7 @@ import { readFeedback, feedbackLine, type Feedback } from './firstHour';
 import { LEVELS } from './config';
 import type { State } from './sim';
 import type { KV } from './career';
-import { esc } from './text';
+import { backRow, esc } from './text';
 
 export const TELEMETRY_KEY = 'dth-telemetry-v1';
 /** A frame slower than this (ms) counts as a slow one (under 20 frames a second). */
@@ -175,5 +175,6 @@ export function telemetryHtml(t: Telemetry, on: boolean, cardName: (id: string) 
     ${t.feedback?.length ? `<h3>Your feedback</h3><ul>${t.feedback.map((f) => `<li>${esc(feedbackLine(f))}</li>`).join('')}</ul>` : ''}
     <h3>Drawing</h3><p>${t.frames.n ? `About ${fps(t)} frames a second; ${pct(t.frames.slow, t.frames.n)} of frames slow (over ${SLOW_FRAME} ms). If many are, try Graphics: Medium or Low.` : 'No frames recorded yet.'}</p>
     <textarea id="telemetryText" class="code" readonly rows="5" aria-label="Your play data as text">${esc(telemetryText(t))}</textarea>
-    <div class="menuButtons"><button data-menu="copyTelemetry" class="primary">Copy as text</button><button data-menu="clearTelemetry">Clear</button><button data-menu="settings">Back</button></div>`;
+    <div class="menuButtons"><button data-menu="copyTelemetry" class="primary">Copy as text</button><button data-menu="clearTelemetry">Clear</button></div>
+    ${backRow()}`;
 }

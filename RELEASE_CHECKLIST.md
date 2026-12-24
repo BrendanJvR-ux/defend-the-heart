@@ -593,6 +593,63 @@ columns at 844×390; in a wave, a press on a node opens its card and spends noth
 Tests: 901 pass, 8 skipped, exit 0; type check clean (`tests/evolve.test.ts` and `tests/nodeCard.test.ts` are new).
 Not checked: a person judging the new abilities by eye over whole campaigns.
 
+### Phase 4: the practice, the way back, every screen
+
+**The practice (“try 2 of 3” in the tutorial).** Cause: the tutorial started its heart with the campaign's own career,
+so it showed that career's tries, gold and research, wrote its Field Guide and its play data, and left the heart's map
+behind for a campaign on another organ. Now (`src/practice.ts`) the whole campaign (career, progress, game, map, the
+wave to retry) is put aside when a practice begins and given back when it ends, however it ends: finished, skipped, left
+by the menu, by Escape or by closing the page, since nothing is saved while it runs. It runs on an untouched career: no
+tries, gold, research, achievements, statistics, daily reward or ranking, and the top bar and the pause plate leave out
+what does not apply. The question “Leave the heart?” is asked only when there is something to lose (`somethingToLose`).
+
+**The way back.** Back, Escape and a press on the shade round a page all go where the page was opened from
+(`src/pageTrail.ts`), whatever page that was, with its scroll and with the focus on the button that led on. The Daily
+Outbreak opened from the title goes back to the title, from Defend to Defend; the same for Infect a Friend, the Field
+Guide, the Atlas, the laboratory, replays, Mastery, and whatever is opened from a plate over the game (the pause, an
+organ's end) or from the panel. A question or a page about one link is never gone back to.
+
+Faults of the released game found and mended on the way. Reproduced on the old build: after a duel on the campaign's
+organ, Continue opened the duel instead of the campaign; the attack planner's “Another organ” did nothing; a campaign
+went on with the heart's map after a practice; “Leave the heart?” was asked with nothing built once any research added
+starting energy. Seen: “Stats & Replays” on the title led to the statistics only; the Infect page's NEW tags stood in
+the plate's corner. Read in the code and not reproduced there: Menu, Defend, Continue in a wave went back to that wave's
+build (a free retry); a wave in progress was lost to a duel; “Stay” after choosing a harder replay left that difficulty
+on for the next organ started; a replay watched from the title left the game believing a game was on the screen.
+
+**Every screen.**
+- One foot to every page, always in view: Back, and beside it the one thing the page is for (on a phone the Daily's
+  “Defend the bone marrow” was below the fold).
+- Organs in two columns, the body beside the list, each organ one row with its harder replays, opening on the next organ
+  to clear: one screen instead of about three.
+- Settings: one line a setting, its explanation under its name. Organ choices the same two short lines wherever one is
+  asked for. The Atlas's and the Field Guide's figure beside its text. One size of heading, one look of text field.
+- Lists with nothing in them are left out instead of saying “None yet”. The title's last line says only what its Continue
+  card has not.
+- An organ's end fits its window: what the win paid on top stands beside the gold in words (it read “contract: +60 ·
+  contract: +60”), the invitation to say a word is one line below the result instead of a box above it, and on a phone
+  the four ways on take one row, so what the organ paid is in sight.
+- The pause plate has Resume on a row of its own. A one-time tip waits while it stands (it used to climb onto it), and a
+  wave's notes no longer stay over the card of an organ that has ended.
+- The wave card: under “weak to” only the nodes a pathogen is weak to (a struck-through IgG stood in most rows, and long
+  names broke over three lines). A bacterium no IgG can aim at yet is told once, with its button, instead of in a
+  notice, a fold and a tip.
+- The ring of kinds no longer puts the keyboard on its first kind when it is opened with the mouse, so Space cannot buy
+  one by accident; opened by a key it still does. Whoever stands on a button of the panel stays on it when the panel is
+  drawn again.
+- The text size chosen in Settings holds on the title too.
+
+No rule of the game changed: the stamp is `11p98km` as before.
+
+Checked in the headless Chrome with real mouse and key events, no console errors: the practice begun over a campaign on
+other organs, over a duel and after a defeat, finished, skipped, left and refreshed, the campaign the same to the last
+value after each; every route in and out of the shared pages, from the title, from Defend and Infect, from the pause and
+from both kinds of end; a friend's link opened, left, defended, lost and answered; eighteen pages at 1440×900, 1024×768 and
+844×390; the largest text size in the menus, building and in a wave; the end cards at 1440×900 and 844×390.
+Tests: 934 pass, 8 skipped, exit 0; type check clean (`tests/practice.test.ts`, `tests/pageTrail.test.ts`, `tests/navigation.test.ts` and
+`tests/pages.test.ts` are new).
+Not checked: a screen reader; a real phone.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

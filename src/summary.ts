@@ -3,7 +3,7 @@
 import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type VesselId } from './config';
 import { UNITS, unitName, type State } from './sim';
 import { favouriteNode, freshTotals, organStars, type Career } from './career';
-import { esc } from './text';
+import { backRow, esc } from './text';
 import { fullNameOf, nodeFullName } from './evolution';
 import { COMBOS, COMBO_IDS } from './synergy';
 
@@ -42,15 +42,16 @@ export function playTime(sec: number): string {
   return h ? `${h} h ${m % 60} min` : m ? `${m} min` : sec > 0 ? 'under a minute' : 'none yet';
 }
 
-/** The menu's Stats page: the career's totals and each organ's best. */
-export function careerStatsHtml(c: Career): string {
+/** The menu's Stats & Replays page: the way to the `kept` games to watch again, the career's totals and each organ's best. */
+export function careerStatsHtml(c: Career, kept = 0): string {
   const T = c.totals ?? freshTotals(), fav = favouriteNode(T) as NodeType | null;
   const cleared = c.cleared.filter(Boolean).length;
   const cell = (label: string, value: string) => `<div><small>${label}</small><b>${value}</b></div>`;
   const organs = LEVELS.map((L, i) => c.cleared[i]
     ? `<tr><td>${esc(L.organ)}</td><td class="stars">${'★'.repeat(organStars(c, i))}${'☆'.repeat(3 - organStars(c, i))}</td><td>${c.best[i]}/${L.hp}</td><td>${(c.fewest?.[i] ?? -1) >= 0 ? c.fewest![i] : '–'}</td></tr>`
     : `<tr class="locked"><td>${esc(L.organ)}</td><td colspan="3">not cleared yet</td></tr>`).join('');
-  return `<h2>Stats</h2>
+  return `<h2>Stats & Replays</h2>
+    <div class="menuButtons"><button data-menu="replays">Watch a replay<small>${kept ? `your last ${kept === 1 ? 'game' : `${kept} games`}, move for move` : 'every organ you play is recorded, to watch again'}</small></button></div>
     <div class="statGrid">
       ${cell('Pathogens destroyed', T.kills.toLocaleString())}
       ${cell('Organs cleared', `${cleared} of ${LEVELS.length}`)}
@@ -64,5 +65,5 @@ export function careerStatsHtml(c: Career): string {
     <h3>Your best on each organ</h3>
     <table class="bestTable"><thead><tr><th>Organ</th><th>Stars</th><th>Most health</th><th>Fewest leaks</th></tr></thead><tbody>${organs}</tbody></table>
     <p class="sub">Totals count from when an organ (or an endless stage) ends, won or lost; a restarted organ adds only what was finished.</p>
-    <p><button data-menu="back">Back</button></p>`;
+    ${backRow()}`;
 }

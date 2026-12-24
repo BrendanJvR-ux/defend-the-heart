@@ -44,6 +44,7 @@ export interface LabCtx {
   /** What has been found, for the collection: [found, of]. */
   found: { label: string; have: number; of: number }[];
   /** Opened from an organ's end screen: Back returns there. */ fromEnd?: boolean;
+  /** The room it was entered by (the hall, or a department an end screen recommends): Back leaves from there. */ entry?: LabRoom;
 }
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
@@ -177,7 +178,7 @@ function inspectHtml(x: LabCtx, v: LabState, d: ResearchDept): string {
   const ladder = u.prices.length > 1 ? `<p class="insLadder"><span>Ranks</span>${u.prices.map((p, i) => `<i class="${i < st.rank ? 'got' : i === st.rank ? 'next' : ''}">${num(p)}</i>`).join('')}</p>` : '';
   let buy: string;
   if (st.state === 'max') buy = '<p class="insDone">Complete: there is nothing more to research here.</p>';
-  else if (asking) buy = `<p class="insAsk">Spend <b>${num(st.price)}</b> of your ${num(c.gold)} gold on ${esc(u.name)}${st.max > 1 ? ` ${roman(st.rank + 1)}` : ''}?</p><div class="insRow"><button type="button" class="primary" data-menu="buyYes" data-up="${id}">${COIN}Spend ${num(st.price)} gold</button><button type="button" data-menu="labNo">Not now</button></div>`;
+  else if (asking) buy = `<p class="insAsk">Spend <b>${num(st.price)}</b> of your ${num(c.gold)} gold on ${esc(u.name)}${st.max > 1 ? ` ${roman(st.rank + 1)}` : ''}?</p><div class="insRow"><button type="button" class="primary" data-menu="buyYes" data-up="${id}">${COIN}Spend ${num(st.price)} gold</button><button type="button" data-menu="labBack">Not now</button></div>`;
   else if (st.state === 'affordable') buy = `<div class="insRow"><button type="button" class="primary" data-menu="buy" data-up="${id}">${COIN}Research · ${num(st.price)} gold</button></div>`;
   else buy = `<p class="insWhy">${st.state === 'locked' ? LOCK : ''}${esc(st.reason === 'Not enough gold.' ? `${num(st.price - c.gold)} more gold needed (${num(st.price)} in all).` : st.reason)}</p>`;
   return `<aside class="inspect" aria-live="polite">
@@ -194,7 +195,7 @@ function deptHtml(x: LabCtx, v: LabState, d: ResearchDept): string {
     <p class="labShut">${LOCK}<b>${esc(pr.needs)}</b> You can look over what it will offer; nothing can be researched here yet.</p>
     <div class="labSplit">${treeHtml(x, v, d)}${inspectHtml(x, v, d)}</div>`;
   const reset = v.ask?.kind === 'reset' && v.ask.dept === d
-    ? `<div class="labReset asking"><p>Hand back all ${rv.ranks} rank${rv.ranks === 1 ? '' : 's'} of ${esc(DEPT_INFO[d].name)} for <b>${num(rv.gold)}</b> gold? That is ${Math.round(RESET_REFUND * 100)}% of what they cost today; the rest is lost. ${x.playing ? 'The organ you are playing loses these bonuses at once (it keeps the aid it began with).' : ''}</p><div class="insRow"><button type="button" class="danger" data-menu="labResetYes" data-dept="${d}">Hand them back</button><button type="button" data-menu="labNo">Keep them</button></div></div>`
+    ? `<div class="labReset asking"><p>Hand back all ${rv.ranks} rank${rv.ranks === 1 ? '' : 's'} of ${esc(DEPT_INFO[d].name)} for <b>${num(rv.gold)}</b> gold? That is ${Math.round(RESET_REFUND * 100)}% of what they cost today; the rest is lost. ${x.playing ? 'The organ you are playing loses these bonuses at once (it keeps the aid it began with).' : ''}</p><div class="insRow"><button type="button" class="danger" data-menu="labResetYes" data-dept="${d}">Hand them back</button><button type="button" data-menu="labBack">Keep them</button></div></div>`
     : `<div class="labReset"><button type="button" class="quiet" data-menu="labReset" data-dept="${d}" ${rv.ranks ? '' : 'disabled'}>Hand back this department's research</button><small>${rv.ranks ? `Returns ${num(rv.gold)} gold: ${Math.round(RESET_REFUND * 100)}% of what its ${rv.ranks} rank${rv.ranks === 1 ? '' : 's'} cost today. Doctrines and cosmetics are never handed back.` : 'Nothing researched here yet.'}</small></div>`;
   return `<div class="roomHead"><span class="emblem${pr.have >= pr.of ? ' done' : ''}">${art(DEPT_ART[d])}</span><div><h3>${esc(DEPT_INFO[d].name)}</h3><p class="sub">${esc(DEPT_INFO[d].line)}</p></div><div class="roomProg">${bar(pr.have, pr.of)}<i>${pr.have} of ${pr.of} ranks</i></div></div>
     <div class="labSplit">${treeHtml(x, v, d)}${inspectHtml(x, v, d)}</div>${reset}`;
@@ -209,7 +210,7 @@ function doctrineHtml(x: LabCtx, v: LabState): string {
     if (on) act = '<em class="worn" tabindex="-1">Worn</em>'; // (takes the focus after Wear, so a keyboard keeps its place; not a tab stop)
     else if (has) act = `<button type="button" data-menu="docWear" data-doc="${id}">Wear</button>`;
     else if (!pr.open) act = `<em class="shut">${LOCK}</em>`;
-    else if (asking) act = `<span class="docAsk">Spend ${num(D.price)} gold?<button type="button" class="primary" data-menu="docBuyYes" data-doc="${id}">Learn it</button><button type="button" data-menu="labNo">Not now</button></span>`;
+    else if (asking) act = `<span class="docAsk">Spend ${num(D.price)} gold?<button type="button" class="primary" data-menu="docBuyYes" data-doc="${id}">Learn it</button><button type="button" data-menu="labBack">Not now</button></span>`;
     else act = `<button type="button" class="${c.gold >= D.price ? 'primary' : ''}" data-menu="docBuy" data-doc="${id}" ${c.gold >= D.price ? '' : 'disabled'} title="${c.gold >= D.price ? '' : `${num(D.price - c.gold)} more gold needed`}">${COIN}Learn · ${num(D.price)}</button>`;
     return `<li class="docCard${has ? ' has' : ''}${on ? ' on' : ''}${just ? ' just' : ''}"><span class="banner">${art(DOCTRINE_ART[id])}</span>
         <span class="docText"><b>${esc(D.name)}</b><i>“${esc(D.motto)}”</i><span class="gain">${esc(D.gain)}</span><span class="cost">${esc(D.cost)}</span></span><span class="docAct">${act}</span></li>`;
@@ -246,7 +247,7 @@ function collectionHtml(x: LabCtx, v: LabState): string {
   const item = (id: Cosmetic) => {
     const k = COSMETICS[id], own = ownsCosmetic(c, id), on = worn[k.slot] === id, asking = v.ask?.kind === 'cosmetic' && v.ask.id === id;
     const act = on ? `<em class="worn" tabindex="-1" data-slot="${k.slot}">Worn</em>` : own ? `<button type="button" data-menu="wearCos" data-slot="${k.slot}" data-cos="${id}">Wear</button>` : k.stars ? `<em class="shut">${k.stars} ★ needed</em>`
-      : asking ? `<span class="docAsk">Spend ${num(k.price)} gold?<button type="button" class="primary" data-menu="buyCos" data-cos="${id}">Buy and wear</button><button type="button" data-menu="labNo">Not now</button></span>`
+      : asking ? `<span class="docAsk">Spend ${num(k.price)} gold?<button type="button" class="primary" data-menu="buyCos" data-cos="${id}">Buy and wear</button><button type="button" data-menu="labBack">Not now</button></span>`
       : `<button type="button" data-menu="askCos" data-cos="${id}" ${c.gold >= k.price ? '' : 'disabled'} title="${c.gold >= k.price ? '' : `${num(k.price - c.gold)} more gold needed`}">${COIN}${num(k.price)}</button>`;
     return `<li class="lookCard${own ? ' has' : ''}${on ? ' on' : ''}">${previewSvg(lookWith(k.slot, id))}<span class="lookText"><b>${esc(k.name)}</b><small>${SLOT[k.slot].what}</small></span>${act}</li>`;
   };
@@ -270,9 +271,9 @@ export const journalFor = (b: Breakthrough, id: UpgradeId): NonNullable<LabState
   ({ title: b.title, line: b.line, art: b.kind === 'department' ? DEPT_ART[b.dept] : RESEARCH_ART[id] ?? DEPT_ART[b.dept], kicker: b.kind === 'department' ? 'A department completed' : 'A breakthrough' });
 export const journalForDoctrine = (id: DoctrineId): NonNullable<LabState['journal']> =>
   ({ title: DOCTRINES[id].name, line: `“${DOCTRINES[id].motto}” ${DOCTRINES[id].gain} ${DOCTRINES[id].cost}`, art: DOCTRINE_ART[id], kicker: 'A doctrine learnt' });
-const journalHtml = (j: NonNullable<LabState['journal']>) => `<div class="journal" data-menu="labJournal" role="dialog" aria-modal="true" aria-label="${esc(j.kicker)}: ${esc(j.title)}">
+const journalHtml = (j: NonNullable<LabState['journal']>) => `<div class="journal" data-menu="labBack" role="dialog" aria-modal="true" aria-label="${esc(j.kicker)}: ${esc(j.title)}">
     <div class="journalPage"><p class="kicker">From the laboratory journal · ${esc(j.kicker)}</p><span class="journalSeal">${art(j.art)}</span><h3>${esc(j.title)}</h3><p>${esc(j.line)}</p>
-      <button type="button" class="primary" data-menu="labJournal">Carry on</button></div></div>`;
+      <button type="button" class="primary" data-menu="labBack">Carry on</button></div></div>`;
 
 /** The whole page. */
 export function labHtml(x: LabCtx, v: LabState): string {
@@ -280,7 +281,7 @@ export function labHtml(x: LabCtx, v: LabState): string {
   const body = r === 'hall' ? hallHtml(x) : r === 'doctrine' ? doctrineHtml(x, v) : r === 'collection' ? collectionHtml(x, v) : r === 'honours' ? `<div class="shop labHonours">${x.honours}</div>` : r === 'bonuses' ? bonusesHtml(x) : deptHtml(x, v, r);
   return `<div class="labPage" data-room="${r}">${headHtml(x, v)}
       <section class="labRoom">${body}</section>
-      <footer class="labFoot"><button type="button" data-menu="labBack">${r === 'hall' ? (x.fromEnd ? 'Back to the result' : 'Back') : 'Back to the hall'}</button>${r === 'bonuses' ? '' : '<button type="button" class="quiet" data-menu="labRoom" data-room="bonuses">Every bonus in force</button>'}</footer>
+      <footer class="labFoot"><button type="button" data-menu="labBack">${r === 'hall' || r === x.entry ? (x.fromEnd ? 'Back to the result' : 'Back') : 'Back to the hall'}</button>${r === 'bonuses' ? '' : '<button type="button" class="quiet" data-menu="labRoom" data-room="bonuses">Every bonus in force</button>'}</footer>
       ${v.journal ? journalHtml(v.journal) : ''}</div>`;
 }
 /** Does buying this ask to be confirmed first? */

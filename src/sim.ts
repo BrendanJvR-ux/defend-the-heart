@@ -146,8 +146,8 @@ export type Priority = 'first' | 'last' | 'strong' | 'weak' | 'fast' | 'threat' 
 export const PRIORITIES: { id: Priority; label: string; blurb: string }[] = [
   { id: 'first', label: 'First', blurb: 'the one furthest in' },
   { id: 'last', label: 'Last', blurb: 'the one furthest back' },
-  { id: 'strong', label: 'Strongest', blurb: 'the most health' },
-  { id: 'weak', label: 'Weakest', blurb: 'the least health: finishes them off' },
+  { id: 'strong', label: 'Strongest', blurb: 'the one with the most health' },
+  { id: 'weak', label: 'Weakest', blurb: 'the one with the least health, to finish it off' },
   { id: 'fast', label: 'Fastest', blurb: 'the quickest mover' },
   { id: 'threat', label: 'Threats', blurb: 'whatever damages lymph nodes first (Pseudomonas, HIV, flesh-eating strep), then the one furthest in' },
   { id: 'aimed', label: 'Its target', blurb: 'what it is aimed at first, then the one furthest in' },
@@ -541,6 +541,10 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   s.wounds = woundsFor(s);
   return s;
 }
+
+/** Would leaving this game throw anything away: a wave begun, or something built, raised or borrowed for its first? (Not
+ *  its energy, which research, a patient, help or a daily's rule set before the player has done anything.) */
+export const somethingToLose = (s: State) => s.wave > 1 || s.stage > 1 || s.phase !== 'prep' || s.borrowed.length > 0 || s.nodes.some((n) => (n.cost ?? 0) > 0 || (n.levelPaid ?? 0) > 0);
 
 /** Skin: where the coming wave's pathogens come in (they move every wave). */
 /** Where on a route a wound a share `pos` of the way in opens: measured along the organ's own stretch (past the

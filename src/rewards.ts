@@ -9,7 +9,7 @@ import { guideEntry } from './guide';
 import { organArt } from './draw';
 import { icon, nodeIcon } from './icons';
 import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
-import { esc } from './text';
+import { backRow, esc } from './text';
 import { bossLore, personaOf, PERSONA_NAMES, PERSONA_NOTES } from './personality';
 
 /** Each seal's own mark, so progress reads without colour: earned filled, missing hollow. */
@@ -36,7 +36,7 @@ export function atlasHtml(p: Progress, unlocked: number): string {
       <img alt="" src="${organPic(i)}"><b>${i + 1}. ${state === 'unknown' ? '?' : esc(organName(i))}</b><span class="marks">${marks}</span><small>${n} of 3 seals</small></button>`;
   }).join('');
   return `<h2>Anatomy Atlas</h2><p class="sub">Every organ, in the order the campaign meets them. An organ is a faint silhouette until you reach it, inked once cleared, and in full colour once all three of its seals are earned. Open one for its seals and goals.</p>
-    <div class="atlas">${cards}</div><p><button data-menu="back">Back</button></p>`;
+    <div class="atlas">${cards}</div>${backRow()}`;
 }
 
 /** An organ's Atlas page: its mechanic, its seals (earned, and the exact goals still open), and a replay button. */
@@ -47,11 +47,10 @@ export function atlasOrganHtml(p: Progress, career: Career, i: number, unlocked:
     ? `<h3>Antibiotic mastery</h3><ul class="sealList"><li class="${p.stewardship ? 'done' : ''}"><span class="seal ${p.stewardship ? 'on' : ''}" aria-hidden="true">${p.stewardship ? '✚' : '✛'}</span><span><b>${STEWARDSHIP.title}</b>${p.stewardship ? ' <small>earned: Burst treatment unlocked</small>' : ''}<small>${esc(STEWARDSHIP.goal)}</small></span></li></ul>` : '';
   const n = SEALS[L.id].filter((x) => got.includes(x.id)).length;
   return `<div class="atlasPage"><img class="atlasPic ${!known ? 'unknown' : n === 3 ? 'colour' : got.includes('clear') ? 'ink' : 'faint'}" alt="" src="${organPic(i)}">
-    <h2>${i + 1}. ${known ? esc(L.title) : 'Not yet discovered'}</h2>
+    <div><h2>${i + 1}. ${known ? esc(L.title) : 'Not yet discovered'}</h2>
     ${known ? `<p class="sub"><b>${esc(L.feature)}</b>. ${esc(L.twist)}</p><p class="sub needs">${esc(L.handicap.text)}</p>` : '<p class="sub">Clear the organs before it to reach it.</p>'}
-    <h3>Seals · ${n} of 3</h3><ul class="sealList">${seals}</ul>${stew}
-    <div class="menuButtons">${i < unlocked ? `<button data-menu="level" data-level="${i}" class="primary">Replay ${esc(organName(i).toLowerCase())}<small>seals can be earned on any clear; gold on a replay is a quarter</small></button>` : '<button disabled>Locked</button>'}
-    <button data-menu="atlas">Back to the Atlas</button></div></div>`;
+    <h3>Seals · ${n} of 3</h3><ul class="sealList">${seals}</ul>${stew}</div></div>
+    ${backRow(i < unlocked ? `<button data-menu="level" data-level="${i}" class="primary">${career.cleared[i] ? `Replay ${esc(L.title.toLowerCase())}<small>any clear can earn seals; a quarter of the gold</small>` : `Defend ${esc(L.title.toLowerCase())}`}</button>` : '')}`;
 }
 
 /** How many of an organ's three seals have been earned. */
@@ -83,7 +82,7 @@ export function guideHtml(p: Progress, extra = ''): string {
   const tiles = unmet ? `<h3 class="unmetHead">Not yet met <small>${unmet} more · each appears here when you meet it in battle</small></h3>
     <div class="guide unmet">${'<span class="guideCard unknown" aria-hidden="true">?</span>'.repeat(unmet)}</div>` : '';
   return `<h2>Pathogen Field Guide</h2><p class="sub">${seen} of ${kinds.length} kinds met · ${full} with both discoveries. An entry opens the first time a kind appears in battle; its second discovery comes from defeating that kind by two different methods (the final blow counts), across any runs.</p>
-    ${cards ? `<div class="guide">${cards}</div>` : ''}${tiles}${extra}<p><button data-menu="back">Back</button></p>`;
+    ${cards ? `<div class="guide">${cards}</div>` : ''}${tiles}${extra}${backRow()}`;
 }
 
 /** One kind's page: its picture, what it is, how to tell it, what it does, a tactical note; and, once defeated by two
@@ -101,5 +100,5 @@ export function guideEntryHtml(p: Progress, t: PathogenType): string {
     ${CONFIG.pathogens[t].taxon && (t as string) in IGG_SKIN_OF ? (() => { const sk = IGG_SKIN_OF[t as keyof typeof IGG_SKIN_OF], nm = IGG_SKINS.find((x) => x.skin === sk)!.name; return `<p class="lookRow"><img alt="" src="${nodeIcon('igg', sk)}" width="58" height="45"><span><b>Its IgG:</b> an IgG node aimed at it takes the <i>${esc(nm.toLowerCase())}</i> look on the map.</span></p>`; })() : ''}
     <h3>Defeated by (${have.length} of 2 for the second discovery)</h3><ul class="methods">${methods}</ul>
     ${two ? `<p class="tip second"><b>Second discovery.</b> ${esc(e.second)}</p>` : '<p class="sub">Defeat it with two different methods to reveal its annotated note.</p>'}
-    <p><button data-menu="guide">Back to the Guide</button></p></div>`;
+    </div>${backRow()}`;
 }

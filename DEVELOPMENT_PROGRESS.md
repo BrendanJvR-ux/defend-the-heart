@@ -1647,4 +1647,6 @@ done: nodes and pathogens told apart by rim, shape and measured colour, five kin
 one for bosses, signs before a split, a leap, a seizure and a trampling, fewer words and numbers on the map. Phase 3
 (tower evolution) is done: an ability of its own for each kind at its second and third form (`CONFIG.evolve`), each
 drawn; one compact card for a placed node (`src/nodeCard.ts`); evolving measured as a real second way to play beside
-building wide, the game as hard as it was; rules stamp `11p98km`.
+building wide, the game as hard as it was; rules stamp `11p98km`. Phase 4 (interface) is done: the practice is kept
+apart from the campaign (`src/practice.ts`), Back and Escape go the way one came with the focus where it was
+(`src/pageTrail.ts`), and every page, plate and card was gone through at three sizes; no rule changed.

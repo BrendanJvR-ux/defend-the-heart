@@ -9,7 +9,7 @@ import { bossLore } from './personality';
 import { fadeWhenMore } from './moreFade';
 
 export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarEl: HTMLElement) {
-  let toastT = 0, bossSig = '', hintT = 0, hintFor = '';
+  let toastT = 0, bossSig = '', hintT = 0, hintFor = '', wasOver = false;
   const hintEl = document.createElement('div');
   hintEl.id = 'waveHint'; hintEl.hidden = true; hintEl.setAttribute('role', 'status'); hintEl.setAttribute('aria-live', 'polite');
   strip.prepend(hintEl);
@@ -59,7 +59,11 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
 
   /** Every frame: take the simulation's notes, count the toast down, keep the boss bar and the hint current. */
   function tick(s: State, dt: number, coming: Spawn[] | null) {
-    if (s.notices.length) { toast(s.notices.join(' ')); s.notices = []; }
+    // (the organ's end has a card of its own: what the wave still had to say goes with the wave)
+    const over = s.phase === 'victory' || s.phase === 'defeat';
+    if (over && !wasOver) toastT = 0.01;
+    wasOver = over;
+    if (s.notices.length) { if (!over) toast(s.notices.join(' ')); s.notices = []; }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.hidden = true; }
     bossBar(s);
     waveHint(s, dt, coming);

@@ -2,10 +2,10 @@
 // exchanges), a link opened (what the friend did, and their outbreak to survive), a bad link, and the link ready to
 // send. HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the result screens).
 import { LEVELS } from './config';
-import { attackBudget, MUTATIONS } from './attack';
-import { outbreakList } from './attackUi';
+import { MUTATIONS } from './attack';
+import { organChoices, outbreakList } from './attackUi';
 import { NAME_MAX, shownName, rivalries, scoreAfter, type Infection, type InfectSave, type Thread, type Strike } from './infect';
-import { esc } from './text';
+import { backRow, esc } from './text';
 
 const organ = (i: number) => LEVELS[i].title.replace(/^The /, '').toLowerCase();
 /** An organ's, as in "the lungs' energy". */
@@ -27,13 +27,12 @@ export function infectHtml(save: InfectSave, revenge: { thread: Thread; strike?:
       <p class="sub">Draw up an outbreak on an organ, within its budget, and send the link. Your friend builds a defence with the organ's standard energy and tries to hold it; their result comes back to you as a link, with their revenge on you in it if they take it. Standard conditions on both sides: no career upgrades. Nothing here touches your career, and nothing is sent anywhere but where you send the link.</p>`;
   return `${head}
     ${nameField(save.name)}
-    <div class="menuButtons attackOrgans">${LEVELS.map((l, i) => `<button data-menu="infectOrgan" data-level="${i}">${i + 1}. ${esc(l.title.replace(/^The /, ''))}<small>${l.hp} health · ${l.map.vessels.length} vessels · budget ${attackBudget(i)}</small></button>`).join('')}</div>
+    ${organChoices('data-menu="infectOrgan"', true)}
     ${revenge ? '' : `<h3>Open an infection link</h3>
     <p class="codeIn"><input id="infectIn" type="text" placeholder="https://…?infect=I1.…" autocomplete="off" spellcheck="false" aria-label="Infection link"><button data-menu="infectPaste">Open</button></p>
     ${error ? `<p class="needs small" role="alert">${esc(error)}</p>` : ''}
-    <h3>Your exchanges</h3>
-    ${rows ? `<table class="board"><tr><th>Last</th><th>With</th><th></th><th>Score</th></tr>${rows}</table>` : '<p class="hint">None yet.</p>'}`}
-    <p><button data-menu="${revenge ? 'infectCancel' : 'back'}">Back</button></p>`;
+    ${rows ? `<h3>Your exchanges</h3><table class="board"><tr><th>Last</th><th>With</th><th></th><th>Score</th></tr>${rows}</table>` : ''}`}
+    ${backRow()}`;
 }
 
 /** A link opened: who sent it, how they did against yours, and what they send you. */
@@ -47,20 +46,20 @@ export function infectOpenHtml(x: Infection, own = false): string {
   if (!o) {
     return `<h2>${who} sent their result</h2><p class="kicker">Infect a Friend</p>${res}${score}
       <p class="sub">They took no revenge this time. Infect them again: draw up an outbreak, and send it back.</p>
-      <div class="menuButtons"><button data-menu="infectRevengeOpen" class="primary">Revenge: infect ${who} back</button><button data-menu="infectHome">Not now</button></div>`;
+      ${backRow(`<button data-menu="infectRevengeOpen" class="primary">Revenge: infect ${who} back</button>`, 'Not now')}`;
   }
   const n = o.plan.reduce((a, g) => a + g.count, 0), vs = new Set(o.plan.map((g) => g.vessel)).size, L = LEVELS[o.level];
   return `<h2>${who} infected your ${organ(o.level)}</h2><p class="kicker">Infect a Friend${r ? ' · their revenge' : ''}</p>${res}${score}
     <p class="sub">Build a defence with the ${organs(o.level)} standard energy (${L.startEnergy}, no career upgrades) and hold it through the wave: ${L.hp} health, ${L.cells} white cell${L.cells === 1 ? '' : 's'}. The outbreak is shown on the map as you build.</p>
     <p><b>${n} pathogens</b> up ${vs} vessel${vs === 1 ? '' : 's'}${o.cards.length ? ` · mutation: ${esc(MUTATIONS[o.cards[0]].name)}` : ''}</p>
     ${outbreakList(o)}
-    <div class="menuButtons"><button data-menu="infectDefend" class="primary">Defend the ${organ(o.level)}</button><button data-menu="infectHome">Not now</button></div>`;
+    ${backRow(`<button data-menu="infectDefend" class="primary">Defend the ${organ(o.level)}</button>`, 'Not now')}`;
 }
 
 /** A link that cannot be played, and why. */
 export function infectBadHtml(why: string): string {
   return `<h2>This link cannot be played</h2><p class="kicker">Infect a Friend</p><p class="needs" role="alert">${esc(why)}</p>
-    <div class="menuButtons"><button data-menu="infectHome" class="primary">Infect a Friend</button><button data-menu="back">Back</button></div>`;
+    ${backRow('<button data-menu="infectHome" class="primary">Infect a Friend</button>')}`;
 }
 
 /** The link, ready to send (signed with the player's name, which can be changed here). */
@@ -70,7 +69,7 @@ export function infectReadyHtml(name: string, text: string, what: { friend: stri
     <p class="sub">Send this to ${to} any way you like: a message, an email, a chat. ${what.outbreak ? 'Whoever opens it defends against your outbreak, and can send their result back to you.' : 'Opening it shows them how you did, and lets them infect you again.'}</p>
     ${nameField(name)}
     <textarea id="infectText" class="shareText" readonly rows="5" aria-label="The link to send">${esc(text)}</textarea>
-    <div class="menuButtons"><button data-menu="infectShare" class="primary">Share the link<small>your device's share sheet, or copied</small></button><button data-menu="infectHome">Done</button></div>`;
+    <div class="menuButtons"><button data-menu="infectShare" class="primary">Share the link<small>your device's share sheet, or copied</small></button><button data-menu="infectDone">Done</button></div>`;
 }
 
 /** The buttons a defence against a friend's infection ends with. */

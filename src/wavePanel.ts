@@ -4,7 +4,7 @@
 // activation are not here: the top bar and the rail of cells show them. Pure: main.ts gathers what it shows, this
 // builds the markup, and it is tested.
 
-import { CONFIG, type NodeType, type PathogenType, type VesselId } from './config';
+import { CONFIG, type BacteriumType, type NodeType, type PathogenType, type VesselId } from './config';
 import { COMBOS, COMBO_IDS, type ComboId } from './synergy';
 
 /** Who is coming: each kind, how many, and whether it is a boss, in the order they first arrive. */
@@ -62,21 +62,28 @@ export interface WaveCardIn {
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** Which nodes a coming pathogen falls to, of those the player has met: a bacterium to an IgG aimed at it (and a
- *  thin-walled one to complement's marks); IgG does a quarter to anything else (`poor`), so the others are given.
- *  None for a boss (its own row says more), nor when there is nothing true to say yet. */
-function weakness(t: PathogenType, nodes: NodeType[]): { good: NodeType[]; poor: NodeType[] } {
-  const st = CONFIG.pathogens[t], has = (n: NodeType) => nodes.includes(n);
-  if (st.boss) return { good: [], poor: [] };
-  if (st.taxon) return { good: has('igg') ? ['igg', ...(st.taxon.gram === '-' && has('cmp') ? ['cmp' as const] : [])] : [], poor: [] };
-  const good = (['igm', 'ige', 'ifn'] as NodeType[]).filter(has);
-  return { good, poor: good.length && has('igg') ? ['igg'] : [] };
+/** Bacteria that come here and that no IgG can aim at yet: said once, with each one's button to borrow it as a target. */
+export function borrowHtml(missing: BacteriumType[], can: (b: BacteriumType) => boolean): string {
+  if (!missing.length) return '';
+  const names = missing.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`);
+  return `<div class="notice borrow"><p>No IgG target for ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names[0]} here yet. Borrow it for this organ, ${CONFIG.borrowTargetEnergy} energy${names.length > 1 ? ' each' : ''}:</p>
+    <div class="flist">${missing.map((b, i) => `<button data-act="borrow" data-target="${b}" ${can(b) ? '' : 'disabled'}>${names[i]}</button>`).join('')}</div></div>`;
 }
-/** The same in a few words. */
+
+/** Which nodes a coming pathogen falls to, of those the player has met: a bacterium to an IgG aimed at it (and a
+ *  thin-walled one to complement's marks); IgG does a quarter to anything else, so the others are given.
+ *  None for a boss (its own row says more), nor when there is nothing true to say yet. */
+function weakness(t: PathogenType, nodes: NodeType[]): NodeType[] {
+  const st = CONFIG.pathogens[t], has = (n: NodeType) => nodes.includes(n);
+  if (st.boss) return [];
+  if (st.taxon) return has('igg') ? ['igg', ...(st.taxon.gram === '-' && has('cmp') ? ['cmp' as const] : [])] : [];
+  return (['igm', 'ige', 'ifn'] as NodeType[]).filter(has);
+}
+/** The same in a few words, and there too what does little to it. */
 export function weakTo(t: PathogenType, nodes: NodeType[]): string {
-  const { good, poor } = weakness(t, nodes);
+  const good = weakness(t, nodes);
   if (!good.length) return '';
-  return `weak to ${good.map((n) => (n === 'igg' ? 'IgG aimed at it' : CONFIG.nodes[n].short)).join(', ')}${poor.length ? ' (IgG does little)' : ''}`;
+  return `weak to ${good.map((n) => (n === 'igg' ? 'IgG aimed at it' : CONFIG.nodes[n].short)).join(', ')}${nodes.includes('igg') && !good.includes('igg') ? ' (IgG does little)' : ''}`;
 }
 
 export function waveCardHtml(x: WaveCardIn): string {
@@ -84,9 +91,7 @@ export function waveCardHtml(x: WaveCardIn): string {
   const many = `${x.comingCount} pathogen${x.comingCount === 1 ? '' : 's'}`;
   const weak = (t: PathogenType) => {
     const said = x.inWave || !x.nodes || !x.nodePic ? '' : esc(weakTo(t, x.nodes));
-    if (!said) return '';
-    const { good, poor } = weakness(t, x.nodes!);
-    return `<span class="weak" role="img" aria-label="${said}" title="${said}">${good.map((n) => x.nodePic!(n)).join('')}${poor.map((n) => `<i class="poor">${x.nodePic!(n)}</i>`).join('')}</span>`;
+    return said && `<span class="weak" role="img" aria-label="${said}" title="${said}">${weakness(t, x.nodes!).map((n) => x.nodePic!(n)).join('')}</span>`;
   };
   const row = (a: Arrival) => {
     const st = CONFIG.pathogens[a.type], note = a.boss && !x.inWave ? x.bossNote?.(a.type) ?? '' : '';

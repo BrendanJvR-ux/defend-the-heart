@@ -39,15 +39,6 @@ export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: R
   return { show: open, fresh, next };
 }
 
-/** The menu pages that belong under the main menu's Play button: Back (and Escape) from them returns to the Play
- *  list, not the main menu. */
-export const PLAY_PAGES = ['organs', 'endless', 'daily', 'duels', 'infect', 'infectOpen', 'infectBad', 'infectReady', 'difficulty'] as const;
-/** The infection's pages: under Infect on the title, not the Defend (Play) list. */
-export const INFECT_PAGES = ['duels', 'infect', 'infectOpen', 'infectBad', 'infectReady'] as const;
-/** Where Back (or Escape) goes from a menu page: the Infect page for the infection's pages, the Defend (Play) list
- *  for the other modes' pages, the main menu for the rest (the two lists themselves included). */
-export const menuParent = (page: string): 'play' | 'infectHub' | 'main' =>
-  (INFECT_PAGES as readonly string[]).includes(page) ? 'infectHub' : (PLAY_PAGES as readonly string[]).includes(page) ? 'play' : 'main';
 /** The modes listed under Play (the collection pages stay on the main menu). */
 export const PLAY_MODES: Mode[] = MODES.filter((k) => k !== 'collection');
 /** Is a mode under Play new (so the Play button on the main menu carries the "new" marker too)? */

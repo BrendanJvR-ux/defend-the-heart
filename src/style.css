@@ -84,7 +84,8 @@ button.danger { color: var(--red-dark); }
 .cells .lost { opacity: 0.25; filter: grayscale(1); }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 30, 24, 0.35); }
 #overlay .plate { max-height: calc(100% - 12px); overflow-y: auto; }
-.plate { background: var(--paper); border: 2px solid var(--ink); padding: 20px 28px; text-align: center; max-width: min(440px, 90%); }
+.pauseActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; } .pauseActions button { flex: 1 1 auto; } .pauseActions .primary { flex-basis: 100%; }
+.plate { --px: 28px; --py: 20px; background: var(--paper); border: 2px solid var(--ink); padding: var(--py) var(--px); text-align: center; max-width: min(440px, 90%); }
 .plate h2 { margin: 2px 0 8px; color: var(--red-dark); font-style: italic; }
 .plate .kicker { margin: 0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
 #foot { font-size: 13px; color: var(--soft); text-align: center; }
@@ -145,12 +146,24 @@ details summary { cursor: pointer; font-size: 13px; color: var(--soft); margin-t
 #menu .plate { min-width: min(360px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; }
 #menu h2 { margin: 0 0 4px; color: var(--red-dark); }
 #menu .kicker { margin: 0; font-style: italic; color: var(--soft); }
+/* (:where: a page's own rules win) */
+:where(#menu) h3 { margin: 14px 0 5px; font-size: 15px; color: var(--red-dark); }
+:where(#menu) :is(ul, ol) li { line-height: 1.35; }
+/* Back: the foot of every page, in view however long the page is. (Its last rule is the plate's own inner line, which it lies over.) */
+#menu .backRow { position: sticky; bottom: calc(-1 * var(--py)); z-index: 2; margin: 12px calc(4px - var(--px)) calc(-1 * var(--py)); padding: 9px 0 13px; text-align: center; background: linear-gradient(to top, transparent 3px, rgba(35, 26, 20, 0.55) 3px 3.8px, transparent 3.8px), linear-gradient(to top, var(--paper) 82%, transparent); }
+#menu .backRow { display: flex; justify-content: center; gap: 10px; }
+.backRow button { min-width: 130px; }
+.backRow small { display: block; font-size: 11.5px; font-weight: 400; line-height: 1.2; }
+/* (what takes the focus is scrolled clear of the foot) */
+#menu .plate { scroll-padding-bottom: 66px; }
 .menuButtons { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
-.menuButtons button { min-height: 52px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.menuButtons button { position: relative; min-height: 52px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .menuButtons button small { font-weight: 400; font-size: 12px; color: var(--soft); }
 .menuButtons button.primary small { color: var(--red-dark); }
 body.menu-open #panel { opacity: 0.45; pointer-events: none; }
 body.menu-open #btnPause, body.menu-open #btnSpeed, body.menu-open #btnRestart { visibility: hidden; }
+/* (a practice wave has none of the campaign's gold) */
+body.practice .stat-gold { display: none !important; }
 /* the title screen: the main menu with no game on screen (at the start, or after Main menu on a finished organ) */
 body.title #panel, body.title #overlay, body.title #hud .stats, body.title #btnMenu, body.title #levelName, body.title #notices { visibility: hidden; }
 body.title #menu { position: fixed; inset: 0; z-index: 20; background: var(--hatch), rgba(35, 26, 20, 0.82); }
@@ -198,8 +211,8 @@ body.title #menu .plate h2 { font-size: 30px; }
 .popover.inspect p { margin: 3px 0; }
 .popover.inspect .nogauge { height: 9px; margin: 2px 0 6px; }
 .popover.inspect .nogauge i { background: var(--hatch-x), #dc9a8e; }
-details.borrow { margin-top: -4px; }
-details.borrow summary { font-size: 13px; }
+.notice.borrow p { margin: 0 0 6px; }
+.notice.borrow .flist { margin: 0; }
 @media (max-width: 700px) { body:not(.compact) .popover.inspect { top: 8px !important; bottom: auto; max-height: 45vh; } }
 
 /* One-time tips: a slip at the top of the side column (never over the map), explaining a rule the first time it matters */
@@ -207,7 +220,6 @@ details.borrow summary { font-size: 13px; }
 /* (above the cell bar under the map: --bar-h is its height, set as it shows and hides) */
 #tip { position: absolute; left: 8px; bottom: calc(8px + var(--bar-h, 0px)); z-index: 6; width: min(360px, 70%); max-height: calc(100% - 16px - var(--bar-h, 0px)); overflow-y: auto; }
 @media (orientation: landscape) and (max-height: 540px) { #tip { left: 4px; bottom: calc(4px + var(--bar-h, 0px)); width: min(330px, 70%); } }
-#tip.inPlate { position: static; width: auto; max-height: none; overflow: visible; margin: 0 0 8px; text-align: left; box-shadow: none; }
 #tip { background: var(--paper); border: 2px solid var(--ink); border-left: 6px solid var(--blue); padding: 10px 14px; border-radius: var(--sketch); box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.18); }
 #tip h3 { margin: 0 0 3px; font-size: 14px; color: var(--red-dark); font-style: italic; }
 #tip p { margin: 0 0 6px; font-size: 13px; line-height: 1.35; }
@@ -348,7 +360,7 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
 @media (orientation: landscape) and (max-height: 540px) {
   #info .drawer { padding-top: max(10px, env(safe-area-inset-top)); bottom: auto; height: var(--app-h, 100dvh); }
   #menu { padding-top: max(8px, env(safe-area-inset-top)); }
-  #menu .plate { padding: 10px 14px; }
+  #menu .plate { --px: 14px; --py: 10px; }
   .menuButtons button { min-height: 38px; }
 }
 
@@ -357,13 +369,25 @@ body.text-large :is(#panel, #info .drawer, #notices, .popover, #menu .plate, #hu
 body.text-larger :is(#panel, #info .drawer, #notices, .popover, #menu .plate, #hud, #coach) { zoom: 1.3; }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
 .settings { text-align: left; }
+@media (min-width: 621px) {
+  .settings { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); gap: 8px 16px; align-items: center; }
+  .settings > :is(.choice3, .volumes, .menuButtons, .keyList, p) { grid-column: 2; margin: 0; }
+  .settings > :is(h3, h4) { grid-column: 1; margin: 0; }
+}
+/* (what a setting is, under its name) */
+.settings :is(h3, h4) small { display: block; font-weight: 400; font-style: italic; font-size: 12px; line-height: 1.25; color: #6b5a48; }
+/* (four or five choices fill their rows; two keep the width of the others) */
+.choice3:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, 1fr); }
+.choice3:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, 1fr); }
+.choice3:has(> :nth-child(5):last-child) > * { grid-column: span 2; }
+.choice3:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
 .settings h3, .howto h3 { margin: 12px 0 5px; font-size: 15px; color: var(--red-dark); display: flex; align-items: center; gap: 6px; }
 .choice3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .choice3 button { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
 .choice3 button small { font-weight: 400; font-size: 11px; color: var(--soft); }
 .choice3 button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
 textarea.code { width: 100%; font: 12px/1.3 ui-monospace, Menlo, monospace; color: var(--ink); background: #fbf6ea; border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px; resize: vertical; word-break: break-all; }
-#menu .plate:has(.howto), #menu .plate:has(.settings), #menu .plate:has(textarea.code) { max-width: min(600px, 96%); text-align: left; }
+#menu .plate:has(.howto), #menu .plate:has(.settings), #menu .plate:has(textarea.code) { max-width: min(640px, 96%); text-align: left; }
 .howto { text-align: left; }
 .howto section p { margin: 4px 0; font-size: 14.5px; line-height: 1.4; }
 .howto .key { margin: 6px 0; }
@@ -415,8 +439,8 @@ body.compact.text-large #hud, body.compact.text-larger #hud { zoom: 1; }
 .atlasCard.colour { background: var(--hatch), var(--wash-red); }
 .atlasCard .marks { letter-spacing: 3px; }
 .atlasCard small { font-size: 11.5px; color: var(--soft); }
-.atlasPage { text-align: left; }
-.atlasPage .atlasPic { display: block; margin: 0 auto 6px; max-width: 200px; }
+.atlasPage { text-align: left; display: grid; grid-template-columns: minmax(110px, 200px) minmax(0, 1fr); gap: 0 22px; align-items: start; }
+.atlasPage .atlasPic { display: block; max-width: 200px; }
 
 /* ── The Pathogen Field Guide ── */
 .guide { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 10px 0; }
@@ -429,8 +453,9 @@ body.compact.text-large #hud, body.compact.text-larger #hud { zoom: 1; }
 .unmetHead small { font-weight: 400; font-size: 12px; color: var(--soft); }
 .guide.unmet { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; margin-top: 4px; }
 .guide.unmet .guideCard { min-height: 38px; padding: 0; justify-content: center; font-size: 19px; font-weight: 700; opacity: 0.55; }
-.guideEntry { text-align: left; }
-.guideEntry > img { display: block; margin: 0 auto; }
+.guideEntry { text-align: left; display: grid; grid-template-columns: minmax(80px, 120px) minmax(0, 1fr); column-gap: 22px; align-items: start; }
+.guideEntry > * { grid-column: 2; }
+.guideEntry > :is(img, svg):first-child { grid-column: 1; grid-row: 1 / span 12; width: 100%; height: auto; }
 .guideEntry .traits, .guideEntry .methods { margin: 4px 0 8px 18px; padding: 0; font-size: 14px; }
 .guideEntry .methods { list-style: none; margin-left: 0; }
 .guideEntry .methods li.done { font-weight: 700; }
@@ -609,7 +634,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   #panel .key.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 4px; margin: 0; }
   #panel .key.compact li { gap: 3px; font-size: 12.5px; white-space: nowrap; }
   #panel .key.compact li img { width: 30px; height: 23px; margin-left: -3px; }
-  #panel details.borrow { margin-top: -3px; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .popover.wide .types.targets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
@@ -653,10 +677,13 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 /* ── Phones held sideways: the last loose ends ── */
 @media (orientation: landscape) and (max-height: 540px) {
   /* Back under a list of targets: an ordinary small button, not a tall block */
-  .popover p > button[data-act="back"], #menu p > button[data-menu="back"] { min-height: 30px; padding: 2px 16px; }
+  .popover p > button[data-act="back"], .backRow button { min-height: 30px; padding: 2px 16px; }
+  #menu .backRow { padding: 5px 0 8px; margin-top: 4px; }
+  #menu .plate { scroll-padding-bottom: 46px; }
   /* the menu's buttons two to a row, so the main choices fit the screen without a scroll */
   #menu .plate:has(.menuButtons) { width: min(580px, 100%); }
   .menuButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 6px; margin: 8px 0 2px; }
+  .menuButtons > :only-child { grid-column: 1 / -1; }
   .menuButtons button { min-height: 40px; padding: 2px 6px; font-size: 14px; line-height: 1.15; }
   .menuButtons button small { font-size: 10.5px; }
   /* a mode's "new" tag sits on the button's top edge, clear of its name (two to a row leaves no room beside it) */
@@ -729,9 +756,17 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .swatch.auraBlue { background: radial-gradient(#d6e8f8, rgb(80, 150, 220)); }
 .swatch.auraGreen { background: radial-gradient(#d8f0dc, rgb(90, 180, 110)); }
 .stars { color: #b8861a; letter-spacing: 1px; font-weight: 400; }
-.menuButtons .challenge { display: flex; gap: 6px; margin: -4px 0 4px 18px; }
-.menuButtons .challenge button { flex: 1; min-height: 40px; font-size: 13px; }
-.plate .extras { font-size: 14px; color: var(--soft); margin-top: -4px; }
+/* the Organs page: the body on one side, every organ on the other, its harder replays beside it */
+#menu .plate:has(.organsPage) { width: 100%; max-width: min(960px, 96%); }
+.organsPage { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 4px 26px; align-items: start; margin-top: 8px; }
+.organList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.organRow { display: flex; gap: 6px; }
+.organRow button { min-height: 46px; padding: 3px 10px; font-weight: 700; line-height: 1.25; }
+.organRow button:first-child { flex: 1; min-width: 0; text-align: left; }
+.organRow button:not(:first-child) { flex: 0 0 104px; font-size: 13.5px; }
+.organRow small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
+.organRow .primary small { color: var(--red-dark); }
+@media (max-width: 640px) { .organsPage { grid-template-columns: 1fr; } }
 /* the Cells panel's pictures: each cell as drawn on the map */
 .unitArt { flex: none; width: 26px; height: 26px; }
 @media (max-width: 720px) { .unitArt { width: 20px; height: 20px; } }
@@ -813,11 +848,11 @@ body.reduce-motion .plate .starRow span.on { animation: bannerFade 0.01s both; }
 /* menus and result plates come in softly rather than popping */
 #menu .plate.enter, #overlay .plate { animation: plateIn 0.22s ease-out both; }
 @keyframes plateIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
-body.reduce-motion #menu .plate, body.reduce-motion #overlay .plate { animation: none; }
+body.reduce-motion #menu .plate, body.reduce-motion #overlay .plate, #overlay.again .plate, #overlay.again .starRow span.on { animation: none; } /* (come back to: it makes no second entrance) */
 
 /* The organ's summary on its win and loss screens, and the menu's Stats page */
 details.summary { text-align: left; margin: 6px auto 8px; max-width: 360px; font-size: 14px; }
-details.summary summary { font-size: 14px; font-style: italic; color: var(--red-dark); }
+details.summary summary { font-size: 14px; font-style: italic; color: var(--red-dark); text-align: center; }
 details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .statGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 14px; text-align: left; }
 .statGrid > div { border: 1.2px solid rgba(35, 26, 20, 0.55); border-radius: var(--sketch-sm); padding: 6px 10px; background: var(--paper-2); }
@@ -846,7 +881,9 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .bmSepsis { fill: #d23a2a; }
 .bmNum { font: 700 10px var(--serif); text-anchor: middle; fill: var(--ink); pointer-events: none; }
 .bmName { font: italic 8.5px var(--serif); text-anchor: middle; fill: var(--ink); pointer-events: none; }
-.bmStars { font-size: 7px; text-anchor: middle; fill: #b8861a; pointer-events: none; }
+.bmStars { font-size: 7px; text-anchor: middle; fill: #96690c; pointer-events: none; }
+/* (a halo of the figure's own colour, so a name reads over a line it crosses) */
+.bmName, .bmStars, .bmSep { paint-order: stroke; stroke: #ecdfc6; stroke-width: 3px; stroke-linejoin: round; }
 .bmSep { font: 700 8px var(--serif); text-anchor: middle; fill: #a01e14; pointer-events: none; }
 .bmOrgan[data-menu] { cursor: pointer; }
 .bmOrgan[data-menu]:hover .bmNode, .bmOrgan[data-menu]:focus .bmNode { stroke-width: 3; }
@@ -878,10 +915,14 @@ body.title #menu:has(.titleScreen) { background: none; display: block; padding: 
 .titleScreen { position: absolute; top: 0; bottom: 0; right: 3vw; width: min(46vw, 560px); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 22px 0; box-sizing: border-box; }
 @media (max-aspect-ratio: 23/20) { .titleScreen { left: 5vw; right: 5vw; width: auto; top: 52%; bottom: auto; justify-content: flex-start; padding-bottom: 28px; } }
 .titleScreen.enter { animation: titleIn 0.5s ease-out both; }
+/* (the text size asked for holds on the title too; a phone held sideways has no room for it) */
+.titleScreen > * { flex: none; }
+body.shell:is(.text-large, .text-larger):not(.compact) .titleScreen > * { zoom: 1.1; }
+@media (min-height: 800px) { body.shell.text-larger:not(.compact) .titleScreen > * { zoom: 1.24; } }
 @keyframes titleIn { from { opacity: 0; transform: translateY(8px); } }
 /* the book's title: engraved burgundy capitals, a small heart in the last word, a printer's flourish under it */
 .logo { text-align: center; margin: 0; }
-.logoKicker { margin: 0 0 2px; font-style: italic; letter-spacing: 0.22em; text-transform: uppercase; font-size: clamp(10px, 1.1vw, 13px); color: var(--walnut); opacity: 0.8; }
+.logoKicker { margin: 0 0 2px; font-style: italic; letter-spacing: 0.22em; text-transform: uppercase; font-size: clamp(10px, 1.1vw, 13px); color: var(--walnut); text-shadow: 0 0 3px #f3e8d0, 0 0 3px #f3e8d0, 0 0 6px #f3e8d0; }
 .logoTitle { margin: 0; line-height: 0.95; font-weight: 700; font-variant: small-caps; letter-spacing: 0.04em; color: var(--burgundy); font-size: clamp(34px, 5.6vw, 80px);
   text-shadow: 0 1px 0 rgba(255, 248, 232, 0.9), 0 -1px 0 rgba(40, 10, 10, 0.35), 2px 3px 0 rgba(110, 31, 42, 0.18), 4px 6px 10px rgba(60, 20, 10, 0.18); }
 .logoWord { display: inline-block; position: relative; }
@@ -890,8 +931,8 @@ body.title #menu:has(.titleScreen) { background: none; display: block; padding: 
 .logoHeart path { fill: #b8343a; stroke: var(--walnut); stroke-width: 1.8; }
 @media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .logoHeart { animation: logoBeat 0.94s ease-in-out infinite; transform-origin: 50% 60%; } }
 @keyframes logoBeat { 0%, 55%, 100% { transform: scale(1); } 8% { transform: scale(1.2); } 22% { transform: scale(1.05); } 30% { transform: scale(1.13); } }
-.logoRule { margin: 4px auto 0; width: 60%; height: 12px; border-top: 1.5px solid rgba(59, 38, 24, 0.55); position: relative; }
-.logoRule span { position: absolute; left: 50%; top: -0.78em; transform: translateX(-50%); background: var(--paper); padding: 0 8px; color: var(--burgundy); font-size: 18px; }
+.logoRule { margin: 4px auto 0; width: 60%; height: 12px; background: linear-gradient(90deg, rgba(59, 38, 24, 0.55) calc(50% - 18px), transparent calc(50% - 18px) calc(50% + 18px), rgba(59, 38, 24, 0.55) calc(50% + 18px)) top / 100% 1.5px no-repeat; position: relative; }
+.logoRule span { position: absolute; left: 50%; top: -0.78em; transform: translateX(-50%); color: var(--burgundy); font-size: 18px; }
 /* Continue: the organ under way, its wave, the difficulty, its health and the career so far */
 .contCard { display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px 14px 8px 8px; min-height: 0; background: linear-gradient(180deg, #fbf5e6, #efe1c2); border: 2px solid var(--walnut); box-shadow: 3px 3px 0 rgba(59, 38, 24, 0.85), inset 0 0 0 3px #fbf5e6, inset 0 0 0 4px rgba(168, 132, 58, 0.7); }
 .contCard:hover:not([disabled]) { background: linear-gradient(180deg, #fff9ea, #f3e5c6); }
@@ -958,7 +999,7 @@ body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduc
   .titleScreen { right: max(10px, env(safe-area-inset-right)); width: 56vw; gap: 6px; padding: 8px 0; }
   .logoKicker, .logoRule, .titleFoot { display: none; }
   .logoTitle { font-size: clamp(24px, 8.4vh, 40px); }
-  .contCard { padding: 4px 8px 4px 4px; gap: 8px; }
+  .contCard { padding: 7px 10px 7px 7px; gap: 10px; }
   .contPic { width: 44px; height: 44px; }
   .contText b { font-size: 15px; } .contText small { font-size: 11px; } .contText .contProgText { display: none; }
   .choice { padding: 4px 8px 6px; } .choiceArt { height: 34px; } .choiceArt img { width: 32px; } .choiceArt img.second, .choiceArt .ico.second { width: 26px; }
@@ -1070,7 +1111,9 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .outbreakList li { margin: 2px 0; }
 #panel .duelCard { border-color: var(--red-dark); }
 .codeIn { display: flex; gap: 6px; }
-.codeIn input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; background: var(--paper); color: var(--ink); border: 1.2px solid var(--ink); border-radius: 6px; }
+.codeIn input { flex: 1; min-width: 0; }
+:is(.codeIn, .infectName) input { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 9px; background: #fbf6ea; color: var(--ink); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); }
+:is(.codeIn, .infectName) input:focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pressure i { transition: none; } }
 #panel .duelCard button small { display: block; font-size: 11px; opacity: 0.85; font-weight: 400; }
 /* a browser the game cannot run in (no JavaScript, no canvas): a plain page saying so */
@@ -1085,8 +1128,6 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .waveCard .weakHead { margin: 0 2px -3px; text-align: right; font-size: 11.5px; font-style: italic; color: var(--soft); }
 .waveCard .weak { display: inline-flex; align-items: center; justify-content: flex-end; gap: 1px; }
 .waveCard .weak img { display: block; }
-.waveCard .weak .poor { position: relative; display: block; opacity: 0.55; }
-.waveCard .weak .poor::after { content: ''; position: absolute; left: 1px; right: 1px; top: calc(50% - 1px); height: 2px; background: #a3202a; transform: rotate(-32deg); }
 .waveCard .roster li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; column-gap: 7px; padding: 2.5px 0; }
 .waveCard .roster li + li { border-top: 1px dotted rgba(35, 26, 20, 0.28); }
 .waveCard .roster .ico { justify-self: center; }
@@ -1121,11 +1162,11 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .planTime .tlCtl span { font-size: 12px; min-width: 3em; text-align: right; }
 
 /* A new player's first hour (src/firstHour.ts): a mode just opened, what opens next, help after a loss, feedback. */
-.menuButtons button.isNew { position: relative; }
 .newMode { position: absolute; top: 5px; right: 7px; padding: 0 6px; border: 1.2px solid var(--ink); border-radius: 3px; background: #ecd38e; font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .nextOpens { margin-top: 10px; font-style: italic; }
 .assistOffer, .feedbackAsk { margin: 10px 0; padding: 8px 10px; border: 1.5px dashed rgba(35, 26, 20, 0.5); border-radius: 6px; background: rgba(236, 211, 142, 0.25); }
-.assistOffer p, .feedbackAsk p { margin: 0 0 6px; }
+.assistOffer p { margin: 0 0 6px; }
+.feedbackAsk { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 10px; font-size: 14px; } .feedbackAsk p { margin: 0; } .feedbackAsk button { min-height: 32px; padding: 2px 12px; font-size: 14px; }
 .assistOn { font-style: italic; color: #2f5a2a; }
 .ratings button[aria-pressed="true"] { outline: 2px solid var(--ink); }
 #fbText { width: 100%; box-sizing: border-box; font: inherit; margin: 6px 0 10px; }
@@ -1137,7 +1178,7 @@ body.attacking .stat-gold, body.attacking #cellBar { display: none !important; }
 .launchCard .flist button.primary { width: 100%; }
 .launchCard .flist button small { display: block; font-weight: 400; }
 details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic; min-height: 32px; display: flex; align-items: center; }
-.pickPoints { margin: 4px 0 8px 1.1em; padding: 0; font-size: 14px; }
+.pickPoints { margin: 4px 0 8px 1.1em; padding: 0; font-size: 14px; text-align: left; }
 .pickPoints li { margin: 2px 0; }
 .squadHead { margin: 6px 0 2px; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
 .flist.squads button.squad { display: flex; align-items: center; gap: 6px; text-align: left; }
@@ -1502,8 +1543,8 @@ body.shell #app #notices > #bossBar { zoom: 1; width: calc(min(460px, 44vw) * va
 body.shell #app #bossBar > * { zoom: var(--ui); }
 body.shell #app #btnPanel { font-size: calc(13px * var(--ui)); min-height: calc(32px * var(--ui)); padding: calc(2px * var(--ui)) calc(10px * var(--ui)); }
 body.shell #app #fieldStart { font-size: calc(18px * var(--ui)); padding: calc(8px * var(--ui)) calc(22px * var(--ui)); }
-body.shell #app #tip:not(.inPlate) { width: calc(min(360px, 70%) * var(--ui)); }
-body.shell #app #tip:not(.inPlate) > * { zoom: var(--ui); }
+body.shell #app #tip { width: calc(min(360px, 70%) * var(--ui)); }
+body.shell #app #tip > * { zoom: var(--ui); }
 /* the cards over the map only show: a click on one goes through to the map (a site or a node may lie under it), and
    the one under the pointer fades so what it covers can be seen (main.ts: peekCards) */
 body.shell #app #notices > :is(#bossBar, #waveHint, #toast, #organTag) { pointer-events: none; transition: opacity 0.14s ease; }
@@ -1857,8 +1898,11 @@ svg.bench { display: block; width: 100%; height: auto; max-height: 160px; stroke
 .endActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .endActions button { flex: 1 1 150px; min-height: 46px; }
 .endActions button[data-act="lab"] { flex: 1.3 1 170px; padding-left: 8px; padding-right: 8px; } /* (its two words on one line, three buttons to a row) */
-/* (a small window: the three on one row, so what the organ paid stays in sight above them) */
-body.compact .endActions button, body.compact .endActions button[data-act="lab"] { flex: 1 1 110px; padding: 4px 8px; font-size: 14px; }
+/* (a small window: the three on one row and "More" at its end, so what the organ paid stays in sight above them; opened,
+   "More" takes a row of its own) */
+body.compact .endActions { flex-wrap: nowrap; } body.compact .endActions button, body.compact .endActions button[data-act="lab"] { flex: 1 1 auto; padding: 4px 8px; font-size: 14px; }
+body.compact .endFoot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; }
+body.compact .endFoot details.more { margin: 0; } body.compact .endFoot:has(details[open]) { grid-template-columns: 1fr; row-gap: 5px; }
 @media (max-height: 640px) { .endFoot { padding-top: 5px; } .endActions button { min-height: 38px; } details.more { margin-top: 4px; } details.more summary { padding: 1px 12px; } }
 details.more { margin-top: 6px; } details.more summary { display: inline-block; font-size: 13.5px; padding: 3px 12px; border: 1.2px dashed rgba(35, 26, 20, 0.55); border-radius: var(--sketch-sm); list-style: none; color: var(--ink); }
 details.more summary::-webkit-details-marker { display: none; } details.more summary::after { content: ' ▾'; } details.more[open] summary::after { content: ' ▴'; }

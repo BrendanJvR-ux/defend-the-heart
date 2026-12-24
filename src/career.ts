@@ -1198,20 +1198,18 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     const mode = s.perks.mode ?? c.difficulty, chall = mode !== c.difficulty && !!CHALLENGE_GOLD[mode];
     const won = chall ? ((c.challenge ??= {})[mode] ??= LEVELS.map(() => false)) : null;
     let bonus: number;
-    if (won && !won[s.level]) { bonus = Math.round(goldFor(s.level, s.heartHp, true, 'normal') * CHALLENGE_GOLD[mode]!); won[s.level] = true; lastExtras.push(`${CONFIG.difficulty[mode].name} first win: +${bonus}`); }
+    if (won && !won[s.level]) { bonus = Math.round(goldFor(s.level, s.heartHp, true, 'normal') * CHALLENGE_GOLD[mode]!); won[s.level] = true; lastExtras.push(`first win on ${CONFIG.difficulty[mode].name} +${bonus}`); }
     else bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], mode);
-    if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold * (1 + LAB.perfect * (c.bought.perfect ?? 0))); bonus += f; lastExtras.push(`flawless: +${f}`); }
+    if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold * (1 + LAB.perfect * (c.bought.perfect ?? 0))); bonus += f; lastExtras.push(`nothing got through +${f}`); }
     // challenges taken on before the first wave (experimental): a share more of the win's gold
-    if (s.challenges?.length) { const g = Math.round(bonus * challengeGold(s.challenges)); bonus += g; lastExtras.push(`challenges: +${g}`); }
+    if (s.challenges?.length) { const g = Math.round(bonus * challengeGold(s.challenges)); bonus += g; lastExtras.push(`challenges +${g}`); }
     const starsBefore = starsOf(c);
-    for (const k of [...(c.contracts?.list ?? [])]) if (contractMet(k, s)) {
-      bonus += k.gold; lastExtras.push(`contract: +${k.gold}`);
-      c.contracts!.list = c.contracts!.list.filter((x) => x !== k);
-    }
+    const met = (c.contracts?.list ?? []).filter((k) => contractMet(k, s)), forThem = met.reduce((a, k) => a + k.gold, 0);
+    if (met.length) { bonus += forThem; lastExtras.push(`${met.length === 1 ? 'a contract' : `${met.length} contracts`} met +${forThem}`); c.contracts!.list = c.contracts!.list.filter((k) => !met.includes(k)); }
     const sg = starGold(c) * pg * rg;
     if (sg !== 1) bonus = Math.round(bonus * sg);
-    if (rg !== 1) lastExtras.push(`research funding: gold ×${rg.toFixed(2)}`);
-    if (pg !== 1) lastExtras.push(`${PATIENTS[s.perks.patient!].short.toLowerCase()} patient: gold ×${pg}`);
+    if (rg !== 1) lastExtras.push(`research funding ×${rg.toFixed(2)}`);
+    if (pg !== 1) lastExtras.push(`${PATIENTS[s.perks.patient!].short.toLowerCase()} patient ×${pg}`);
     c.gold += bonus; paid += bonus;
     c.cleared[s.level] = true;
     // a replay that beats the organ's records (a first clear sets them; it beats nothing)
