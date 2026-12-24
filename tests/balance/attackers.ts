@@ -5,8 +5,9 @@ import { CONFIG, LEVELS, BACTERIA, foundIn, type PathogenType, type VesselId } f
 import { organBacteria } from '../../src/career';
 import {
   ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, isBoss, pathogenCost, perVessel, planCost, room, freshMatch, matchWinner,
-  recordAttack, simulateAttack, matchOffer, nextCards, launchDefence, aiAttackerTick, MUTATIONS, type AttackGroup, type AttackMatch,
+  recordAttack, matchOffer, nextCards, launchDefence, aiAttackerTick, MUTATIONS, type AttackGroup, type AttackMatch,
 } from '../../src/attack';
+import { simulateAttack } from '../players';
 import { startWave, step, STEP } from '../../src/sim';
 import { blindBuild } from '../../src/defender';
 import { rng } from './population';

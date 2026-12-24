@@ -8,6 +8,7 @@
 // reduced motion none is drawn. The timing and placement are pure functions, tested on their own.
 
 import type { Condition } from './vitals';
+import { seeded } from './ink';
 
 export interface Vec { x: number; y: number }
 
@@ -36,8 +37,6 @@ export function peristalsis(t: number, health: number): number {
   return k < run ? k / run : -1;
 }
 
-/** A small seeded random source, so every frame agrees where things are. */
-function seeded(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 
 export interface MarrowCell { x: number; y: number; kind: 'red' | 'white' | 'platelet'; alpha: number; r: number }
 /** The blood cells leaving the marrow now: born along the cavity, drifting out through the bone's surface and fading.

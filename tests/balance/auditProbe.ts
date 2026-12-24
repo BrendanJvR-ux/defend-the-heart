@@ -12,7 +12,8 @@ import { freshCareer, buy, perksOf, withPatientPerks, PATIENTS, PATIENT_IDS, UPG
 import { newGame } from '../../src/sim';
 import { CARDS, chooseCard } from '../../src/experiments';
 import { ATTACK_COMBO_CFG, ATTACK_COMBO_IDS } from '../../src/attackCombos';
-import { MUTATIONS, MUTATION_IDS, simulateAttack, freshMatch } from '../../src/attack';
+import { MUTATIONS, MUTATION_IDS, freshMatch } from '../../src/attack';
+import { simulateAttack } from '../players';
 import { makeSkill, playGame, type Skill } from './population';
 import { makeAttacker, makePlan, type Style } from './attackers';
 import { opened } from '../labHelp';

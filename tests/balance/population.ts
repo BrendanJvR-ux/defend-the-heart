@@ -10,7 +10,8 @@ import {
 } from '../../src/sim';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
-import { borrowTargets, bossHelp, repairWorn } from '../../src/defender';
+import { borrowTargets } from '../../src/defender';
+import { bossHelp, repairWorn } from '../players';
 
 /** How a simulated player plays. `u` is its skill, 0 (new) to 1 (strong); the rest follow from it, with some noise. */
 export interface Skill {

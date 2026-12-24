@@ -8,6 +8,7 @@ import { UPGRADES, AFTER, NEEDS, DEPT_OF, deptOpen, type Career, type UpgradeId 
 import { standing, effectAt, type Stand } from './lab';
 import { fullNameOf } from './evolution';
 import * as M from './level';
+import { plural } from './text';
 
 /** What the run showed, in one sentence, and the research that answers it (the first of `want` that can be had). */
 export interface Finding { id: 'storm' | 'viruses' | 'bacterium' | 'boss' | 'cells' | 'resources' | 'breaches' | 'flawless' | 'strength'; said: string; want: UpgradeId[] }
@@ -26,7 +27,6 @@ export interface Debrief {
 }
 
 const sum = (xs: (number | undefined)[]) => xs.reduce<number>((a, n) => a + (n ?? 0), 0);
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const kindName = (t: PathogenType) => { const st = CONFIG.pathogens[t]; return st.taxon ? CONFIG.pathogens[st.taxon.species].plural : st.name; };
 
 /** Every reading of the run that holds, the gravest first. */

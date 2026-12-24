@@ -1,87 +1,66 @@
-// The menu's "How to play" page: the whole game on one page, with the pictures from the map.
+// The menu's "How to play": the rules on one page, the goal and the building in sight, the rest folded by subject. What
+// has a page of its own is only pointed to: the tutorial teaches, the Field Guide has every pathogen and form, the Atlas
+// the organs, the laboratory its research. Every figure is read from the game, and the keys are the player's own.
 import { COMBOS, COMBO_IDS } from './synergy';
-import { ATTACK, ABILITIES, MUTATIONS, ABILITY_IDS, PASSIVE_MUTATIONS } from './attack';
-import { CONFIG, NODE_TYPES } from './config';
-import { STAR_REWARDS, CHALLENGE_GOLD } from './career';
-import { icon, nodeIcon } from './icons';
-import { backRow, esc } from './text';
+import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type PathogenType } from './config';
+import { CHALLENGE_GOLD, CHECKPOINTS, TRIES } from './career';
+import { nodeFullName } from './evolution';
+import { keyLabel, type KeyAction } from './settings';
+import { backRow, esc, listWords } from './text';
 
-export function howToPlayHtml(): string {
-  const C = CONFIG.cells, least = (form: 1 | 2) => Math.min(...NODE_TYPES.map((t) => CONFIG.nodeLevels.energy[t][form])), most = (form: 1 | 2) => Math.max(...NODE_TYPES.map((t) => CONFIG.nodeLevels.energy[t][form]));
-  const nodes = NODE_TYPES.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${CONFIG.nodes[t].short}</b> <i>${CONFIG.nodes[t].role}</i> · ${CONFIG.nodes[t].cost} energy<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('');
+/** What draws the small pictures. */
+export interface Pics { bug: (t: PathogenType | 'cell', size: number) => string; node: (t: NodeType) => string }
+const pc = (x: number) => `${Math.round(x * 100)}%`;
+const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+/** `keys`: the player's keys (none on a touch screen). */
+export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, keys: Record<KeyAction, string> | null = null): string {
+  const C = CONFIG.cells, A = CONFIG.synergy.activation, D = CONFIG.antibiotic.drugs, split = CONFIG.splitting;
+  const rule = (name: string, text: string) => `<li><b>${name}</b> ${text}</li>`, rules = (...xs: string[]) => `<ul class="rules">${xs.join('')}</ul>`;
+  const fold = (title: string, html: string, open = false) => `<details${open ? ' open' : ''}><summary>${title}</summary>${html}</details>`;
+  const nodes = NODE_TYPES.map((t) => `<li><img alt="" src="${pics.node(t)}" width="40" height="31"><span><b>${esc(nodeFullName(t, 1))}</b> · ${CONFIG.nodes[t].cost} energy<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('');
+  const k = (x: string) => `<kbd>${esc(keyLabel(x))}</kbd>`;
   return `<h2>How to play</h2>
     <div class="howto">
-      <section><h3>${icon('saureus', 30)} The goal</h3>
-        <p>Pathogens come up the vessels towards the organ in the middle. Each one that reaches it costs health. Survive every wave and the organ is safe; lose all its health and it fails.</p></section>
-      <section><h3>Your first organ: the heart</h3>
-        <p>The heart teaches one thing a wave. A guided tutorial plays the first wave with you, and a short note before each wave after it explains what is new.</p>
-        <ol class="sub">
-          <li><b>Wave 1:</b> place a lymph node, start the wave, send a white cell up the vessel they come up (a few come up a second vessel).</li>
-          <li><b>Wave 2:</b> two vessels at once; a white cell guards the one your node does not.</li>
-          <li><b>Wave 3:</b> fast viruses; an IgA slows what it hits.</li>
-          <li><b>Wave 4:</b> two fronts; evolve a node you have.</li>
-          <li><b>Wave 5:</b> aim an IgG at staph; it hits staph twice as hard (and other bacteria half as hard).</li>
-          <li><b>Wave 6:</b> the neutrophil, and its Immune Net with an IgA.</li>
-          <li><b>Wave 7:</b> a virus swarm up every vessel.</li>
-          <li><b>Wave 8:</b> everything at once; the fever, once an organ.</li>
-          <li><b>Wave 9:</b> immune activation, and the cytokine storm past its red line.</li>
-          <li><b>Wave 10:</b> the boss, a huge bacterial colony that bursts into three.</li>
-        </ol>
-        <p class="sub">Losing is part of it: every wave you clear pays gold for the Research Laboratory, so a second try is stronger, though failing an organ costs ${Math.round(CONFIG.defeatGoldLoss * 100)}% of the gold you hold (${CONFIG.defeatGoldCap} at most). If a wave goes badly, Retry it (from Pause, or when the organ fails) to go back to the start of its build phase; Restart starts the organ again and keeps the gold it has earned. On the next organ to clear, each one uses one of its three tries (see below). The Tutorial button (under Play on the main menu) replays the guided wave and the notes.</p></section>
-      <section><h3>Build between waves</h3>
-        <p>Between waves, a small tag on each vessel's mouth shows what the next wave sends up it, and how many. Some waves keep it hidden and only mark the vessels they come up: a few on Easy, about a third on Normal, half on Hard and most on Brutal (never on the heart, or an organ's first wave). Tap a <b>+</b> site beside a vessel and choose a lymph node; pointing at one in the list shows its reach on the map first. It fires at pathogens on its own vessel. Nodes cost <b>energy</b>; kills earn more. A node placed since the last wave can be cancelled for a full refund; an older one can be sold for half of what it cost (a free node for nothing).</p>
-        <ul class="key">${nodes}</ul>
-        <p class="sub">The last three unlock one an organ: <b>Interferon</b> on the lungs, <b>Complement</b> on the liver, <b>IgD</b> on the kidney (endless has them all). Interferon and IgD fire nothing: interferon is a field that slows and burns viruses and keeps white cells from being hijacked; IgD makes the nodes near it hit harder, on any vessel, and several IgDs add up (to +60% at most). Complement barely hurts on its own: its marks make everything hit what it has marked harder, most of all thin-walled bacteria, so build it beside your heavy hitters.</p>
-        <p class="sub">There are only a few sites on each vessel, so choose them well and grow your best nodes. An IgG aimed at the right bacterium hits it twice as hard, but every other bacterium only half as hard. IgG can always aim at staph (<i>S. aureus</i>); any other target is borrowed for one organ with ${CONFIG.borrowTargetEnergy} energy (targets are never kept for good); an IgG takes on the look of the bacteria it is aimed at.</p>
-        <p class="sub">Nodes <b>evolve with energy</b>: between waves, open a node and evolve it, twice on an organ. A second form costs about half what the node did (${least(1)} to ${most(1)} energy), the final form a little more than its price again (${least(2)} to ${most(2)}). Each kind has its own three forms, with their own names (an IgM Guardian becomes a Bastion, and then something grander: the Field Guide keeps the ones you have found). Every form is stronger (most hit ${Math.round((CONFIG.nodeLevels.damage[1] - 1) * 100)}% harder, then ${Math.round((CONFIG.nodeLevels.damage[2] - 1) * 100)}%; the final form reaches ${Math.round((CONFIG.nodeLevels.range[2] - 1) * 100)}% further), and each brings an ability of its own: an IgM learns to strike several pathogens at once, an IgG to finish what it has weakened, an interferon to stop viruses splitting. The node's card says exactly what its next form adds. A form lasts for the rest of the organ; the node's shape shows it, and its stars.</p>
-        <p class="sub"><b>Some pathogens damage nodes, for good.</b> Pseudomonas' toxin wears down every node it passes close by; HIV seizes the nearest node on its vessel every few seconds, silencing it until it seizes the next or dies; the flesh-eating strep tramples each node it passes, knocking it out for a few seconds. Every virus drains a little from the nodes it passes close by, so a swarm left to run wears a vessel's nodes down: kill viruses early, or guard nodes with an interferon, whose field shields the nodes in it. A damaged node shows a health bar below it; at none left it is broken and silent. Damage never heals by itself: between waves, open the node and repair it for energy. Set a node to fire at <b>Threats</b> to take these first.</p></section>
-      <section><h3>${icon('cell', 30)} Send cells up the vessels during a wave</h3>
-        <p>During a wave, click a vessel (or press its key) to send a <b>white cell</b> up it. It walks out from the organ and stops to fight everything it touches until it dies or reaches the map's edge. Each costs <b>${C.white.energy} energy</b>, paid as it goes (none come to the eye): there are few places for nodes, so the white cells hold what the nodes cannot.</p>
-        <p class="sub"><b>They divide.</b> Every bacterium and virus left alone on its way in splits in two, once: a bacterium after ${CONFIG.splitting.bacterium.after} s, a virus after ${CONFIG.splitting.virus.after} s, each half with half the health it had left. Stop them early and there is one to kill, not two. (E. coli divides sooner, and its daughter is a whole new cell.) A slowed one splits later: slowing it never gives it more time.</p>
-        <p>There is no buying ahead: in a wave, pick a cell from those beside the map (or press its number), then click a vessel, and it goes at once, paid for with energy. Hold the vessel (or its key) to keep sending:</p>
-        <ul class="sub">
-          <li><b>Neutrophil</b>, the devourer (${C.neutrophil.energy}): engulfs the first bacterium it meets, and dies doing it. It passes viruses by. A boss loses ${Math.round(C.neutrophil.bossShare * 100)}% of its full health. TB's waxy wall halves it: a TB loses half its health and pulls free.</li>
-          <li><b>Basophil</b>, the amplifier (${C.basophil.energy}): clings to the first pathogen it meets, of any kind; from then on everything does it ×${C.basophil.factor} damage. Best on a boss.</li>
-          <li><b>Lymphocyte</b>, the virus killer (${C.lymphocyte.energy}): kills the first ${C.lymphocyte.kills} viruses it meets, then dies; it passes bacteria by.</li>
-          <li><b>Mast cell</b>, the bomb (${CONFIG.mastCell.energy}): bursts at the first pathogen it meets: ${CONFIG.mastCell.damage} damage to every pathogen close by.</li>
-        </ul>
-        <p class="sub">Keep white cells away from hijacker viruses: an infected cell turns on your nodes.</p>
-        <p class="sub"><b>Fever</b> (once an organ, during a wave, or F): for ${CONFIG.fever.dur} s every pathogen slows to ${Math.round(CONFIG.fever.slow * 100)}% and burns, at a cost of a tenth of the organ's health. Save it for the moment a wave is about to break through.</p>
-        <p class="sub"><b>Reading the fight:</b> every node strikes in its own way (bigger at higher levels): an IgM flings a five-cornered net that draws tight round its target, an IgG's sight locks on (blue for a strong match, grey for a poor one), an IgE strikes with a jagged bolt, complement sends a chain of proteins down to what it hits, each mark studs it with a cluster of three protein tags and a warmer glow, and the fourth punches a pore (while the tags last, everything hits it harder), interferon ripples through its field, and IgD glows gold, and every node it boosts wears a gold tag (+20% and so on) with a gold thread running to it from the IgD. A coiled ink line from an IgA to a pathogen means it was slowed (a little ink spring stays under it while it is); a neutrophil's outline wraps round what it eats; a basophil's mark is a broken ring that swells each time it makes a hit stronger; a red ripple down a vessel and a fading red trace mean something got through there. Bosses show their damage as small numbers.</p></section>
-      <section><h3>Immune combinations</h3>
-        <p>Some nodes and cells work together. Set one up and it goes off by itself, named on the map:</p>
-        <ul>${COMBO_IDS.map((k) => `<li><b>${COMBOS[k].name}</b> (${COMBOS[k].pair}): ${COMBOS[k].text}</li>`).join('')}</ul>
-        <p>Each combination, and a fever, raises <b>immune activation</b> (the meter beside your energy in a wave). Past its first line your nodes and cells hit ${Math.round((CONFIG.synergy.activation.heightenedDamage - 1) * 100)}% harder; past the red line a <b>cytokine storm</b> makes them hit ${Math.round((CONFIG.synergy.activation.stormDamage - 1) * 100)}% harder but costs the organ 1 health every ${CONFIG.synergy.activation.stormEvery} s (never its last). It settles by itself, and starts calm each wave. The laboratory's <b>Immune tolerance</b> moves the storm later and <b>Inflammatory drive</b> adds to the damage; research and run cards can make it settle faster, rise faster or start each wave heightened, and a legendary run card makes the storm harm half as often. Kills close together build a combo.</p></section>
-      <section><h3>Organs, gold and the Research Laboratory</h3>
-        <p>Every organ has its own twist (the lungs breathe, the liver regrows, the stomach has acid) and a slight disadvantage: tap the organ to see them. Each organ is tougher than the last, and every pathogen has a trick of its own: tap one to see it. The vessels the pathogens take change every game.</p>
-        <p class="sub">Every run pays <b>gold</b> for each wave it clears, won or lost, and a win adds a bonus (a quarter of it on a replay), plus a flawless bonus for winning at full health. Spend it in the <b>Research Laboratory</b>, open from the menu at any time, on research that lasts. It has a department for each side of the defence (antibodies, cells, the organ itself, energy and gold, immune activation), which open as you clear organs; <b>doctrines</b>, ways of fighting that make one thing better and another worse, of which you wear one; and the looks of the map. Each research's page says what the next rank does and whether it works at once or from the next organ. A gold dot on the Menu button means you can afford something. Buying everything takes many careers; a department's research can be handed back for three quarters of its price. During an organ, its <b>energy</b> buys nodes, levels, IgG targets for the organ and cells.</p>
-        <p class="sub"><b>Stars and replays:</b> each organ earns up to three stars (cleared; ${'60%'} of its health left; full health), and stars add up to rewards (${STAR_REWARDS.map((r) => r.stars).join(', ')} stars). Earning all three of an organ's seals in the Anatomy Atlas gives a lasting perk. The laboratory's Honours room offers three <b>contracts</b>: replay a cleared organ a certain way for extra gold. A cleared organ can also be replayed on <b>Hard</b> or <b>Brutal</b> from the Organs page; the first win at each pays the organ's full gold ×${CHALLENGE_GOLD.hard} or ×${CHALLENGE_GOLD.brutal}.</p>
-        <p class="sub"><b>Three tries:</b> the next organ to clear gives you three tries. Playing it, restarting it and retrying a wave each start one. If the third fails, your run is over: you go back to your last checkpoint (the heart, the kidney, the stomach, the knee and the eye are checkpoints), which locks again with every organ after it, and the gold you hold is lost; organs before it stay cleared. Your upgrades, stars, records and the Atlas are kept, and so is the difficulty you chose. Replays of cleared organs, challenge replays, the daily and endless have no limit.</p></section>
-      <section><h3>Antibiotics</h3>
-        <p class="sub">Researched once in the laboratory. Once a wave, treat one vessel: <b>${CONFIG.antibiotic.drugs.vanco.name}</b> for thick-walled bacteria (Gram-positive), <b>${CONFIG.antibiotic.drugs.genta.name}</b> for thin-walled ones (Gram-negative); a pathogen's card says which it is. The wrong one barely works.</p>
-        <p class="sub"><b>Resistance:</b> every organ you dose a kind of bacterium in, it grows ${Math.round(CONFIG.resistance.per * 100)}% more resistant for the rest of the career (to ${Math.round(CONFIG.resistance.max * 100)}%), and antibiotics do that much less to it; a small R shield marks it on the map. Win an organ without dosing it and its resistance fades. Use them when they matter.</p></section>
-      <section><h3>Patients and the body</h3>
-        <p class="sub">Every run is fought inside one <b>patient</b>, chosen from three when the career begins and when a run ends: a healthy adult, an athlete, a child, a smoker, a diabetic, an elderly or an immunocompromised patient. Each changes the fight, and the harder ones pay more gold.</p>
-        <p class="sub">The Organs page is a map of the <b>body</b>. An organ you lose spreads infection to its uncleared neighbours, making their pathogens tougher (up to ${Math.round(CONFIG.sepsis.max * 100)}%); a flawless clear calms them, and clearing an organ cures it.</p></section>
-      <section><h3>Daily Outbreak</h3>
-        <p class="sub">Once you have cleared the heart's third wave, the menu offers the Daily Outbreak: one organ a day under a named outbreak (a lean start, open vessels, a strain of Staph …), the same for every player, changing at midnight UTC. Everyone plays it with the same standard research, so it can be won whatever you have unlocked. Play it as often as you like: a win pays gold once a day, more for days in a row, and every attempt can better your score for the day. Losing it costs nothing.</p>
-        <p class="sub">Before any wave, a vessel's tag turns red if the wave comes up it and no node there can reach it.</p></section>
-      <section><h3>Bosses</h3>
-        <p>Every organ ends with a boss, one up every vessel. Each has a <b>signature attack</b>: it slows almost to a stop while a red ring fills round it, then the attack lands (pathogens break off it, it heals, it rushes, or it stuns the nodes near it). Do enough damage during that wind-up (the green bar under its health) and you <b>interrupt</b> it: no attack, it staggers, and you get ${CONFIG.bossAi.interruptPay} energy.</p></section>
-      <section><h3>Sharing</h3>
-        <p>Every end screen can share its result, as text or as a picture. Nothing is sent anywhere by the game: you share the text or picture yourself.</p></section>
-      <section><h3>Replays</h3>
-        <p>Every organ you play is recorded, and the last five are kept under <b>Replays</b>. Watch one again at up to twice the speed, jump to its highlights (each wave, bosses destroyed, attacks interrupted, combinations, a close call), or save it as a file, which opens on any device.</p></section>
-      <section><h3>Endless</h3>
-        <p>Complete the career, every organ cleared, to open Endless: organ after organ, each one bigger, with bosses at random, among them seven met nowhere else (a superbug that adapts, a trojan in disguise, a biofilm that shields itself, a fluke that feeds on your energy, a mimic that throws off copies, a plague that rallies those round it, and a cytokine storm), and every ${CONFIG.finalBoss.every} stages the final boss, ${CONFIG.pathogens[CONFIG.finalBoss.type].name}. Every wave survived pays a little gold; your best runs go on a leaderboard.</p>
-        <p class="sub">The infection <b>adapts</b> over a run: whatever has been doing most of the killing (one kind of node, or your cells) starts to lose some of its damage from the second stage. Vary your defence and it forgets.</p></section>
-      <section><h3>Duels</h3>
-        <p>Play either side of the fight under <b>standard conditions</b>: every organ's own energy and health, no research, doctrine, patient or career bonuses on either side. Nothing in a duel touches your career.</p>
-        <p class="sub"><b>Attack an organ</b>: a best of ${ATTACK.rounds} against the AI's defence. Tap a vessel on the map to plan what goes up it, within a budget (at most <b>${ATTACK.maxPerVessel} pathogens up one vessel</b>, a virus counting as half), and choose one of three <b>mutation cards</b> for each attack; they stay for the match. What you leave unspent is <b>infection</b>, growing during the wave, for squads sent up any vessel (keys: the vessel's letter aims) and for abilities (keys 1–4): ${ABILITY_IDS.map((a) => `<b>${ABILITIES[a].name}</b>`).join(', ')}, each with a cooldown. The pressure meter shows how near the organ is to falling. ${ATTACK.swarm.from} or more viruses in a group are a swarm. The AI defender builds without seeing your plan and learns from each attack.</p>
-        <p class="sub"><b>Hold an organ</b> against the AI's hidden outbreak: it sees your defence when the wave starts, strikes where it is thinnest and plays its infection and abilities live. <b>Break my defence</b> and <b>Survive my outbreak</b> make a code and a link for a friend: a defence to attack, or an outbreak to hold (an outbreak may carry one of: ${PASSIVE_MUTATIONS.map((m) => MUTATIONS[m].name).join(', ')}). Open a friend's code on the Duels page; each duel goes into your history, with a rematch.</p>
-        <p class="sub"><b>Infect a Friend</b> (under Play) turns that into an exchange: draw up an outbreak and send its link; your friend defends against exactly that outbreak, then sends their result back as a link of their own, with their revenge in it if they take it. Each link carries the score so far. Everything travels in the link: nothing is sent anywhere else.</p></section>
-      <section><h3>Keys</h3>
-        <p class="sub">1, 2, 3, 4, 5: pick a white cell, neutrophil, basophil, lymphocyte or mast cell · Q to ] (the letter row): send it (a white cell if none is picked) up a vessel, in their order (picking a cell lists them with their keys) · F: fever · Enter: start the wave · Space: pause · S: speed · Z: pathogen details · M: sound and music · Escape: close. Change any of them (but the vessels' keys) in Settings.</p></section>
+      <p class="goal">${pics.bug('saureus', 34)}<span>Pathogens come up the vessels towards the organ in the middle, and each one that reaches it costs health. <b>Build between waves, send cells during them</b>, and keep the organ alive through its last wave, the boss.</span></p>
+      ${fold('Between waves: build', `<p>A tag at each vessel's mouth shows what the next wave sends up it; a red one means nothing you have there can reach it. Some waves are hidden: only their vessels are marked.</p>
+        <p>Click a <b>+</b> beside a vessel and choose a lymph node, or pick one in the panel first. It fires at what comes up its own vessel. Building costs <b>energy</b>, which kills and cleared waves bring in.</p>
+        ${rules(
+          rule('Evolve', 'a node twice on an organ. Each form is stronger and learns something of its own: the node\'s card says exactly what.'),
+          rule('Change your mind:', 'a node placed since the last wave is cancelled for all it cost, an older one sold for half.'),
+          rule('Repair', `what pathogens have worn down, for up to ${pc(CONFIG.nodeHealth.repair)} of its price. Nothing heals by itself, and a broken node is silent.`))}`, true)}
+      ${fold(`The ${NUMBER[NODE_TYPES.length]} lymph nodes`, `<ul class="key">${nodes}</ul>
+        ${rules(rule('Aim an IgG', `at one bacterium: ×${CONFIG.iggMatch.target} on it, ×${CONFIG.iggMatch.other} on any other. At most ${NUMBER[CONFIG.iggPerTarget]} may aim at the same one. Staph is always known; any other is borrowed for the organ, ${CONFIG.borrowTargetEnergy} energy.`))}`)}
+      ${fold('In a wave: send cells', `<p>${pics.bug('cell', 26)} Click a vessel to send a <b>white cell</b> up it, ${C.white.energy} energy: it fights everything it touches until it dies or leaves the map. For another kind, pick it beside the map first. Hold the vessel to keep sending.</p>
+        ${rules(
+          rule(`Neutrophil (${C.neutrophil.energy}):`, `devours the first bacterium it meets and dies of it; a boss loses ${pc(C.neutrophil.bossShare)} of its health.`),
+          rule(`Basophil (${C.basophil.energy}):`, `clings to the first pathogen it meets, and everything hits that ×${C.basophil.factor}. Best on a boss.`),
+          rule(`Lymphocyte (${C.lymphocyte.energy}):`, `kills the first ${C.lymphocyte.kills} viruses it meets.`),
+          rule(`Mast cell (${CONFIG.mastCell.energy}):`, `bursts at the first pathogen it meets, ${CONFIG.mastCell.damage} damage to all close by.`),
+          rule('Fever,', `once an organ: for ${CONFIG.fever.dur} s every pathogen slows and burns, at the cost of a tenth of the organ's health.`),
+          rule('Antibiotics,', `once researched: one vessel a wave, ${D.vanco.name.toLowerCase()} for thick-walled bacteria, ${D.genta.name.toLowerCase()} for thin-walled ones. What you dose often grows resistant.`))}`)}
+      ${fold('What pathogens do', `<p>Click one to see its health and its tricks. The Field Guide keeps every kind you have met.</p>
+        ${rules(
+          rule('They divide.', `Every bacterium and virus splits in two if it lives ${split.bacterium.after === split.virus.after ? `${split.virus.after} s` : `long enough (${split.bacterium.after} s, a virus ${split.virus.after})`}: stop it sooner and there is one to kill, not two. A slowed one divides later.`),
+          rule('Some harm nodes:', 'Pseudomonas poisons those it passes, HIV seizes one at a time, the flesh-eating strep tramples them, and every virus drains a little.'),
+          rule('Hijacker viruses', 'turn a white cell against your nodes.'),
+          rule('Bosses', `end every organ, one up every vessel. A red ring filling round one means its attack is coming: hurt it enough before then and the attack is broken, for ${CONFIG.bossAi.interruptPay} energy.`))}`)}
+      ${fold('Combinations and immune activation', `<p>Some nodes and cells work together. Bring a pair to the same vessel and it goes off by itself, named on the map; from then on the Field Guide says what it does.</p>
+        <ul class="rules pairs">${COMBO_IDS.map((c) => `<li><b>${COMBOS[c].name}:</b> ${COMBOS[c].pair}</li>`).join('')}</ul>
+        <p>Each one, and a fever, raises the <b>immune activation</b> beside the map. Past its first line your defences hit ${pc(A.heightenedDamage - 1)} harder; past the red one, a <b>cytokine storm</b>, ${pc(A.stormDamage - 1)} harder, but the organ loses 1 health every ${A.stormEvery} s (never its last).</p>`)}
+      ${fold('The campaign', rules(
+          rule('Organs:', `${LEVELS.length} of them, each with a twist of its own. Click the organ to see it.`),
+          rule('Gold', `is paid for every wave cleared, won or lost, and a win adds more; losing an organ costs ${pc(CONFIG.defeatGoldLoss)} of what you hold. It buys lasting research in the Research Laboratory.`),
+          rule(`${TRIES === 3 ? 'Three' : TRIES} tries`, `at the next organ to clear: starting it, restarting it and retrying a wave each use one. After the last, the run ends: back to a checkpoint (the ${listWords(CHECKPOINTS.map((id) => LEVELS.find((L) => L.id === id)!.title.replace(/^The /, '').toLowerCase()))}), and the gold in hand is lost. Research, stars and records stay.`),
+          rule('Stars', 'for the health an organ keeps unlock rewards; its seals, in the Atlas, a lasting perk; contracts, in the laboratory, more gold.'),
+          rule('Replay', `a cleared organ on Hard or Brutal: the first win pays its gold ×${CHALLENGE_GOLD.hard} or ×${CHALLENGE_GOLD.brutal}.`),
+          rule('The body:', 'an organ lost spreads infection to its neighbours until they are cleared. A run is fought in one patient, and the harder ones pay more.')))}
+      ${fold('Other ways to play', rules(
+          rule('Daily Outbreak:', 'one organ a day under a special rule, the same for everyone, with the same research. A win pays gold once a day, and losing costs nothing.'),
+          rule('Duels:', 'be the infection against the AI\'s defence, or hold an organ against its outbreak, on equal terms. Or send a friend a defence to break.'),
+          rule('Infect a Friend:', 'draw up an outbreak and send it as a link. They defend, and can strike back.'),
+          rule('Endless,', 'once every organ is cleared: organ after organ, each stage bigger, against an infection that adapts to whatever kills it most.')))}
+      ${keys ? fold('Keys', `<p class="keysLine">${[`${k(keys.white)}${k(keys.neutrophil)}${k(keys.basophil)}${k(keys.lymphocyte)}${k(keys.mast)} pick a cell`, `${k('q')} to ${k(']')} send it up a vessel`, `${k(keys.fever)} fever`, `${k(keys.start)} start the wave`, `${k(keys.pause)} pause`, `${k(keys.speed)} speed`, `${k(keys.inspect)} look at a pathogen`, `${k(keys.sound)} sound`, `${k('escape')} close, or the menu`].map((x) => `<span>${x}</span>`).join('')}</p><p class="sub">Settings can change them, but for the vessels' row.</p>`) : ''}
     </div>
-    ${backRow()}`;
+    ${backRow('<button data-menu="tutorial" class="primary">Play the tutorial</button>')}`;
 }

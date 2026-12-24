@@ -4,10 +4,6 @@
 /** The menu's modes that open up as the career goes. */
 export type Mode = 'daily' | 'endless' | 'duels' | 'infect' | 'collection';
 export const MODES: Mode[] = ['daily', 'endless', 'duels', 'infect', 'collection'];
-export const MODE_NAMES: Record<Mode, string> = {
-  daily: 'the Daily Outbreak', endless: 'Endless',
-  duels: 'Duels', infect: 'Infect a Friend', collection: 'the Atlas, Field Guide, Stats and Replays',
-};
 
 /** The heart's wave that, once cleared, opens each early mode (the rest open with the heart cleared). */
 export const UNLOCK_WAVES = { infect: 2, daily: 3, duels: 3 } as const;
@@ -39,10 +35,10 @@ export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: R
   return { show: open, fresh, next };
 }
 
-/** The modes listed under Play (the collection pages stay on the main menu). */
-export const PLAY_MODES: Mode[] = MODES.filter((k) => k !== 'collection');
-/** Is a mode under Play new (so the Play button on the main menu carries the "new" marker too)? */
-export const playHasNew = (fresh: Record<Mode, boolean>) => PLAY_MODES.some((k) => fresh[k]);
+/** The modes under each of the title's two choices (the collection is on its shelf). */
+export const DEFEND_MODES: Mode[] = ['daily', 'endless'], INFECT_MODES: Mode[] = ['duels', 'infect'];
+/** Is one of these modes new (so the choice that leads to it says so)? */
+export const hasNew = (fresh: Record<Mode, boolean>, modes: readonly Mode[]) => modes.some((k) => fresh[k]);
 
 /** Help for a struggling player: after a loss on the next organ to clear, its following tries start with a share
  *  more energy and an extra white cell, until it is cleared. */

@@ -1,4 +1,9 @@
 /** Text made safe to put inside HTML. */
+/** "1 wave", "3 waves". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "a", "a and b", "a, b and c". */
+export const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 export const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** A touch screen (a phone or tablet): no mouse to click with and no keys to press. */
@@ -10,7 +15,7 @@ export function forTouch(x: string, touch = touchScreen): string {
   return x
     .replace(/\b([Cc])lick or tap\b/g, (_m, c: string) => (c === 'C' ? 'Tap' : 'tap'))
     .replace(/\b([Cc])lick(s|ed|ing)?\b/g, (_m, c: string, end = '') => `${c === 'C' ? 'T' : 't'}ap${end === 'ed' || end === 'ing' ? 'p' : ''}${end}`)
-    .replace(/ \(or press [A-Z]\)/g, '')
+    .replace(/ \(or press [^)]+\)/g, '')
     .replace(/ or press its key/g, '')
     .replace(/ Space bar works too\./g, '');
 }

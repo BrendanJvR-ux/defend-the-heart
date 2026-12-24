@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CONFIG, NODE_TYPES, BACTERIA, describeBug, nodeLabel, wallName } from '../src/config';
+import { CONFIG, NODE_TYPES, BACTERIA, describeBug, wallName } from '../src/config';
 import * as M from '../src/level';
 import { newGame, startWave } from '../src/sim';
 import { inspectHtml } from '../src/inspect';
@@ -7,7 +7,7 @@ import { quiet, mk } from './players';
 
 describe('Plain names for non-medical players', () => {
   it('every lymph node and cell has a role in a word or two', () => {
-    expect(NODE_TYPES.map(nodeLabel)).toEqual(['IgM · guardian', 'IgG · sniper', 'IgA · binder', 'IgE · heavy hitter', 'Interferon · antiviral', 'Complement · weakener', 'IgD · booster']);
+    expect(NODE_TYPES.map((t) => CONFIG.nodes[t].role)).toEqual(['guardian', 'sniper', 'binder', 'heavy hitter', 'antiviral', 'weakener', 'booster']);
     expect([CONFIG.cells.neutrophil.role, CONFIG.cells.basophil.role, CONFIG.cells.lymphocyte.role, CONFIG.mastCell.role]).toEqual(['devourer', 'amplifier', 'virus killer', 'bomb']);
   });
   it('bacteria are described by their wall and shape in plain words, never as coccus or Gram stain alone', () => {

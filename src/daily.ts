@@ -19,7 +19,7 @@ export const DAILY_MODS: Record<DailyMod, { name: string; text: string; rule: st
   storm: { name: 'The Cytokine Storm', text: 'The defences rage, and the organ pays for it.', rule: 'Heightened and storming activation add 15% more damage, but a cytokine storm harms the organ more often.', rating: 2 },
   bare: { name: 'The Open Vessels', text: 'No guard was posted. Every vessel stands open.', rule: 'No free IgM nodes: every vessel starts unguarded, and their price is yours in energy to build as you choose.', rating: 3 },
   cellRush: { name: 'The Marrow Surge', text: 'The marrow answers in force.', rule: 'Cells cost half the energy, and five white cells are waiting at the start.', rating: 1 },
-  veterans: { name: 'The Old Guard', text: 'Seasoned nodes hold the line on thin rations.', rule: 'The free IgM nodes start at level 3, but the organ has 40% less energy.', rating: 1 },
+  veterans: { name: 'The Old Guard', text: 'Seasoned nodes hold the line on thin rations.', rule: 'The free IgM nodes start fully evolved, but the organ has 40% less energy.', rating: 1 },
 };
 const MODS = Object.keys(DAILY_MODS) as DailyMod[];
 /** The six twists of the daily challenge before it became the Daily Outbreak, in the order its dates drew from. */

@@ -77,8 +77,6 @@ export const entryOf = (r: VesselId): VesselId => ENTRY_OF[r] ?? r;
 export const forkAt = (r: VesselId): number => FORK_AT[r] ?? Infinity;
 /** The routes into the organ from one entry vessel: one, or the two branches of a fork. */
 export const routesOf = (entry: VesselId): VesselId[] => ROUTES_OF[entry] ?? [entry];
-/** The other branch of a forked route, or null. */
-export const siblingOf = (r: VesselId): VesselId | null => routesOf(entryOf(r)).find((x) => x !== r) ?? null;
 /** The entry vessel's own definition (name and label for the shared stem). */
 export const entryDef = (entry: VesselId) => LEVEL.map.vessels.find((v) => v.id === entry)!;
 

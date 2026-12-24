@@ -1,4 +1,4 @@
-// Experimental systems, each off unless the player turns it on in Settings (the game as designed is untouched with
+// The optional rules, each off unless the player turns it on in Settings (the game as designed is untouched with
 // them off): research cards offered after cleared waves, telegraphed events during waves, and optional challenges
 // taken on before an organ's first wave for more gold. Everything here is seeded by the organ, the wave and the stage,
 // never by the game's own random source, so turning a system on doesn't change how the rest of the game falls out.
@@ -53,7 +53,7 @@ export const CARDS: Card[] = [
   { id: 'cooldown-rare', name: 'Cytokine storm', text: 'Lymph nodes fire 10% more often.', perk: mul('cooldown', 0.9), rare: true },
   { id: 'income', name: 'Metabolic surplus', text: '10% more energy from kills and cleared waves.', perk: mul('income', 1.1) },
   { id: 'slow', name: 'Mucus coat', text: 'IgA\'s slowing lasts 30% longer.', perk: mul('slowTime', 1.3) },
-  { id: 'levels', name: 'Germinal centres', text: 'Levelling up a node costs 20% less.', perk: mul('levelCost', 0.8) },
+  { id: 'levels', name: 'Germinal centres', text: 'Evolving a node costs 20% less.', perk: mul('levelCost', 0.8) },
   { id: 'cellSpeed', name: 'Chemotaxis', text: 'Cells sent up vessels move 20% faster.', perk: mul('cellSpeed', 1.2) },
   { id: 'white', name: 'Primed leukocytes', text: 'White cells fight 15% harder and last 15% longer.', perk: mul('whiteBoost', 1.15) },
   { id: 'mast', name: 'Histamine stores', text: 'Mast cell bursts are 20% bigger and stronger.', perk: mul('mastBurst', 1.2) },

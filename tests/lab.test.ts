@@ -13,7 +13,7 @@ import {
 import { DOCTRINES, DOCTRINE_IDS, DOCTRINE_NUMBERS, applyDoctrine, isDoctrine } from '../src/doctrine';
 import {
   TREE, RESEARCH_DEPTS, deptIds, linksOf, linkLit, effectAt, effectMax, standing, deptProgress, labProgress, titleOf, TITLES, bonusLines, kitLines,
-  breakthrough, whenLine, AT_START, newDepts, deptsOpenedBy, resetLine, CONFIRM_FROM, DEPT_INFO,
+  breakthrough, whenLine, AT_START, newDepts, CONFIRM_FROM, DEPT_INFO,
 } from '../src/lab';
 import { activationOf } from '../src/synergy';
 import { RULES } from '../src/replay';
@@ -43,7 +43,7 @@ describe('The laboratory: one catalogue, in departments', () => {
     };
     for (const [id, prices] of Object.entries(was) as [UpgradeId, number[]][]) expect(UPGRADES[id].prices, id).toEqual(prices);
     for (const n of ['igg', 'iga', 'ige', 'ifn', 'cmp', 'igd']) expect(UPGRADES[`dmg-${n}` as UpgradeId].prices).toEqual(was['dmg-igm']);
-    expect(RULES).toBe('11p98km'); // (vfmp7o until the evolved forms' own abilities of 2026-12-24; 1f7a2cr at version 1.0's release candidate, until the harder rules of 2026-12-23: fewer sites, no free white cell, dividing pathogens, dearer repairs; the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
+    expect(RULES).toBe('110g2cz'); // (11p98km until fifteen texts were put right on 2026-12-25, no number changed; vfmp7o until the evolved forms' own abilities of 2026-12-24; 1f7a2cr at version 1.0's release candidate, until the harder rules of 2026-12-23: fewer sites, no free white cell, dividing pathogens, dearer repairs; the research's numbers live outside CONFIG; the stamp was beg31k until version 1.0 took One Body, One Life's numbers out of CONFIG)
   });
   it('the new research has final prices, set from the ladders, and every one is a whole positive number that rises', () => {
     expect(UPGRADES.affinity.prices).toEqual(LAB_PRICES.common); expect(UPGRADES.recognition.prices).toEqual(LAB_PRICES.specialised); expect(UPGRADES.homeostasis.prices).toEqual(LAB_PRICES.advanced);
@@ -116,7 +116,6 @@ describe('The laboratory: departments open as the campaign goes on', () => {
     expect(newDepts(c)).toEqual([]); // (the three open from the start are never news)
     const two = opened(freshCareer(), 2); expect(newDepts(two)).toEqual(['cellular', 'organ']);
     two.lab = { v: 1, seen: ['cellular'] }; expect(newDepts(two)).toEqual(['organ']);
-    const after = freshCareer(); after.cleared[0] = true; expect(deptsOpenedBy(freshCareer(), after)).toEqual(['cellular']);
   });
 });
 
@@ -126,7 +125,7 @@ describe('The laboratory: buying is one checked transaction', () => {
     expect(buy(c, 'affinity').ok).toBe(true); expect(c.gold).toBe(34); expect(c.bought.affinity).toBe(1);
     expect(buy(c, 'affinity').ok).toBe(false); expect(c.gold).toBe(34); expect(c.bought.affinity).toBe(1); // 35 needed
     c.gold = 1e6; for (let i = 0; i < 20; i++) buy(c, 'affinity');
-    expect(c.bought.affinity).toBe(5); expect(buyCheck(c, 'affinity')).toMatchObject({ ok: false, reason: 'Already at the top level.' });
+    expect(c.bought.affinity).toBe(5); expect(buyCheck(c, 'affinity')).toMatchObject({ ok: false, reason: 'Already at the top rank.' });
     const spent = 1e6 - c.gold; expect(spent).toBe(35 + 70 + 120 + 200);
     for (const bad of [NaN, -5, Infinity * 0]) { const k = freshCareer(); k.gold = bad as number; expect(buy(k, 'affinity').ok, String(bad)).toBe(false); expect(k.bought.affinity).toBeUndefined(); }
   });
@@ -412,10 +411,9 @@ describe('The laboratory: handing research back', () => {
     buy(c, 'metabolism');
     const paid = 15 + 35 + 70 + 15 + 20 + 30; expect(c.gold).toBe(10000 - paid - 15);
     expect(RESET_REFUND).toBe(0.75); expect(resetValue(c, 'antibody')).toEqual({ gold: Math.floor(paid * 0.75), ranks: 6 });
-    expect(resetLine(c, 'antibody')).toBe(`Hand back 6 ranks for ${Math.floor(paid * 0.75)} gold: three quarters of what they cost today.`);
     const back = resetDept(c, 'antibody'); expect(back).toBe(Math.floor(paid * 0.75));
     expect(c.gold).toBe(10000 - paid - 15 + back); expect(c.bought).toEqual({ metabolism: 1 }); expect(c.lab).toEqual({ v: 1, resets: 1 });
-    expect(resetDept(c, 'antibody')).toBe(0); expect(c.lab!.resets).toBe(1); expect(resetLine(c, 'antibody')).toBe('Nothing here to hand back yet.');
+    expect(resetDept(c, 'antibody')).toBe(0); expect(c.lab!.resets).toBe(1); expect(resetValue(c, 'antibody').ranks).toBe(0);
   });
   it('buying and resetting can never make gold: every round trip loses a quarter', () => {
     const c = rich(); c.gold = 3000; const start = c.gold;

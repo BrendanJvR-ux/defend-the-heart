@@ -1,7 +1,7 @@
 // The ranking: a rating kept on the device, moved by rated matches (duels, Infect a Friend, the Daily Outbreak,
 // endless runs). A win always earns, a loss always costs; how well it went and how strong the opponent was say how much.
 import { describe, it, expect } from 'vitest';
-import { RATING, expected, ratingChange, endlessChange, endlessPar, duelOpp, dailyOpp, rankOf, RANKS, matchEff, readRatingSave, applyRated, freshRating, cleanRating } from '../src/rating';
+import { RATING, expected, ratingChange, endlessChange, duelOpp, dailyOpp, rankOf, RANKS, matchEff, readRatingSave, applyRated, freshRating, cleanRating } from '../src/rating';
 import { infectCode, readInfection, nextInfection, newThread } from '../src/infect';
 
 describe('the ranking', () => {
@@ -33,7 +33,8 @@ describe('the ranking', () => {
     expect(ratingChange(1000, { won: false, eff: NaN, opp: 1000 })).toBe(ratingChange(1000, { won: false, eff: 0, opp: 1000 }));
   });
   it('an endless run earns above the stage a rating expects and costs below it', () => {
-    const par = endlessPar(1000, 'normal');
+    let par = 0; while (endlessChange(1000, 'normal', par + 1) <= 0) par++; // the stages a rating of 1000 is expected to clear
+    expect(par).toBeGreaterThan(0);
     expect(endlessChange(1000, 'normal', par + 2)).toBeGreaterThan(endlessChange(1000, 'normal', par + 1));
     expect(endlessChange(1000, 'normal', par + 1)).toBeGreaterThan(0);
     expect(endlessChange(1000, 'normal', 0)).toBeLessThan(0);

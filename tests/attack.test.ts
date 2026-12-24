@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import {
-  ATTACK, ATTACK_TYPES, pathogenCost, attackBudget, attackVessels, checkPlan, planCost, launchAttack, simulateAttack, attackSpawns, isBoss,
+  ATTACK, ATTACK_TYPES, pathogenCost, attackBudget, attackVessels, checkPlan, planCost, launchAttack, attackSpawns, isBoss,
   perVessel, freshMatch, recordAttack, matchWinner, matchRound, matchScore, learntKinds, defenderPerks, swarmOf, defenderTick, arrivalOf, type AttackGroup,
 } from '../src/attack';
 import { loadLevel } from '../src/level';
@@ -10,7 +10,7 @@ import * as M from '../src/level';
 import { playMatch } from './balance/attackers';
 import { step, hurt, newGame } from '../src/sim';
 import { inspectHtml } from '../src/inspect';
-import { mk } from './players';
+import { mk, simulateAttack } from './players';
 
 const vessels = (i: number) => attackVessels(i).map((v) => v.id);
 

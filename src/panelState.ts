@@ -30,3 +30,5 @@ export function panelShows(x: PanelIn): boolean {
 }
 /** The cells, the fever and the antibiotics are sent in a wave: their rail shows only then. */
 export const railShows = (phase: PanelIn['phase']) => phase === 'combat';
+/** The next wave's pathogens in the top bar: while there is time to build for them, and only where no panel says it. */
+export const comingOnBar = (x: { phase: PanelIn['phase']; layout: LayoutKind; panel: boolean }) => x.phase === 'prep' && x.layout !== 'stacked' && !x.panel;

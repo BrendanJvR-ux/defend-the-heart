@@ -1,13 +1,13 @@
 // Infect a Friend's pages: the page under Play (sign your name, choose an organ to infect, open a link, your
 // exchanges), a link opened (what the friend did, and their outbreak to survive), a bad link, and the link ready to
 // send. HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the result screens).
-import { LEVELS } from './config';
+import { LEVELS, organTitle } from './config';
 import { MUTATIONS } from './attack';
 import { organChoices, outbreakList } from './attackUi';
 import { NAME_MAX, shownName, rivalries, scoreAfter, type Infection, type InfectSave, type Thread, type Strike } from './infect';
 import { backRow, esc } from './text';
 
-const organ = (i: number) => LEVELS[i].title.replace(/^The /, '').toLowerCase();
+const organ = (i: number) => organTitle(i).toLowerCase();
 /** An organ's, as in "the lungs' energy". */
 const organs = (i: number) => (organ(i).endsWith('s') ? `${organ(i)}'` : `${organ(i)}'s`);
 const nameField = (name: string) => `<label class="infectName">Your name, as your friend will see it <input id="infectName" type="text" maxlength="${NAME_MAX}" value="${esc(name)}" placeholder="optional" autocomplete="nickname" spellcheck="false"></label>`;

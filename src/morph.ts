@@ -1,7 +1,7 @@
-// Redraw a panel in place: the new HTML is compared with what is on screen and only the text and attributes that
-// changed are updated, so buttons stay the same elements. A panel rebuilt many times a second (the live attack
-// panel: infection, cooldowns, pressure) would otherwise replace a button between the press and the release of a
-// click, and the click would be lost.
+// Redraw a part of the page in place: the new HTML is compared with what is on screen and only the text and attributes
+// that changed are updated, so buttons stay the same elements. What changes many times a second while a wave runs (the
+// panel's counts, a pathogen's card, an attack's infection and cooldowns) would otherwise replace a button between the
+// press and the release of a click, and the click would be lost.
 
 /** Make `el`'s contents match `html`, keeping every element whose tag (and button action) is unchanged. */
 export function morph(el: Element, html: string) {

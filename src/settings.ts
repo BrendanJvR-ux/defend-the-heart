@@ -1,6 +1,7 @@
 // Player settings, kept in this browser apart from the career: text size, motion and music. Applied to the page at once.
 import { VERSION_LABEL } from './version';
 import { motion, display, type Quality } from './draw';
+import { keep, keptText } from './store';
 import { setMasterLevel, setMusicLevel, setFxLevels, setAmbientVolume, FX_GAIN, type FxLevel } from './sound';
 import { haptics, canVibrate } from './haptics';
 import { experiments, EVENTS, type EventKind } from './experiments';
@@ -28,6 +29,8 @@ const ROUTE_KEYS = 'qwertyuiop[]';
 export function keyName(e: { key: string }): string { return e.key === ' ' ? 'space' : e.key.toLowerCase(); }
 /** A key as it is shown. */
 export const keyLabel = (k: string) => (k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));
+/** Does this key work the control that has the focus (a button, a link, a folded heading) rather than the game? */
+export const pressesControl = (k: string, tag: string) => (k === 'enter' || k === 'space') && /^(BUTTON|SUMMARY|A|SELECT)$/.test(tag);
 /** Can this key be assigned (not a vessel's key, Escape or a modifier on its own)? */
 export const assignable = (k: string) => !ROUTE_KEYS.includes(k) && !['escape', 'shift', 'control', 'alt', 'meta', 'tab', 'capslock'].includes(k) && k.length > 0;
 /** Assign a key to an action; an action that had it takes this one's old key, so no key does two things. */
@@ -47,7 +50,7 @@ export interface Settings { text: TextSize; motion: Motion; vibrate: Vibrate; ke
   heartbeat: FxLevel; numbers: OnOff; shake: OnOff;
   /** The critical-condition alarm, On, Quiet or Off; the red edge and greying at low health, On or Off. */
   alarm: FxLevel; screenFx: OnOff;
-  /** Experimental systems (experiments.ts), all off at first; and the event kinds left out. */
+  /** The optional rules (experiments.ts), all off at first; and the event kinds left out. */
   research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[];
   /** Graphics quality: High as the game always was; Medium and Low draw fewer passing effects at a lower resolution;
    *  Ultra more of them, sharper on a large screen; Automatic settles on one by how smoothly the game is drawing. */
@@ -64,7 +67,7 @@ const TEXT: TextSize[] = ['compact', 'normal', 'large', 'larger'], GRAPHICS: Gra
 export function loadSettings(): Settings {
   const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, masterVol: 100, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', particles: 'full', ambient: 'on', telemetry: 'on' };
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    const raw = JSON.parse(keptText(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
     if (MOTION.includes(raw?.motion)) out.motion = raw.motion;
     // the volumes; settings from before the sliders kept On, Quiet or Off for the music and the effects
@@ -94,7 +97,7 @@ export function loadSettings(): Settings {
   } catch { /* no storage, or unreadable: the defaults */ }
   return out;
 }
-export function saveSettings(x: Settings) { try { localStorage.setItem(KEY, JSON.stringify({ ...x, keysVersion: KEYS_VERSION })); } catch { /* this visit only */ } }
+export function saveSettings(x: Settings) { keep(KEY, { ...x, keysVersion: KEYS_VERSION }); }
 
 // (outside a browser, as in the tests, there is no system setting to follow)
 const systemReduced: Pick<MediaQueryList, 'matches' | 'addEventListener'> = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener: () => undefined };
@@ -163,7 +166,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       ${canVibrate() ? row('Vibration', 'on leaks, bosses and a failed organ; never with reduced motion', onOff('vibrate', x.vibrate)) : ''}
       ${row('Play data', 'organs, research and smoothness; kept in this browser', choice('telemetry', 'on', x.telemetry, 'Record') + choice('telemetry', 'off', x.telemetry, 'Off') + '<button data-menu="telemetry">See it</button>')}
       <h3>Feedback</h3><div class="menuButtons"><button data-menu="feedbackPage">Say how the game is going</button></div>
-      <h3>Experimental</h3><p class="sub">New systems still being tuned, all off at first. Each takes effect from the next build phase or organ; what you have already chosen is kept.</p>
+      <h3>Optional rules</h3><p class="sub">Three additions for your own campaign, off at first. Each takes effect from the next build phase or organ; what you have already chosen is kept.</p>
       ${row('Research cards', 'choose one of three after each cleared wave', onOff('research', x.research), 'choice3', 'h4')}
       ${row('Events', 'surges, clots and more, announced 5 s ahead', onOff('events', x.events), 'choice3', 'h4')}
       ${x.events === 'on' ? `<div class="keyList">${(Object.keys(EVENTS) as EventKind[]).map((k) => `<button data-menu="eventKind" data-kind="${k}" aria-pressed="${!x.eventsOff.includes(k)}" class="${x.eventsOff.includes(k) ? '' : 'on'}">${EVENTS[k].name}<small>${EVENTS[k].good ? 'helps' : 'hinders'}: ${EVENTS[k].text}</small></button>`).join('')}</div>` : ''}

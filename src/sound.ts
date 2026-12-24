@@ -4,15 +4,15 @@
 // that quickens as the organ weakens, a few notes for winning and losing, and background music (music.ts). Silent until the player
 // has touched the page (browsers require it), and mutable with the HUD button or M.
 
+import { keepText, keptText } from './store';
 import { Music, type Mood } from './music';
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = false;
+let muted = keptText('dth-sound') === 'off';
 /** The master volume (Settings, 0 to 1), over everything; the Sound button's mute is apart from it. */
 let masterGain = 1;
 const MASTER = 0.4;
-try { muted = localStorage.getItem('dth-sound') === 'off'; } catch { /* no storage */ }
 let music: Music | null = null, musicMood: Mood = 'off', musicGain = 1;
 /** Three volumes under the master (Settings' sliders, 0 to 1): the music, the sound effects (the alarm with them), and
  *  the ambience: the heartbeat and the bed of blood flow under everything. The heartbeat and the alarm also keep
@@ -143,7 +143,7 @@ const vary = (f: number, by = 0.06) => f * (1 - by + Math.random() * by * 2);
 export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
-  try { localStorage.setItem('dth-sound', m ? 'off' : 'on'); } catch { /* no storage */ }
+  keepText('dth-sound', m ? 'off' : 'on');
   if (master && ac) master.gain.setTargetAtTime(m ? 0 : MASTER * masterGain, ac.currentTime, 0.05);
   music?.setMood(musicGain === 0 || m ? 'off' : musicMood); // muted, the music stops scheduling notes too
   setAmbience(bedWant.level, bedWant.bpm);

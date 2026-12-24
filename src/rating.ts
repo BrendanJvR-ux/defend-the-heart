@@ -41,8 +41,6 @@ export const dailyOpp = (stars: number) => 800 + 100 * clamp(Math.round(stars), 
 const ENDLESS = { base: 700, step: 150, by: { easy: -200, normal: 0, hard: 200, brutal: 400 } as Record<Difficulty, number> };
 /** The rating an endless run played like: more for every stage cleared, and for the difficulty. */
 export const endlessShown = (difficulty: Difficulty, stages: number) => ENDLESS.base + ENDLESS.step * Math.max(0, stages) + (ENDLESS.by[difficulty] ?? 0);
-/** The stages a rating is expected to clear on a difficulty. */
-export const endlessPar = (mine: number, difficulty: Difficulty) => Math.max(0, Math.round((mine - ENDLESS.base - (ENDLESS.by[difficulty] ?? 0)) / ENDLESS.step));
 /** What an endless run does to a rating: it earns above the stage the rating expects and costs below it (at most
  *  half of what a match can move). */
 export const endlessChange = (mine: number, difficulty: Difficulty, stages: number) => Math.round((RATING.k / 2) * clamp((endlessShown(difficulty, stages) - mine) / 400, -1, 1));

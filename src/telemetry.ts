@@ -7,7 +7,7 @@
 import { readFeedback, feedbackLine, type Feedback } from './firstHour';
 import { LEVELS } from './config';
 import type { State } from './sim';
-import type { KV } from './career';
+import { safeSet, type KV } from './store';
 import { backRow, esc } from './text';
 
 export const TELEMETRY_KEY = 'dth-telemetry-v1';
@@ -88,7 +88,7 @@ export function loadTelemetry(kv: KV): Telemetry {
   if (Array.isArray(o.days)) t.days = [...new Set(o.days.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)))].sort().slice(-MAX_DAYS);
   return t;
 }
-export function saveTelemetry(kv: KV, t: Telemetry) { try { kv.set(TELEMETRY_KEY, JSON.stringify(t)); } catch { /* no storage: this visit only */ } }
+export function saveTelemetry(kv: KV, t: Telemetry) { safeSet(kv, TELEMETRY_KEY, JSON.stringify(t)); }
 
 /** An organ (or endless stage) has just ended: won or lost, in which wave, with how much health left, after how long. */
 export function recordOrganEnd(t: Telemetry, s: State) {

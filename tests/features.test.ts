@@ -5,12 +5,12 @@ import { CONFIG, LEVELS, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import {
   type State, newGame, startWave, step, aliveCells, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice,
-  waveSpawns, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, hurt, buyMast,
+  waveSpawns, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, hurt, isVirus, BOSSES,
 } from '../src/sim';
 import { NO_PERKS, freshCareer, snapshot, saveCareer, loadCareer, perksOf, type KV, type Perks } from '../src/career';
 import { SEALS, STEWARDSHIP, sealsEarned } from '../src/mastery';
-import { freshProgress, loadProgress, saveProgress, grant, recordSeen, recordKill, methodsFor, secondDiscovery, exportBackup, importBackup, PROGRESS_KEY } from '../src/progress';
-import { guideEntry } from '../src/guide';
+import { freshProgress, loadProgress, saveProgress, grant, recordSeen, recordKill, methodsFor, secondDiscovery, discoveriesFor, exportBackup, importBackup, PROGRESS_KEY } from '../src/progress';
+import { guideEntry, cellsAgainst } from '../src/guide';
 import { mk, tick, quiet, finishWave } from './players';
 
 const memory = (init: Record<string, string> = {}): KV & { data: Record<string, string> } => { const data = { ...init }; return { data, get: (k) => data[k] ?? null, set: (k, v) => { data[k] = v; } }; };
@@ -20,6 +20,15 @@ const withAbx: Perks = { ...NO_PERKS, antibiotic: true };
 function keepAlive(s: State) { const k = mk(s, 'virus', M.VESSEL_IDS[M.VESSEL_IDS.length - 1], 0); k.hp = k.maxHp = 1e9; k.slow = 1e-6; k.slowT = 1e9; }
 /** A wave in progress with nothing coming (pathogens are added by hand), no lymph nodes. */
 function combat(level: number, perks = NO_PERKS): State { const s = newGame(level, perks); s.nodes = []; startWave(s); quiet(s); keepAlive(s); return s; }
+
+/** A pathogen standing still a little way from the organ (a biofilm's shield worn off). */
+function standing(s: State, t: PathogenType) { const p = mk(s, t, 'left', M.VESSELS.left.length - 150); p.slow = 1e-6; p.slowT = 1e9; if (CONFIG.pathogens[t].shield) p.shield = 0; return p; }
+/** Cells sent up its vessel, one after another, till `done` or for 40 s (some kinds are out of reach for a moment, one
+ *  tunnels to another vessel); whatever it sheds is taken away. */
+function sendAt(s: State, u: 'neutrophil' | 'lymphocyte', p: ReturnType<typeof mk>, done: () => boolean) {
+  const others = new Set(s.pathogens.filter((x) => x !== p).map((x) => x.id));
+  for (let i = 0; i < 30 * 40 && !done(); i++) { if (!s.cells.length) { s.stock[u] = 1; sendUnit(s, u, p.vessel); } step(s, 1 / 30); s.pathogens = s.pathogens.filter((x) => x === p || others.has(x.id)); }
+}
 
 describe('The local antibiotic', () => {
   const MAR = idx('marrow'), SPL = idx('spleen');
@@ -129,7 +138,7 @@ describe('Organ mastery', () => {
     expect(sealsEarned(s)).toEqual(['clear', 'pulseEvery', 'lean']);
   });
   it('buying a mast cell forfeits Lean Defence; a loss earns nothing, not even the clear', () => {
-    const s = newGame(0); s.energy = 999; buyMast(s); s.phase = 'victory';
+    const s = newGame(0); s.energy = 999; buyUnit(s, 'mast'); s.phase = 'victory';
     expect(sealsEarned(s)).toEqual(['clear']);
     s.phase = 'defeat'; expect(sealsEarned(s)).toEqual([]);
   });
@@ -167,9 +176,42 @@ describe('The Field Guide and permanent progress', () => {
   });
   it('only methods that can defeat a kind are offered (no cells for HIV, no antibiotic for viruses)', () => {
     expect(methodsFor('hiv')).toEqual(['node']);
-    expect(methodsFor('virus')).toEqual(['node', 'cell', 'pulse']);
+    expect(methodsFor('virus')).toEqual(['node', 'cell']); expect(methodsFor('listeria')).toEqual(['node', 'antibiotic']); expect(methodsFor('plasmodium')).toEqual(['node', 'cell']);
     expect(methodsFor('ecoli')).toEqual(['node', 'cell', 'pulse', 'antibiotic']);
     expect(recordKill(freshProgress(), 'virus', 'antibiotic')).toBe(null);
+  });
+  it('a neutrophil is offered just where one would go for it: any bacterium its cells can reach', () => {
+    for (const t of Object.keys(CONFIG.pathogens) as PathogenType[]) {
+      const s = combat(0), p = standing(s, t); let met = false;
+      sendAt(s, 'neutrophil', p, () => { met = s.fx.engulfs.length > 0; return met; });
+      expect(methodsFor(t).includes('pulse'), t).toBe(met); expect(p.type).toBe(t);
+    }
+  });
+  it('a kind that can be defeated in one way only gives its second note for that one', () => {
+    const p = freshProgress(); expect(recordKill(p, 'hiv', 'node')).toBe('second'); expect(secondDiscovery(p, 'hiv')).toBe(true); expect(discoveriesFor('hiv')).toBe(1); expect(discoveriesFor('virus')).toBe(2);
+  });
+  it('an entry says truly where its kind comes', () => {
+    const where = (t: PathogenType) => guideEntry(t).traits[1];
+    expect(where('chlamydia')).toBe('Comes in: eye.'); expect(where('listeria')).toBe('Comes only in outbreaks: a duel\'s, or one a friend sends.');
+    expect(where('superbug')).toBe('Comes in endless runs, and in outbreaks.'); expect(where('infected')).toBe('One of your own white cells, once a hijacker has got into it.');
+  });
+  it('and every lasting harm it does to lymph nodes, whatever else its trick is', () => {
+    const says = (t: PathogenType) => guideEntry(t).traits.join(' ');
+    for (const t of Object.keys(CONFIG.pathogens) as PathogenType[]) {
+      if (CONFIG.pathogens[t].toxin) expect(says(t), t).toMatch(/toxin wears down the lymph nodes/);
+      if (isVirus(t)) expect(says(t), t).toMatch(/Drains a little health from the lymph nodes/);
+    }
+  });
+  it('what is said of cells against a boss is what they do to it', () => {
+    for (const t of BOSSES) {
+      const says = cellsAgainst(t), took = (u: 'neutrophil' | 'lymphocyte') => { const s = combat(0), p = standing(s, t); sendAt(s, u, p, () => p.hp < p.maxHp); return 1 - p.hp / p.maxHp; };
+      for (const u of ['neutrophil', 'lymphocyte'] as const) { const m = says.match(new RegExp(`A ${u} takes (an eighth|a quarter)`)); expect(took(u), `${t}: ${u}`).toBeCloseTo(m ? (m[1] === 'a quarter' ? 0.25 : 0.125) : 0, 1); }
+      expect(/basophil/.test(says), t).toBe(!CONFIG.pathogens[t].ignoresCells);
+    }
+  });
+  it('its advice names the cell made for it', () => {
+    expect(guideEntry('hijacker').note).toMatch(/lymphocyte/); expect(guideEntry('virus').second).toMatch(/lymphocyte/);
+    expect(guideEntry('saureus').note).toMatch(/first 2 hits/); expect(guideEntry('granuloma').note).toMatch(/neutrophil/);
   });
   it('every kind has an entry: name, look, traits and notes', () => {
     for (const t of Object.keys(CONFIG.pathogens) as PathogenType[]) {
@@ -322,21 +364,19 @@ describe('The gameplay rework', () => {
 });
 
 describe('Mast cells', () => {
-  it('cost energy during a wave, run out along the vessel, burst at the first pathogen and hurt only those close by', async () => {
-    const { mastCheck, sendMast, step } = await import('../src/sim');
-
+  it('cost energy during a wave, run out along the vessel, burst at the first pathogen and hurt only those close by', () => {
     const s = newGame(0); s.energy = 100;
-    expect(mastCheck(s).ok).toBe(false); // none waiting, and between waves
-    expect(buyMast(s)).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.stock.mast).toBe(1); // bought between waves
-    expect(mastCheck(s).ok).toBe(false); // sent only during a wave
+    expect(sendUnitCheck(s, 'mast').ok).toBe(false); // none waiting, and between waves
+    expect(buyUnit(s, 'mast')).toBe(true); expect(s.energy).toBe(100 - CONFIG.mastCell.energy); expect(s.stock.mast).toBe(1); // bought between waves
+    expect(sendUnitCheck(s, 'mast').ok).toBe(false); // sent only during a wave
     expect(resumeGame(snapshot(s)).stock.mast).toBe(1); // kept in the save
     startWave(s); quiet(s); s.nodes = []; // nothing else hurts them
     const v = M.VESSEL_IDS[0], L = M.VESSELS[v].length;
     const near = mk(s, 'saureus', v, L * 0.3), close = mk(s, 'saureus', v, L * 0.3 - 30), far = mk(s, 'saureus', v, 10);
     for (const p of [near, close, far]) { p.hp = p.maxHp = 500; }
     const hp = near.hp;
-    expect(sendMast(s, v)).toBe(true); expect(s.stock.mast).toBe(0); expect(s.masts.length).toBe(1);
-    s.energy = 0; expect(sendMast(s, v)).toBe(false); // none left, and no energy to pay for one
+    expect(sendUnit(s, 'mast', v)).toBe(true); expect(s.stock.mast).toBe(0); expect(s.masts.length).toBe(1);
+    s.energy = 0; expect(sendUnit(s, 'mast', v)).toBe(false); // none left, and no energy to pay for one
     let t = 0; while (s.masts.length && t < 20) { step(s, 0.05); t += 0.05; }
     expect(s.masts.length).toBe(0); // it burst, and is gone
     expect(near.hp).toBeLessThanOrEqual(hp - CONFIG.mastCell.damage + 1);
@@ -344,14 +384,12 @@ describe('Mast cells', () => {
     expect(far.hp).toBe(500);
     expect(s.rings.some((r) => r.kind === 'mast')).toBe(true);
   });
-  it('with no pathogen on the vessel it bursts at the far end; buying needs the energy, and at most a few wait at once', async () => {
-    const { sendMast, step } = await import('../src/sim');
-    const { buyMast, buyMastCheck } = await import('../src/sim');
+  it('with no pathogen on the vessel it bursts at the far end; buying needs the energy, and at most a few wait at once', () => {
     const s = newGame(0); startWave(s); quiet(s); s.energy = CONFIG.mastCell.energy - 1;
-    expect(buyMastCheck(s).reason).toMatch(/energy/); expect(buyMast(s)).toBe(false);
-    s.energy = 1000; for (let i = 0; i < CONFIG.mastCell.max; i++) expect(buyMast(s)).toBe(true); // bought mid-wave too
-    expect(buyMastCheck(s).reason).toMatch(/At most/);
-    sendMast(s, M.VESSEL_IDS[0]);
+    expect(buyUnitCheck(s, 'mast').reason).toMatch(/energy/); expect(buyUnit(s, 'mast')).toBe(false);
+    s.energy = 1000; for (let i = 0; i < CONFIG.mastCell.max; i++) expect(buyUnit(s, 'mast')).toBe(true); // bought mid-wave too
+    expect(buyUnitCheck(s, 'mast').reason).toMatch(/At most/);
+    sendUnit(s, 'mast', M.VESSEL_IDS[0]);
     let t = 0; while (s.masts.length && t < 30) { step(s, 0.05); t += 0.05; }
     expect(s.masts.length).toBe(0); expect(t).toBeLessThan(30);
   });

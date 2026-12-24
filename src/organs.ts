@@ -1,6 +1,7 @@
 // The organs other than the heart, drawn as anatomy-plate figures: lungs, liver, kidney and the rest.
 // Each takes the organ's centre and size from the level map; `swell` is a small breathing/pulse factor.
 import type { Vec } from './level';
+import { seeded } from './ink';
 
 const INK = '#2a1e18';
 
@@ -12,7 +13,6 @@ function vesselTree(ctx: CanvasRenderingContext2D, x: number, y: number, a: numb
   if (depth > 0) for (const da of [-0.5 - R() * 0.3, 0.4 + R() * 0.3]) vesselTree(ctx, x2, y2, a + da, len * (0.62 + R() * 0.15), w * 0.68, depth - 1, col, R);
 }
 
-function seeded(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 
 // ── Lungs ───────────────────────────────────────────────────────────────────
 export function drawLungs(ctx: CanvasRenderingContext2D, c: Vec, swell: number, kick: number) {

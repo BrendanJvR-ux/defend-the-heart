@@ -5,9 +5,6 @@
 
 /** What the music is doing: calm (building, the menu), a wave, a boss on the map, or nothing. */
 export type Mood = 'calm' | 'wave' | 'boss' | 'off';
-/** How loud the music was, as Settings chose it before the volume sliders (still read from older settings). */
-export type MusicLevel = 'on' | 'quiet' | 'off';
-export const MUSIC_GAIN: Record<MusicLevel, number> = { on: 1, quiet: 0.45, off: 0 };
 
 /** A note to play: its MIDI number, when (in eighths from the step's start), how long (seconds), what voice, how loud. */
 export interface Note { midi: number; at: number; dur: number; voice: 'pad' | 'bass' | 'arp' | 'bell' | 'pulse'; vol: number }

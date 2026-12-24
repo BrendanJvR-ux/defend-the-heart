@@ -4,11 +4,13 @@
 // activation are not here: the top bar and the rail of cells show them. Pure: main.ts gathers what it shows, this
 // builds the markup, and it is tested.
 
-import { CONFIG, type BacteriumType, type NodeType, type PathogenType, type VesselId } from './config';
+import { CONFIG, type NodeType, type PathogenType, type VesselId } from './config';
+import { isVirus, type WaveSummary } from './sim';
 import { COMBOS, COMBO_IDS, type ComboId } from './synergy';
+import { esc } from './text';
 
 /** Who is coming: each kind, how many, and whether it is a boss, in the order they first arrive. */
-export interface Arrival { type: PathogenType; n: number; boss: boolean }
+export interface Arrival { type: PathogenType; n: number; boss: boolean; /** Up which vessels, in words (the map's tags show it). */ up?: string }
 /** `settled`: in one fixed order instead, for a list that is read while the arrivals thin out. */
 export function roster(spawns: { type: PathogenType }[], settled = false): Arrival[] {
   const m = new Map<PathogenType, Arrival>();
@@ -58,26 +60,17 @@ export interface WaveCardIn {
   /** What a boss does, in a line. */ bossNote?: (t: PathogenType) => string;
   /** The kinds of node the player has met (for what each coming pathogen is weak to; none said without it). */ nodes?: NodeType[];
   /** A node's picture (markup). */ nodePic?: (n: NodeType) => string;
-}
-
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-/** Bacteria that come here and that no IgG can aim at yet: said once, with each one's button to borrow it as a target. */
-export function borrowHtml(missing: BacteriumType[], can: (b: BacteriumType) => boolean): string {
-  if (!missing.length) return '';
-  const names = missing.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`);
-  return `<div class="notice borrow"><p>No IgG target for ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names[0]} here yet. Borrow it for this organ, ${CONFIG.borrowTargetEnergy} energy${names.length > 1 ? ' each' : ''}:</p>
-    <div class="flist">${missing.map((b, i) => `<button data-act="borrow" data-target="${b}" ${can(b) ? '' : 'disabled'}>${names[i]}</button>`).join('')}</div></div>`;
+  /** The energy it takes to borrow a bacterium as an IgG's target (0: it is known here). */ borrow?: (b: PathogenType) => number;
 }
 
 /** Which nodes a coming pathogen falls to, of those the player has met: a bacterium to an IgG aimed at it (and a
  *  thin-walled one to complement's marks); IgG does a quarter to anything else, so the others are given.
- *  None for a boss (its own row says more), nor when there is nothing true to say yet. */
-function weakness(t: PathogenType, nodes: NodeType[]): NodeType[] {
+ *  Of a boss only when asked for (`boss`: on the coming wave's card its own row says more). */
+export function weakness(t: PathogenType, nodes: NodeType[], boss = false): NodeType[] {
   const st = CONFIG.pathogens[t], has = (n: NodeType) => nodes.includes(n);
-  if (st.boss) return [];
+  if (st.boss && !boss) return [];
   if (st.taxon) return has('igg') ? ['igg', ...(st.taxon.gram === '-' && has('cmp') ? ['cmp' as const] : [])] : [];
-  return (['igm', 'ige', 'ifn'] as NodeType[]).filter(has);
+  return (['igm', 'ige', ...(isVirus(t) || t === 'infected' ? ['ifn' as const] : [])] as NodeType[]).filter(has);
 }
 /** The same in a few words, and there too what does little to it. */
 export function weakTo(t: PathogenType, nodes: NodeType[]): string {
@@ -90,12 +83,14 @@ export function waveCardHtml(x: WaveCardIn): string {
   if (!x.title && !x.comingCount && !x.combos.length) return '';
   const many = `${x.comingCount} pathogen${x.comingCount === 1 ? '' : 's'}`;
   const weak = (t: PathogenType) => {
-    const said = x.inWave || !x.nodes || !x.nodePic ? '' : esc(weakTo(t, x.nodes));
-    return said && `<span class="weak" role="img" aria-label="${said}" title="${said}">${weakness(t, x.nodes!).map((n) => x.nodePic!(n)).join('')}</span>`;
+    const words = x.inWave || !x.nodes || !x.nodePic ? '' : weakTo(t, x.nodes);
+    if (!words) return '';
+    const fee = weakness(t, x.nodes!).includes('igg') ? x.borrow?.(t) ?? 0 : 0, said = esc(fee ? words.replace('IgG aimed at it', `IgG aimed at it (${fee} energy more to borrow its target)`) : words);
+    return `<span class="weak" role="img" aria-label="${said}" title="${said}">${weakness(t, x.nodes!).map((n) => `${x.nodePic!(n)}${n === 'igg' && fee ? `<small>+${fee}</small>` : ''}`).join('')}</span>`;
   };
   const row = (a: Arrival) => {
     const st = CONFIG.pathogens[a.type], note = a.boss && !x.inWave ? x.bossNote?.(a.type) ?? '' : '';
-    return `<li${a.boss ? ' class="boss"' : ''}>${x.pic(a.type, a.boss)}<span><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? st.name : st.plural)}${a.boss && a.n > 1 ? ` ×${a.n}` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${weak(a.type)}</li>`;
+    return `<li${a.boss ? ' class="boss"' : ''}>${x.pic(a.type, a.boss)}<span><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? st.name : st.plural)}${a.boss && a.n > 1 ? ` ×${a.n}` : ''}${a.up ? `<span class="vh"> up ${esc(a.up)}</span>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${weak(a.type)}</li>`;
   };
   const rows = x.coming ?? x.bosses ?? [], told = rows.some((a) => weak(a.type));
   const list = `${told ? '<p class="weakHead" aria-hidden="true">weak to</p>' : ''}${rows.length ? `<ul class="roster">${rows.map(row).join('')}</ul>` : ''}${x.coming ? '' : '<p class="hint small">What this wave brings is hidden: only the vessels it comes up are marked. Build for anything.</p>'}`;
@@ -108,4 +103,38 @@ export function waveCardHtml(x: WaveCardIn): string {
     }).join('')}</ul></details>`;
   }
   return `<section class="card waveCard" aria-label="${x.inWave ? 'Still to come' : 'The next wave'}"><h3>${x.inWave ? 'Still to come' : esc(x.title)}${x.comingCount ? ` <span class="count">${many}</span>` : ''}</h3>${!x.inWave && x.coming && x.hint ? `<p class="advice">${esc(x.hint)}</p>` : ''}${x.comingCount ? list : ''}${combos}</section>`;
+}
+
+/** One kind of node to build: its `cost` as this organ and the research have it, and `why` it cannot be paid for now. */
+export interface KindRow { type: NodeType; name: string; title: string; cost: number; blurb: string; fresh: boolean; why: string }
+/** The kinds to build from: each row picks its kind up, to be set down on a + (pressed again, it is put back).
+ *  `picked`: the kind in hand. */
+export function kindsHtml(rows: KindRow[], picked: NodeType | null, pic: (t: NodeType) => string): string {
+  const list = rows.map((x) => `<li><button data-act="pickKind" data-type="${x.type}" class="kind${picked === x.type ? ' on' : ''}${x.why ? ' dear' : ''}" aria-pressed="${picked === x.type}" ${x.why ? 'aria-disabled="true"' : ''} title="${esc(x.why || x.blurb)}"><img alt="" src="${pic(x.type)}" width="34" height="26"><span><b>${esc(x.name)}</b> <i>${esc(x.title)}</i>${x.fresh ? ' <em class="newTag">new</em>' : ''}</span><span class="cost">${x.cost}</span></button></li>`).join('');
+  return `<h3>Lymph nodes${picked ? ' <span class="count">now click a +</span>' : ''}</h3><ul class="kinds">${list}</ul>`;
+}
+
+/** What the last wave brought and took, by vessel: only where something got through, unless the wave was hidden (then
+ *  nobody was told what came, and every vessel is listed). */
+export function lastWaveHtml(log: { came: { entry: VesselId; type: PathogenType; n: number }[]; cost: Record<VesselId, number> } | null,
+  x: { entries: VesselId[]; vessel: (v: VesselId) => string; kind: (t: PathogenType, n: number) => string; hidden: boolean }): string {
+  const rows = !log ? '' : x.entries.map((e) => {
+    const mine = log.came.filter((c) => c.entry === e), cost = log.cost[e] ?? 0;
+    if (!mine.length || (!cost && !x.hidden)) return '';
+    return `<li><b>${esc(x.vessel(e))}</b>: ${mine.map((c) => `${c.n} ${esc(x.kind(c.type, c.n))}`).join(', ')}${cost ? ` <span class="needs">· cost ${cost} health</span>` : ''}</li>`;
+  }).join('');
+  return rows ? `<section class="card"><h3>${x.hidden ? 'What the last wave brought' : 'What got through'}</h3><ul class="lastwave">${rows}</ul></section>` : '';
+}
+
+/** The card as a wave ends: how it went in two words, what it took and gave, and what was remarkable about it. A wave
+ *  that let nothing through says so there, and not again below. `share`: the organ's health left; `still`: the figures
+ *  stand as they are (reduced motion) instead of counting up. */
+export function waveEndHtml(w: WaveSummary, o: { share: number; beating: boolean; still: boolean }): string {
+  const perfect = w.loss === 0, close = !perfect && o.share < CONFIG.vitals.bands[3];
+  const n = (x: number, sign = '') => `<b data-count="${x}" data-sign="${sign}">${sign}${o.still ? x : 0}</b>`, row = (name: string, x: string) => `<li>${name}</li><li>${x}</li>`;
+  const tags = w.distinctions.filter((d) => !(perfect && d.id === 'flawless'));
+  return `<div class="verdict${perfect ? ' perfect' : close ? ' close' : ''}">${perfect ? 'Perfect defence' : close ? (o.beating ? 'Still beating' : 'Still holding') : 'Infection contained'}</div><h4>Wave ${w.wave} cleared</h4>
+    <ul>${row('Destroyed', n(w.kills))}${perfect ? '' : row('Organ damage', n(w.loss))}${w.mvp ? row('Most valuable', `<b>${esc(w.mvp)}</b>`) : ''}
+    ${row('Energy', `${n(w.energy, '+')}${w.bonus ? ` and <b>+${w.bonus}</b> for distinctions` : ''}`)}${w.regrown ? row('Health regrown', n(w.regrown, '+')) : ''}</ul>
+    ${tags.length ? `<div class="tags">${tags.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}`;
 }

@@ -4,6 +4,7 @@ import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, NODE_TYPES, type BacteriumType,
 import { challengeGold } from './experiments';
 import { adaptAfter, stageNotBegun, type State, type RunStats, type Unit, type Priority, type Aid } from './sim';
 import { applyDoctrine, isDoctrine, DOCTRINES, type DoctrineId } from './doctrine';
+import { safeGet, safeSet, type KV } from './store';
 
 /** Things gold can buy (Stage 3 prices them). */
 export type UpgradeId =
@@ -57,29 +58,29 @@ const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 /** The shop: what each upgrade is called, does and costs per level. IgG targets are not sold: S. aureus is always
  *  there, and any other is borrowed for one organ with energy. */
 export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: number[] }> = {
-  'dmg-igm': { name: 'IgM rapid fire', blurb: 'The all-rounder fires 5% faster, every IgM node, per level.', prices: DMG_PRICES },
-  'dmg-igg': { name: 'IgG precision', blurb: 'The sniper hits what it is aimed at 6% harder (its target, its shape or its wall), per level.', prices: DMG_PRICES },
-  'dmg-iga': { name: 'IgA grip', blurb: 'The slower slows harder and for 4% longer, every IgA node, per level.', prices: DMG_PRICES },
-  'dmg-ige': { name: 'IgE charge', blurb: 'The heavy hitter strikes 5% harder, every IgE node, per level.', prices: DMG_PRICES },
-  'dmg-ifn': { name: 'Interferon burn', blurb: 'Every interferon field burns viruses 5% harder, per level.', prices: DMG_PRICES },
-  'dmg-cmp': { name: 'Complement marks', blurb: 'Complement\'s marks make everything hit 5% harder still (and its own hits too), per level.', prices: DMG_PRICES },
-  'dmg-igd': { name: 'IgD boost', blurb: 'Every IgD boosts the nodes near it one more point (+20% becomes +21%), per level.', prices: DMG_PRICES },
-  cells: { name: 'Cheaper cells', blurb: 'White cells, neutrophils, basophils and mast cells cost 10% less energy, per level.', prices: [100, 200] },
+  'dmg-igm': { name: 'IgM rapid fire', blurb: 'The all-rounder fires 5% faster, every IgM node, per rank.', prices: DMG_PRICES },
+  'dmg-igg': { name: 'IgG precision', blurb: 'The sniper hits the bacterium it is aimed at 6% harder, per rank.', prices: DMG_PRICES },
+  'dmg-iga': { name: 'IgA grip', blurb: 'The slower slows harder and for 4% longer, every IgA node, per rank.', prices: DMG_PRICES },
+  'dmg-ige': { name: 'IgE charge', blurb: 'The heavy hitter strikes 5% harder, every IgE node, per rank.', prices: DMG_PRICES },
+  'dmg-ifn': { name: 'Interferon burn', blurb: 'Every interferon field burns viruses 5% harder, per rank.', prices: DMG_PRICES },
+  'dmg-cmp': { name: 'Complement marks', blurb: 'Complement\'s marks make everything hit 5% harder still (and its own hits too), per rank.', prices: DMG_PRICES },
+  'dmg-igd': { name: 'IgD boost', blurb: 'Every IgD boosts the nodes near it one more point (+20% becomes +21%), per rank.', prices: DMG_PRICES },
+  cells: { name: 'Cheaper cells', blurb: 'Every cell you send costs 10% less energy, per rank.', prices: [100, 200] },
   extraNode: { name: 'Extra starting node', blurb: 'Every organ starts with one more IgM node already placed.', prices: [150] },
   cheapFirst: { name: 'Cheaper first node', blurb: 'The first node you place in each build phase costs half.', prices: [150] },
   antibiotic: { name: 'Local antibiotics', blurb: 'Once a wave, treat one vessel with vancomycin (for thick-walled, Gram-positive bacteria) or gentamicin (for thin-walled, Gram-negative ones). Pick the one that matches what is coming.', prices: [300] },
-  startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per level.', prices: [100, 300, 800, 1600, 3000] },
-  headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting; at level 2, a neutrophil too.', prices: [400, 2000] },
-  whiteLevel: { name: 'White cell training', blurb: 'Every white cell fights 10% harder and lasts 10% longer, per level.', prices: [150, 450, 1000, 2000, 3500] },
-  veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts at level 2.', prices: [4000] },
+  startEnergy: { name: 'Starting energy', blurb: 'Every organ starts with 10 more energy, per rank.', prices: [100, 300, 800, 1600, 3000] },
+  headStart: { name: 'Head start', blurb: 'Every organ starts with a mast cell waiting, and at the second rank a neutrophil too.', prices: [400, 2000] },
+  whiteLevel: { name: 'White cell training', blurb: 'Every white cell fights 10% harder and lasts 10% longer, per rank.', prices: [150, 450, 1000, 2000, 3500] },
+  veteran: { name: 'Veteran nodes', blurb: 'The free IgM node on every vessel starts evolved, at its second form.', prices: [4000] },
   neutroEats: { name: 'Hungry neutrophils', blurb: 'A neutrophil engulfs two bacteria before it dies, not one.', prices: [1800] },
-  mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per level.', prices: [400, 1600] },
+  mastBurst: { name: 'Bigger bursts', blurb: 'Mast cells burst 20% wider and 20% harder, per rank.', prices: [400, 1600] },
   abxDoses: { name: 'Second dose', blurb: 'The antibiotics can be used twice a wave. Needs the local antibiotics.', prices: [2500] },
   broadSpectrum: { name: 'Broad spectrum', blurb: 'Each antibiotic works twice as well on the other kind of wall. Needs the local antibiotics.', prices: [1500] },
   igmSplash: { name: 'IgM splash', blurb: 'IgM antibodies splash: 30% of each hit lands on every other pathogen close by on that vessel.', prices: [4500] },
-  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last three waves before they burn out, not two.', prices: [500] },
-  tolerance: { name: 'Immune tolerance', blurb: 'The cytokine storm (and its warning) starts 5 points of immune activation later, per level.', prices: [500, 1500] },
-  inflammation: { name: 'Inflammatory drive', blurb: 'Nodes and cells hit 5% harder again while immune activation is heightened or storming, per level.', prices: [700, 2000] },
+  igeLong: { name: 'Long-lived IgE', blurb: 'IgE nodes last a wave longer before they burn out.', prices: [500] },
+  tolerance: { name: 'Immune tolerance', blurb: 'The cytokine storm (and its warning) starts 5 points of immune activation later, per rank.', prices: [500, 1500] },
+  inflammation: { name: 'Inflammatory drive', blurb: 'Nodes and cells hit 5% harder again while immune activation is heightened or storming, per rank.', prices: [700, 2000] },
   // ── the laboratory's research (prices are final: set against what a career really earns, see LAB_PRICES) ──
   affinity: { name: 'Antibody affinity', blurb: `Every kind of lymph node hits ${pct(LAB.affinity)} harder, per rank.`, prices: LAB_PRICES.common },
   synthesis: { name: 'Rapid synthesis', blurb: `Every node that fires (IgM, IgG, IgA, IgE, complement) fires ${pct(LAB.synthesis)} faster, per rank.`, prices: LAB_PRICES.common },
@@ -93,7 +94,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; blurb: string; prices: 
   rally: { name: 'Emergency response', blurb: `The first time an organ falls to a third of its health or less, you gain ${LAB.rally} energy at once (once an organ).`, prices: [350] },
   second: { name: 'Second chance', blurb: 'Once an organ, the breach that would end it leaves it at 1 health.', prices: [750] },
   metabolism: { name: 'Efficient metabolism', blurb: `Kills and cleared waves pay ${pct(LAB.metabolism)} more energy, per rank.`, prices: LAB_PRICES.common },
-  funding: { name: 'Research funding', blurb: `Campaign and endless organs pay ${pct(LAB.funding)} more gold, per rank (the waves cleared and the win). The daily challenge's purse is fixed.`, prices: LAB_PRICES.specialised },
+  funding: { name: 'Research funding', blurb: `Campaign and endless organs pay ${pct(LAB.funding)} more gold, per rank (the waves cleared and the win). The Daily Outbreak pays everyone the same.`, prices: LAB_PRICES.specialised },
   perfect: { name: 'Perfect defence bonus', blurb: `The flawless bonus (a win at full health) is ${pct(LAB.perfect)} bigger, per rank.`, prices: [35, 70, 120] },
   homeostasis: { name: 'Homeostasis', blurb: `Immune activation settles ${pct(LAB.homeostasis)} faster, per rank: the storm is easier to stay out of.`, prices: LAB_PRICES.advanced },
   cytokines: { name: 'Cytokine signalling', blurb: `Combinations and fevers raise immune activation ${pct(LAB.cytokines)} more, per rank: the heightened state comes sooner (and so does the storm, if you let it run).`, prices: LAB_PRICES.advanced },
@@ -406,7 +407,7 @@ export const MASTERY_PERKS: Record<string, string> = {
   spleen: 'Basophils cost 5 less energy.',
   marrow: 'Mast cells burst 20% wider and harder.',
   stomach: '+5% IgG damage.',
-  lymphnode: 'Node level-ups cost 10% less energy.',
+  lymphnode: 'Evolving a node costs 10% less energy.',
   skin: 'Cells you send walk 15% faster.',
   knee: '+5% complement damage.',
   eye: 'IgE nodes last one more wave.',
@@ -540,8 +541,6 @@ export function organBacteria(level: number): BacteriumType[] {
   return out;
 }
 
-/** An organ's bacteria that need an IgG target borrowed (all but S. aureus, for a career). */
-export const missingTargets = (level: number, perks: Perks): BacteriumType[] => organBacteria(level).filter((b) => !perks.targets.includes(b));
 
 /** Gold for winning organ `level` (0-based) with `healthLeft`: full on the first clear, a quarter on a replay, scaled
  *  by the difficulty and the organ's own `goldMul` (the stomach, easier than its place, pays three quarters). */
@@ -553,7 +552,7 @@ export function goldFor(level: number, healthLeft: number, firstClear: boolean, 
 export function buyCheck(c: Career, id: UpgradeId): { ok: boolean; reason: string; price: number } {
   if (!UPGRADES[id]) return { ok: false, reason: 'Not a research the laboratory has.', price: 0 };
   const prices = UPGRADES[id].prices, have = c.bought[id] ?? 0, need = NEEDS[id];
-  if (have >= prices.length) return { ok: false, reason: 'Already at the top level.', price: 0 };
+  if (have >= prices.length) return { ok: false, reason: 'Already at the top rank.', price: 0 };
   if (need && !c.bought[need]) return { ok: false, reason: `Needs ${UPGRADES[need].name} first.`, price: prices[have] };
   if (!deptOpen(c, DEPT_OF[id])) return { ok: false, reason: deptNeeds(DEPT_OF[id]), price: prices[have] };
   const root = AFTER[id];
@@ -693,7 +692,7 @@ export interface RunSave {
   feverUsed?: boolean;
   /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
-  /** Experimental: research cards chosen on this organ (in order), the three on offer, and the challenges taken on. */
+  /** The optional rules: research cards chosen on this organ (in order), the three on offer, and the challenges taken on. */
   research?: string[]; offer?: string[]; challenges?: string[];
   /** The laboratory: what is left of the organ's own aid in this game (reserve, repairs, second chances, the rally),
    *  so a reload never refills it; and the doctrine the organ began under. */
@@ -809,7 +808,7 @@ export function favouriteNode(T: Totals): NodeType | null {
 export interface EndlessRun { stages: number; waves: number; date: string }
 
 /** Where things are kept. localStorage, or a stand-in in tests. */
-export interface KV { get(k: string): string | null; set(k: string, v: string): void }
+export type { KV };
 
 export const SAVE_KEY = 'dth-career-v1';
 /** An unreadable (or newer) save is copied here before a fresh career replaces it, so it is never lost. */
@@ -820,8 +819,6 @@ export function freshCareer(): Career {
   return { version: 1, organs: LEVELS.map((L) => L.id), gold: 0, cleared: Array(n).fill(false), best: Array(n).fill(0), bought: {}, shop: 2, run: null, tutorialSeen: false, tips: [], difficulty: 'normal', endless: {} };
 }
 
-const safeGet = (kv: KV, k: string) => { try { return kv.get(k); } catch { return null; } };
-const safeSet = (kv: KV, k: string, v: string) => { try { kv.set(k, v); } catch { /* no storage: this visit only */ } };
 
 /** What the last load found: a save that read, none at all, or one that could not be read (kept aside). */
 let lastLoadState: 'ok' | 'none' | 'unreadable' = 'none';
@@ -1201,7 +1198,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     if (won && !won[s.level]) { bonus = Math.round(goldFor(s.level, s.heartHp, true, 'normal') * CHALLENGE_GOLD[mode]!); won[s.level] = true; lastExtras.push(`first win on ${CONFIG.difficulty[mode].name} +${bonus}`); }
     else bonus = goldFor(s.level, s.heartHp, !c.cleared[s.level], mode);
     if (s.heartHp >= LEVELS[s.level].hp) { const f = Math.round(flawlessGold(s.level) * CONFIG.difficulty[mode].gold * (1 + LAB.perfect * (c.bought.perfect ?? 0))); bonus += f; lastExtras.push(`nothing got through +${f}`); }
-    // challenges taken on before the first wave (experimental): a share more of the win's gold
+    // challenges taken on before the first wave (an optional rule): a share more of the win's gold
     if (s.challenges?.length) { const g = Math.round(bonus * challengeGold(s.challenges)); bonus += g; lastExtras.push(`challenges +${g}`); }
     const starsBefore = starsOf(c);
     const met = (c.contracts?.list ?? []).filter((k) => contractMet(k, s)), forThem = met.reduce((a, k) => a + k.gold, 0);

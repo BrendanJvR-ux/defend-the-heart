@@ -34,9 +34,8 @@ describe('Every page is put together the same way', () => {
 });
 
 describe('The plates over the game', () => {
-  it('the pause plate is made in one place: Resume first, on a row of its own, and the rest under it', () => {
-    expect(count(all, /<h2>Paused<\/h2>/g)).toBe(1);
-    expect(all).toMatch(/<h2>Paused<\/h2>[^\n]*<div class="pauseActions"><button data-act="resume" class="primary">Resume<\/button>/);
+  it('the pause is made in one place, whatever is being played: Resume first', () => {
+    expect(count(all, /<b>Paused<\/b>/g)).toBe(1); expect(count(all, /holdStill\(\)/g)).toBe(3); // (the function itself, a duel\'s attack, and every other game)
   });
   it('no tip says again what a notice in the panel already says, with its button', () => expect(all).not.toContain("id: 'borrowEnergy'"));
 });
@@ -59,8 +58,8 @@ describe('The organs, to play or to replay', () => {
 });
 
 describe('Stats & Replays', () => {
-  it('the title says both, and the page leads to both; the game\'s own menu has the same one button', () => {
+  it('the title says both, and the page leads to both', () => {
     expect(careerStatsHtml(freshCareer(), 4)).toMatch(/data-menu="replays"[^]*4 games/);
-    expect(count(all, /data-menu="replays"/g)).toBe(1); expect(count(all, /'Stats & Replays'|>Stats & Replays</g)).toBe(3); // (the title, the menu and the page itself)
+    expect(count(all, /data-menu="replays"/g)).toBe(1); expect(count(all, /'Stats & Replays'|>Stats & Replays</g)).toBe(2); // (the title and the page itself)
   });
 });

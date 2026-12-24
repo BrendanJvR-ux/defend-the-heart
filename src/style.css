@@ -1,6 +1,6 @@
 :root {
   --paper: #f2e9d4; --paper-2: #e8dbc2; --ink: #231a14; --soft: rgba(35, 26, 20, 0.68);
-  --red: #b8343a; --red-dark: #6e2622; --blue: #2f7fa0; --blue-light: #4ab8d8; --green: #4e7a52;
+  --red: #b8343a; --red-dark: #6e2622; --blue: #2f7fa0; --blue-light: #4ab8d8;
   /* faint watercolour washes, as on the map */
   --wash-red: #ecc4b8; --wash-blue: #cfe3ee; --wash-gold: #f0dfae; --wash-green: #d6e4c8;
   /* pen hatching, laid over a wash for shading */
@@ -40,13 +40,17 @@ button.danger { color: var(--red-dark); }
 .brand h1 { margin: 0; font-size: 23px; color: var(--red-dark); font-style: italic; letter-spacing: 0.01em; }
 .brand span { font-size: 13px; font-style: italic; color: var(--soft); }
 .stats { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.stats-own { align-self: flex-start; } /* (its label level with the others') */
 .stat dt { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
 .stat dd { margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .bar { display: inline-block; width: 90px; height: 10px; border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); background: var(--paper); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--hatch-x), #dc9a8e; border-right: 1.5px solid var(--ink); transition: width 0.3s; }
-.hud-buttons { margin-left: auto; display: flex; gap: 8px; }
+/* (the top bar's buttons in a row of their own, of one size, large enough for a finger) */
+.hud-buttons { display: flex; gap: 6px; width: 100%; }
+.hud-buttons button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 3px 6px; font-size: 15px; white-space: nowrap; }
 
-#layout { display: grid; grid-template-columns: 1fr 330px; gap: 12px; align-items: start; }
+/* (an upright window's page: one column, the map as wide as the window, its messages and the panel under it) */
+#layout { display: grid; gap: 12px; align-items: start; }
 #field { position: relative; border: 2px solid var(--ink); overflow: hidden; background: var(--paper); box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.18) !important; }
 #board { display: block; width: 100%; aspect-ratio: 16 / 10; touch-action: manipulation; }
 #panel { background: var(--paper); border: 2px solid var(--ink); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -59,20 +63,8 @@ button.danger { color: var(--red-dark); }
 .hint.small { font-size: 12.5px; }
 .notice { margin: 0; font-size: 14px; padding: 8px 10px; border: 1.2px solid var(--ink); border-left-width: 4px; border-radius: var(--sketch-sm); background: var(--wash-blue); }
 .notice.boostNote { background: var(--wash-gold); border-color: #8a6420; }
-.lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .lane { border-radius: var(--sketch-sm); padding: 6px; border: 1px dashed rgba(35, 26, 20, 0.45); }
-.lane.on { border: 1.5px solid var(--ink); background: var(--wash-blue); }
-.lane h4 { margin: 0 0 4px; font-size: 14px; }
-.lane ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.lane li { display: flex; align-items: center; gap: 6px; line-height: 1.2; }
-.lane li small { display: block; color: var(--soft); }
-.lane li.none { font-style: italic; color: var(--soft); }
 .ico { flex: none; }
-.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.choice button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; }
-.choice button small { font-weight: 400; font-size: 12px; color: var(--soft); }
-.choice button.on { background: var(--hatch), var(--wash-blue); color: var(--ink); border-width: 2px; }
-.choice button.on small { color: var(--blue); font-weight: 700; }
 .nogauge { margin: 4px 0 8px; height: 12px; border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); background: var(--paper); overflow: hidden; }
 .nogauge i { display: block; height: 100%; background: var(--hatch), #a8d4e6; border-right: 1.5px solid var(--ink); }
 .nogauge.low i { background: var(--hatch-x), #dc9a8e; }
@@ -80,28 +72,25 @@ button.danger { color: var(--red-dark); }
 @keyframes nolow { from { opacity: 1; } to { opacity: 0.45; } }
 .start button { width: 100%; min-height: 50px; font-size: 18px; }
 .start .hint { text-align: center; }
-.cells { margin: 0; display: flex; gap: 6px; }
-.cells .lost { opacity: 0.25; filter: grayscale(1); }
 #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(42, 30, 24, 0.35); }
 #overlay .plate { max-height: calc(100% - 12px); overflow-y: auto; }
-.pauseActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; } .pauseActions button { flex: 1 1 auto; } .pauseActions .primary { flex-basis: 100%; }
+/* a game held still: the field in sight and in reach under a faint wash, with a small card at the top */
+#overlay.paused { place-items: start center; background: rgba(42, 30, 24, 0.12); pointer-events: none; }
+body.shell #app #overlay.paused { padding-top: calc(var(--hud-h, 58px) + 8px + var(--boss-room, 0px)); }
+#overlay.paused .plate { display: flex; align-items: center; gap: 10px; padding: 9px 14px; pointer-events: auto; }
+body.shell.compact #app #overlay.paused .plate { gap: 8px; padding: 6px 10px; } body.shell.compact #overlay.paused .plate b { font-size: 16px; } body.shell.compact #overlay.paused .plate button { min-height: 36px; padding: 3px 12px; }
+#overlay.paused .plate b { margin-right: 6px; font-size: 19px; font-style: italic; color: var(--red-dark); }
 .plate { --px: 28px; --py: 20px; background: var(--paper); border: 2px solid var(--ink); padding: var(--py) var(--px); text-align: center; max-width: min(440px, 90%); }
 .plate h2 { margin: 2px 0 8px; color: var(--red-dark); font-style: italic; }
 .plate .kicker { margin: 0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
 #foot { font-size: 13px; color: var(--soft); text-align: center; }
 #foot a { color: var(--red-dark); }
 
-@media (max-width: 980px) {
-  #layout { grid-template-columns: 1fr; }
-  .hud-buttons { margin-left: 0; width: 100%; }
-  .hud-buttons button { flex: 1; min-height: 44px; }
-  button { min-height: 44px; }
-}
+@media (max-width: 980px) { button { min-height: 44px; } }
 @media (max-width: 520px) {
   #app { padding: 6px; }
   .stat dd { font-size: 15px; }
   .bar { width: 56px; }
-  .lanes { grid-template-columns: 1fr; }
 }
 
 /* Build popover and lymph node key */
@@ -119,28 +108,12 @@ button.danger { color: var(--red-dark); }
 .types button small, .key small { display: block; font-size: 12px; color: var(--soft); line-height: 1.25; }
 .key { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
 .key li { display: flex; align-items: center; gap: 8px; }
-.choice { grid-template-columns: 1fr 1fr; }
 details summary { cursor: pointer; font-size: 13px; color: var(--soft); margin-top: 4px; }
 .flist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .flist button { font-size: 13px; min-height: 36px; padding: 4px 8px; }
 @media (max-width: 700px) { body:not(.compact) .popover { position: fixed; left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-height: 70vh; } }
 
-/* Organ level picker */
-.organ h3 { color: var(--red-dark); }
-.levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 6px; }
-.levels button { min-height: 46px; padding: 3px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
-.levels button small { font-weight: 400; font-size: 10.5px; color: var(--soft); }
-.levels button.on { background: var(--hatch), var(--wash-red); color: var(--red-dark); border-width: 2px; }
-.levels button.on small { color: var(--red-dark); }
 .bossTag { color: var(--red-dark); background: var(--wash-red); border: 1px solid var(--ink); border-radius: var(--sketch-sm); padding: 0 5px; font-size: 11px; letter-spacing: 0.06em; }
-
-.types.targets { display: grid; grid-template-columns: 1fr 1fr; }
-.types.targets button { align-items: center; padding: 4px 6px; min-height: 0; }
-/* a bacterium that never comes to this organ: greyed, still pickable */
-.types.targets button.away { opacity: 0.5; filter: grayscale(1); }
-.types.targets button.away:hover:not(:disabled) { opacity: 0.75; }
-.types.targets .ico { flex: none; }
-.types.targets small { display: block; color: var(--soft); font-size: 12px; }
 
 #menu { position: absolute; inset: 0; display: grid; place-items: center; background: var(--hatch), rgba(35, 26, 20, 0.4); z-index: 5; padding: 12px; overflow: auto; }
 #menu .plate { min-width: min(360px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; }
@@ -161,26 +134,16 @@ details summary { cursor: pointer; font-size: 13px; color: var(--soft); margin-t
 .menuButtons button small { font-weight: 400; font-size: 12px; color: var(--soft); }
 .menuButtons button.primary small { color: var(--red-dark); }
 body.menu-open #panel { opacity: 0.45; pointer-events: none; }
-body.menu-open #btnPause, body.menu-open #btnSpeed, body.menu-open #btnRestart { visibility: hidden; }
-/* (a practice wave has none of the campaign's gold) */
-body.practice .stat-gold { display: none !important; }
+body.menu-open #btnPause, body.menu-open #btnSpeed { visibility: hidden; }
 /* the title screen: the main menu with no game on screen (at the start, or after Main menu on a finished organ) */
 body.title #panel, body.title #overlay, body.title #hud .stats, body.title #btnMenu, body.title #levelName, body.title #notices { visibility: hidden; }
 body.title #menu { position: fixed; inset: 0; z-index: 20; background: var(--hatch), rgba(35, 26, 20, 0.82); }
 body.title #menu .plate h2 { font-size: 30px; }
 
-.shop { text-align: left; }
-.shop h3 { margin: 12px 0 4px; font-size: 15px; color: var(--red-dark); }
-.shop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.shop li { display: flex; align-items: center; gap: 8px; border: 1px solid rgba(35, 26, 20, 0.45); border-radius: var(--sketch-sm); padding: 6px 8px; background: transparent; }
-.shop li > span { flex: 1; }
-.shop li small { display: block; font-size: 12px; color: var(--soft); }
-.shop li button { white-space: nowrap; min-width: 84px; }
 .pips { display: inline-flex; gap: 3px; vertical-align: middle; }
 .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ink); background: var(--paper); }
 .pips i.on { background: var(--ink); }
 .gold { color: #8a6410; font-weight: 700; }
-#menu .plate:has(.shop) { max-width: min(560px, 94%); }
 
 #coach { position: absolute; z-index: 4; max-width: 280px; background: var(--paper); border: 2px solid var(--ink); border-left: 6px solid #d8a040; padding: 10px 14px; }
 #coach h3 { margin: 0 0 4px; font-size: 17px; color: var(--red-dark); }
@@ -209,13 +172,11 @@ body.title #menu .plate h2 { font-size: 30px; }
 .popover.inspect { width: 270px; font-size: 13.5px; padding: 10px 12px; }
 .popover.inspect h3 { font-size: 16px; }
 .popover.inspect p { margin: 3px 0; }
+.popover.inspect .weakRow span { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; } .popover.inspect .weakRow img { flex: none; }
 .popover.inspect .nogauge { height: 9px; margin: 2px 0 6px; }
 .popover.inspect .nogauge i { background: var(--hatch-x), #dc9a8e; }
-.notice.borrow p { margin: 0 0 6px; }
-.notice.borrow .flist { margin: 0; }
 @media (max-width: 700px) { body:not(.compact) .popover.inspect { top: 8px !important; bottom: auto; max-height: 45vh; } }
 
-/* One-time tips: a slip at the top of the side column (never over the map), explaining a rule the first time it matters */
 /* a one-time tip: a card over the map's bottom-left corner, so it never has to scroll */
 /* (above the cell bar under the map: --bar-h is its height, set as it shows and hides) */
 #tip { position: absolute; left: 8px; bottom: calc(8px + var(--bar-h, 0px)); z-index: 6; width: min(360px, 70%); max-height: calc(100% - 16px - var(--bar-h, 0px)); overflow-y: auto; }
@@ -224,20 +185,12 @@ body.title #menu .plate h2 { font-size: 30px; }
 #tip h3 { margin: 0 0 3px; font-size: 14px; color: var(--red-dark); font-style: italic; }
 #tip p { margin: 0 0 6px; font-size: 13px; line-height: 1.35; }
 #tip button { min-height: 32px; padding: 2px 12px; font-size: 14px; }
-#layout > #field { grid-row: 1 / span 2; }
-#layout > #panel { grid-column: 2; grid-row: 2; }
-@media (max-width: 980px) { #notices { grid-column: 1; grid-row: 2; } #layout > #field { grid-row: 1; } #layout > #panel { grid-column: 1; grid-row: 3; } }
-/* five buttons in the top bar: wrap them into rows on narrow screens rather than run off the edge */
-@media (max-width: 980px) { .hud-buttons { flex-wrap: wrap; } .hud-buttons button { flex: 1 1 28%; } }
-@media (max-width: 520px) { .hud-buttons button { font-size: 15px; padding: 4px 6px; min-height: 40px; } }
 .lastwave { list-style: none; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.4; }
 .lastwave li { margin: 2px 0; }
 /* Endless: a card per organ with its leaderboard */
-.endlessList { display: flex; flex-direction: column; gap: 8px; text-align: left; margin: 10px 0; }
 .board { margin: 4px 0 8px 18px; padding: 0; font-size: 14px; }
 .board li { margin: 1px 0; }
 .board small { color: var(--soft); margin-left: 4px; }
-#menu .plate:has(.endlessList) { max-width: min(560px, 94%); }
 #menu .plate:has(.outbreakCard) { max-width: min(620px, 96%); }
 
 /* Start wave at the very top of the build panel, with what wave it is beside it */
@@ -245,8 +198,6 @@ body.title #menu .plate h2 { font-size: 30px; }
 .start.top .hint { display: block; text-align: center; margin-top: 4px; }
 
 /* gold spent during an organ: NO, and white cells */
-.goldBuys button.buy { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.goldBuys button.buy small { color: var(--soft); font-size: 11px; }
 .popover button small, #popover button small { display: block; font-size: 11px; opacity: 0.85; }
 
 /* the organ's label at its start: its feature and its handicap; a click puts it away */
@@ -257,24 +208,12 @@ body.title #menu .plate h2 { font-size: 30px; }
 
 /* the map scrolls inside its frame when zoomed (phones): the canvas, and what is pinned to places on it */
 #mapScroll { position: relative; aspect-ratio: 16 / 10; overflow: hidden; }
-/* the cells bar: above the map, from its left (so it never covers the battlefield), a small square for each cell */
-#cellBar { display: flex; align-items: center; gap: 12px; padding: 5px 8px; border-bottom: 1.5px solid var(--ink); background: var(--paper); }
+/* the cells to send, in a wave: a tray under the map (the full window has a rail beside it: "the rail of cells") */
+#cellBar { display: flex; align-items: center; gap: 12px; padding: 5px 8px; border-top: 1.5px solid var(--ink); background: var(--paper); }
 #cellSqs { display: flex; align-items: center; gap: 6px; flex: none; }
 #cellInfo { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 12px; line-height: 1.25; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #cellInfo.on { color: var(--ink); }
 #cellBar[hidden] { display: none; }
-/* energy at the head of the cells bar: what pays for cells, in plain sight during a wave */
-#cellEnergy { flex: none; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--paper); box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.55); line-height: 1; }
-#cellEnergy i { width: 20px; height: 20px; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 1L4 11h5l-1 8 7-10h-5z' fill='%23a8d4e6' stroke='%23231a14' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-#cellEnergy b { font: 700 20px var(--serif); font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
-#cellEnergy small { font: italic 600 11px var(--serif); color: var(--soft); }
-#cellEnergy.live { background: var(--hatch), var(--wash-blue); border-width: 2px; }
-#cellEnergy.live b { font-size: 26px; }
-#cellEnergy.live i { width: 24px; height: 24px; }
-#cellEnergy.up { animation: energyUp 0.6s ease-out; }
-#cellEnergy.down { animation: energyDown 0.45s ease-out; }
-@keyframes energyUp { 0% { box-shadow: 0 0 0 5px rgba(70, 150, 70, 0.55); } 100% { box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.55); } }
-@keyframes energyDown { 0% { box-shadow: 0 0 0 5px rgba(200, 130, 30, 0.6); transform: scale(0.96); } 100% { box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.55); transform: none; } }
 #cellBar .cellSq { position: relative; flex: none; width: 48px; height: 48px; min-height: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1; }
 #cellBar .cellSq img { width: 26px; height: 26px; margin-top: 4px; }
 #cellBar .cellSq small { font: 600 10.5px var(--serif); color: var(--soft); margin-top: 1px; }
@@ -296,13 +235,18 @@ body.title #menu .plate h2 { font-size: 30px; }
 .popover.organCard .hpRow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .popover.organCard .hpRow i { flex: 1; height: 10px; border: 1.5px solid var(--ink); background: var(--paper); position: relative; display: block; }
 .popover.organCard .hpRow i b { position: absolute; inset: 0 auto 0 0; background: #dc9a8e; }
-/* the side panel's node key: one node to a row, picture then name then price, so nothing overlaps */
-#panel .key.compact { display: flex; flex-direction: column; gap: 4px; }
-#panel .key.compact li { display: flex; align-items: center; gap: 8px; min-width: 0; }
-#panel .key.compact li img { flex: none; }
-#panel .key.compact li .cost { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
-#panel .key.compact li.dear .cost { font-weight: 400; color: #a3402a; }
-#panel .key.compact li.dear img { opacity: 0.6; }
+/* the kinds of node to build from: a row each, picked up with a press and set down on a + */
+.kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.kinds li + li { border-top: 1px dashed rgba(35, 26, 20, 0.3); }
+#panel .kind { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 36px; padding: 3px 5px; text-align: left; font-size: 14px; border: 1.5px solid transparent; border-radius: 8px; background: none; box-shadow: none; }
+#panel .kind img { flex: none; }
+#panel .kind > span:not(.cost) { min-width: 0; white-space: nowrap; } #panel .kind i { color: var(--red-dark); }
+#panel .kind .cost { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+#panel .kind:hover { background: var(--wash-gold); }
+#panel .kind.on { border-color: var(--ink); background: var(--hatch), var(--wash-gold); }
+#panel .kind.dear { color: var(--soft); } #panel .kind.dear img { opacity: 0.55; } #panel .kind.dear .cost { font-weight: 400; color: #a3402a; }
+#panel .organBtn { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 10px; font-size: 14px; font-style: italic; }
+#panel .organBtn small { font-style: normal; font-size: 12px; color: var(--soft); }
 .cellPrices { margin-top: 7px; padding-top: 5px; border-top: 1px dashed rgba(35, 26, 20, 0.35); }
 .cellPrices > span { display: block; font-size: 12px; color: var(--soft); }
 .cellPrices ul { list-style: none; display: flex; justify-content: space-between; margin: 3px 0 0; padding: 0; font-size: 12.5px; font-weight: 700; }
@@ -310,22 +254,6 @@ body.title #menu .plate h2 { font-size: 30px; }
 .cellPrices li .newTag { position: absolute; top: -7px; left: 60%; font-size: 8px; }
 @media (max-width: 760px) { #btnZoom { display: block; } }
 body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zoom button would poke through */
-
-/* ── Info: a drawer over the right side, opened from the panel's Info button ── */
-.infoBtn { width: 100%; font-size: 14px; font-style: italic; min-height: 40px; }
-.infoBtn::before { content: 'ⓘ '; font-style: normal; }
-#info { position: fixed; inset: 0; z-index: 30; background: rgba(42, 30, 24, 0.3); }
-#info .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 92vw); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--paper); border-left: 2px solid var(--ink); box-shadow: -4px 0 0 rgba(35, 26, 20, 0.18); padding: 14px 14px max(14px, env(safe-area-inset-bottom)) 14px;
-  padding-right: max(14px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 10px; animation: drawerIn 0.18s ease-out; }
-@keyframes drawerIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-#info .x { position: sticky; top: 0; align-self: flex-end; margin-bottom: -38px; min-height: 36px; padding: 0 12px; font-size: 22px; z-index: 1; }
-#info h2 { margin: 0; font-size: 21px; color: var(--red-dark); font-style: italic; padding-right: 48px; }
-#info h2 small { display: block; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); font-weight: 400; }
-#info .organ h3 { padding-right: 44px; }
-.key.compact { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin: 2px 0 4px; }
-.key.compact li { gap: 4px; font-size: 14px; }
-.tapHint { display: none; }
 
 /* ── Phones: played in landscape ── */
 #rotate { display: none; }
@@ -340,7 +268,6 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
 #notices { display: flex; flex-direction: column; gap: 6px; }
 /* (empty, the strip keeps its room, so the panel under it never moves: see the reserved slot at the end of this file) */
 #notices:not(:has(> :not([hidden]))) { visibility: hidden; }
-#layout > #notices { grid-column: 2; grid-row: 1; }
 #toast { background: var(--paper); border: 1.5px solid var(--ink); border-left: 5px solid var(--blue); border-radius: var(--sketch-sm); padding: 4px 9px; font-size: 13px; font-style: italic; line-height: 1.3; animation: hintIn 0.2s ease-out; }
 #bossBar { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 2px 8px; background: var(--paper); border: 2px solid var(--ink); border-left: 5px solid var(--red); border-radius: var(--sketch-sm); padding: 4px 9px 6px; font-size: 13px; }
 #bossBar > b { color: var(--red); letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
@@ -351,22 +278,20 @@ body.menu-open #btnZoom { display: none; } /* the menu sits over the map: its zo
 #waveHint { background: var(--paper); border: 1.5px solid var(--ink); border-left: 5px solid var(--red-dark); border-radius: var(--sketch-sm); padding: 4px 9px 6px; cursor: pointer; font-size: 13px; line-height: 1.32; animation: hintIn 0.2s ease-out; transition: opacity 0.5s; }
 #waveHint.fade { opacity: 0; }
 /* (where this wave really comes from, written from its spawns) */
-#waveHint .routeLine { display: block; margin-top: 3px; padding-top: 3px; border-top: 1px dotted rgba(35, 26, 20, 0.35); font-style: normal; font-size: 0.92em; color: var(--walnut); }
 #waveHint small { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
 #waveHint b { display: block; font-size: 14px; font-style: italic; color: var(--red-dark); }
 @keyframes hintIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
-/* ── A phone held sideways: its menus and the info drawer (its battlefield is body.compact, at the end of this file) ── */
+/* ── A phone held sideways: its menus (its battlefield is body.compact, at the end of this file) ── */
 @media (orientation: landscape) and (max-height: 540px) {
-  #info .drawer { padding-top: max(10px, env(safe-area-inset-top)); bottom: auto; height: var(--app-h, 100dvh); }
   #menu { padding-top: max(8px, env(safe-area-inset-top)); }
   #menu .plate { --px: 14px; --py: 10px; }
   .menuButtons button { min-height: 38px; }
 }
 
 /* ── Settings: text size, reduced motion ── */
-body.text-large :is(#panel, #info .drawer, #notices, .popover, #menu .plate, #hud, #coach) { zoom: 1.15; }
-body.text-larger :is(#panel, #info .drawer, #notices, .popover, #menu .plate, #hud, #coach) { zoom: 1.3; }
+body.text-large :is(#panel, #notices, .popover, #menu .plate, #hud, #coach) { zoom: 1.15; }
+body.text-larger :is(#panel, #notices, .popover, #menu .plate, #hud, #coach) { zoom: 1.3; }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
 .settings { text-align: left; }
 @media (min-width: 621px) {
@@ -381,19 +306,28 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .choice3:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, 1fr); }
 .choice3:has(> :nth-child(5):last-child) > * { grid-column: span 2; }
 .choice3:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
-.settings h3, .howto h3 { margin: 12px 0 5px; font-size: 15px; color: var(--red-dark); display: flex; align-items: center; gap: 6px; }
+.settings h3 { margin: 12px 0 5px; font-size: 15px; color: var(--red-dark); display: flex; align-items: center; gap: 6px; }
 .choice3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .choice3 button { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
 .choice3 button small { font-weight: 400; font-size: 11px; color: var(--soft); }
 .choice3 button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
 textarea.code { width: 100%; font: 12px/1.3 ui-monospace, Menlo, monospace; color: var(--ink); background: #fbf6ea; border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px; resize: vertical; word-break: break-all; }
 #menu .plate:has(.howto), #menu .plate:has(.settings), #menu .plate:has(textarea.code) { max-width: min(640px, 96%); text-align: left; }
-.howto { text-align: left; }
-.howto section p { margin: 4px 0; font-size: 14.5px; line-height: 1.4; }
-.howto .key { margin: 6px 0; }
+.howto { text-align: left; font-size: 14.5px; line-height: 1.4; }
+.howto p { margin: 6px 0; }
+.howto .goal { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; } .howto .goal > :is(img, svg) { flex: none; }
+.howto details { border-top: 1px solid rgba(35, 26, 20, 0.4); } .howto details:last-child { border-bottom: 1px solid rgba(35, 26, 20, 0.4); }
+.howto summary { margin: 0; min-height: 42px; display: flex; align-items: center; gap: 8px; list-style: none; font-size: 16px; font-weight: 700; font-style: italic; color: var(--red-dark); }
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary::after { content: '▾'; margin-left: auto; font-style: normal; font-size: 14px; color: var(--soft); } .howto details[open] > summary::after { content: '▴'; }
+.howto details[open] { padding-bottom: 10px; }
+.howto .rules { margin: 6px 0; padding-left: 18px; } .howto .rules li { margin: 4px 0; }
+.howto .key { margin: 8px 0 10px; gap: 7px; } .howto .key img { flex: none; }
+.howto p > :is(img, svg) { vertical-align: -7px; }
+.howto .keysLine { display: flex; flex-wrap: wrap; gap: 6px 18px; } .howto kbd { margin-right: 3px; }
 @media (orientation: landscape) and (max-height: 540px) {
-  .howto section p { font-size: 12.5px; }
-  .howto h3, .settings h3 { font-size: 13px; margin-top: 8px; }
+  .howto { font-size: 13px; line-height: 1.35; } .howto summary { min-height: 36px; font-size: 14.5px; }
+  .settings h3 { font-size: 13px; margin-top: 8px; }
   .choice3 button { min-height: 34px; font-size: 12px; }
 }
 #menu p.sub, .settings p.sub { font-size: 14px; line-height: 1.4; color: var(--soft); }
@@ -404,19 +338,12 @@ textarea.code { width: 100%; font: 12px/1.3 ui-monospace, Menlo, monospace; colo
 /* (the phone's column is too narrow to grow: larger text applies to the rest) */
 body.compact.text-large #hud, body.compact.text-larger #hud { zoom: 1; }
 
-/* ── Reserve, lab tests, antibiotic, targeting ── */
-.flist.reserve button { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.flist.reserve button small, .card.lab button small, .abxBtn small { display: block; font-size: 11px; color: var(--soft); font-weight: 400; }
-.flist.reserve button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
-.card.lab .flist button { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 45%; }
-.notice.lab { background: var(--wash-gold); }
+/* ── The antibiotic, and choosing a vessel for a cell ── */
 .card.abx { border-left: 4px solid #5a8a2e; }
-.abxBtn { width: 100%; display: flex; flex-direction: column; align-items: center; font-weight: 700; min-height: 48px; background: var(--hatch), #dcecc8; }
-.notice.abxOn { background: #dcecc8; border-color: #3e6a1e; }
 .card.targeting { border: 2px solid #c88a20; background: var(--wash-gold); }
-.card.targeting .choice.targets { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
-.card.targeting .choice.targets button { min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; }
-.card.targeting .choice.targets small { font-weight: 400; font-size: 11px; color: var(--soft); }
+.targets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+.targets button { min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; }
+.targets small { font-weight: 400; font-size: 11px; color: var(--soft); }
 
 /* ── Mastery seals: each seal its own shape, filled when earned (readable without colour) ── */
 .seal { display: inline-block; width: 1.1em; text-align: center; color: var(--soft); font-size: 15px; }
@@ -426,7 +353,7 @@ body.compact.text-large #hud, body.compact.text-larger #hud { zoom: 1; }
 .sealList li > span:last-child { flex: 1; }
 .sealList small { display: block; font-size: 12.5px; color: var(--soft); line-height: 1.3; }
 .sealList small.prog { color: var(--blue); font-style: italic; }
-.sealList.small li { font-size: 13.5px; }
+.atlasPage .perk { margin-top: 10px; padding: 6px 10px; background: var(--wash-gold); border-left: 4px solid #8a6420; border-radius: var(--sketch-sm); }
 .sealsWon { background: var(--wash-gold); border: 1px solid rgba(35, 26, 20, 0.4); border-radius: var(--sketch-sm); padding: 5px 9px; }
 
 /* ── The Anatomy Atlas: silhouettes, ink, then colour ── */
@@ -447,16 +374,16 @@ body.compact.text-large #hud, body.compact.text-larger #hud { zoom: 1; }
 .guideCard { display: flex; gap: 8px; align-items: center; text-align: left; padding: 6px 8px; min-height: 56px; border: 1px solid rgba(35, 26, 20, 0.45); border-radius: var(--sketch-sm); background: var(--paper); }
 .guideCard small { display: block; font-size: 11.5px; color: var(--soft); }
 .guideCard.unknown { border-style: dashed; color: var(--soft); }
-.guideCard .q { width: 44px; text-align: center; font-size: 26px; font-weight: 700; opacity: 0.4; }
 /* the kinds not yet met: a strip of small question marks after the cards */
 .unmetHead { margin: 12px 0 4px; font-size: 15px; color: var(--red-dark); text-align: left; }
 .unmetHead small { font-weight: 400; font-size: 12px; color: var(--soft); }
 .guide.unmet { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; margin-top: 4px; }
 .guide.unmet .guideCard { min-height: 38px; padding: 0; justify-content: center; font-size: 19px; font-weight: 700; opacity: 0.55; }
 .guideEntry { text-align: left; display: grid; grid-template-columns: minmax(80px, 120px) minmax(0, 1fr); column-gap: 22px; align-items: start; }
-.guideEntry > * { grid-column: 2; }
+.guideEntry > * { grid-column: 2; margin-block: 0 10px; }
+.guideEntry > h3 { margin-top: 6px; } .guideEntry > h2 { margin-bottom: 2px; } #menu .guideEntry > .kicker { margin-bottom: 10px; }
 .guideEntry > :is(img, svg):first-child { grid-column: 1; grid-row: 1 / span 12; width: 100%; height: auto; }
-.guideEntry .traits, .guideEntry .methods { margin: 4px 0 8px 18px; padding: 0; font-size: 14px; }
+.guideEntry .traits, .guideEntry .methods { margin: 0 0 10px 18px; padding: 0; font-size: 14px; }
 .guideEntry .methods { list-style: none; margin-left: 0; }
 .guideEntry .methods li.done { font-weight: 700; }
 .guideEntry .tip.second { background: var(--wash-blue); }
@@ -553,23 +480,17 @@ body.compact.text-large #hud, body.compact.text-larger #hud { zoom: 1; }
   .attackOrgans { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 
-
-/* IgG aiming: targets grouped by Gram stain */
-.gramHead { margin: 10px 0 4px; font-size: 14px; }
-.gramHead small { font-weight: 400; opacity: 0.7; }
-.gramHead.pos, em.gram.pos { color: #5a2a8a; }
-.gramHead.neg, em.gram.neg { color: #b23a5a; }
-em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: nowrap; }
-/* the IgG target list: a wide popover over the map, three targets a row, every one in view without scrolling */
-.popover.wide { width: min(780px, calc(100% - 12px)); padding: 12px 16px; }
-.popover.wide .types.targets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.popover.wide .types.targets button > span { min-width: 0; }
-.popover.wide em.gram { white-space: normal; display: block; }
-.popover.wide .types.targets button { gap: 6px; padding: 5px 8px; }
-.popover.wide .gramHead { margin: 8px 0 2px; }
+/* the bacteria an IgG can be aimed at: those of this organ, two to a row, and the rest folded away */
+.popover.wide { width: min(560px, calc(100% - 12px)); padding: 12px 16px; }
+.aimList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.aimList button { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 5px 8px; text-align: left; }
+.aimList button > :is(img, svg) { flex: none; } .aimList .look { margin-left: -4px; }
+.aimList button > span { min-width: 0; } .aimList small { display: block; font-size: 12px; line-height: 1.25; color: var(--soft); }
+.aimList button.now { opacity: 1; border-style: solid; background: var(--hatch), var(--wash-blue); }
+em.gram { display: block; font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1.25; }
+em.gram.pos { color: #5a2a8a; } em.gram.neg { color: #b23a5a; }
+.popover details.away { margin-top: 2px; } .popover details.away .aimList button { filter: grayscale(0.8); }
 .popover.wide > p { margin: 3px 0; }
-.types.targets .look { flex: none; margin-left: -4px; }
-@media (max-width: 980px) { .popover.wide .types.targets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the side column fits one screen: tighter cards, Mastery and Info on one row, notices capped */
 @media (min-height: 541px) {
   #panel { gap: 7px; padding: 11px; }
@@ -579,26 +500,10 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .start.top { margin-bottom: 4px; }
   #panel .notice { font-size: 13px; padding: 5px 8px; }
   #panel .notice button { min-height: 30px; padding: 2px 8px; font-size: 13px; }
-  .card.lab .flist button { flex: 1 1 45%; align-items: center; }
-  #layout > #notices { max-height: 21vh; overflow-y: auto; overscroll-behavior: contain; }
   #tip { padding: 7px 11px; }
   #tip p { font-size: 12.5px; margin-bottom: 4px; }
 }
-.panelFoot { display: flex; gap: 6px; }
-.panelFoot > button { flex: 1 1 0; min-height: 38px; font-size: 13.5px; padding: 2px 6px; }
-.panelFoot .infoBtn { width: auto; }
-/* side by side (wide screens): the side column is never taller than the map; the panel scrolls inside itself if it must */
-@media (min-width: 981px) and (min-height: 541px) {
-  #layout { grid-template-rows: auto minmax(0, 1fr); }
-  #layout > #panel { align-self: stretch; contain: size; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-}
-/* a line of text and a small button side by side (dilate: the hint and +NO; white cells: the cells and +1) */
-.hintRow { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.hintRow > p { margin: 0; flex: 1 1 auto; min-width: 0; }
-.hintRow > .flist { flex: none; margin: 0; }
 @media (max-width: 700px) { .popover.wide { width: auto; } }
-/* the wave's name is in the message strip and the top bar; on a wide screen the panel doesn't repeat it */
-@media (min-width: 981px) and (min-height: 541px) { #panel > h2.waveTitle { display: none; } }
 /* short laptop screens: a little tighter still, so the column fits beside the map */
 @media (min-width: 981px) and (min-height: 541px) and (max-height: 800px) {
   #panel { gap: 5px; padding: 9px; }
@@ -607,69 +512,22 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   #panel .hint { font-size: 12px; line-height: 1.3; }
   #panel button { min-height: 34px; }
   .start button { min-height: 40px; font-size: 17px; }
-  .panelFoot > button { min-height: 34px; }
-  #layout > #notices { max-height: 18vh; }
   #toast, #waveHint, #organTag, #tip { font-size: 12.5px; }
-}
-/* the top bar on one row on laptop widths: tighter gaps and buttons */
-@media (min-width: 981px) and (max-width: 1440px) {
-  #hud { gap: 8px 12px; flex-wrap: nowrap; padding: 7px 12px; }
-  .stats { gap: 4px 12px; flex-wrap: nowrap; }
-  .brand h1 { font-size: 21px; white-space: nowrap; }
-  .stat dd { font-size: 16px; white-space: nowrap; }
-  .stat .bar { width: 70px; }
-  .hud-buttons { gap: 5px; }
-  .hud-buttons button { padding: 3px 9px; font-size: 14.5px; white-space: nowrap; }
 }
 @media (max-height: 800px) {
   .popover.wide { padding: 9px 14px; }
-  .popover.wide .types.targets { gap: 4px; margin-top: 2px; }
-  .popover.wide .types.targets button { padding: 3px 7px; }
-  .popover.wide .types.targets small { font-size: 11px; }
-  .popover.wide .gramHead { margin: 5px 0 1px; font-size: 13px; }
   .popover.wide .sub { font-size: 12px; }
 }
-/* the four node kinds on one row in the side column */
-@media (min-width: 981px) and (min-height: 541px) {
-  #panel .key.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 4px; margin: 0; }
-  #panel .key.compact li { gap: 3px; font-size: 12.5px; white-space: nowrap; }
-  #panel .key.compact li img { width: 30px; height: 23px; margin-left: -3px; }
-}
 @media (orientation: landscape) and (max-height: 540px) {
-  .popover.wide .types.targets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-  .popover.wide .types.targets button { padding: 2px 5px; font-size: 12px; }
-  .popover.wide .types.targets .look { width: 34px; height: 26px; }
-  .popover.wide .types.targets .ico { width: 26px; height: 26px; }
   .popover.wide h3 { font-size: 14px; }
   .popover.wide > p.sub { display: none; }
-  .popover.wide .gramHead { margin: 2px 0 1px; font-size: 12px; }
-  .popover.wide .types.targets small, .popover.wide em.gram { font-size: 10px; line-height: 1.15; }
   .popover.wide > p { margin: 2px 0; }
 }
 /* the IgG look a target gives, in the shop and the Field Guide */
-.shop li img.look { flex: none; margin-left: -4px; }
 .guideEntry .lookRow { display: flex; align-items: center; gap: 10px; }
 .guideEntry .lookRow img { flex: none; }
 /* the top bar's short labels: "×1" in the full window, "Speed ×1" elsewhere */
 .hud-buttons .narrow { display: none; }
-
-/* ── Tablets held upright and narrow windows (601–980 px): one column, every part the full width ── */
-@media (max-width: 980px) {
-  /* the messages go under the map, not in a second column beside it (the rule above for wide screens comes later and
-     outranks the one-column rule at the top of this file) */
-  #layout > #notices { grid-column: 1; grid-row: 2; max-height: none; }
-  /* the top bar's buttons on one row, a comfortable size for a finger */
-  .hud-buttons { flex-wrap: nowrap; gap: 6px; }
-  .hud-buttons button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 3px 6px; font-size: 15px; white-space: nowrap; }
-  /* the four node kinds on one row: the panel is wide enough */
-  #panel .key.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-/* ── Laptops about 1024 px wide: a slimmer side column, so the map (held to its shape by its width) is taller ── */
-@media (min-width: 981px) and (max-width: 1180px) and (min-height: 541px) {
-  #layout { grid-template-columns: 1fr 296px; gap: 10px; }
-  #panel .key.compact { grid-template-columns: 1fr 1fr; gap: 2px 8px; }
-}
 
 /* a box with more below than it shows (see moreFade.ts): its foot fades out */
 #layout > #notices.more, .popover.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, 0.15)); mask-image: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, 0.15)); }
@@ -693,7 +551,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 /* the shortest phones: the menu drops its tagline and a little padding, so its choices need less scrolling */
 @media (orientation: landscape) and (max-height: 400px) {
   #menu { padding: 6px; }
-  #menu .tagline { display: none; }
   #menu h2 { font-size: 16px; }
 }
 
@@ -701,15 +558,8 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 @media (orientation: landscape) and (max-height: 540px) {
   /* a menu page takes the whole screen, not just the map's share of it (each page has its own way back) */
   #menu { position: fixed; inset: 0; z-index: 40; padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
-  #menu .plate:has(.shop), #menu .plate:has(.guide), #menu .plate:has(.guideEntry), #menu .plate:has(.atlas), #menu .plate:has(.atlasPage),
+  #menu .plate:has(.guide), #menu .plate:has(.guideEntry), #menu .plate:has(.atlas), #menu .plate:has(.atlasPage),
   #menu .plate:has(.howto), #menu .plate:has(.settings) { max-width: min(820px, 100%); width: 100%; }
-  /* Upgrades: two to a row */
-  .shop ul { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-  .shop li { padding: 4px 6px; gap: 6px; font-size: 13px; }
-  .shop li small { font-size: 10.5px; line-height: 1.25; }
-  .shop li button { min-width: 64px; min-height: 34px; padding: 2px 6px; font-size: 12px; }
-  .shop li img { width: 36px; height: auto; }
-  .shop h3 { margin: 8px 0 3px; font-size: 13px; }
   /* Field Guide: three cards to a row */
   .guide:not(.unmet) { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 5px; margin: 6px 0; }
   .guideCard { min-height: 44px; padding: 3px 6px; gap: 5px; font-size: 13px; }
@@ -722,39 +572,16 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
   .atlasCard { padding: 4px; font-size: 12.5px; }
   .atlasCard img { max-width: 84px; }
   .atlasCard small { font-size: 10px; }
-  /* How to play: sections two to a row, read left to right as the page scrolls */
-  .howto { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
-  .howto h3 { margin-top: 6px; }
-  .howto section p { font-size: 12px; line-height: 1.35; }
 }
-
-/* ── Cells to send up the vessels: one row each, its picture, name, and buy / send buttons ── */
-.unitIcon { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid var(--ink); background: #f2f6fa; position: relative; }
-.unitIcon.unit-white::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #9ab4d4; }
-.unitIcon.unit-neutrophil { background: #f6eef2; background-image: radial-gradient(circle at 30% 55%, #7a4a9a 0 3px, transparent 3.5px), radial-gradient(circle at 52% 38%, #7a4a9a 0 3px, transparent 3.5px), radial-gradient(circle at 72% 60%, #7a4a9a 0 3px, transparent 3.5px); }
-.unitIcon.unit-basophil { background: #e6e0f2; background-image: radial-gradient(circle at 35% 35%, #2a2a7a 0 2px, transparent 2.5px), radial-gradient(circle at 65% 45%, #2a2a7a 0 2.4px, transparent 3px), radial-gradient(circle at 45% 70%, #2a2a7a 0 2px, transparent 2.5px), radial-gradient(circle at 70% 72%, #2a2a7a 0 1.6px, transparent 2px); }
-.unitIcon.unit-mast { background: #f2dcef; background-image: radial-gradient(circle at 35% 40%, #6a2a78 0 2px, transparent 2.5px), radial-gradient(circle at 62% 35%, #6a2a78 0 2px, transparent 2.5px), radial-gradient(circle at 50% 66%, #6a2a78 0 2.4px, transparent 3px); }
-
-.unitIcon.unit-lymphocyte { background: #cfe2f2; background-image: radial-gradient(circle at 46% 52%, #2a3a7a 0 7px, transparent 7.5px); }
 
 /* Settings: the keys, one button an action with its key on the right */
 .keyList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .keyList button { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; text-align: left; }
 .keyList button.on { background: var(--hatch), var(--wash-blue); border-width: 2px; }
-.keyList kbd { font: 700 13px ui-monospace, Menlo, monospace; border: 1.2px solid var(--ink); border-radius: 4px; padding: 1px 6px; background: #fbf6ea; white-space: nowrap; }
+:is(.keyList, .howto) kbd { font: 700 13px ui-monospace, Menlo, monospace; border: 1.2px solid var(--ink); border-radius: 4px; padding: 1px 6px; background: #fbf6ea; white-space: nowrap; }
 @media (max-width: 520px) { .keyList { grid-template-columns: 1fr; } }
 
-/* the newer shop: rewards, contracts, mastery, cosmetics; stars and challenge replays on the Organs page */
-.shop li em { font-style: normal; font-size: 12px; color: var(--soft); white-space: nowrap; }
-.shop li.got em { color: #2a6a3a; font-weight: 700; }
-.shop li.got { background: rgba(90, 160, 100, 0.08); }
-.shop .swatch { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink); }
-.swatch.vesselCrimson { background: linear-gradient(#c8665a, #eebcb0); }
-.swatch.vesselBlue { background: linear-gradient(#9fb4cf, #dae4f0); }
-.swatch.vesselInk { background: linear-gradient(#b9b0a4, #e8e2d8); }
-.swatch.auraGold { background: radial-gradient(#f8e7b0, rgb(232, 180, 60)); }
-.swatch.auraBlue { background: radial-gradient(#d6e8f8, rgb(80, 150, 220)); }
-.swatch.auraGreen { background: radial-gradient(#d8f0dc, rgb(90, 180, 110)); }
+/* the stars of an organ, on the Organs page and in the honours */
 .stars { color: #b8861a; letter-spacing: 1px; font-weight: 400; }
 /* the Organs page: the body on one side, every organ on the other, its harder replays beside it */
 #menu .plate:has(.organsPage) { width: 100%; max-width: min(960px, 96%); }
@@ -767,9 +594,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .organRow small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
 .organRow .primary small { color: var(--red-dark); }
 @media (max-width: 640px) { .organsPage { grid-template-columns: 1fr; } }
-/* the Cells panel's pictures: each cell as drawn on the map */
-.unitArt { flex: none; width: 26px; height: 26px; }
-@media (max-width: 720px) { .unitArt { width: 20px; height: 20px; } }
 
 /* ── The HUD and the panel, finished like the map: parchment shading, small inked icons, ruled card heads ── */
 #hud, #panel { background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #e9dcc0); }
@@ -780,8 +604,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 .stat-hp dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M10 17C3 11 1 8 1 5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 12z' fill='%23dc9a8e' stroke='%23231a14' stroke-width='1.4'/%3E%3C/svg%3E"); }
 .stat-wave dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 7q4-4 8 0t8 0M2 13q4-4 8 0t8 0' fill='none' stroke='%23231a14' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .stat-energy dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 1L4 11h5l-1 8 7-10h-5z' fill='%23a8d4e6' stroke='%23231a14' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.stat-gold dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='%23ecd38e' stroke='%23231a14' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='5' fill='none' stroke='%238a5a12' stroke-width='1'/%3E%3Cpath d='M7 7q1.5-1.5 3 0' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.2'/%3E%3C/svg%3E"); }
-.stat-cells dd::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 2c4 0 8 3 8 7.5S15 18 10 18 2 14 2 9.5 5.5 2 10 2z' fill='%23cfe3f1' stroke='%23231a14' stroke-width='1.4'/%3E%3Cpath d='M12.5 7a3.5 3.5 0 1 0 .3 5.8 2 2 0 0 1-.3-5.8z' fill='%236a4a98'/%3E%3C/svg%3E"); }
 /* a fuller health bar: hatched rose, turning deep red when the organ is low */
 .stat-hp .bar { width: 78px; height: 12px; background: #f6efe0; box-shadow: inset 0 1px 2px rgba(35, 26, 20, 0.25); }
 .stat-hp .bar i { background: var(--hatch), linear-gradient(#e8a89a, #c8554e); }
@@ -797,7 +619,6 @@ em.gram { font-style: normal; font-size: 11px; font-weight: 700; white-space: no
 /* something in the shop can be bought: a small gold dot on the Menu and Shop buttons, and the row marked */
 button.badge { position: relative; }
 button.badge::after { content: ''; position: absolute; top: -4px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: #e8b640; border: 1.5px solid var(--ink); }
-.shop li.afford { background: linear-gradient(90deg, rgba(236, 211, 142, 0.35), rgba(236, 211, 142, 0.08)); border-color: rgba(138, 90, 18, 0.7); }
 
 /* a wave begins: an ink banner slides across the map and away */
 #waveBanner { position: absolute; left: 50%; top: 22%; z-index: 4; pointer-events: none; transform: translateX(-50%); min-width: 260px; text-align: center;
@@ -814,7 +635,6 @@ body.reduce-motion #waveBanner.go { animation: bannerFade 2.2s ease both; }
   padding: 8px 18px 10px; background: var(--hatch), var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch); text-align: center;
   box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 3.8px rgba(35, 26, 20, 0.55), 3px 4px 0 rgba(35, 26, 20, 0.18); font-size: 13.5px; }
 #waveSummary h4 { margin: 0; font-size: 19px; font-style: italic; color: var(--red-dark); letter-spacing: 0.04em; }
-#waveSummary .dist { margin: 2px 0 4px; font-style: italic; font-weight: 700; color: #2c5a2c; }
 #waveSummary ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: auto auto; gap: 1px 14px; text-align: left; }
 #waveSummary li b { font-variant-numeric: tabular-nums; }
 #waveSummary .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
@@ -896,22 +716,13 @@ details.summary ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
 .spreadNote { font-size: 13px; margin: 4px auto; max-width: 380px; text-align: left; background: #f6d8cc; border-left: 4px solid #a01e14; padding: 4px 8px; border-radius: var(--sketch-sm); }
 .role { font-weight: 400; font-size: 0.82em; color: var(--soft); }
 
-/* The screen filled (desktop windows): the page is as tall as the window; the map grows to the height it has (never
-   past the width, never needing a scroll), its frame fitting it; the side column runs to the bottom and scrolls inside. */
-@media (min-width: 981px) and (min-height: 541px) {
-  #app { height: 100dvh; max-width: none; }
-  #layout { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
-  #layout > #field { align-self: start; justify-self: center; width: min(100%, calc((100dvh - 165px) * 1.6)); }
-  #layout > #panel { min-height: 0; overflow-y: auto; }
-}
-
 /* ── The title screen (titleScene.ts draws the living page behind it) ───────────────────────────────────────────
    Wide screens: the heart on the left, the book's title and the choices on the right; tall ones: the heart above. */
 #titleScene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 19; display: block; background: var(--paper); }
 #titleScene[hidden] { display: none; }
 body.title #menu { background: rgba(35, 26, 20, 0.22); }
 body.title #menu:has(.titleScreen) { background: none; display: block; padding: 0; overflow: auto; }
-:root { --walnut: #3b2618; --burgundy: #6e1f2a; --brass: #a8843a; --brass-light: #d9b765; --threat: #5b2a6e; }
+:root { --walnut: #3b2618; --burgundy: #6e1f2a; --brass: #a8843a; --brass-light: #d9b765; }
 .titleScreen { position: absolute; top: 0; bottom: 0; right: 3vw; width: min(46vw, 560px); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 22px 0; box-sizing: border-box; }
 @media (max-aspect-ratio: 23/20) { .titleScreen { left: 5vw; right: 5vw; width: auto; top: 52%; bottom: auto; justify-content: flex-start; padding-bottom: 28px; } }
 .titleScreen.enter { animation: titleIn 0.5s ease-out both; }
@@ -1021,19 +832,6 @@ body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduc
 .challenges .flist button.on { background: var(--hatch), var(--wash-red); border-width: 2px; }
 .notice.good { background: #dcecc8; border-color: #3e6a1e; }
 .settings h4 { margin: 8px 0 4px; font-size: 13.5px; }
-.swatch.vesselSea { background: linear-gradient(#8fc2b8, #d8eee8); }
-.swatch.vesselViolet { background: linear-gradient(#a98cc4, #e2d6ec); }
-.swatch.vesselGold { background: linear-gradient(#d2a648, #f6e4b4); }
-.swatch.auraRose { background: radial-gradient(#f8dce6, rgb(226, 120, 150)); }
-.swatch.auraViolet { background: radial-gradient(#e6dcf6, rgb(150, 100, 210)); }
-.swatch.auraEmber { background: radial-gradient(#f8dcc0, rgb(230, 110, 50)); }
-.swatch.paperSepia { background: #d9bf96; border-radius: 4px; }
-.swatch.paperMoss { background: #ccd6bb; border-radius: 4px; }
-.swatch.paperSlate { background: #c3cfdc; border-radius: 4px; }
-.swatch.paperNight { background: #c79e6e; border-radius: 4px; }
-.swatch.plain-vessel { background: linear-gradient(#e6c2b6, #f2ddd2); }
-.swatch.plain-aura { background: transparent; border-style: dashed; }
-.swatch.plain-paper { background: #efe6d6; border-radius: 4px; }
 
 /* the vitals: the patient's ECG strip and the organ's condition in a word */
 .stat-vitals dd::before { display: none; }
@@ -1047,7 +845,7 @@ body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduc
 .band-critical, .band-failed { color: #a3202a; }
 .band-critical { animation: nolow 0.55s ease-in-out infinite alternate; }
 .reduce-motion .band-critical { animation: none; text-decoration: underline; }
-@media (min-width: 981px) and (max-width: 1440px) { #ecg { width: 92px; } .band { font-size: 12px; min-width: 4.6em; } }
+@media (max-width: 1440px) { .band { font-size: 12px; min-width: 4.6em; } }
 
 /* immune activation, beside the energy in a wave */
 #immune { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--paper); box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.55); line-height: 1; }
@@ -1094,7 +892,6 @@ body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduc
 .vs { font-style: italic; }
 .warn { color: #8a2a1a; }
 .shareText { width: 100%; font: 14px/1.4 ui-monospace, Menlo, monospace; padding: 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fbf3e2; resize: vertical; }
-button.link { background: none; border: none; box-shadow: none; text-decoration: underline; padding: 0; cursor: pointer; font: inherit; color: inherit; }
 
 /* ── Duels (phase 6): mutation cards, the pressure meter, squads and abilities, shared codes ── */
 .mutCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin: 4px 0 8px; }
@@ -1128,6 +925,7 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 .waveCard .weakHead { margin: 0 2px -3px; text-align: right; font-size: 11.5px; font-style: italic; color: var(--soft); }
 .waveCard .weak { display: inline-flex; align-items: center; justify-content: flex-end; gap: 1px; }
 .waveCard .weak img { display: block; }
+.waveCard .weak small { margin: 0 3px 0 1px; font-size: 11px; font-weight: 700; color: #8a5a12; }
 .waveCard .roster li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; column-gap: 7px; padding: 2.5px 0; }
 .waveCard .roster li + li { border-top: 1px dotted rgba(35, 26, 20, 0.28); }
 .waveCard .roster .ico { justify-self: center; }
@@ -1173,7 +971,7 @@ button.link { background: none; border: none; box-shadow: none; text-decoration:
 
 /* Playing the infection: the defender's gold, cells bar and immune meter go; the top bar shows your budget, infection
    and pathogens instead (main.ts attackerHud). */
-body.attacking .stat-gold, body.attacking #cellBar { display: none !important; }
+body.attacking #cellBar { display: none !important; }
 /* Attack mode's planner and live controls */
 .launchCard .flist button.primary { width: 100%; }
 .launchCard .flist button small { display: block; font-weight: 400; }
@@ -1181,7 +979,8 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 .pickPoints { margin: 4px 0 8px 1.1em; padding: 0; font-size: 14px; text-align: left; }
 .pickPoints li { margin: 2px 0; }
 .squadHead { margin: 6px 0 2px; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
-.flist.squads button.squad { display: flex; align-items: center; gap: 6px; text-align: left; }
+.flist.squads button.squad { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px; text-align: left; }
+.flist.squads button.squad b { grid-column: 1 / -1; line-height: 1.2; }
 .flist.squads button.squad .ico { flex: none; }
 .flist.squads button.squad small { display: block; }
 .abilities button .abTxt { display: block; font-size: 11.5px; line-height: 1.25; font-weight: 400; margin: 2px 0; }
@@ -1198,7 +997,6 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 .atkComboCard summary { cursor: pointer; font-weight: 700; font-style: italic; min-height: 30px; display: flex; align-items: center; }
 .atkCombos { font-size: 14px; }
 
-/* Attack mode: the live panel's nudge, the one thing most worth doing now */
 /* the suggestion for the next move: one button that makes it and says why */
 #panel button.nextMove { flex: none; display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 10px; text-align: left; border: 2px solid var(--red); background: var(--wash-gold); }
 #panel button.nextMove .ico { flex: none; }
@@ -1207,40 +1005,18 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 #panel button.nextMove small { display: block; font-size: 12px; line-height: 1.25; font-weight: 400; }
 #panel .abilities { grid-template-columns: 1fr 1fr; }
 
-/* Phones on their side: the four figures in the folded top bar fit the column (the bar's own gap and the figures'
-   icons, set above for wider screens, pushed Gold off the edge at 667 px) */
 /* the cell bar's hint stops short of the map's Zoom button (shown on narrow screens), not under it */
 @media (max-width: 760px) { #cellBar { padding-right: 70px; } }
 /* a touch screen with no keyboard to hand: key hints on buttons go (the key list in How to play keeps them) */
 @media (hover: none) and (pointer: coarse) { kbd:not(.keyList kbd) { display: none; } }
-/* phones on their side: the top bar's buttons sized to their words (not equal shares), so "Resume" fits */
 
-/* laptop widths: the top bar keeps to one row in a wave too. How many are left and how many white cells are out go
-   (the panel's "Still to come" and the map say both), so Sound and Restart stay on the screen */
-@media (min-width: 981px) and (max-width: 1320px) { #wave .waveLeft, #cells .cellsOut { display: none; } }
-#panel .buildHow { margin: 2px 0 4px; }
 /* The message strip has a slot of its own, the same height whether it holds nothing, one note or several: a note
    coming or going never moves the panel under it (Start wave stayed where the pointer was going). More than fits
    scrolls inside the slot, its foot faded (moreFade.ts); the boss bar, then the newest note, come first. */
-#layout > #notices { height: var(--strip-h, 96px); max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+#layout > #notices { height: 72px; overflow-y: auto; overscroll-behavior: contain; }
 #notices > * { flex: none; }
 #notices > #bossBar { order: -2; }
 #notices > #toast { order: -1; }
-@media (max-width: 980px) { #layout > #notices { --strip-h: 72px; } }
-/* narrow laptops: in a wave the top bar ran past the screen's edge (86 px at 1024). Up to 1120 px its buttons take the
-   phone's short labels ("×1", "🔊 on"; their titles keep the long ones); up to 1200 px the gaps close up (from 1181 px
-   the figures' icons come back); under 1024 px the title is a little smaller */
-@media (min-width: 981px) and (max-width: 1120px) {
-  .hud-buttons .wide { display: none; }
-  .hud-buttons .narrow { display: inline; }
-}
-@media (min-width: 981px) and (max-width: 1200px) {
-  #hud { gap: 6px 10px; padding: 7px 10px; }
-  #hud .stats { gap: 4px 9px; }
-  .hud-buttons { gap: 4px; }
-  .hud-buttons button { padding: 3px 7px; }
-}
-@media (min-width: 981px) and (max-width: 1023px) { .brand h1 { font-size: 19px; } #hud .stats { gap: 4px 7px; } }
 
 /* ── Overhaul phase 2: the top bar, the side panel folded away, the ability bar, the build ring ─────────────────── */
 /* the top bar: the organ's picture by its name; the wave's track to the boss, and the next wave's pathogens */
@@ -1255,10 +1031,8 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 #threats .th svg, #threats .th img { width: 20px; height: 20px; }
 #threats .th.boss { color: #5b2a6e; }
 #threats:empty { display: none; }
-@media (max-width: 1200px) and (min-width: 981px) { #threats .th:nth-child(n+3) { display: none; } .waveTrack { width: 52px; } }
+@media (min-width: 981px) and (max-width: 1200px) { .waveTrack { width: 52px; } }
 
-/* the ability bar, now under the map: a rule above it instead of below */
-#cellBar { border-bottom: 0; border-top: 1.5px solid var(--ink); }
 #cellBar .cellSq.feverSq { background: radial-gradient(circle at 50% 35%, #fff1c4, #f1c46a 70%, #d9963a); }
 #cellBar .cellSq.feverSq.burning { box-shadow: 0 0 0 2px #e08a2a, 0 0 10px 2px rgba(232, 140, 40, 0.6); }
 #cellBar .cellSq .cd { position: absolute; inset: 0; border-radius: inherit; background: conic-gradient(rgba(35, 26, 20, 0.38) var(--cd, 0%), transparent 0); pointer-events: none; }
@@ -1268,20 +1042,12 @@ details.rules > summary { cursor: pointer; font-weight: 700; font-style: italic;
 #cellBar .cellSq.abxSq svg .fill { fill: currentColor; fill-opacity: 0.4; }
 #cellBar .cellSq.abxSq.burning { box-shadow: 0 0 0 2px #5a8a2e, 0 0 10px 2px rgba(110, 160, 60, 0.6); }
 
-/* the side panel folded away (desktop): the map takes the room; Start wave stands at the map's foot */
+/* the side panel folded away: the map takes the room; Start wave stands at the map's foot */
 #panelTab { display: contents; }
 #btnPanel { display: none; position: absolute; right: 8px; top: 8px; z-index: 4; min-height: 32px; padding: 2px 10px; font-size: 13px; opacity: 0.86; }
 #btnPanel:hover { opacity: 1; }
 #fieldStart { position: absolute; right: 12px; bottom: 70px; z-index: 4; font-size: 18px; padding: 8px 22px; }
 #fieldStart[hidden] { display: none; }
-@media (min-width: 981px) and (min-height: 541px) {
-  #btnPanel { display: block; }
-  body.panel-slim #layout { grid-template-columns: 1fr 0; column-gap: 0; }
-  body.panel-slim #layout > #panel { display: none; }
-  body.panel-slim #layout > #notices { position: fixed; top: 118px; right: 22px; width: 300px; z-index: 15; pointer-events: none; }
-  body.panel-slim #layout > #notices > * { pointer-events: auto; }
-  body.panel-slim #layout > #field { width: min(100%, calc((100dvh - 165px) * 1.6)); }
-}
 body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body.attacking #btnPanel { display: none !important; }
 
 /* the build ring: the kinds of node round the site, the one pointed at described under it */
@@ -1296,27 +1062,16 @@ body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body
 #popover.radial .rbtn[disabled] { opacity: 0.5; filter: grayscale(0.6); }
 #popover.radial .rbtn.combo::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid #8a6a1a; opacity: 0.8; }
 #popover.radial .rx { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; background: var(--paper); }
-#popover.radial .rcap { position: absolute; left: 50%; transform: translateX(-50%); width: 290px; top: calc(100% + 6px); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px 10px; font-size: 13px; line-height: 1.3; box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.25); }
+#popover:focus-visible { outline: none; }
+#popover.radial .rcap { position: absolute; left: 50%; transform: translateX(calc(-50% + var(--aside, 0px))); width: 290px; top: calc(100% + 6px); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px 10px; font-size: 13px; line-height: 1.3; box-shadow: 3px 4px 0 rgba(35, 26, 20, 0.25); }
 #popover.radial.up .rcap { top: auto; bottom: calc(100% + 6px); }
 #popover.radial .rcap h4 { margin: 0; font-size: 15px; color: var(--red-dark); }
 #popover.radial .rcap p { margin: 2px 0 0; }
 #popover.radial .rcap .why { color: #a02a20; }
 #popover.radial .rcap .cmb { color: #6a4a10; }
 #popover.radial .rcap .cmb b { color: #8a5a10; }
-/* the top bar with its organ, wave track and threats: tighter, so a wave's longer readouts still fit */
-@media (min-width: 981px) {
-  #hud { gap: 6px 12px; }
-  #hud .stats { gap: 4px 12px; flex-wrap: nowrap; }
-  .brand h1 { font-size: 19px; white-space: nowrap; }
-  .brand span { white-space: nowrap; }
-  #hud .waveLeft, #hud .cellsOut { font-size: 13px; font-weight: 600; }
-}
-@media (min-width: 981px) and (max-width: 1500px) { body:not(.paused-prep) #hud .stat-vitals dt { white-space: nowrap; } #ecg { width: 90px; } }
-@media (min-width: 981px) and (max-width: 1640px) { #threats .th:nth-child(n+3) { display: none; } body:has(#cellBar:not([hidden])) #hud .stat-cells { display: none; } /* (the ability bar shows the free cells waiting) */ }
+@media (min-width: 981px) and (max-width: 1640px) { #threats .th:nth-child(n+3) { display: none; } }
 @media (min-width: 981px) and (max-width: 1200px) { #threats { display: none; } }
-@media (min-width: 981px) and (min-height: 541px) {
-  body.panel-slim #layout > #notices { max-height: calc(100dvh - 300px); overflow-y: auto; }
-}
 
 /* ── Overhaul phase 3: the activation meter's five tones, the storm's pulse, a combination discovered ─────────── */
 #immune .meter b { background: repeating-linear-gradient(135deg, var(--tone, #2f6fa0) 0 3px, color-mix(in srgb, var(--tone, #2f6fa0) 72%, white) 3px 6px) !important; transition: width 0.2s, background-color 0.4s; }
@@ -1341,12 +1096,6 @@ body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body
 .comboCard i { display: block; font-size: 13px; } .comboCard p { margin: 3px 0 0; font-size: 13px; line-height: 1.3; }
 
 /* ── Overhaul phase 5: the next wave on the cleared card, the defeat's tips, the volume sliders ── */
-#waveSummary .nextWave { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(35, 26, 20, 0.45); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; }
-#waveSummary .nextWave small { width: 100%; font-variant: small-caps; letter-spacing: 0.08em; color: #6b5a48; }
-#waveSummary .nextWave b { font-style: italic; color: var(--red-dark); }
-#waveSummary .threatRow { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; }
-#waveSummary .threatRow .th { display: inline-flex; align-items: center; gap: 1px; }
-#waveSummary .threatRow .th.boss { filter: drop-shadow(0 0 3px rgba(163, 32, 42, 0.8)); }
 .plate .tips ol { margin: 4px 0 0; padding-left: 20px; }
 .plate .tips li { margin: 3px 0; line-height: 1.35; }
 .volumes { display: grid; gap: 8px; }
@@ -1374,7 +1123,6 @@ body.title #btnPanel, body.menu-open #btnPanel, body.menu-open #fieldStart, body
 #btnFull, #btnPin { display: none; }
 #btnFull svg, #btnPin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 body.title #btnPin, body.menu-open #btnPin { display: none !important; }
-/* (a phone on its side: the four figures still stand in one row, though they now come from two lists) */
 
 /* ═══ The game shell (body.shell: main.ts sets it for a landscape window of 700 × 480 or more) ═══════════════════
    The map fills the window; the top bar, the ability tray and the side panel lie over it, and the view (viewport.ts)
@@ -1413,7 +1161,7 @@ body.shell #hud .hud-buttons button { flex: none; min-height: 0; height: 36px; m
 body.shell #hud .hud-buttons .wide { display: none; }
 body.shell #hud .hud-buttons .narrow { display: inline; }
 body.shell #btnFull:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
-@media (max-width: 1500px) { body.shell #hud .stat-cells { display: none; } body.shell #ecg { width: 92px; } }
+@media (max-width: 1500px) { body.shell #ecg { width: 92px; } }
 /* (with larger text the pulse is the first to give up its place: the health bar keeps its own) */
 @media (max-width: 1640px) { body.shell.text-larger #hud .stat-vitals { display: none; } }
 @media (max-width: 1400px) { body.shell.text-large #hud .stat-vitals { display: none; } }
@@ -1469,23 +1217,20 @@ body.shell #hud .hud-buttons .ic .fill { fill: currentColor; stroke-width: 1.3; 
 body.shell #btnPause .lbl, body.shell #btnSound .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body.shell #btnSpeed .ic { width: 14px; height: 14px; }
 body.shell #btnSpeed b { font-size: 16px; font-variant-numeric: tabular-nums; }
-body.shell #app #btnRestart { display: none; }
 @media (max-width: 1380px) { body.shell #btnMenu .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 body.shell #hud .stat dt { font-size: 11.5px; letter-spacing: 0.07em; line-height: 1.15; }
 body.shell #hud .stat dd { font-size: 21px; line-height: 1.15; }
 body.shell #hud .stat dd::before { display: block; width: 19px; height: 19px; margin-right: -2px; }
 body.shell #hud .stat-vitals dd::before { display: none; }
 body.shell #hud .stat-hp .bar { width: clamp(110px, 14vw, 230px); height: 16px; border-width: 2px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
-body.shell[data-phase="combat"] #hud .stat-gold { display: none; } /* (nothing in a wave is paid for with it) */
 body.shell #hud .waveLeft { font-size: 14px; font-style: normal; font-weight: 700; color: var(--soft); }
 body.shell #hud .stats-own { padding-right: 12px; border-right: 1.5px solid rgba(35, 26, 20, 0.3); }
 body.shell #hud .stats-own .stat dd { font-size: 22px; }
-body.shell #energy.up { animation: hudUp 0.6s ease-out; }
-body.shell #energy.down { animation: hudDown 0.45s ease-out; }
+#energy.up { animation: hudUp 0.6s ease-out; }
+#energy.down { animation: hudDown 0.45s ease-out; }
 @keyframes hudUp { 0% { color: #2f7a2f; transform: scale(1.16); } 100% { color: inherit; transform: none; } }
 @keyframes hudDown { 0% { color: #b06a10; transform: scale(0.92); } 100% { color: inherit; transform: none; } }
-/* the rail: no energy figure of its own here (the top bar has it); larger portraits, the chosen one drawn out */
-body.shell #app #cellEnergy { display: none; }
+/* the rail: larger portraits, the chosen one drawn out */
 body.shell #app #cellBar .cellSq { width: 56px; height: 56px; transition: transform 0.12s ease; }
 body.shell #app #cellBar .cellSq :is(img, svg) { width: 31px; height: 31px; margin-top: 6px; }
 body.shell #app #cellBar .cellSq small { font-size: 12px; font-weight: 700; color: var(--ink); }
@@ -1618,7 +1363,7 @@ button.evolve:hover:not([disabled]) { background: var(--hatch), linear-gradient(
 .evoForms li b { font-size: 13px; color: var(--ink); }
 .evoForms li small { font-size: 11px; line-height: 1.25; color: var(--soft); }
 .evoForms li small.gain { color: #2c6a2c; font-weight: 700; }
-.evoForms li.hidden b { font-style: italic; color: var(--soft); }
+.evoForms li.hidden { opacity: 0.55; } .evoForms li.hidden b { font-size: 16px; color: var(--soft); }
 .defender .motto { margin: 6px 0 0; font-size: 13px; }
 
 /* ── The Immune Evolution Update: the pathogens' characters ── */
@@ -1755,7 +1500,7 @@ svg.bench { display: block; width: 100%; height: auto; max-height: 160px; stroke
 .rnode.is-locked .rname { color: var(--soft); }
 .rnode.is-max .medal { border-color: #6f5112; box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--brass), 2px 3px 0 rgba(35, 26, 20, 0.5); }
 /* the panel for what is picked */
-.inspect { position: sticky; top: 0; border: 1.5px solid var(--walnut); border-radius: var(--sketch); padding: 10px 12px; background: linear-gradient(180deg, #fdf8ea, #f3e6c6); box-shadow: 3px 3px 0 rgba(59, 38, 24, 0.45); }
+.insPanel { position: sticky; top: 0; border: 1.5px solid var(--walnut); border-radius: var(--sketch); padding: 10px 12px; background: linear-gradient(180deg, #fdf8ea, #f3e6c6); box-shadow: 3px 3px 0 rgba(59, 38, 24, 0.45); }
 .insHead { display: flex; align-items: center; gap: 11px; }
 .insHead h3 { margin: 0; font-size: 17px; line-height: 1.15; color: var(--burgundy); } .insDept { margin: 1px 0 0; font-size: 12px; font-style: italic; color: var(--soft); }
 .insBlurb { margin: 8px 0 7px; font-size: 13.5px; line-height: 1.35; }
@@ -1807,7 +1552,14 @@ svg.bench { display: block; width: 100%; height: auto; max-height: 160px; stroke
 /* every bonus in force */
 .bonusList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 5px 16px; }
 .bonusList li { display: flex; flex-direction: column; padding-left: 9px; border-left: 3px solid var(--brass); font-size: 13px; line-height: 1.3; }
-.labHonours { max-width: 780px; } .labHonours h3:first-child { margin-top: 0; }
+.honours { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 30px; text-align: left; }
+.honours h3 { margin: 14px 0 2px; font-size: 16px; color: var(--red-dark); } .honours h3 small { font-weight: 400; color: var(--soft); } .honours section > h3:first-child { margin-top: 2px; }
+.honours .sub { margin: 0 0 6px; }
+.honours ul { list-style: none; margin: 0; padding: 0; } .honours li { border-bottom: 1px dashed rgba(35, 26, 20, 0.3); }
+.honours li, .honours li > button { display: flex; align-items: baseline; gap: 10px; }
+.honours li:not(:has(button)), .honours li > button { padding: 6px 4px; font-size: 14px; } .honours li > button { flex: 1; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; }
+.honours li b { flex: 0 0 auto; min-width: 46px; } .honours li button b { min-width: 92px; } .honours li span { flex: 1; } .honours li em { font-style: normal; font-size: 12.5px; color: var(--soft); white-space: nowrap; }
+.honours li.got { background: rgba(90, 160, 100, 0.08); } .honours li.got em { color: #2a6a3a; font-weight: 700; } .honours li > button:hover { background: rgba(236, 211, 142, 0.35); }
 /* the journal: a page laid on top for a breakthrough */
 .journal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 14px; background: rgba(35, 26, 20, 0.5); }
 .journalPage { width: min(430px, 100%); padding: 18px 24px 20px; text-align: center; background: repeating-linear-gradient(0deg, rgba(35, 26, 20, 0.05) 0 1px, transparent 1px 25px), linear-gradient(180deg, #fdf8ea, #f1e2bd); border: 2px solid var(--walnut); border-radius: 3px; box-shadow: 0 0 0 4px var(--paper), 0 0 0 5.5px var(--walnut), 7px 9px 0 rgba(35, 26, 20, 0.5); transform: rotate(-0.7deg); }
@@ -1849,11 +1601,11 @@ svg.bench { display: block; width: 100%; height: auto; max-height: 160px; stroke
   .roomHead { gap: 8px; } .roomHead .emblem { width: 38px; height: 38px; margin: 3px; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--walnut); } .roomHead .emblem svg.labArt { width: 26px; height: 26px; } .roomHead h3 { font-size: 17px; } .roomHead .sub { font-size: 12.5px; }
   .labRoom { gap: 6px; }
   /* the panel's button comes straight after its heading, so it is in reach without scrolling */
-  .inspect { display: flex; flex-direction: column; } .inspect .insHead { order: -2; } .inspect .insRow, .inspect .insAsk, .inspect .insWhy, .inspect .insDone { order: -1; margin: 6px 0 2px; }
+  .insPanel { display: flex; flex-direction: column; } .insPanel .insHead { order: -2; } .insPanel .insRow, .insPanel .insAsk, .insPanel .insWhy, .insPanel .insDone { order: -1; margin: 6px 0 2px; }
   .labFoot { padding-top: 5px; } .labFoot button { min-height: 34px; padding-top: 3px; padding-bottom: 3px; }
 }
 /* narrower windows: the panel goes under the tree; narrower still, the tree becomes rows of research without its lines */
-@media (max-width: 1130px) { .labSplit { grid-template-columns: minmax(0, 1fr) 252px; gap: 8px; } .rnode { font-size: 11.5px; } .inspect { padding: 8px 9px; } .insHead h3 { font-size: 15.5px; } .insBlurb, .insStats { font-size: 12.5px; } }
+@media (max-width: 1130px) { .labSplit { grid-template-columns: minmax(0, 1fr) 252px; gap: 8px; } .rnode { font-size: 11.5px; } .insPanel { padding: 8px 9px; } .insHead h3 { font-size: 15.5px; } .insBlurb, .insStats { font-size: 12.5px; } }
 @media (max-width: 900px) {
   .labSplit { grid-template-columns: minmax(0, 1fr) 224px; }
   /* smaller medals, set lower so their centres stay on the joins */
@@ -1863,7 +1615,7 @@ svg.bench { display: block; width: 100%; height: auto; max-height: 160px; stroke
   #menu .plate:has(.labPage) { padding: 10px; }
   .labSplit { grid-template-columns: minmax(0, 1fr); }
   /* the panel becomes a sheet that stays at the foot of the room while the research scrolls above it */
-  .inspect { position: sticky; top: auto; bottom: 0; z-index: 3; max-height: 46vh; overflow: auto; box-shadow: 0 -3px 0 rgba(59, 38, 24, 0.35); }
+  .insPanel { position: sticky; top: auto; bottom: 0; z-index: 3; max-height: 46vh; overflow: auto; box-shadow: 0 -3px 0 rgba(59, 38, 24, 0.35); }
   .labTab { min-width: 40px; flex: 1 1 40px; } .labTab span { display: none; } .benchFig { display: none; }
   .labOverall .next { display: none; }
   .tree { display: flex; flex-wrap: wrap; } .tree .links, .tree .cap { display: none; }
@@ -1954,7 +1706,7 @@ body.shell.compact #hud .stats-own .stat dd { font-size: 17px; }
 body.shell.compact #hud .stat dd::before { width: 14px; height: 14px; }
 body.shell.compact #hud .stat-hp { flex: 1 1 100%; }
 body.shell.compact #hud .stat-hp .bar { display: inline-block; flex: 1 1 auto; width: auto; min-width: 30px; height: 11px; }
-body.shell.compact #hud .stat-vitals, body.shell.compact #hud .stat-cells, body.shell.compact #hud .waveTrack { display: none; }
+body.shell.compact #hud .stat-vitals, body.shell.compact #hud .waveTrack { display: none; }
 body.shell.compact #hud .stat-wave { flex: 1 1 100%; }
 body.shell.compact #hud .stat-wave dd { flex-wrap: wrap; }
 body.shell.compact #hud .waveLeft { display: inline; font-size: 11.5px; }
@@ -2009,6 +1761,5 @@ body.shell.compact #panel button.nextMove { padding: 4px 8px; } body.shell.compa
 body.shell.compact #panel .card { padding: 6px 8px; } body.shell.compact #panel .card h3 { font-size: 14px; margin-bottom: 5px; padding-bottom: 3px; }
 body.shell.compact #panel .hint { font-size: 12px; margin: 2px 0; } body.shell.compact #panel button { min-height: 34px; font-size: 13px; }
 body.shell.compact #panel .start button { display: none; } /* (Start wave stays on the map, in the column) */
-body.shell.compact #panel .key.compact { display: grid; grid-template-columns: 1fr; gap: 1px; } body.shell.compact #panel .key.compact li { font-size: 12.5px; }
 body.shell.compact #app #panel { top: max(4px, env(safe-area-inset-top)); right: var(--dock-r); max-height: calc(100% - 8px); padding: 7px 8px; gap: 5px; }
 body.shell.compact.panel-forced #app #panel { top: calc(var(--col-h, 110px) + 8px); right: max(4px, env(safe-area-inset-right)); width: var(--col-w); max-height: calc(100% - var(--col-h, 110px) - 12px); }

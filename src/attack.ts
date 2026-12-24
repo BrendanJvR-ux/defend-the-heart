@@ -6,11 +6,11 @@
 // player holds an organ against an outbreak another player drew up and shared, or against the AI's, which sees the
 // defence before it strikes. Everything runs in the simulation (sim.ts calls in through `duelHooks`), so a duel replays
 // exactly; codes are versioned and checked. Pure logic, no DOM. Nothing here reads or writes the career or its saves.
-import { attackCombosTick, attackComboBreach, attackComboAbility, attackComboDivide } from './attackCombos';
+import { onMap, attackCombosTick, attackComboBreach, attackComboAbility, attackComboDivide } from './attackCombos';
 import { CONFIG, LEVELS, BACTERIA, NODE_TYPES, foundIn, type BacteriumType, type NodeType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
 import { routesOf, entryOf, VESSEL_IDS, SITES, entryLength, VESSELS } from './level';
-import { newGame, startWave, step, sendUnit, placeNode, borrowTarget, nodeAt, aliveCells, levelUpNode, nodeLevel, newPathogen, duelHooks, STEP, type Spawn, type State, type Duel, type Pathogen } from './sim';
+import { newGame, startWave, sendUnit, placeNode, borrowTarget, nodeAt, aliveCells, levelUpNode, nodeLevel, newPathogen, duelHooks, STEP, type Spawn, type State, type Duel, type Pathogen } from './sim';
 import { blindBuild, buildOn, guardsOn, danger } from './defender';
 
 export interface AttackGroup {
@@ -274,15 +274,6 @@ export function attackOutcome(s: State): 'running' | 'won' | 'held' {
   return 'running';
 }
 
-/** Play an attack through to its end (for tests and balance checks); `live` plays the attacker's wave as the AI does
- *  (reinforcements and abilities). */
-export function simulateAttack(level: number, plan: AttackGroup[], learnt: Learnt = { seen: {} }, opts: { cards?: string[]; defence?: Defence; live?: boolean } = {}) {
-  const s = launchAttack(level, plan, learnt, opts);
-  if (!s) return null;
-  let n = 0;
-  while (attackOutcome(s) === 'running' && n++ < 60 * 600) { if (opts.live) aiAttackerTick(s); step(s, STEP); }
-  return { outcome: attackOutcome(s), hp: s.heartHp, maxHp: LEVELS[level].hp, s };
-}
 
 // ── Mutation cards: one taken before each attack of a match (of three offered), in force for the rest of it. Game
 // mechanics only: fictional, abstract traits. ──
@@ -370,7 +361,7 @@ export function abilityStats(cards: string[]) {
     provoke: { cooldown: D.provoke.cooldown },
   };
 }
-const mine = (s: State) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && !p.decoy);
+const mine = onMap;
 const bossOut = (s: State) => mine(s).find((p) => isBoss(p.type) && !p.tele);
 export function abilityCheck(s: State, a: Ability): { ok: boolean; reason: string } {
   const d = s.duel;
@@ -525,8 +516,8 @@ duelHooks.plan = aiOutbreak;
 export const DUEL_VERSION = 1;
 export interface Defence { level: number; nodes: { site: string; type: NodeType; lv: 1 | 2 | 3; targets?: BacteriumType[] }[]; borrowed?: BacteriumType[] }
 export interface Outbreak { level: number; cards: string[]; plan: AttackGroup[] }
-const b64 = (x: unknown) => btoa(unescape(encodeURIComponent(JSON.stringify(x)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64 = (t: string): unknown => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } };
+export const b64 = (x: unknown) => btoa(unescape(encodeURIComponent(JSON.stringify(x)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const unb64 = (t: string): unknown => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } };
 /** A defence as it stands in a game: every node, its type and level. */
 export const defenceOf = (s: State): Defence => ({ level: s.level, nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, lv: nodeLevel(n), ...(n.type === 'igg' ? { targets: [...n.targets] } : {}) })), ...(s.borrowed.length ? { borrowed: [...s.borrowed] } : {}) });
 export const defenceCode = (d: Defence) => `D${DUEL_VERSION}.${b64([d.level, d.nodes.map((n) => [n.site, n.type, n.lv, ...(n.targets ? [n.targets] : [])]), ...(d.borrowed?.length ? [d.borrowed] : [])])}`;

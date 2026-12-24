@@ -165,7 +165,6 @@ export const MARKINGS: Record<Marking, { name: string; text: string; glyph: stri
   lastStand: { name: 'Last Stand', text: 'Destroyed a pathogen while the organ was at critical health.', glyph: '♥' },
   mvp: { name: 'Most Valuable Node', text: 'Destroyed more than any other node in a wave.', glyph: '★' },
 };
-export const MARKING_IDS = Object.keys(MARKINGS) as Marking[];
 export const MARK_KILLS = { veteran: 25, centurion: 100 };
 /** What a node has earned, the grandest kill mark only (Centurion replaces Veteran, which replaces First Blood). */
 export function markingsOf(n: { kills?: number; bossKills?: number; lastStand?: number; mvp?: number }): Marking[] {

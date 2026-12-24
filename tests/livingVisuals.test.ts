@@ -1,10 +1,11 @@
 // Phase 1's remaining visuals: each organ's own motion, infected vessels, the music following the pressure, and the
 // vitals card in the panel. All drawn or heard only; these check the pure parts that decide what is drawn.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { idleStrength, liverShift, perfusionPhase, peristalsis, marrowCells, gaze, drawOrganIdle } from '../src/organIdle';
 import { invasion, scar, stepLook, freshLook } from '../src/vesselWear';
 import { pressureOf, notesAt } from '../src/music';
-import { roster, comboStatus, waveCardHtml, weakTo, borrowHtml, type WaveCardIn } from '../src/wavePanel';
+import { roster, comboStatus, waveCardHtml, weakTo, type WaveCardIn } from '../src/wavePanel';
 import { conditionOf } from '../src/vitals';
 import { LEVELS } from '../src/config';
 
@@ -166,14 +167,11 @@ describe('the wave card', () => {
     // nothing to say yet (no IgG met): no empty column
     expect(waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }], comingCount: 3, nodes: ['igm'], nodePic: (n) => `{${n}}` }))).not.toContain('weak to');
   });
-  it('a bacterium no IgG can aim at yet is told once, with its button beside it and the price said once', () => {
-    expect(borrowHtml([], () => true)).toBe('');
-    const h = borrowHtml(['ecoli', 'kpneumo'], (b) => b === 'ecoli');
-    expect(h).toContain('No IgG target for <i>E. coli</i> or <i>Klebsiella</i> here yet.');
-    expect(h.match(/40 energy/g)).toHaveLength(1);
-    expect(h).toMatch(/data-act="borrow" data-target="ecoli" ><i>E\. coli<\/i><\/button>/);
-    expect(h).toMatch(/data-act="borrow" data-target="kpneumo" disabled><i>Klebsiella<\/i><\/button>/);
-    expect(h).not.toContain('<details'); // (one thing to do: it is there to press, not folded away under a second sentence)
+  it('where an IgG would first have to borrow its target, the price stands by its picture, and nowhere else in the panel', () => {
+    const h = waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'ecoli', n: 2, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 7, nodes: ['igm', 'igg'], nodePic: (n) => `{${n}}`, borrow: (b) => (b === 'ecoli' ? 40 : 0) }));
+    expect(h).toContain('aria-label="weak to IgG aimed at it (40 energy more to borrow its target)" title="weak to IgG aimed at it (40 energy more to borrow its target)">{igg}<small>+40</small></span>');
+    expect(h.match(/\+40/g)).toHaveLength(1);
+    expect(readFileSync('src/main.ts', 'utf8')).not.toMatch(/borrowHtml|a === 'borrow'|what === 'borrow'/);
   });
   it('shows a picture of each pathogen that is coming, and how many', () => {
     const h = waveCardHtml(base({ coming: [{ type: 'saureus', n: 3, boss: false }, { type: 'virus', n: 2, boss: false }], comingCount: 5 }));

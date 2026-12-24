@@ -4,7 +4,8 @@
 import { CONFIG, LEVELS, type NodeType, type PathogenType } from './config';
 import { ALL_FORMS, formKey } from './evolution';
 import { FEAT_IDS } from './combatFeel';
-import { type Career, type KV, exportCareer, importCareer } from './career';
+import { type Career, exportCareer, importCareer } from './career';
+import { safeGet, safeSet, type KV } from './store';
 import type { KillMethod } from './sim';
 
 export interface Progress {
@@ -26,19 +27,18 @@ export interface Progress {
 export const PROGRESS_KEY = 'dth-progress-v1';
 /** Methods the Field Guide records (acid and other organ effects don't count). */
 export const GUIDE_METHODS: KillMethod[] = ['node', 'cell', 'pulse', 'antibiotic'];
-export const METHOD_NAMES: Record<KillMethod, string> = { node: 'lymph node attack', cell: 'white-cell contact', pulse: 'neutrophil (phagocytosis)', antibiotic: 'local antibiotic', organ: 'the organ itself' };
+export const METHOD_NAMES: Record<KillMethod, string> = { node: 'your lymph nodes', cell: 'a white cell, lymphocyte or mast cell', pulse: 'a neutrophil', antibiotic: 'an antibiotic', organ: 'the organ itself' };
 
 export const freshProgress = (): Progress => ({ version: 1, seals: {}, seen: [], methods: {}, stewardship: false, abxProfile: 'standard' });
 
-/** The methods that can defeat a kind at all: white cells and neutrophils don't reach what ignores cells; the
- *  antibiotic works only on bacteria. */
+/** The methods that can defeat a kind at all: none of your cells reaches what ignores them, and neutrophils and the
+ *  antibiotics are for bacteria only. */
 export function methodsFor(type: PathogenType): KillMethod[] {
   const st = CONFIG.pathogens[type];
-  return GUIDE_METHODS.filter((m) => (m === 'cell' || m === 'pulse' ? !st.ignoresCells : m === 'antibiotic' ? !!st.taxon : true));
+  return GUIDE_METHODS.filter((m) => (m === 'cell' ? !st.ignoresCells : m === 'pulse' ? !!st.taxon && !st.ignoresCells : m === 'antibiotic' ? !!st.taxon : true));
 }
-
-const safeGet = (kv: KV, k: string) => { try { return kv.get(k); } catch { return null; } };
-const safeSet = (kv: KV, k: string, v: string) => { try { kv.set(k, v); } catch { /* no storage: this visit only */ } };
+/** How many of them give a kind's second discovery: two, or the one there is. */
+export const discoveriesFor = (type: PathogenType) => Math.min(2, methodsFor(type).length);
 
 /** Read progress, keeping only what makes sense; then grant the first-clear seal for every organ the career has
  *  cleared (older careers predate the seals). */
@@ -89,16 +89,16 @@ export function recordSeen(p: Progress, t: PathogenType): boolean {
   if (p.seen.includes(t)) return false;
   p.seen.push(t); return true;
 }
-/** A kind defeated by a method: 'second' when that gives it its second distinct method (the second discovery). */
+/** A kind defeated by a method: 'second' when that is all its second discovery takes. */
 export function recordKill(p: Progress, t: PathogenType, m: KillMethod): 'new' | 'second' | null {
   if (!methodsFor(t).includes(m)) return null;
   recordSeen(p, t);
   const list = (p.methods[t] ??= []);
   if (list.includes(m)) return null;
   list.push(m);
-  return list.length === 2 ? 'second' : 'new';
+  return list.length === discoveriesFor(t) ? 'second' : 'new';
 }
-export const secondDiscovery = (p: Progress, t: PathogenType) => (p.methods[t]?.length ?? 0) >= 2;
+export const secondDiscovery = (p: Progress, t: PathogenType) => (p.methods[t]?.length ?? 0) >= discoveriesFor(t);
 
 // ── Backup: the career and the permanent progress together ──
 const BOTH = 'DTH2.';

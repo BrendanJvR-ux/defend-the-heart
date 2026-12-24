@@ -1,4 +1,5 @@
 // Which layout a window gets, and when the side panel shows (src/panelState.ts).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { layoutFor, panelShows, railShows, type PanelIn } from '../src/panelState';
 
@@ -50,5 +51,18 @@ describe('the rail of cells', () => {
   it('shows only while a wave is fought: nothing can be sent between waves', () => {
     expect(railShows('combat')).toBe(true);
     for (const phase of ['prep', 'victory', 'defeat'] as const) expect(railShows(phase), phase).toBe(false);
+  });
+});
+
+describe('the page for an upright window', () => {
+  const css = readFileSync('src/style.css', 'utf8'), main = readFileSync('src/main.ts', 'utf8');
+  it('is one column at every width: the map as wide as the window, the panel under it', () => {
+    // (a window 981 px wide or more used to keep the panel beside the map, which left the map a third of the page)
+    const columns = [...css.matchAll(/#layout\s*\{([^}]*)\}/g)].map((m) => /grid-template-columns:\s*([^;]+)/.exec(m[1])?.[1]).filter(Boolean);
+    expect(columns).toEqual([]);
+  });
+  it('has no panel to fold away: only the full window folds it', () => {
+    expect(css).not.toContain('panel-slim'); expect(main).not.toContain('panel-slim');
+    expect(main).not.toMatch(/matchMedia\('\(min-width: 981px\)/);
   });
 });

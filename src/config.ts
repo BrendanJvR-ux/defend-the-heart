@@ -454,11 +454,11 @@ export const CONFIG = {
     sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
       infects: true, infectsMany: true, blurb: 'A giant hijacker: it infects every white cell it touches and keeps going.' },
     mtb: { name: 'Mycobacterium tuberculosis', common: 'TB', plural: 'TB', short: 'waxy wall, slow and very tough', hp: 220, speed: 24, heartDamage: 1, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
-      lodges: { perWave: 1 }, ability: 'Lodges: every one that reaches the organ stays, and takes 1 health at the end of every wave after. Its waxy wall halves what a neutrophil does to it: one takes half its health and it pulls free.' },
+      lodges: { perWave: 1 }, ability: 'Lodges: any that reaches the organ stays, and takes 1 health at the end of every wave after. A neutrophil takes only half its health: its waxy wall pulls free.' },
     granuloma: { name: 'TB nodule', plural: 'TB nodules', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       walled: { hits: 40, factor: 0.25 }, phase2: { text: 'the nodule cracks open and TB spills out', spill: { type: 'mtb', count: 2, hpFactor: 0.5 } }, blurb: 'A granuloma: TB walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
     hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'curved, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
-      lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it, and in the stomach it lodges and starts a cancer.' },
+      lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it. One that reaches the stomach lodges there: a cancer, and 1 health lost at the end of every wave.' },
     salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
       sprint: { factor: 2, for: 2 }, ability: 'Bolts: the first hit it takes sends it racing at double speed for 2 s.' },
     burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
@@ -603,8 +603,6 @@ export interface LevelDef {
     rx: number; ry: number;
     /** Where on each vessel (fractions of its length) lymph nodes may stand. */
     siteFractions: number[];
-    /** How far below the organ's centre the NO gauge sits in combat (default ry + 80; negative is above), where a vessel label would be under it. */
-    gaugeDrop?: number;
     /** Blood flows from the first point (off the map edge) to the last (the organ). A vessel with a `fork`
      *  ends its points at the fork, and each branch's points carry on from there to the organ. */
     vessels: VesselDef[];
@@ -644,7 +642,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('saureus', 'left', 4, 1, 3.4), g('saureus', 'lower', 4, 6, 3.4)] },
       { title: 'Fast viruses', hint: 'Viruses race in, too fast for an IgM alone. Put an IgA beside their vessel: its light hits slow whatever they strike, so your other nodes can land theirs.',
         groups: [g('saureus', 'lower', 3, 1, 4), g('virus', 'right', 9, 3, 0.35), g('virus', 'right', 7, 14, 0.35)] },
-      { title: 'Two fronts', hint: 'Viruses up one vessel, staph up another. Click a node you have to level it up (more damage, then more reach), and build on any vessel the map marks as unguarded.',
+      { title: 'Two fronts', hint: 'Viruses up one vessel, staph up another. Click a node you have to evolve it: it grows stronger and learns something of its own. Build on any vessel the map marks as unguarded.',
         groups: [g('virus', 'right', 9, 4, 0.35), g('saureus', 'upper', 5, 1, 3.6), g('virus', 'right', 7, 16, 0.35)] },
       { title: 'Staph clusters', hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph twice as hard as an IgM, and other bacteria half as hard.',
         groups: [g('saureus', 'upper', 7, 1, 3.4), g('saureus', 'left', 5, 8, 3.5), g('virus', 'lower', 9, 12, 0.4)] },
@@ -706,7 +704,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('spneumo', 'left', 6, 1, 3.4), g('virus', 'right', 8, 6, 0.35), g('virus', 'upperRight', 6, 12, 0.35)] },
       { title: 'Deep breaths', hint: 'Viral clusters and bacteria, on separate vessels: an IgA for the viruses, an IgG for the bacteria.',
         groups: [g('virus', 'left', 8, 2, 0.3), g('saureus', 'lower', 5, 1, 3.2), g('virus', 'right', 8, 14, 0.3), g('kpneumo', 'upperLeft', 4, 8, 3.2)] },
-      { title: 'Pneumonia', hint: 'Bacteria on every vessel: pneumococci and staph are both round, thick-walled bacteria, so one IgG aimed at either hits both hard. Klebsiella is a thin-walled rod.',
+      { title: 'Pneumonia', hint: 'Bacteria on four vessels, viruses on the last: pneumococci and staph are both round, thick-walled bacteria, so one IgG aimed at either hits both hard. Klebsiella is a thin-walled rod.',
         groups: [g('spneumo', 'left', 5, 1, 3.2), g('kpneumo', 'right', 5, 4, 3.2), g('spneumo', 'lower', 4, 10, 3.2), g('virus', 'lower', 8, 20, 0.3), g('saureus', 'upperRight', 4, 6, 3.2), g('virus', 'upperLeft', 8, 14, 0.3)] },
       { title: 'Coughing fit', hint: 'New: hijacker viruses. One that touches a white cell gets inside it and turns it against the lung. Kill them before they reach your cells, or keep your cells away from them; they ride the surges.',
         groups: [g('kpneumo', 'lower', 6, 1, 2.6), g('virus', 'right', 10, 2, 0.3), g('hijacker', 'left', 5, 4, 1), g('hijacker', 'right', 4, 16, 1), g('virus', 'left', 8, 20, 0.3), g('virus', 'upperRight', 8, 10, 0.3)] },
@@ -830,7 +828,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('virus', 'right', 8, 2, 0.3), g('ecoli', 'lower', 4, 1, 3.2), g('hijacker', 'left', 3, 12, 1), g('saureus', 'topLeft', 4, 4, 3)] },
       { title: 'Infection spreads', hint: 'Hijackers on two vessels. Only send a white cell where you can keep it safe.',
         groups: [g('ecoli', 'right', 6, 1, 2.6), g('hijacker', 'upper', 7, 3, 1), g('virus', 'left', 10, 6, 0.3), g('hijacker', 'lower', 7, 10, 1), g('virus', 'topLeft', 8, 14, 0.3)] },
-      { title: 'Sepsis', hint: 'The final wave: every vessel, every kind of pathogen.',
+      { title: 'Sepsis', hint: 'Everything at once, up every vessel: hijackers behind the bacteria, and viruses in numbers.',
         groups: [g('ecoli', 'left', 6, 1, 3), g('saureus', 'right', 6, 2, 3), g('virus', 'upper', 10, 6, 0.3), g('hijacker', 'left', 4, 10, 1), g('hijacker', 'right', 4, 14, 1), g('virus', 'lower', 8, 18, 0.3), g('hijacker', 'upper', 4, 22, 1), g('virus', 'topLeft', 8, 8, 0.3)] },
       { title: 'Pyelonephritis', hint: 'The infection climbs to the kidney itself: E. coli on two vessels, staph on another, hijackers on another. Each wave here is tougher than the last.',
         groups: [g('ecoli', 'right', 7, 1, 2.8), g('saureus', 'upper', 5, 3, 3), g('virus', 'left', 10, 4, 0.3), g('ecoli', 'topLeft', 5, 5, 3), g('hijacker', 'lower', 5, 8, 1), g('virus', 'right', 8, 16, 0.3)] },
@@ -880,13 +878,13 @@ export const LEVELS: LevelDef[] = [
     waves: [
       { title: 'Encapsulated', hint: 'The spleen clears bacteria in thick capsules: pneumococci, meningococci, Klebsiella. Aim IgG at them. Whatever gets through, the spleen strikes back: a fresh white cell goes out along that vessel, free, up to 3 a wave.',
         groups: [g('spneumo', 'left', 8, 1, 3.2), g('saureus', 'upper', 5, 4, 3.4), g('virus', 'right', 8, 8, 0.35)] },
-      { title: 'Two capsules', hint: 'Meningococci on some vessels, Klebsiella on others: both wear capsules, so an IgG aimed at either does well.',
+      { title: 'Two capsules', hint: 'Meningococci on one vessel, Klebsiella on another: both wear capsules, so an IgG aimed at either does well.',
         groups: [g('nmening', 'lowerLeft', 4, 1, 3), g('kpneumo', 'right', 4, 3, 3.2), g('virus', 'upper', 6, 10, 0.3), g('saureus', 'lower', 3, 6, 3)] },
       { title: 'Hijacked', hint: 'Hijackers are among them: keep your white cells, and the ones the spleen sends back, away from their vessel.',
         groups: [g('spneumo', 'left', 8, 1, 3), g('nmening', 'lowerRight', 7, 3, 3), g('hijacker', 'upper', 4, 8, 1), g('kpneumo', 'lower', 6, 5, 3), g('virus', 'right', 10, 14, 0.3)] },
       { title: 'Sepsis of the blood', hint: 'Everything at once, up every vessel.',
         groups: [g('spneumo', 'right', 8, 1, 2.8), g('nmening', 'left', 8, 3, 2.8), g('kpneumo', 'lowerLeft', 7, 5, 3), g('saureus', 'lowerRight', 6, 2, 3), g('hijacker', 'upper', 5, 10, 1), g('virus', 'lower', 12, 14, 0.3)] },
-      { title: 'Overwhelming infection', hint: 'Capsules up every vessel: pneumococcus, meningococcus and Klebsiella, and hijackers on one. Let the spleen strike back where they get through.',
+      { title: 'Overwhelming infection', hint: 'Capsules on most vessels: pneumococcus, meningococcus and Klebsiella, and hijackers on one. Let the spleen strike back where they get through.',
         groups: [g('spneumo', 'lower', 8, 1, 2.8), g('nmening', 'upper', 7, 3, 2.8), g('saureus', 'lowerRight', 5, 4, 3), g('kpneumo', 'right', 6, 5, 3), g('hijacker', 'lowerLeft', 5, 10, 1), g('virus', 'left', 12, 12, 0.3)] },
       { title: 'Boss: malaria', hint: 'The malaria parasite (Plasmodium) hides in red blood cells: nothing can hit it then. IgM and IgE wear it down; IgG barely scratches it.',
         groups: [g('plasmodium', 'lowerLeft', 1, 2, 1), g('spneumo', 'left', 8, 6, 3), g('virus', 'right', 13, 12, 0.3)] },
@@ -894,8 +892,8 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'marrow', seed: 7, title: 'The Bone Marrow', organ: 'Marrow', tagline: 'Where white cells are born.',
-    twist: 'It makes white cells: your white cell comes out stronger every wave, with 25% more health and damage for each wave cleared.',
-    feature: 'A stronger white cell every wave',
+    twist: 'It makes white cells: yours come out stronger every wave, with 25% more health and damage for each wave cleared.',
+    feature: 'Stronger white cells every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
     iggPerTarget: { mtb: 3 },
     hp: 24, startEnergy: 200, cells: 1, income: 1.36, toughness: 0.9, // (pathogens 10% weaker: the hardest organ in the career lab, 53% of careers cleared it)
@@ -928,13 +926,13 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'Osteomyelitis', hint: 'Staph has reached the bone. Your white cell starts plain: the marrow sends it out stronger after every wave you clear.',
+      { title: 'Osteomyelitis', hint: 'Staph has reached the bone. White cells start plain here: the marrow sends them out stronger after every wave you clear.',
         groups: [g('saureus', 'topLeft', 8, 1, 2.8), g('saureus', 'bottomRight', 6, 4, 3), g('virus', 'topMid', 8, 8, 0.35)] },
       { title: 'A slow cough', hint: 'TB (tuberculosis): slow, tough and hard to see. Aim IgG at it if you have the target.',
         groups: [g('mtb', 'topRight', 6, 1, 3.4), g('saureus', 'topLeft', 7, 3, 3), g('ecoli', 'bottomMid', 4, 6, 3), g('virus', 'bottomRight', 8, 10, 0.3)] },
       { title: 'Seeded in the bone', hint: 'Tuberculosis on several vessels, hijackers on another.',
         groups: [g('mtb', 'topLeft', 5, 1, 3.2), g('mtb', 'bottomRight', 4, 4, 3.2), g('ecoli', 'topMid', 7, 6, 3), g('hijacker', 'bottomMid', 4, 9, 1), g('saureus', 'bottomLeft', 6, 3, 3), g('virus', 'topRight', 10, 14, 0.3)] },
-      { title: 'Every side', hint: 'Five white cells now: spread them where the bacteria are thickest.',
+      { title: 'Every side', hint: 'Every vessel at once. Your white cells come out almost twice as strong by now: send them where the bacteria are thickest.',
         groups: [g('mtb', 'bottomLeft', 5, 1, 3.2), g('saureus', 'topRight', 9, 2, 2.6), g('ecoli', 'bottomRight', 6, 4, 3.2), g('mtb', 'topMid', 3, 6, 3.4), g('hijacker', 'topLeft', 5, 10, 1), g('virus', 'bottomMid', 12, 14, 0.3)] },
       { title: 'Spreading through bone', hint: 'TB, staph and hijackers, each on vessels of their own. TB is slow and very tough, and a neutrophil only does it half harm.',
         groups: [g('mtb', 'topMid', 5, 1, 3.2), g('saureus', 'bottomLeft', 8, 2, 2.6), g('ecoli', 'topRight', 6, 4, 3), g('mtb', 'bottomRight', 4, 5, 3.2), g('hijacker', 'bottomMid', 5, 10, 1), g('virus', 'topLeft', 12, 14, 0.3)] },
@@ -1047,7 +1045,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('spyogenes', 'topLeft', 8, 1, 2.6), g('saureus', 'bottomRight', 7, 3, 3), g('ecoli', 'left', 6, 6, 3), g('hijacker', 'top', 3, 9, 1), g('virus', 'right', 10, 12, 0.3)] },
       { title: 'Drainage', hint: 'Everything the body drains comes here: up most of the vessels now.',
         groups: [g('spyogenes', 'topRight', 9, 1, 2.4), g('ecoli', 'bottomLeft', 7, 3, 3), g('saureus', 'left', 7, 2, 3), g('hijacker', 'right', 4, 9, 1), g('jumper', 'bottomRight', 8, 12, 0.4)] },
-      { title: 'Overwhelmed', hint: 'The last wave before the boss. Keep your lymph nodes from being worn down.',
+      { title: 'Overwhelmed', hint: 'Six vessels at once. Whatever gets through wears down the lymph nodes on its vessel, so hold the edges.',
         groups: [g('spyogenes', 'bottomLeft', 10, 1, 2.2), g('saureus', 'topRight', 8, 2, 2.6), g('ecoli', 'topLeft', 8, 4, 2.8), g('spyogenes', 'right', 6, 6, 2.6), g('hijacker', 'bottomRight', 5, 10, 1), g('jumper', 'top', 9, 14, 0.4)] },
       { title: 'Lymphadenitis', hint: 'The node swells: strep, staph, E. coli, hijackers and jumpers, spread over six vessels.',
         groups: [g('spyogenes', 'topLeft', 9, 1, 2.4), g('saureus', 'bottomLeft', 8, 2, 2.6), g('ecoli', 'right', 7, 4, 2.8), g('spyogenes', 'top', 6, 6, 2.6), g('hijacker', 'left', 5, 10, 1), g('jumper', 'bottomRight', 10, 14, 0.4)] },
@@ -1064,7 +1062,7 @@ export const LEVELS: LevelDef[] = [
     hp: 20, startEnergy: 200, cells: 1, income: 0.87,
     wounds: { from: 0.2, to: 0.5 },
     map: {
-      center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8], gaugeDrop: 136,
+      center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8],
       vessels: [
         { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 430 }, { x: 180, y: 410 }, { x: 320, y: 430 }],
           fork: { branches: [
@@ -1099,7 +1097,7 @@ export const LEVELS: LevelDef[] = [
         groups: [g('paeruginosa', 'left', 8, 1, 2.8), g('paeruginosa', 'bottomRight', 7, 4, 3), g('spyogenes', 'topMid', 8, 6, 2.8), g('saureus', 'bottomLeft', 8, 3, 2.8), g('virus', 'bottomMid', 10, 9, 0.35), g('jumper', 'right', 7, 14, 0.4)] },
       { title: 'Cellulitis', hint: 'The infection spreads under the skin: every vessel at once, and a few hijackers. Keep your white cells away from them.',
         groups: [g('paeruginosa', 'bottomLeft', 7, 1, 2.6), g('paeruginosa', 'left', 6, 5, 2.6), g('saureus', 'right', 7, 2, 2.4), g('saureus', 'topMid', 6, 7, 2.4), g('spyogenes', 'bottomRight', 6, 4, 2.6), g('spyogenes', 'bottomMid', 6, 8, 2.6), g('paeruginosa', 'topMid', 5, 12, 2.8), g('paeruginosa', 'right', 5, 14, 2.8), g('hijacker', 'left', 3, 16, 1.2), g('jumper', 'bottomMid', 12, 14, 0.4)] },
-      { title: 'Abscess', hint: 'Pseudomonas, staph, strep, hijackers and jumpers, spread over every vessel: the map and the panel say which comes where.',
+      { title: 'Abscess', hint: 'Pseudomonas, staph, strep, hijackers and jumpers, spread over every vessel: the map shows which comes where.',
         groups: [g('paeruginosa', 'right', 7, 1, 2.6), g('saureus', 'bottomLeft', 8, 2, 2.4), g('spyogenes', 'left', 7, 4, 2.6), g('paeruginosa', 'bottomMid', 6, 6, 2.6), g('spyogenes', 'topMid', 6, 8, 2.6), g('hijacker', 'bottomRight', 3, 14, 1.2), g('jumper', 'left', 12, 14, 0.4)] },
       { title: 'Boss: flesh-eating strep', hint: 'Necrotising fasciitis. Every antibody strike makes it faster, up to more than twice its speed: slow it with IgA, or hit it hard and fast with IgE. Strep and Pseudomonas pour in through the wounds behind it.',
         groups: [g('necrotizer', 'left', 1, 2, 1), g('paeruginosa', 'bottomRight', 14, 4, 1.8), g('paeruginosa', 'topMid', 10, 7, 2), g('spyogenes', 'bottomLeft', 12, 3, 1.8), g('spyogenes', 'right', 12, 9, 1.8), g('saureus', 'bottomMid', 9, 6, 2), g('saureus', 'left', 10, 12, 2), g('hijacker', 'topMid', 3, 16, 1.2), g('virus', 'right', 17, 14, 0.3)] },
@@ -1160,13 +1158,13 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 'eye', seed: 11, title: 'The Eye', organ: 'Eye', tagline: 'Immune-privileged: you defend it alone.',
-    twist: 'Immune privilege: no white cells, neutrophils or basophils come to the eye. Only your lymph nodes defend it, but antibiotic eye drops cost half.',
+    twist: 'Immune privilege: no white cells, neutrophils, basophils or lymphocytes come to the eye, only mast cells. Your lymph nodes defend it, and antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
     toughness: 0.78, // (0.98 until 2026-12-23: no white cells come here, and its bacteria divide now)
     hp: 22, startEnergy: 180, cells: 0, income: 1.08, abxCost: 0.5,
     map: {
-      center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8], gaugeDrop: -200,
+      center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
         { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 200, y: -40 }, { x: 300, y: 150 }, { x: 480, y: 250 }],
           fork: { branches: [
@@ -1196,7 +1194,7 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'Conjunctivitis', hint: 'The eye is immune-privileged: no white cells come here, only mast cells. Your lymph nodes are all there is.',
+      { title: 'Conjunctivitis', hint: 'The eye keeps white cells out: only mast cells come here, so your lymph nodes have to do the work.',
         groups: [g('saureus', 'left', 4, 1, 3), g('chlamydia', 'right', 4, 4, 3), g('virus', 'topRight', 5, 8, 0.35)] },
       { title: 'Trachoma', hint: 'Chlamydia, the commonest infectious cause of blindness: aim IgG at it.',
         groups: [g('chlamydia', 'left', 8, 1, 2.8), g('paeruginosa', 'bottom', 6, 3, 3), g('saureus', 'right', 6, 6, 3), g('virus', 'topLeft', 9, 10, 0.3)] },
@@ -1261,5 +1259,5 @@ export function igaHold(form: number, perks: { igaSlow?: number; slowTime?: numb
   const NL = CONFIG.nodeLevels, st = CONFIG.nodes.iga;
   return { to: st.slow! * NL.igaSlow[form - 1] * (perks.igaSlow ?? 1), sec: st.slowSeconds! * NL.igaSlowTime[form - 1] * (perks.slowTime ?? 1) * (perks.igaTime ?? 1) };
 }
-/** A lymph node type with its role: "IgM · guardian". */
-export const nodeLabel = (t: NodeType) => `${CONFIG.nodes[t].short} · ${CONFIG.nodes[t].role}`;
+/** An organ's name without its article: "Heart", "Bone Marrow". */
+export const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');

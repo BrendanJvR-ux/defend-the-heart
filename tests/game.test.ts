@@ -2,22 +2,21 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { CONFIG, LEVELS, BACTERIA, DIFFICULTIES, type BacteriumType, type LevelDef, type NodeType, type PathogenType } from '../src/config';
 import * as map from '../src/level';
 import { siteById, dist } from '../src/level';
-import { layoutLabels, ROUTE_KEYS, type Box } from '../src/labels';
+import { ROUTE_KEYS } from '../src/routes';
 import { organCacheKey, organImageScale } from '../src/organCache';
 import { inspectHtml } from '../src/inspect';
 import { NO_PERKS, perksOf, freshCareer, snapshot, onOrganEnd, buy, type Perks, type UpgradeId } from '../src/career';
-import { repairWorn } from '../src/defender';
 // live bindings: always the currently loaded organ
 const M = map;
 import { acidOn,
-  newGame, sendUnit, sendUnitCheck, buyUnit, covers, infect, surging, nextBreath, activeBoss, filtered, totalWaves, canStartWave, startWave, step, aliveCells, pathogenPos,
+  newGame, sendUnit, sendUnitCheck, buyUnit, covers, infect, surging, nextBreath, filtered, totalWaves, canStartWave, startWave, step, aliveCells, pathogenPos,
   placeNode, buildCheck, endlessWave, waveSpawns, resumeGame, nodeAt, hurt, hidden, iggMultiplier, retargetNode, advance, nextSpeed, SPEEDS, leakSummary, type State, type Pathogen,
   cancelNode, cancelCheck, stageLevel, stageMap, BOSSES, nodeCost, igeLife,
   bossName,
   PACE, unitPrice } from '../src/sim';
 
 import {
-  tick, finishWave, mk, go, guarding, quiet, bossHelp, sensibleBuild, sensibleSend, noBuild, blindBuild, clumsyBuild, clumsySend, play, ALL_PERKS, careerRun,
+  tick, finishWave, mk, go, guarding, quiet, repairWorn, bossHelp, sensibleBuild, sensibleSend, noBuild, blindBuild, clumsyBuild, clumsySend, play, ALL_PERKS, careerRun,
 } from './players';
 
 describe('Defend the Heart: sending cells', () => {
@@ -28,7 +27,7 @@ describe('Defend the Heart: sending cells', () => {
   it('cells are sent only during a wave, unpaused, up a vessel of this organ, and paid for when none waits', () => {
     const s = newGame(0); expect(sendUnit(s, 'white', 'left')).toBe(false);
     expect(sendUnitCheck(s, 'white', 'left').reason).toMatch(/during a wave/);
-    startWave(s); s.paused = true; expect(sendUnitCheck(s, 'white', 'left').reason).toBe('Paused.');
+    startWave(s); s.paused = true; expect(sendUnitCheck(s, 'white', 'left').reason).toBe('The game is paused: resume it first.');
     s.paused = false; expect(sendUnitCheck(s, 'white', 'nope' as never).reason).toBe('Not a vessel of this organ.');
     expect(sendUnit(s, 'white', 'left')).toBe(true); s.energy = 0; expect(sendUnitCheck(s, 'white', 'left').reason).toMatch(/Needs \d+ energy/);
   });
@@ -515,7 +514,7 @@ describe('Defend the Heart: bosses', () => {
     go(s, M.VESSEL_IDS.find((v) => v !== g.vessel)!); s.nodes = []; s.cells = [];
     s.spawns = s.spawns.filter((x) => x.type === g.type);
     tick(s, 2.5);
-    const b = activeBoss(s)!;
+    const b = s.pathogens.find((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss)!;
     expect(b).toBeTruthy();
     return { s, b };
   }
@@ -578,7 +577,7 @@ describe('Defend the Heart: forking vessels', () => {
   it('a forked vessel becomes two routes sharing an identical stem', () => {
     expect(M.VESSEL_IDS).toEqual(['leftA', 'leftB', 'right', 'lower', 'upper']);
     expect(M.ENTRY_IDS).toEqual(['left', 'right', 'lower', 'upper']);
-    expect(M.entryOf('leftB')).toBe('left'); expect(M.siblingOf('leftA')).toBe('leftB'); expect(M.siblingOf('right')).toBeNull();
+    expect(M.entryOf('leftB')).toBe('left');
     expect(M.routesOf('left')).toEqual(['leftA', 'leftB']);
     const f = M.forkAt('leftA'); expect(f).toBe(M.forkAt('leftB')); expect(f).toBeGreaterThan(300);
     for (const d of [0, f / 2, f - 1]) expect(dist(M.pointAt(M.VESSELS.leftA, d), M.pointAt(M.VESSELS.leftB, d))).toBeLessThan(0.01);
@@ -669,45 +668,7 @@ describe('Defend the Heart: forking vessels', () => {
   });
 });
 
-describe('Defend the Heart: map labels', () => {
-  // Palatino bold at 24px runs about 13 map units a character
-  const widthOf = (text: string) => text.length * 13;
-  const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const hitsCircle = (b: Box, c: { x: number; y: number }, r: number) => {
-    const nx = Math.max(b.x, Math.min(c.x, b.x + b.w)), ny = Math.max(b.y, Math.min(c.y, b.y + b.h));
-    return Math.hypot(nx - c.x, ny - c.y) < r;
-  };
-  for (let i = 0; i < LEVELS.length; i++) {
-    it(`${LEVELS[i].title}: every vessel label (and its DILATED tag) clears the build sites, the other labels and the map edge, and names its key`, () => {
-      newGame(i);
-      const labels = layoutLabels(widthOf);
-      // one per vessel entering the map, plus one per branch of each fork
-      expect(labels.length).toBe(M.ENTRY_IDS.length + M.ENTRY_IDS.filter((e) => M.routesOf(e).length > 1).length * 2);
-      for (const l of labels) {
-        for (const site of M.SITES) expect(hitsCircle(l.box, site, 32), `${l.text} over site ${site.id}`).toBe(false);
-        expect(l.box.x).toBeGreaterThanOrEqual(0); expect(l.box.y).toBeGreaterThanOrEqual(0);
-        expect(l.box.x + l.box.w).toBeLessThanOrEqual(M.W); expect(l.box.y + l.box.h).toBeLessThanOrEqual(M.H);
-        for (const o of labels) if (o !== l) expect(overlaps(l.box, o.box), `${l.text} over ${o.text}`).toBe(false);
-      }
-      // every route's name carries the key that opens it (1 to 9, then 0, - and =), each once; a fork's stem has none
-      const keys = labels.filter((l) => l.key).map((l) => l.key);
-      expect(keys.sort()).toEqual(M.VESSEL_IDS.map((_, k) => ROUTE_KEYS[k]).sort());
-      for (const l of labels) if (l.key) expect(ROUTE_KEYS.indexOf(l.key)).toBe(M.VESSEL_IDS.indexOf(l.v));
-      // on a touch screen there are no keys to show
-      expect(layoutLabels(widthOf, false).every((l) => !l.key)).toBe(true);
-    });
-  }
-  it('on late endless stages too (longer vessels, more sites), every vessel label clears the sites, the other labels and the map edge', () => {
-    for (const stage of [12, 22, 34]) for (let i = 0; i < LEVELS.length; i++) {
-      newGame(i, NO_PERKS, undefined, stage);
-      const labels = layoutLabels(widthOf);
-      for (const l of labels) {
-        for (const site of M.SITES) expect(hitsCircle(l.box, site, 32), `stage ${stage} ${LEVELS[i].id}: ${l.text} over site ${site.id}`).toBe(false);
-        expect(l.box.x >= 0 && l.box.y >= 0 && l.box.x + l.box.w <= M.W && l.box.y + l.box.h <= M.H, `stage ${stage} ${LEVELS[i].id}: ${l.text} off the map`).toBe(true);
-        for (const o of labels) if (o !== l) expect(overlaps(l.box, o.box), `stage ${stage} ${LEVELS[i].id}: ${l.text} over ${o.text}`).toBe(false);
-      }
-    }
-  });
+describe('Defend the Heart: keys for the vessels', () => {
   it('every organ has at most 12 routes, so every route has a key', () => {
     for (let i = 0; i < LEVELS.length; i++) { newGame(i); expect(M.VESSEL_IDS.length, LEVELS[i].id).toBeLessThanOrEqual(ROUTE_KEYS.length); }
   });
@@ -1018,7 +979,7 @@ describe('Defend the Heart: the new rules', () => {
     const j = mk(s, 'jumper', M.VESSEL_IDS[0], 10);
     expect(inspectHtml(s, j)).toContain('leaps once to another vessel');
     const h = mk(s, 'hpylori', M.VESSEL_IDS[0], 10), card = inspectHtml(s, h);
-    expect(card).toContain('Lodges'); expect(card).toContain(`Organ damage</b> ${2 * CONFIG.pathogens.hpylori.heartDamage}`);
+    expect(card).toMatch(/lodges/i); expect(card).toContain(`Organ damage</b> ${2 * CONFIG.pathogens.hpylori.heartDamage}`);
     const t = mk(s, 'mtb', M.VESSEL_IDS[0], 10); expect(inspectHtml(s, t)).toContain('Lodges');
     const inf = mk(s, 'infected', s.nodes[0].vessel, 10); inf.goalSite = s.nodes[0].site;
     expect(inspectHtml(s, inf)).toContain('Going for the lymph node');

@@ -2,7 +2,7 @@
 // (it evolves with energy on an organ: a different structure at each level, named in src/evolution.ts, with stars along
 // the top for each level), and an IgG in the look of the family of bacteria it is aimed at.
 import { inkSprite, sculptSprite, seeded } from './ink';
-import type { BacteriumType, NodeType } from './config';
+import type { BacteriumType, NodeType, PathogenType } from './config';
 
 export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
   igm: { base: '#e0a33a', dark: '#8a5a12', light: '#f6d68a' },
@@ -16,27 +16,22 @@ export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: 
 
 const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', PINK = '#d89090';
 
-/** IgG's looks: one for each bacterium it can be aimed at (generic for S. aureus, free). */
-export type IggSkin = 'classic' | 'lancet' | 'chained' | 'comet' | 'kidney' | 'inclusion' | 'spiked' | 'lobed' | 'capsuled' | 'flagellar' | 'veined' | 'spiral';
-export const IGG_SKINS: { skin: IggSkin; name: string; targets: string }[] = [
-  { skin: 'classic', name: 'Generic', targets: 'Staph (free)' },
-  { skin: 'lancet', name: 'Lancet pairs', targets: 'Pneumococci' },
-  { skin: 'chained', name: 'Chained', targets: 'Strep' },
-  { skin: 'comet', name: 'Comet tails', targets: 'Listeria' },
-  { skin: 'kidney', name: 'Kidney pair', targets: 'Meningococci' },
-  { skin: 'inclusion', name: 'Inclusion', targets: 'Chlamydia' },
-  { skin: 'spiked', name: 'Spiked', targets: 'TB' },
-  { skin: 'lobed', name: 'Lobed', targets: 'E. coli' },
-  { skin: 'capsuled', name: 'Capsuled', targets: 'Klebsiella' },
-  { skin: 'flagellar', name: 'Flagellar', targets: 'Salmonella' },
-  { skin: 'veined', name: 'Veined', targets: 'Pseudomonas' },
-  { skin: 'spiral', name: 'Spiral', targets: 'H. pylori' },
-];
+/** IgG's looks, one for each bacterium it can be aimed at (the plain one for S. aureus), and what each is called. */
+const IGG_LOOKS = {
+  classic: 'plain', lancet: 'lancet pairs', chained: 'chained', comet: 'comet tails', kidney: 'kidney pair', inclusion: 'inclusion',
+  spiked: 'spiked', lobed: 'lobed', capsuled: 'capsuled', flagellar: 'flagellar', veined: 'veined', spiral: 'spiral',
+} as const;
+export type IggSkin = keyof typeof IGG_LOOKS;
 export const IGG_SKIN_OF: Record<BacteriumType, IggSkin> = {
   saureus: 'classic', spneumo: 'lancet', spyogenes: 'chained', listeria: 'comet', nmening: 'kidney', chlamydia: 'inclusion',
   mtb: 'spiked', ecoli: 'lobed', kpneumo: 'capsuled', salmonella: 'flagellar', paeruginosa: 'veined', hpylori: 'spiral',
 };
 
+/** What the look of an IgG aimed at this pathogen is called (null: none aims at it, or it keeps its plain look). */
+export function iggLookName(t: PathogenType): string | null {
+  const look = IGG_SKIN_OF[t as BacteriumType];
+  return look && look !== 'classic' ? IGG_LOOKS[look] : null;
+}
 /** The look of a placed IgG: its target's family. */
 export function iggSkin(n: { type: NodeType; targets: BacteriumType[] }): IggSkin {
   if (n.type !== 'igg') return 'classic';

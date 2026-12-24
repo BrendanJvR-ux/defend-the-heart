@@ -650,6 +650,118 @@ Tests: 934 pass, 8 skipped, exit 0; type check clean (`tests/practice.test.ts`, 
 `tests/pages.test.ts` are new).
 Not checked: a screen reader; a real phone.
 
+### Phase 5: one place for each thing
+
+**Screens and menus.** Defend and Infect stay the two ways to play, with one Daily Outbreak, one Infect a Friend and one
+page for each subject; every shortcut opens the same page (`src/firstHour.ts` lists the modes once, for the title, the
+mode pages and the game's own menu).
+- The game's menu holds what belongs to the game in hand (back to it, retry the wave, restart the organ, the
+  laboratory, the Field Guide, How to play, Settings, the way out); its copies of Defend, Infect, Atlas and Stats are
+  gone, and three pause plates are one (`src/gameMenu.ts`).
+- What each reference page is for: **the tutorial** is played; **How to play** has the rules in short sections that fold
+  (half its former length; its copies of the Field Guide, the Atlas and the combinations are gone); **the Field Guide**
+  has the pathogens and the defences, filled in as they are met; **the Atlas** has the organs: the anatomy, the seals
+  and best runs (the Mastery page is part of it now, since it showed the same organ a second time).
+- “Survive my outbreak” is gone: it was Infect a Friend under another name, by the same code.
+- Statistics and replays stay one page with two parts; the laboratory is the only place that takes gold.
+- Settings' “Experimental” is “Optional rules”: they are finished, off unless chosen, and say so.
+
+**On the screen in a game.** The top bar keeps health, wave, energy, speed and pause. Gone from it, because the same
+stood elsewhere or could not be used just then: gold, Restart, the cells waiting, the word “Stable”; the pictures of the
+coming pathogens show there only where no panel lists them. The information drawer is gone (its three parts are on the
+wave card, on the node's card and in the pause menu), and so are the panel's price list (building is by the site's ring or by picking
+a kind up in the panel, each with its true price), “You have X energy” in the pop-ups, notes that repeated what the map had just
+shown, the next wave on the card of the wave that ended, and the wave-end card's four ways of saying that nothing got
+through. Three ways to start a wave, three to open a pathogen's card and two to pay for a cell are one each.
+- A pathogen's card is half as long: what it is, its health, what it is weak to with the wave card's pictures, one line of
+  figures, each of its tricks once.
+- A tip goes as soon as it has been followed, and does not come if it already was.
+- An attack's screens say infection, budget and squads once each; a squad's name stands on a line of its own and is no
+  longer cut off, and on a phone the top bar with its Menu button is on the screen again.
+- An upright window is one column at every width: the top bar, the map as wide as the window, the cells under it in a
+  wave, then the panel. Above 980 px it used to be a third-sized map beside a mostly empty panel (map scale at
+  1000 × 1000 0.333, now 0.486; at 1024 × 1366 0.345, now 0.498). Energy is told once there too, in the top bar, and the
+  tray of cells comes with the wave, as in the full window.
+- How many pathogens are left stands beside the wave's number at every width (it was hidden from 981 to 1320 px, where
+  nothing else says it once the panel is folded).
+
+**Buttons that answer.** What changes while a wave runs is patched in place instead of rebuilt (`src/morph.ts`, which the
+attack's panel already used). A rebuilt button loses the click of whoever is pressing it: with a cell picked and the
+panel open its list of vessels was rebuilt 13 times in 3 seconds, a pathogen's card 20 times. Of ten slow presses on the
+card's × one was answered, on a node's card six; now ten of ten on both. In the released build the squares of the cells
+were rebuilt 11 times in 3 seconds with a cell picked. The pathogen's card also stands still while the pointer is on it.
+By the keyboard, the focus comes back to the Menu button, and to the list of places when the ring opened from it closes.
+
+**Rules, kinds and rewards.** Every node, form, cell, pathogen, ability, currency, research item, mode and reward was gone
+through and, where it could be, measured (scripted players and probes in `.claude/qa-harness/p5`). None is inferior to
+another everywhere, and none does another's work, so **no number of the rules changed in this phase**; what was wrong
+was words.
+
+| | What it is for | Measured |
+|---|---|---|
+| IgM, Guardian | most damage a place can hold | share of a wave destroyed alone on a site, forms I/II/III: 69/87/100%, IgA 48/61/85, complement 48/55/86 |
+| IgG, Hunter | one bacterium, chosen beforehand | twice the damage to it, half to the rest |
+| IgA, Binder | most damage for its energy, and slows | leaving it out of an equal-cost defence: −5.7 points |
+| IgE, Spark | a burst for a wave or two | alone 76% of a wave, spent after two; leaving it out −9.8 |
+| Interferon, Watchfire | viruses: no copies, no splitting | leaving it out on the lungs −5 |
+| Complement, Marker | makes the others' hits count for more | leaving it out −2.3 |
+| IgD, Messenger | the nodes round it fire faster | leaving it out on the kidney −4 |
+| White cell | all round, not where hijackers or HIV come | 11.3% of a wave's health per 100 energy on average |
+| Neutrophil | tough bacteria, hijackers' waves | 6.0 on average, 16 on the kidney |
+| Lymphocyte | viral bosses | 5.5; 10.2 to 13.6 on the lungs, liver and marrow |
+| Basophil | bosses of the liver and the stomach | 3.3; 10 and 7.6 there |
+| Mast cell | crowds | 6.6; 25.6 on the kidney |
+
+Energy is for the organ being defended, gold for research between organs, stars and seals for the collections and the
+helps they open, infection for one's own attacks, rating for playing against others: none buys what another buys.
+All 35 pathogens have a trait of their own.
+
+Words that were wrong and are right now: advice on two waves and three seals, HIV's tip, research that described earlier
+rules, prices that left out the half-price first node, which pathogens come where, who can fight what.
+
+**Code.**
+- One way to keep and read what is stored on the device (`src/store.ts`): there were eleven, in five files.
+- Written once instead of two or three times: the codes of shared links, counting words, lists in words, an organ's
+  name, the dice of the drawings, the escaping of names, the IgG's look and its name, what cells do to a boss, the way
+  back at the foot of a page, the list of modes.
+- Out of the game: `src/labels.ts` (laid out vessel names the map no longer writes), about twenty functions nobody
+  called, five scripted players that only the tests use (now in `tests/players.ts`), and the drawing of a 4000 × 2500
+  paper for every organ that only the 3D prototype shows (now `src/three/paper.ts`; the game used to make and keep two).
+- One listener for the page being hidden instead of three.
+- `src/style.css`: 192 to 174 kB, 249 lines fewer: every rule that nothing on any page or in any state of the game can
+  match (found by recording which rules matched while every screen was walked through in a browser, then reading the
+  source for each that never did), the page for wide upright windows and its own folding of the panel, comments about
+  layouts that are gone.
+- The page is no longer read back as text on every frame to see whether the panel had changed (for a tutorial that was
+  not running).
+- `tests/redundancy.test.ts` (new) keeps it so: one place for each thing on the screen, one page for each subject, no helper written
+  out twice, no module that only the tests use, storage reached in one place.
+
+Kept on purpose: `src/net.ts` with `docs/MULTIPLAYER.md` (the pieces for live matches, used by tests only and not in the
+build) and the 3D prototype (`play3d.html`, not linked from the game and left out of the itch.io build). Both are the
+owner's to keep or drop. Rules that old saves and replays need stay: buying by the old operation, the *Glass Cannon* card's
+missing white cell.
+
+**Faults of the released game found on the way and mended.** Reproduced on the released build: a pathogen's card in a
+wave was laid out below the window, so a press on a pathogen showed nothing; a press on a cell's square could be lost
+(above). Reproduced on the working tree and the same
+in the released code: Enter on a folded heading of the panel started the wave; the pause plate stood under a boss's
+bar. Read in the code: Space on a focused button of the panel paused instead of pressing it; the aiming list offered
+nine bacteria that never come; the discovery for HIV's second method could not be earned; one tip could never show.
+
+Fifteen texts of the rules' tables changed and one unused field left them, no number (every value compared with phase
+4's), so the stamp is `110g2cz` (was `11p98km`); replays recorded before still play, marked as recorded under earlier rules.
+
+Checked in the headless Chrome with real mouse and key events, no console errors: every page and plate at 1440×900,
+844×390 and upright; every room of the laboratory at two sizes; the whole tutorial at 1440×900 and 844×390; a practice
+over a saved campaign, ended five ways, the campaign the same to the last value; every way in and out of the shared
+pages with the focus where it was; the ring, a node's card and a pathogen's card at three sizes; an attack planned and
+played at two sizes; the heart and the stomach won and lost at two sizes; three text sizes; fourteen window sizes from
+640×480 to 1920×1080 and four upright ones; a build and a wave by the keyboard alone; the 3D prototype's page.
+Tests: 1015 pass, 8 skipped, exit 0; type check clean (`tests/redundancy.test.ts`, `tests/aim.test.ts`, `tests/words.test.ts` and
+`tests/store.test.ts` are new).
+Not checked: a person new to the game reading its texts; a screen reader; a real phone.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

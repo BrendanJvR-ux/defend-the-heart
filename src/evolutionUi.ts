@@ -26,10 +26,12 @@ export function defendersHtml(found: readonly string[] | undefined, kinds: reado
   const rows = kinds.map((t) => {
     const top = formKnown(found, t, MAX_LEVEL);
     const forms = ([1, 2, 3] as const).map((l) => {
-      const known = formKnown(found, t, l);
-      return `<li class="${known ? '' : 'hidden'}"><img alt="" src="${pic(t, l, 'classic', !known)}" width="96" height="75"><b>${esc(known ? nodeTitle(t, l) : l === MAX_LEVEL ? 'Final form' : 'Not yet evolved')}</b><small>${esc(known ? EVOLUTION[t].forms[l - 1] : l === MAX_LEVEL ? 'A silhouette until one of your nodes reaches it.' : `Evolve ${l === 2 ? 'one' : 'one again'} between waves to see it.`)}</small>${known && l > 1 ? `<small class="gain">${esc(levelGain(t, l as 2 | 3))}</small>` : ''}</li>`;
+      const known = formKnown(found, t, l), img = `<img alt="" src="${pic(t, l, 'classic', !known)}" width="96" height="75">`;
+      if (!known) return `<li class="hidden">${img}<b aria-hidden="true">?</b><span class="vh">Not yet found</span></li>`;
+      return `<li>${img}<b>${esc(nodeTitle(t, l))}</b><small>${esc(EVOLUTION[t].forms[l - 1])}</small>${l > 1 ? `<small class="gain">${esc(levelGain(t, l as 2 | 3))}</small>` : ''}</li>`;
     }).join('');
     return `<section class="defender"><h4>${esc(nodeClass(t))} <i class="role">${esc(CONFIG.nodes[t].role)}</i></h4><ol class="evoForms">${forms}</ol>${top ? `<p class="motto">“${esc(EVOLUTION[t].motto)}” <small>${esc(nodeFullName(t, MAX_LEVEL))}</small></p>` : ''}</section>`;
   }).join('');
-  return `<h3 class="defHead">The defenders <small>${have} of ${kinds.length * MAX_LEVEL} forms found · a lymph node evolves twice on an organ, with energy, between waves</small></h3><div class="defenders">${rows}</div>`;
+  const all = kinds.length * MAX_LEVEL;
+  return `<h3 class="defHead">The defenders <small>${have} of ${all} forms found</small></h3>${have < all ? '<p class="sub">A silhouette is a form none of your nodes has reached yet: a node evolves twice on an organ, between waves.</p>' : ''}<div class="defenders">${rows}</div>`;
 }

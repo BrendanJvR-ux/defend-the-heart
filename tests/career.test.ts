@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
 import { newGame, placeNode, nodeAt, startWave, step, resumeGame, type State } from '../src/sim';
-import { SAVE_KEY, BACKUP_KEY, freshCareer, loadCareer, saveCareer, snapshot, onOrganEnd, unlockedCount, goldFor, buy, perksOf, UPGRADES, NO_PERKS, organBacteria, missingTargets, recordEndless, endlessOpen, exportCareer, importCareer, type KV } from '../src/career';
+import { SAVE_KEY, BACKUP_KEY, freshCareer, loadCareer, saveCareer, snapshot, onOrganEnd, unlockedCount, goldFor, buy, perksOf, UPGRADES, NO_PERKS, organBacteria, recordEndless, endlessOpen, exportCareer, importCareer, type KV } from '../src/career';
 
 /** An in-memory store standing in for localStorage. */
 function memory(init: Record<string, string> = {}): KV & { data: Record<string, string> } {
@@ -151,7 +151,7 @@ describe('Career: gold and the shop', () => {
     expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Not enough gold.' }); expect(c.bought['dmg-igm']).toBe(1);
     c.gold = 17880; for (let i = 0; i < 14; i++) expect(buy(c, 'dmg-igm').ok).toBe(true);
     expect([c.bought['dmg-igm'], c.gold]).toEqual([15, 17880 - (30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110 + 1500 + 2250 + 3000 + 4500 + 6000)]);
-    expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top level.' }); expect(c.gold).toBe(0);
+    expect(buy(c, 'dmg-igm')).toEqual({ ok: false, reason: 'Already at the top rank.' }); expect(c.gold).toBe(0);
   });
 
   it('prices match the design (half again the base prices above 150 gold): fifteen damage levels (the last five dear), no IgG targets or broad IgG for sale', () => {
@@ -302,11 +302,6 @@ describe('Career: what an organ needs', () => {
     expect(organBacteria(0)).toEqual(['saureus']);
     expect(organBacteria(3).sort()).toEqual(['ecoli', 'saureus']);
     expect(organBacteria(4)).toContain('nmening'); // the spleen's meningococci
-  });
-  it('names the IgG targets for an organ that are not unlocked yet', () => {
-    expect(missingTargets(3, NO_PERKS)).toEqual(['ecoli']);
-    expect(missingTargets(3, { ...NO_PERKS, targets: ['saureus', 'ecoli'] })).toEqual([]);
-    expect(missingTargets(0, NO_PERKS)).toEqual([]);
   });
 });
 

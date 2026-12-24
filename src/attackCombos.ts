@@ -40,7 +40,8 @@ const stateOf = (s: State): AttackComboState => (s.duel!.combos ??= { checkT: 0,
 
 const isBacterium = (t: PathogenType) => !!CONFIG.pathogens[t].taxon && !CONFIG.pathogens[t].boss;
 const isVirusType = (t: PathogenType) => !CONFIG.pathogens[t].taxon && !CONFIG.pathogens[t].boss && t !== 'infected' && t !== 'plasmodium';
-const live = (s: State) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && !p.decoy);
+/** An infection's pathogens on the map (not a disguise's copies). */
+export const onMap = (s: State) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && !p.decoy);
 
 /** A combination went off: counted for the result, named on the map, with a ring in its colour. */
 export function fireAttackCombo(s: State, id: AttackComboId, x: number, y: number, r = 60, caught = 1, label?: string) {
@@ -63,7 +64,7 @@ export function attackCombosTick(s: State, dt: number) {
   cs.checkT -= dt;
   if (cs.checkT > 0) return;
   cs.checkT = C.every;
-  const ps = live(s), pos = new Map<Pathogen, { x: number; y: number }>(ps.map((p) => [p, pathogenPos(p)]));
+  const ps = onMap(s), pos = new Map<Pathogen, { x: number; y: number }>(ps.map((p) => [p, pathogenPos(p)]));
   const viruses = ps.filter((p) => isVirusType(p.type)), bacteria = ps.filter((p) => isBacterium(p.type));
   // superinfection: a virus near a bacterium on the same vessel
   let newly = 0, at: { x: number; y: number } | null = null;
@@ -106,7 +107,7 @@ export function attackComboAbility(s: State, a: string) {
   if (((a === 'surge' && d.cloakT > 0) || (a === 'cloak' && d.surgeT > 0))) {
     d.cloakT += C.extend; d.surgeT += C.extend;
     // (named in the middle of the pathogens it hides and hurries)
-    const ps = live(s).map((p) => pathogenPos(p)), n = Math.max(1, ps.length);
+    const ps = onMap(s).map((p) => pathogenPos(p)), n = Math.max(1, ps.length);
     fireAttackCombo(s, 'stealth', ps.reduce((a, q) => a + q.x, 0) / n, ps.reduce((a, q) => a + q.y, 0) / n, 70);
   }
 }
@@ -114,7 +115,7 @@ export function attackComboAbility(s: State, a: string) {
 /** Divide used while a swarm is out: the copies Divide just made join the swarm (its speed, and the share of each hit
  *  it shrugs off). Nothing more is made. */
 export function attackComboDivide(s: State, copies: Pathogen[]) {
-  const swarm = live(s).find((p) => p.swarm && !copies.includes(p));
+  const swarm = onMap(s).find((p) => p.swarm && !copies.includes(p));
   if (!swarm) return;
   const joined = copies.filter((q) => q.hp > 0 && !q.swarm && isVirusType(q.type));
   if (!joined.length) return;

@@ -8,7 +8,7 @@
 import { LEVELS } from './config';
 import {
   UPGRADES, LAB, AFTER, NEEDS, DEPT_OF, DEPTS, DEPT_OPENS, deptOpen, deptNeeds, buyCheck, TRAIN, DMG_STEP, STANDARD_KIT, STAR_REWARDS, MASTERY_PERKS,
-  masteredOrgan, starsOf, COSMETIC_IDS, ownsCosmetic, resetValue, type Career, type UpgradeId, type Dept,
+  masteredOrgan, starsOf, COSMETIC_IDS, ownsCosmetic, type Career, type UpgradeId, type Dept,
 } from './career';
 import { DOCTRINES, DOCTRINE_IDS } from './doctrine';
 
@@ -57,13 +57,13 @@ export function effectAt(id: UpgradeId, rank: number): string {
     case 'startEnergy': return `Every organ starts with ${10 * L} more energy.`;
     case 'headStart': return L >= 2 ? 'A mast cell and a neutrophil wait at the start of every organ.' : 'A mast cell waits at the start of every organ.';
     case 'whiteLevel': return `White cells fight ${10 * L}% harder and last ${10 * L}% longer.`;
-    case 'veteran': return 'The free IgM node on every vessel starts at level 2.';
+    case 'veteran': return 'The free IgM node on every vessel starts at its second form.';
     case 'neutroEats': return 'A neutrophil engulfs two bacteria before it dies.';
     case 'mastBurst': return `Mast cells burst ${20 * L}% wider and harder.`;
     case 'abxDoses': return 'The antibiotics can be used twice a wave.';
     case 'broadSpectrum': return 'Each antibiotic works twice as well on the other kind of wall.';
     case 'igmSplash': return '30% of each IgM hit lands on every other pathogen close by on that vessel.';
-    case 'igeLong': return 'IgE nodes last three waves, not two.';
+    case 'igeLong': return 'IgE nodes last a wave longer.';
     case 'tolerance': return `The cytokine storm and its warning start ${5 * L} points later.`;
     case 'inflammation': return `Nodes and cells hit ${5 * L}% harder while activation is heightened or storming.`;
     case 'affinity': return `Every lymph node hits ${pc(LAB.affinity * L)}% harder.`;
@@ -135,8 +135,6 @@ export const withinGold = (c: Career): UpgradeId[] => (Object.keys(UPGRADES) as 
 /** Departments that opened as the campaign went on and that the career has not looked into yet (for the "new"
  *  ribbon; the three open from the start are never news). */
 export const newDepts = (c: Career): Dept[] => DEPTS.filter((d) => DEPT_OPENS[d] > 0 && deptOpen(c, d) && !(c.lab?.seen ?? []).includes(d));
-/** Departments that would open at `organs` cleared and were closed at one fewer (for the end screen's news). */
-export function deptsOpenedBy(before: Career, after: Career): Dept[] { return DEPTS.filter((d) => deptOpen(after, d) && !deptOpen(before, d)); }
 
 // ── Standing: a title the research earns (for show only) ──
 export const TITLES: { at: number; title: string }[] = [
@@ -221,9 +219,4 @@ export function breakthrough(c: Career, id: UpgradeId): Breakthrough | null {
   if (p.have >= p.of) return { kind: 'department', title: `${DEPT_INFO[d].name}: complete`, line: 'Every line of this department\'s research is finished. The seal on its door is gold.', dept: d };
   if (n >= P.length && (P.length === 1 ? P[0] >= 300 : P[P.length - 1] >= CONFIRM_FROM)) return { kind: 'research', title: UPGRADES[id].name, line: effectMax(id), dept: d };
   return null;
-}
-/** What a reset of a department would do, in words (the refund policy, stated before it is used). */
-export function resetLine(c: Career, d: ResearchDept): string {
-  const v = resetValue(c, d);
-  return v.ranks ? `Hand back ${v.ranks} rank${s(v.ranks)} for ${v.gold} gold: three quarters of what they cost today.` : 'Nothing here to hand back yet.';
 }

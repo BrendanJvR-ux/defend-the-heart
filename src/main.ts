@@ -2,13 +2,13 @@ import './style.css';
 import { defeatTips } from './advice';
 import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from './reveal';
 import { cardById, withResearch, CHALLENGES, CHALLENGE_IDS, challengeCheck, challengeGold, EVENTS, eventOn, type EventKind, type ChallengeId } from './experiments';
-import { CONFIG, LEVELS, NODE_TYPES, BACTERIA, DIFFICULTIES, DRUGS, shapeName, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from './config';
+import { CONFIG, LEVELS, NODE_TYPES, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId, organTitle } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
-  type State, type Unit, type LymphNode, UNITS, PACE, broken, newGame, somethingToLose, step, advance, nextSpeed, canStartWave, sendUnitCheck, buyUnitCheck, unitPrice, unitName, unitAllowed,
-  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, retargetCheck, nodeAt, levelUpCheck, levelDef, totalWaves,
-  hasTarget, borrowCheck, aimedAt, iggLimit, pathogenPos, cellPos, igeLife,
+  type State, type Unit, type LymphNode, UNITS, PACE, broken, newGame, somethingToLose, step, advance, nextSpeed, canStartWave, sendUnitCheck, unitPrice, unitName, unitAllowed,
+  aliveCells, wave, resumeGame, leakSummary, nodeCost, buildCheck, iggBuildCheck, nodeAt, levelUpCheck, levelDef, totalWaves,
+  hasTarget, borrowCheck, pathogenPos, cellPos, igeLife,
   lodgeCost, waveSpawns, type Spawn, stageLevel, stageMap, unguarded, waveHidden, adaptAfter, adaptation, type Adapter, feverCheck, feverCost,
   STEP, abxAvailable, abxCheck, abxCost, play, nodeRange, PRIORITIES, type Priority,
 } from './sim';
@@ -17,7 +17,7 @@ play.vary = true;
 import { loadProgress, saveProgress, grant, recordSeen, recordKill, recordForm, recordFeat, exportBackup, importBackup, type Progress } from './progress';
 import { FEATS, FEAT_IDS, featsHtml, type Feat } from './combatFeel';
 import { streakOf } from './spectacle';
-import { EVOLUTION, MAX_LEVEL, ALL_FORMS, formKnown, nodeFullName, fullNameOf } from './evolution';
+import { EVOLUTION, MAX_LEVEL, ALL_FORMS, formKnown, nodeFullName, fullNameOf, nodeClass, nodeTitle } from './evolution';
 import { linksOf, linkLit, effectAt, breakthrough, roman, DEPT_INFO, labProgress, titleOf, bonusLines, withinGold } from './lab';
 import { labHtml, journalFor, journalForDoctrine, asksFirst, isResearchDept, type LabState, type LabCtx, type LabRoom } from './labUi';
 import { DOCTRINES, DOCTRINE_IDS, type DoctrineId } from './doctrine';
@@ -25,14 +25,16 @@ import { debriefOf, trainedKind } from './debrief';
 import { RESEARCH_ART, DEPT_ART, art as labArt, COIN } from './labArt';
 import { defendersHtml, roleBeside } from './evolutionUi';
 import { nodeCardHtml } from './nodeCard';
+import { aimChoices, aimRow, aimListHtml } from './aim';
+import { cellsAgainst } from './guide';
 import { beginPractice, triesLine, type Kept } from './practice';
 import { goTo, goBack, selectorOf, type Stop } from './pageTrail';
 import { bossLore } from './personality';
-import { sealsEarned, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
-import { atlasHtml, atlasOrganHtml, masteryCardHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
+import { sealsEarned, atlasRunNotes, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
+import { honoursHtml, atlasHtml, atlasOrganHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
 import { startTitle, stopTitle, setTitleMood } from './titleScene';
-import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, missingTargets, endlessOpen, type Career, type KV, type UpgradeId,
-  dailyStreakNow, storageState, loadState, starsOf, organStars, STAR_REWARDS, MASTERY_PERKS, masteredOrgan, refreshContracts, contractText, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
+import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, endlessOpen, type Career, type KV, type UpgradeId,
+  dailyStreakNow, storageState, loadState, starsOf, organStars, refreshContracts, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
 import { placeCallout, pickSpot, type Spot, type Circle } from './callout';
 import { morph } from './morph';
@@ -44,40 +46,41 @@ import { playSounds } from './soundEvents';
 import { pathogenAt, inspectHtml } from './inspect';
 import { backRow, esc, forTouch, destroyed } from './text';
 import { fadeWhenMore } from './moreFade';
-import { ROUTE_KEYS } from './labels';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, SLOW_FRAME, type Telemetry, type EventGroup } from './telemetry';
 import { organScale, draw, setView, vp, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
 import { canvasDensity, frameToScreen, autoScale, NO_INSETS, type Insets } from './viewport';
-import { layoutFor, panelShows, railShows, type LayoutKind, type PanelMode } from './panelState';
+import { comingOnBar, layoutFor, panelShows, railShows, type LayoutKind, type PanelMode } from './panelState';
 import { intoFootprint, beadRing, shownPos, figureScale } from './stage';
 import { drawEcg, ecgRate } from './ecg';
 import { conditionOf, BAND_NAMES } from './vitals';
 import { organShareText, retiredLink } from './social';
 import { nextInDirection, type Dir } from './menuNav';
-import { routeLine } from './routes';
+import { routesOf, upWords, ROUTE_KEYS } from './routes';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
-import { borrowHtml, waveCardHtml, roster, comboStatus } from './wavePanel';
-import { menuModes, MODES, UNLOCK_WAVES, playHasNew, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
+import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, type KindRow, waveEndHtml } from './wavePanel';
+import { menuModes, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { RATING, KIND_WORDS, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
 import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
 import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, infectCardLine, strikeToSender } from './infectUi';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
-import { IGG_SKIN_OF, IGG_SKINS } from './nodeArt';
+import { IGG_SKIN_OF } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
-import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, assignable, bindKey, DEFAULT_KEYS, slowerQuality, autoStep, autoGraphics, QUALITY_NAME, type Settings, type KeyAction } from './settings';
+import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, pressesControl, assignable, bindKey, DEFAULT_KEYS, slowerQuality, autoStep, autoGraphics, QUALITY_NAME, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
+import { gameMenuHtml, pausedCardHtml } from './gameMenu';
 import { organSummaryHtml, careerStatsHtml } from './summary';
 import { organsHtml } from './organsPage';
 import { dailyFor, dailyOfSave, dailyPerks, applyDaily, today, untilNextText, featuredOf, dailyRating, DAILY_MODS, dailyGold, dailyStreak, hash as textHash } from './daily';
 import { createNotices } from './notices';
+import { kept, keep, keptText, keepText, dropKept } from './store';
 
 // ── The career: organs cleared, the game in progress, saved in this browser ──
 const store: KV = {
-  get(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { saveFailed = true; /* no room, or not allowed: the player is told (saveNow) */ } },
+  get: keptText,
+  set(k: string, v: string) { if (!keepText(k, v)) saveFailed = true; /* no room, or not allowed: the player is told (saveNow) */ },
 };
 /** A save could not be written this visit (storage full, or the browser will not allow it). */
 let saveFailed = false, saveWarned = false;
@@ -108,7 +111,6 @@ const note = (g: EventGroup, key: string, save = false) => { if (settings.teleme
 const saveProgressNow = () => { if (!practice) saveProgress(store, progress); };
 saveProgressNow();
 const vesselName = (v: VesselId) => map.VESSELS[v]?.name ?? map.LEVEL.map.vessels.find((x) => x.id === v)?.name ?? v; // (an entry of a forked vessel by its own name)
-const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');
 
 /** The career's perks: its upgrades, organ mastery (from the seals earned) and star rewards; `mode`: a challenge
  *  replay's difficulty. */
@@ -123,7 +125,7 @@ const runPerks = (r: RunSave) => {
 };
 /** The perks the game on screen is owed once the career's research has changed (a purchase, a reset): the shared
  *  challenges keep their standard kit; the rest are worked out again under the doctrine the organ began with, and with
- *  what this organ's own research cards (the experiment) added. */
+ *  what this organ's own research cards (an optional rule) added. */
 function perksAfterResearch(): Perks {
   if (s.daily) return s.perks;
   const o: PerkOptions = { level: s.level, doctrine: s.perks.doctrine ?? null };
@@ -162,12 +164,11 @@ const cellBar = $('cellBar'), cellSqs = $('cellSqs'), cellInfo = $('cellInfo');
 let cellHover: string | null = null;
 function showCellInfo() {
   const sq = cellHover ? cellSqs.querySelector<HTMLElement>(`.cellSq[data-u="${cellHover}"]`) : null;
-  const u = sq?.dataset.u, text = sq?.dataset.info ?? (s.phase === 'combat' ? `${view.touch ? 'Tap' : 'Pick'} a cell, then a vessel: it goes at once, paid for with energy.` : 'Cells are sent during a wave. Point at one to see what it does.');
+  const u = sq?.dataset.u, text = sq?.dataset.info ?? `${view.touch ? 'Tap' : 'Pick'} a cell, then a vessel: it goes at once, paid for with energy.`;
   if (cellInfo.textContent !== text) cellInfo.textContent = text;
   cellInfo.classList.toggle('on', !!u);
 }
 const hoverCell = (e: Event) => { const sq = (e.target as HTMLElement).closest('.cellSq') as HTMLElement | null; cellHover = sq?.dataset.u ?? null; showCellInfo(); };
-const infoEl = $('info'), infoBody = $('infoBody');
 const overlay = $('overlay');
 const toastEl = $('toast');
 const popover = $('popover');
@@ -292,14 +293,17 @@ function vesselAt(p: { x: number; y: number }): VesselId | null {
 
 // ── Pathogen details: click one to see what it is and how it stands ──
 const inspectEl = $('inspect');
-function closeInspect() { view.inspectId = null; inspectEl.hidden = true; }
-let inspectSig = '';
+/** The pointer is on the card: it stands still under it (else it goes along with its pathogen), so its button can be pressed. */
+let inspectHeld = false;
+inspectEl.addEventListener('pointerenter', () => { inspectHeld = true; }); inspectEl.addEventListener('pointerleave', () => { inspectHeld = false; });
+function closeInspect() { view.inspectId = null; inspectEl.hidden = true; inspectHeld = false; }
+function openInspect(id: number) { view.inspectId = id; inspectEl.hidden = false; inspectHeld = false; updateInspect(); }
 function updateInspect() {
   if (view.inspectId == null) return;
   const q = s.pathogens.find((x) => x.id === view.inspectId && x.hp > 0);
   if (!q || s.phase !== 'combat') { closeInspect(); return; }
-  const html = inspectHtml(s, q);
-  if (html !== inspectSig) { inspectEl.innerHTML = html; inspectSig = html; }
+  setHtml(inspectEl, inspectHtml(s, q, shown().nodes, (n) => `<img alt="" src="${nodeIcon(n)}" width="22" height="17">`));
+  if (inspectHeld) return;
   // keep the card beside the pathogen, inside the map (in the map's own coordinates, so it scrolls with a zoomed map)
   const pos = pathogenPos(q), { x, y } = vp.toScreen(pos.x, pos.y), a = vp.safe();
   const w = inspectEl.offsetWidth, h = inspectEl.offsetHeight;
@@ -341,24 +345,20 @@ function siteAt(p: { x: number; y: number }): string | null {
 /** A click on a vessel (on the map or its key) with no cell chosen: send a waiting white cell up it. */
 function choose(v: VesselId) { if (sendWith('white', v)) startHold('white', v); }
 /** Send a waiting cell of this kind up vessel v. */
-/** Can a cell of this kind go up a vessel now: one waiting, or (in a wave, with none waiting) one to be bought for its
- *  energy on the spot? `buys`: it will be bought. */
-function deployCheck(u: Unit, v?: VesselId): { ok: boolean; reason: string; buys: boolean } {
-  const send = sendUnitCheck(s, u, v);
-  if (send.ok) return { ok: true, reason: '', buys: false };
-  if (s.phase === 'combat' && !s.paused && s.stock[u] <= 0) { const buy = buyUnitCheck(s, u); return buy.ok ? { ok: true, reason: '', buys: true } : { ok: false, reason: buy.reason, buys: false }; }
-  return { ok: false, reason: send.reason, buys: false };
-}
+/** What each kind of cell does once it is sent. */
+const CELL_DOES: Record<Unit, () => string> = {
+  white: () => 'it fights its way out', neutrophil: () => 'it engulfs the first bacterium it meets', basophil: () => 'it clings to the first pathogen it meets',
+  lymphocyte: () => `it kills the viruses it meets, ${s.lymphoLevel} at most`, mast: () => 'it bursts at the first pathogen it meets',
+};
+const cellsTold = new Set<Unit>();
+/** Send one up a vessel (one waiting, or paid for as it goes). What it does is told the first time a kind goes out in a
+ *  visit; after that the cell itself shows it. */
 function sendWith(u: Unit, v: VesselId): boolean {
-  // none waiting: buy one for its energy and send it at once
-  let bought = 0;
-  if (s.phase === 'combat' && !s.paused && s.stock[u] <= 0 && buyUnitCheck(s, u).ok) { bought = unitPrice(s, u); act(s, 'buy', u); }
   const chk = sendUnitCheck(s, u, v);
-  if (!chk.ok) { toast(u === 'white' && s.phase === 'combat' && !s.stock.white && !unitAllowed(s, 'white') ? `No white cells come to the ${levelDef(s).organ.toLowerCase()}.` : chk.reason); return false; }
-  act(s, 'send', u, v); sfx.coin();
-  const what: Record<Unit, string> = { white: 'fights its way out', neutrophil: 'engulfs the first bacterium it meets', basophil: 'clings to the first pathogen it meets', lymphocyte: `kills the viruses it meets, ${s.lymphoLevel} at most`, mast: 'bursts at the first pathogen it meets' };
-  toast(`${unitName(u)} up the ${vesselName(v).toLowerCase()}: it ${what[u]}${bought ? ` (${bought} energy)` : ` (${s.stock[u]} left)`}.`);
-  lastSig = '';
+  if (!chk.ok) { toast(chk.reason); return false; }
+  act(s, 'send', u, v); sfx.coin(); lastSig = '';
+  const up = `${unitName(u)} up the ${vesselName(v).toLowerCase()}`;
+  if (cellsTold.has(u)) notices.say(`${up}.`); else { cellsTold.add(u); toast(`${up}: ${CELL_DOES[u]()}.`); }
   return true;
 }
 
@@ -378,51 +378,29 @@ function holdTick(now: number) {
 }
 
 // ── Build popover ───────────────────────────────────────────────────────────
-/** The target list for an IgG node: every bacterium with its icon, name and Gram/shape; locked or unusable ones greyed with the reason. */
-function targetButtons(act: string, disabled: (b: BacteriumType) => string): string {
-  const fee = CONFIG.borrowTargetEnergy;
-  // bacteria that never come to this organ: greyed (still pickable: a same-shape or same-stain match still helps)
-  const here = organBacteria(s.level), away = (b: BacteriumType) => !here.includes(b);
-  const awayCls = (b: BacteriumType) => (away(b) ? ' class="away"' : '');
-  const awayNote = (b: BacteriumType) => (away(b) ? 'Not in this organ · ' : '');
-  // the look the node will take on, aimed at this bacterium
-  const look = (b: BacteriumType) => { const sk = IGG_SKIN_OF[b]; return `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', sk)}" title="${esc(IGG_SKINS.find((x) => x.skin === sk)!.name)} IgG">`; };
-  // grouped by Gram stain, each group headed and each button marked
-  const group = (gram: '+' | '-') => `<h4 class="gramHead ${gram === '+' ? 'pos' : 'neg'}">${gram === '+' ? 'Thick-walled <small>(Gram-positive: stains purple)</small>' : 'Thin-walled <small>(Gram-negative: stains pink)</small>'}</h4><div class="types targets">${BACTERIA.filter((b) => CONFIG.pathogens[b].taxon!.gram === gram).map((b) => {
-    const st = CONFIG.pathogens[b];
-    if (!hasTarget(s, b)) {
-      // not yet this organ's: borrow it for this organ for some energy
-      const why = borrowCheck(s, b).reason;
-      return `<button data-act="borrow" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(why || `${awayNote(b)}Borrow for this organ: ${fee} energy`)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc([shapeName(st.taxon!.shape), st.short].filter(Boolean).join(', '))}</em><small>${awayNote(b)}Borrow · ${fee} energy</small></span></button>`;
-    }
-    const why = disabled(b), n = aimedAt(s, b, view.selectedSite ?? undefined);
-    const count = `${n} of ${iggLimit(s, b)} aimed`;
-    return `<button data-act="${act}" data-target="${b}"${awayCls(b)} ${why ? 'disabled' : ''} title="${esc(awayNote(b) + why)}">${icon(b, 34)}${look(b)}<span><b><i>${esc(st.plural)}</i></b> <em class="gram ${gram === '+' ? 'pos' : 'neg'}">${esc([shapeName(st.taxon!.shape), st.short].filter(Boolean).join(', '))}</em><small>${esc(awayNote(b))}${esc(why && !why.startsWith('Already') ? why : count)}${s.borrowed.includes(b) ? ' · borrowed' : ''}</small></span></button>`;
-  }).join('')}</div>`;
-  return group('+') + group('-');
+/** The bacteria an IgG at this site can be aimed at (src/aim.ts). */
+function targetList(mode: 'aim' | 'reaim', site: string): string {
+  const { here, rest } = aimChoices(s, waveHidden(s) ? [] : comingSpawns()), row = (b: BacteriumType) => aimRow(s, b, mode, site);
+  return aimListHtml(mode, here.map(row), rest.map(row), { bug: (b) => icon(b, 34), look: (b) => `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', IGG_SKIN_OF[b])}">` });
 }
-
-/** Borrow an IgG target for the rest of this organ, paying the organ's energy. */
-function borrow(b: BacteriumType): boolean {
-  const why = borrowCheck(s, b).reason;
-  if (why || !act(s, 'borrow', b)) { if (why) toast(why); return false; }
-  sfx.coin(); career.run = snapshot(s); saveNow();
-  toast(`${CONFIG.pathogens[b].plural} borrowed as an IgG target for this organ (−${CONFIG.borrowTargetEnergy} energy).`);
-  lastSig = '';
+/** The target chosen for an IgG is known here, or is borrowed now for the rest of the organ. */
+function haveTarget(b: BacteriumType): boolean {
+  if (hasTarget(s, b)) return true;
+  if (!act(s, 'borrow', b)) { toast(borrowCheck(s, b).reason); return false; }
   return true;
 }
-/** This organ's exceptions to the IgG limit, as a clause (the bone marrow: ", and 3 at TB here"). */
-const iggExtra = () => Object.entries(levelDef(s).iggPerTarget ?? {}).map(([b, n]) => `, and ${n} at ${CONFIG.pathogens[b as BacteriumType].plural} here`).join('');
 /** Bacteria names in italics, joined. */
-const bugNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(', ');
 const targetNames = (ts: BacteriumType[]) => ts.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i>`).join(' and ');
 const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatch.other} on every other bacterium, ×${CONFIG.iggMatch.nonBacterium} on viruses.`;
 
 /** What the one popover over the map holds now, as its class: a site's ring of kinds to build, a placed node's card, the
  *  IgG target list, the organ's card, a vessel of an attack being planned, or (touch) the list of kinds. */
 function popoverIs(kind: '' | 'radial' | 'wide' | 'nodeCard' | 'organCard' | 'planPop') { popover.className = kind ? `popover ${kind}` : 'popover'; }
+/** The ring was opened with a key from the panel's list of places: the list has the focus again when it closes. */
+let fromList = false;
 /** `byKey`: opened from the keyboard, so the first kind takes the focus. */
 function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
+  if (byKey) fromList = true;
   if (s.phase !== 'prep') {
     // during a wave a placed node can be looked at (what it is, and what an IgG is aimed at), not changed
     const node = nodeAt(s, id);
@@ -439,10 +417,10 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
   const back = `<p><button data-act="back">Back</button></p>`;
   if (mode === 'aim') {
     popover.innerHTML = `${x}<h3>Aim the IgG node</h3><p class="sub">${MULT_LINE}</p>
-      ${targetButtons('aim', (b) => buildCheck(s, id, 'igg', [b]).reason)}${back}`;
+      ${targetList('aim', id)}${back}`;
   } else if (mode === 'reaim' && node) {
     popover.innerHTML = `${x}<h3>Re-aim the IgG node</h3><p class="sub">Now aimed at ${targetNames(node.targets)}. Re-aiming costs ${CONFIG.iggRetarget} energy.</p>
-      ${targetButtons('reaim', (b) => node.targets.includes(b) ? 'Already aimed here.' : retargetCheck(s, id, [b]).reason)}${back}`;
+      ${targetList('reaim', id)}${back}`;
   } else if (node) {
     popover.innerHTML = nodeCardHtml(s, node, { vessel: vesselName(site.vessel), found: progress.forms });
   } else if (!view.touch) {
@@ -457,12 +435,12 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
       const info = `<h4>${esc(nodeFullName(t, 1))} <i class="role">${esc(roleBeside(t))}</i> · ${nodeCost(s, t)} energy</h4><p>${esc(blurb)}</p>${combos.map((m) => `<p class="cmb">${m.ready ? '<b>Ready here:</b> ' : ''}${esc(m.text)}</p>`).join('')}${c.ok ? '' : `<p class="why">${esc(c.reason)}</p>`}`;
       return `<button data-act="build" data-type="${t}" class="rbtn${ready ? ' combo' : ''}" style="left:${x}px;top:${y}px" ${c.ok ? '' : 'aria-disabled="true" data-off="1"'} aria-label="${esc(`${nodeFullName(t, 1)}, ${st.role}, ${nodeCost(s, t)} energy${c.ok ? '' : `: ${c.reason}`}`)}" data-info="${esc(info)}"><img alt="" src="${nodeIcon(t)}">${newTag(t)}<span class="rc">${nodeCost(s, t)}</span></button>`;
     }).join('');
-    const intro = `<h4>Place a lymph node</h4><p>Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} Point at a kind to see its reach.</p>${kinds.length < NODE_TYPES.length ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
+    const intro = `<h4>Place a lymph node</h4><p>Beside the ${esc(vesselName(site.vessel).toLowerCase())}.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} Point at a kind to see its reach.</p>${kinds.length < NODE_TYPES.length ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
     popover.innerHTML = `<span class="ring" aria-hidden="true"></span>${btns}<button class="x rx" data-act="close" aria-label="Close">×</button><div class="rcap" role="status" data-intro="${esc(intro)}">${intro}</div>`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
     if (view.touch && !view.ghost) { const first = shown().nodes.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) view.ghost = { site: id, type: first }; }
-    popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}. You have <b>${s.energy}</b> energy.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
+    popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} You can cancel it, for all of it back, until the wave starts.</p>
       <div class="types">${shown().nodes.map((t) => {
         const st = CONFIG.nodes[t];
         // IgG still needs a target, picked (or borrowed) in the next step: open while any target can take it
@@ -484,6 +462,8 @@ function placePopover(site: ReturnType<typeof siteById>, byKey = false) {
     const at = inSafe(cx - pw / 2, cy - ph / 2, pw, ph, 4);
     popover.style.left = `${at.left}px`; popover.style.top = `${at.top}px`;
     popover.classList.toggle('up', cy > a.y + a.h * 0.55); // (its description above the ring when the site is low on the map)
+    const cap = popover.querySelector<HTMLElement>('.rcap')!, half = cap.offsetWidth / 2, mid = at.left + pw / 2; // (and moved aside near an edge)
+    cap.style.setProperty('--aside', `${Math.round(Math.max(a.x + 6 + half, Math.min(a.x + a.w - 6 - half, mid)) - mid)}px`);
     popover.setAttribute('aria-label', 'Place a lymph node');
     ((byKey ? popover.querySelector<HTMLElement>('.rbtn:not([data-off])') : null) ?? popover).focus({ preventScroll: true }); // (as below)
     return;
@@ -495,6 +475,30 @@ function placePopover(site: ReturnType<typeof siteById>, byKey = false) {
   popover.setAttribute('aria-label', popover.querySelector('h3')?.textContent ?? '');
   popover.focus({ preventScroll: true });
 }
+/** A kind of node picked up in the panel, to be set down on the next + chosen (pressed again, it is put back). */
+/** `byKey`: picked with the keyboard, which goes on in the panel (its list of places). */
+function pickKind(t: NodeType, why: string, byKey = false) {
+  if (s.phase !== 'prep') return;
+  if (kindRows().find((x) => x.type === t)?.why) { toast(why); return; }
+  closeSite(); view.pick = view.pick === t ? null : t; lastSig = '';
+  if (view.pick && layout === 'compact' && !byKey) { panelPeek = false; toast(`${nodeFullName(t, 1)}: now tap a + beside a vessel.`); } // (the panel gives the map back)
+  else notices.say(view.pick ? `${nodeFullName(t, 1)} in hand: choose a place for it. Escape puts it back.` : `${nodeFullName(t, 1)} put back.`);
+}
+function dropKind() { if (view.pick) { view.pick = null; view.ghost = null; lastSig = ''; } }
+/** The wave starts, and what was open for building is put away. */
+function startTheWave() { if (s.phase === 'prep' && act(s, 'start')) { closeSite(); dropKind(); lastSig = ''; } }
+/** The kind in hand, set down on this place (an IgG's target is chosen next). */
+function setDown(id: string, byKey = false) {
+  const t = view.pick!, c = t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
+  if (!c.ok) { toast(c.reason); return; }
+  dropKind();
+  if (t === 'igg') openSite(id, 'aim');
+  else if (act(s, 'place', id, t)) {
+    saveBuild(); notices.say(`${nodeFullName(t, 1)} placed.`);
+    // (its place has left the list: the keyboard goes back to the kinds)
+    if (byKey) { drawPanel(); panel.querySelector<HTMLElement>(`[data-act="pickKind"][data-type="${t}"]`)?.focus(); }
+  }
+}
 /** A duel's planner: the vessel whose pop-up is open. */
 let planVessel: VesselId | null = null;
 /** A placed node looked at during a wave (its popover open, read-only). */
@@ -502,11 +506,15 @@ let nodePeek = false, peekHtml = '', peekAt = 0;
 /** That card, with the node as it is now: its kills, its health. */
 function showPeek(n: LymphNode) {
   const h = nodeCardHtml(s, n, { vessel: vesselName(siteById(n.site).vessel), found: progress.forms });
-  if (h !== peekHtml || popover.hidden) { peekHtml = h; popover.innerHTML = h; }
+  if (h !== peekHtml || popover.hidden) { peekHtml = h; morph(popover, h); }
 }
 function closeSite() {
   nodePeek = false;
-  if (popover.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  if (popover.contains(document.activeElement)) {
+    (document.activeElement as HTMLElement).blur();
+    if (fromList) panel.querySelector<HTMLElement>(`[data-act="site"][data-site="${view.selectedSite}"]`)?.focus({ preventScroll: true });
+  }
+  fromList = false;
   popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popoverIs('');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
@@ -519,9 +527,7 @@ menuEl.addEventListener('pointerover', (e) => {
 /** The build ring's caption: the kind pointed at (or focused), else what the ring is for. */
 function ringCaption(b: HTMLElement | null) {
   const cap = popover.querySelector('.rcap') as HTMLElement | null;
-  if (!cap) return;
-  const h = b?.dataset.info ?? cap.dataset.intro ?? '';
-  if (cap.innerHTML !== h) cap.innerHTML = h;
+  if (cap) setHtml(cap, b?.dataset.info ?? cap.dataset.intro ?? '');
 }
 /** The combinations a node of `t` on `site` would take part in, the ones whose partner is already in reach first. */
 function comboPreview(t: NodeType, site: string): { text: string; ready: boolean }[] {
@@ -564,40 +570,40 @@ popover.addEventListener('click', (e) => {
   if (what === 'close') closeSite();
   else if (what === 'back') openSite(id, 'main');
   else if (what === 'toreaim') openSite(id, 'reaim');
-  else if (what === 'borrow') { if (borrow(el.dataset.target as BacteriumType)) openSite(id, view.popMode); }
   else if (what === 'levelUp') {
     const paid = act(s, 'level', id);
-    if (paid) { sfx.coin(); career.run = snapshot(s); saveNow(); toast(`Evolved: ${fullNameOf(nodeAt(s, id)!)} (−${paid} energy).`); lastSig = ''; openSite(id, 'main'); }
+    if (paid) { sfx.coin(); notices.say(`Evolved: ${fullNameOf(nodeAt(s, id)!)}, for ${paid} energy.`); lastSig = ''; openSite(id, 'main'); }
   }
   else if (what === 'repair') {
     const paid = act(s, 'repair', id);
-    if (paid) { sfx.coin(); career.run = snapshot(s); saveNow(); toast(`Lymph node repaired to full (−${paid} energy).`); lastSig = ''; openSite(id, 'main'); }
+    if (paid) { sfx.coin(); notices.say(`Repaired to full health, for ${paid} energy.`); lastSig = ''; openSite(id, 'main'); }
   }
   else if (what === 'sell') {
     const was = nodeAt(s, id), name = was ? fullNameOf(was) : 'Node', back = act(s, 'sell', id);
-    if (back >= 0) { toast(`${name} sold: +${back} energy back.`); closeSite(); lastSig = ''; }
+    if (back >= 0) { notices.say(`${name} sold: ${back} energy back.`); closeSite(); lastSig = ''; }
   }
   else if (what === 'cancel') {
     const was = nodeAt(s, id), name = was ? fullNameOf(was) : 'Node', back = act(s, 'cancel', id);
-    if (back) { toast(`${name} cancelled: +${back} energy back.`); closeSite(); lastSig = ''; }
+    if (back) { notices.say(`${name} cancelled: ${back} energy back.`); closeSite(); lastSig = ''; }
   } else if (what === 'build') {
     const type = el.dataset.type as NodeType;
     if (el.dataset.off) { const c = type === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, type); toast(c.reason); return; }
     if (type === 'igg') { openSite(id, 'aim'); return; }
-    if (act(s, 'place', id, type)) { toast(`${nodeFullName(type, 1)} placed.`); closeSite(); lastSig = ''; }
+    if (act(s, 'place', id, type)) { notices.say(`${nodeFullName(type, 1)} placed.`); closeSite(); lastSig = ''; }
   } else if (what === 'aim') {
     const b = el.dataset.target as BacteriumType;
-    if (act(s, 'place', id, 'igg', [b])) { toast(`${nodeFullName('igg', 1)} placed, aimed at ${CONFIG.pathogens[b].plural}.`); closeSite(); lastSig = ''; }
+    if (haveTarget(b) && act(s, 'place', id, 'igg', [b])) { notices.say(`${nodeFullName('igg', 1)} placed, aimed at ${CONFIG.pathogens[b].plural}.`); closeSite(); lastSig = ''; }
   } else if (what === 'prio') {
-    if (act(s, 'priority', id, el.dataset.prio as Priority)) { toast(`It now fires at ${PRIORITIES.find((p) => p.id === el.dataset.prio)!.blurb}.`); openSite(id, view.popMode); }
+    if (act(s, 'priority', id, el.dataset.prio as Priority)) { notices.say(`It now fires at ${PRIORITIES.find((p) => p.id === el.dataset.prio)!.blurb}.`); openSite(id, view.popMode); }
   } else if (what === 'reaim') {
     const b = el.dataset.target as BacteriumType;
-    if (act(s, 'retarget', id, [b])) { toast(`IgG re-aimed at ${CONFIG.pathogens[b].plural} (−${CONFIG.iggRetarget} energy).`); closeSite(); lastSig = ''; }
+    if (haveTarget(b) && act(s, 'retarget', id, [b])) { notices.say(`IgG re-aimed at ${CONFIG.pathogens[b].plural}, for ${CONFIG.iggRetarget} energy.`); closeSite(); lastSig = ''; }
   }
 });
 
-// every build (placing, re-aiming) is saved at once, so a reload keeps it
-popover.addEventListener('click', () => { if (s.phase === 'prep' && gameShown && !s.attack) { career.run = snapshot(s); saveNow(); } });
+/** Every build (placing, evolving, re-aiming) is saved at once, so a reload keeps it. */
+function saveBuild() { if (s.phase === 'prep' && gameShown && !s.attack) { career.run = snapshot(s); saveNow(); } }
+popover.addEventListener('click', saveBuild);
 
 // A tap outside an open pop-up (the build menu or a pathogen's card) closes it. On the map, that tap does only that,
 // so closing it never also opens the next site or a vessel by accident; elsewhere, the button tapped still works.
@@ -630,7 +636,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (inAttack()) {
     // the defender plays the organ; a pathogen can be looked at, and a vessel tapped takes the squads sent next
     const bug = s.phase === 'combat' ? pathogenAt(s, p, view.touch ? Math.max(8, px(14) - 16) : 0, figureScale(vp.scale)) : null;
-    if (bug) { view.inspectId = bug.id; inspectSig = ''; inspectEl.hidden = false; updateInspect(); return; }
+    if (bug) { openInspect(bug.id); return; }
     closeInspect();
     const v = vesselAt(p);
     if (v && s.phase === 'combat') { aim = map.entryOf(v); lastSig = ''; toast(`Squads now go up the ${vesselName(aim).toLowerCase()}.`); }
@@ -638,7 +644,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (s.phase === 'prep') {
     const site = siteAt(p);
-    if (site) { openSite(site); return; }
+    if (site) { if (view.pick && !nodeAt(s, site)) setDown(site); else openSite(site); return; }
     closeSite();
     if (onOrgan(p)) { openOrgan(); return; }
     if (vesselAt(p)) toast('Cells go up the vessels during a wave: start it, then click a vessel.');
@@ -647,7 +653,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (v) commitTarget(v);
   } else if (s.phase === 'combat') {
     const bug = pathogenAt(s, p, view.touch ? Math.max(8, px(14) - 16) : 0, figureScale(vp.scale));
-    if (bug) { view.inspectId = bug.id; inspectSig = ''; inspectEl.hidden = false; updateInspect(); return; }
+    if (bug) { openInspect(bug.id); return; }
     closeInspect();
     if (onOrgan(p)) { openOrgan(); return; }
     const v = vesselAt(p);
@@ -663,6 +669,7 @@ canvas.addEventListener('pointermove', (e) => {
   view.hoverSite = siteAt(p);
   view.hoverVessel = s.phase === 'combat' || planning() ? vesselAt(p) : null;
   if (inAttack()) view.hoverSite = null;
+  if (view.pick) view.ghost = view.hoverSite && !nodeAt(s, view.hoverSite) ? { site: view.hoverSite, type: view.pick } : null;
   canvas.style.cursor = (s.phase === 'prep' && view.hoverSite) || view.hoverVessel ? 'pointer' : 'default';
 });
 canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; endHold(); peekCards(-1, -1); });
@@ -677,7 +684,6 @@ let retryRun: ReturnType<typeof snapshot> | null = null;
 /** This game's tries, when they count (the next organ to clear): "try 2 of 3"; and whether another may begin. */
 const triesCount = () => !practice && !s.attack && countsTries(career, s);
 const triesText = () => triesLine(career, s, { practice: !!practice, guided: !!tut });
-const triesLeft = () => !triesCount() || triesUsed(career, s.level) < TRIES;
 const NO_TRIES = 'No tries left: this is your third try at this organ.';
 const canRetry = () => !s.attack && !practice && !!retryRun && retryRun.level === s.level && (s.phase === 'combat' || (s.phase === 'defeat' && !s.endless));
 function retryWave() {
@@ -689,7 +695,7 @@ function retryWave() {
   if (lost) s.goldEarned = 0;
   career.run = snapshot(s); saveNow();
   lastPhase = `${s.level}:${s.wave}:${s.phase}`; spentToasted = 0; closeSite(); closeInspect(); lastSig = ''; overlaySig = '';
-  toast(`Back to the start of wave ${s.wave}: build, then try it again.`);
+  notices.say(`Back to the start of wave ${s.wave}: build, then try it again.`);
 }
 /** Help on a struggling organ (src/firstHour.ts): a fresh try at it, the next to clear, starts with more energy and an
  *  extra white cell, once the player has asked for it after a loss. */
@@ -717,7 +723,7 @@ const runInProgress = () => playing(ownGame()) && somethingToLose(ownGame());
 /** Would another game end a run: one in progress, or an endless one between its stages? */
 const endsRun = () => { const g = ownGame(); return runInProgress() || (!!g.endless && (g.stage > 1 || g.phase === 'victory') && g.phase !== 'defeat'); };
 /** Another game comes on the screen: whatever was open over the last one is put away. */
-function clearTheTable() { closeSite(); closeInspect(); view.target = null; lastSig = ''; overlaySig = ''; organTagFor = ''; }
+function clearTheTable() { closeSite(); dropKind(); closeInspect(); view.target = null; lastSig = ''; overlaySig = ''; organTagFor = ''; }
 /** The game just begun goes on the screen, running. */
 function putOnScreen() { clearTheTable(); closeMenu(); lastPhase = ''; spentToasted = 0; gameShown = true; s.paused = false; pausedBeforeMenu = false; }
 // ── The guided first wave on the heart ─────────────────────────────────────
@@ -725,12 +731,22 @@ let tut: Tutorial | null = null;
 /** Set by the menu's Tutorial button: the next heart started runs the tutorial. */
 let wantTutorial = false;
 const coachEl = $('coach');
-let coachSig = '';
+/** The one control the tutorial's step is about, ringed (a control drawn again has lost its ring: it is put back). */
+let ringed: Element | null = null;
+function ringControl(el: Element | null) {
+  if (ringed !== el) { ringed?.classList.remove('coach-hl'); ringed = el; }
+  if (el && !el.classList.contains('coach-hl')) el.classList.add('coach-hl');
+}
+/** The slip and its ring away (the tutorial over, or a page open over it). */
+function hideCoach() {
+  if (coachEl.hidden) return;
+  coachEl.hidden = true; coachSpot = null; coachStep = null; ringControl(null); drawCoachLink(null, null, 0, 0);
+}
 /** Start the tutorial on a fresh heart if it is wanted (asked for, or never seen in this career). */
 function maybeTutorial() {
   tut = s.level === 0 && s.wave === 1 && (wantTutorial || !career.tutorialSeen) ? startTutorial(s) : null;
   if (tut) { s.vary = 0; note('tutorial', 'started'); } // the tutorial's wave comes up the vessel it talks about
-  wantTutorial = false; coachSig = '';
+  wantTutorial = false;
 }
 /** Menu actions that only look around (its own pages, settings): the practice carries on under them. Any other ends it
  *  first, so that a backup, a purchase or another game is always the campaign's. */
@@ -760,15 +776,14 @@ function endPractice(say = true) {
 }
 function endTutorial(how: 'done' | 'skipped' | null = null) {
   if (how) note('tutorial', how, true);
-  tut = null; coachSig = ''; career.tutorialSeen = true; saveNow();
-  coachEl.hidden = true; document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
-  drawCoachLink(null, null, 0, 0);
+  tut = null; career.tutorialSeen = true; saveNow();
+  hideCoach();
 }
 coachEl.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-coach]') as HTMLElement | null;
   if (!el || !tut) return;
   if (el.dataset.coach === 'skip') { endTutorial('skipped'); if (practice) endPractice(); else toast('Tutorial skipped. The menu can replay it.'); return; }
-  tutorialNext(tut); coachSig = '';
+  tutorialNext(tut);
   if (!tut.step) endTutorial('done');
 });
 /** Draw the coach: the callout box near what it is about but leaving the action in view (src/callout.ts), and a
@@ -778,19 +793,12 @@ function renderCoach() {
   const text = tut && !menuPage ? tutorialText(tut, s, shown().nodes.length < NODE_TYPES.length) : null;
   const target = tut && text ? tutorialTarget(tut, s) : null;
   view.coachAt = target?.at ?? null;
-  // the words and the highlight change only with the step (or when the panel is redrawn); the place, every frame
-  const sig = JSON.stringify([tut?.step, text?.title, text?.body, target?.panel, panel.innerHTML.length, panelOpen()]);
-  if (sig !== coachSig) {
-    coachSig = sig;
-    document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl'));
-    if (!tut || !text) { coachEl.hidden = true; coachSpot = null; coachStep = null; drawCoachLink(null, null, 0, 0); return; }
-    // (the button and the prices are in the side panel, or on the map and in the top bar while it is folded away)
-    const side = panelOpen() && layout !== 'compact', hl = target?.panel === 'start' ? (side ? panel.querySelector('[data-act=start]') : $('fieldStart')) : target?.panel === 'cells' ? cellBar : target?.panel === 'energy' ? (side ? panel.querySelector('.nodesCard') : document.querySelector('.stat-energy')) : null;
-    hl?.classList.add('coach-hl');
-    coachEl.innerHTML = `<h3>${esc(text.title)}</h3><p>${esc(forTouch(view.touch ? text.body.replace(' (or press its number)', '') : text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next"${tut.step === 'more' ? '' : ' class="primary"'}>${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`;
-    coachEl.hidden = false;
-  }
-  if (!tut || !text) return;
+  if (!tut || !text) { hideCoach(); return; }
+  // (the button and the prices are in the side panel, or on the map and in the top bar while it is folded away)
+  const side = panelOpen() && layout !== 'compact', hl = target?.panel === 'start' ? (side ? panel.querySelector('[data-act=start]') : $('fieldStart')) : target?.panel === 'cells' ? cellBar : target?.panel === 'energy' ? (side ? panel.querySelector('.nodesCard') : document.querySelector('.stat-energy')) : null;
+  ringControl(hl);
+  setHtml(coachEl, `<h3>${esc(text.title)}</h3><p>${esc(forTouch(view.touch ? text.body.replace(' (or press its number)', '') : text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next"${tut.step === 'more' ? '' : ' class="primary"'}>${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`);
+  coachEl.hidden = false;
   // a build or node pop-up open is what the callout asked for: the callout steps aside until it closes (on a phone
   // the two would overlap)
   coachEl.classList.toggle('under', !popover.hidden);
@@ -799,7 +807,6 @@ function renderCoach() {
   const area = vp.safe(), fw = area.w, fh = area.h, rel = (x: number, y: number) => { const q = vp.toScreen(x, y); return { x: q.x - area.x, y: q.y - area.y }; };
   // what it is about: a point on the map, or the side of the map nearest the panel control it highlights
   let at: { x: number; y: number } | null = target?.at ? rel(target.at.x, target.at.y) : null;
-  const hl = document.querySelector('.coach-hl');
   if (!at && hl) {
     const r = hl.getBoundingClientRect(), c = canvas.getBoundingClientRect();
     at = { x: Math.max(0, Math.min(fw, r.left + r.width / 2 - c.left - area.x)), y: Math.max(0, Math.min(fh, r.top + r.height / 2 - c.top - area.y)) };
@@ -909,15 +916,11 @@ let recordedFor: State | null = null;
 let lastReplay: Replay | null = null, lastReplayFor: State | null = null;
 /** A replay being watched: it is drawn as the game (`s` is its state) while the game it replaced waits. */
 let watching: { p: Playback; hl: Highlight[]; t0: number; speed: number; paused: boolean; acc: number; before: State; beforePhase: string; /** What it was opened from: was a game on the screen, and the menu's pages (null: a plate over the game). */ shown: boolean; wasPaused: boolean; path: Stop<MenuPage>[] | null } | null = null;
-function loadReplays(): Replay[] {
-  try { const a = JSON.parse(localStorage.getItem(REPLAYS_KEY) ?? '[]'); return Array.isArray(a) ? a.map(readReplay).filter((r): r is Replay => !!r) : []; } catch { return []; }
-}
-let replays: Replay[] = loadReplays();
+let replays: Replay[] = kept(REPLAYS_KEY, (a) => (Array.isArray(a) ? a.map(readReplay).filter((r): r is Replay => !!r) : []));
 /** The kept replays, saved: as many as fit (the oldest go first if storage is short). */
 function saveReplays() {
-  for (let n = replays.length; n >= 0; n--) {
-    try { if (n) localStorage.setItem(REPLAYS_KEY, JSON.stringify(replays.slice(0, n))); else localStorage.removeItem(REPLAYS_KEY); return; } catch { /* too big: one fewer */ }
-  }
+  for (let n = replays.length; n > 0; n--) if (keep(REPLAYS_KEY, replays.slice(0, n))) return; // (too big: one fewer)
+  dropKept(REPLAYS_KEY);
 }
 function keepReplay(r: Replay) { replays = [r, ...replays].slice(0, KEEP_REPLAYS); lastReplay = r; lastReplayFor = s; saveReplays(); }
 const replayBtn = () => (lastReplay && lastReplayFor === s ? '<button data-act="watchLast">Watch the replay</button> ' : '');
@@ -925,7 +928,7 @@ const replayBtn = () => (lastReplay && lastReplayFor === s ? '<button data-act="
 // ── The ranking (rating.ts): one rating, kept on this device, moved by duels, Infect a Friend, the Daily Outbreak
 // and endless runs. Nothing is sent anywhere; a friend's rating is what their link carries. ──
 const RATING_KEY = 'dth-rating-v1';
-let ratingSave: RatingSave = (() => { try { return readRatingSave(JSON.parse(localStorage.getItem(RATING_KEY) ?? 'null')); } catch { return readRatingSave(null); } })();
+let ratingSave: RatingSave = kept(RATING_KEY, readRatingSave);
 /** What the match a game was did to the ranking, for its end screen. */
 const ratedBy = new WeakMap<State, { delta: number; after: number }>();
 /** Rate a match (once, if it has a key). Returns the change, or null if it was rated before. */
@@ -933,7 +936,7 @@ function rate(g: State | null, key: string | null, m: RatedMatch): { delta: numb
   const r = applyRated(ratingSave, key, m);
   if (r.save === ratingSave) return null;
   ratingSave = r.save;
-  try { localStorage.setItem(RATING_KEY, JSON.stringify(ratingSave)); } catch { /* storage full: kept for this visit */ }
+  keep(RATING_KEY, ratingSave);
   const out = { delta: r.delta, after: ratingSave.rating };
   if (g) ratedBy.set(g, out);
   return out;
@@ -958,15 +961,15 @@ let infectRated: { delta: number; after: number } | null = null;
 // from the career: nothing in a duel is saved to it, and it earns and spends no gold. `attack.state` (attacking) or
 // `defend.state` (defending) is the game on screen while `s` is it. The duels played are kept on the device. ──
 const DUELS_KEY = 'dth-duels-v1';
-let duelRecords: DuelRecord[] = (() => { try { return readDuelRecords(JSON.parse(localStorage.getItem(DUELS_KEY) ?? '[]')); } catch { return []; } })();
-function recordDuel(r: DuelRecord) { duelRecords = [...duelRecords, r].slice(-30); try { localStorage.setItem(DUELS_KEY, JSON.stringify(duelRecords)); } catch { /* storage full: kept for this visit */ } }
+let duelRecords: DuelRecord[] = kept(DUELS_KEY, readDuelRecords);
+function recordDuel(r: DuelRecord) { duelRecords = [...duelRecords, r].slice(-30); keep(DUELS_KEY, duelRecords); }
 let attack: { draft: AttackDraft; state: State; recorded: boolean; planning?: boolean } | null = null;
 /** The best-of-three match on the organ being attacked. */
 let match: AttackMatch | null = null;
 /** The plan being drawn up (kept for a re-plan after the attack). */
 let adraft: AttackDraft | null = null;
-/** Drawing up an outbreak to share (the planner without a launch), and its mutation. */
-let outbreakBuild: { pick?: string; infect?: { to: string } } | null = null;
+/** Drawing up an outbreak for a friend (the planner without a launch): its mutation, and whom it is for. */
+let outbreakBuild: { pick?: string; to: string } | null = null;
 /** Attacking: the vessel squads go up. */
 let aim: VesselId | null = null;
 /** A defending duel: its outbreak (null: the AI's), the code it came from, the challenger's result, building to share. */
@@ -979,7 +982,7 @@ const planning = () => inAttack() && !!attack!.planning;
 const inDefend = () => !!defend && s === defend.state;
 const newSeed = () => 1 + Math.floor(Math.random() * 999_999_999);
 const organWord = (level: number) => organTitle(level).toLowerCase();
-function stopTutorialForDuel() { if (tut) { tut = null; coachSig = ''; coachEl.hidden = true; drawCoachLink(null, null, 0, 0); document.querySelectorAll('.coach-hl').forEach((el) => el.classList.remove('coach-hl')); } }
+function stopTutorialForDuel() { if (tut) { tut = null; hideCoach(); } }
 /** What a duel (or an infection) was begun over, the career's game and the pages: it comes back when the duel is left. */
 let aside: { s: State; gameShown: boolean; lastPhase: string; wasPaused: boolean; path: Stop<MenuPage>[] } | null = null;
 /** The career's own game: the one on the screen, or the one a duel is played over. */
@@ -1060,14 +1063,14 @@ function planOnMap() {
   attack = { draft: adraft, state: g, recorded: true, planning: true };
   planVessel = null; showDuelGame(g);
   overlay.hidden = true;
-  toast('Tap a vessel to choose what to send up it.');
+  toast('Click a vessel to choose what to send up it.');
 }
 /** Open (or refresh) the pop-up beside a vessel while planning. */
 function openPlanVessel(entry: VesselId) {
   if (!adraft) return;
   planVessel = entry; view.selectedSite = null;
   const y = popover.querySelector('.attackGroups')?.scrollTop ?? 0;
-  popover.innerHTML = vesselPopHtml(adraft, entry);
+  popover.innerHTML = forTouch(vesselPopHtml(adraft, entry));
   popoverIs('planPop');
   popover.hidden = false;
   // beside the vessel's middle, on the side with more room, kept inside the map
@@ -1125,7 +1128,6 @@ function attackMenu(a: string, el: HTMLElement) {
     else if (match && matchOffer(match).includes(id)) match.pick = id;
     keep();
   }
-  else if (a === 'outbreakShare') shareOutbreak();
   else if (a === 'infectSend') infectSend();
   else if (a === 'infectOrgans') openMenu({ page: 'infect' });
   else if (a === 'agAdd') {
@@ -1163,8 +1165,7 @@ function duelPick(kind: PickFor, level: number) {
   if (!LEVELS[level]) return;
   if (kind === 'attack') { duelVs = ''; match = null; adraft = null; replan(level); }
   else if (kind === 'defend') startDefend(level, null);
-  else if (kind === 'buildDefence') startDefend(level, null, { building: true });
-  else { adraft = freshDraft(level); match = freshMatch(level, newSeed()); outbreakBuild = {}; planOnMap(); }
+  else startDefend(level, null, { building: true });
 }
 let duelCodeError = '';
 function openDuelCode(raw: string) {
@@ -1190,13 +1191,6 @@ function shareDefence() {
   if (!buildDefence(defenceOf(s))) { toast('This defence could not be rebuilt from its code.'); return; }
   void shareOut(`Can you break my defence of the ${organWord(s.level)} in Defend the Heart? Code: ${code}\n${duelLink(siteLink(), code)}`);
 }
-function shareOutbreak() {
-  if (!adraft) return;
-  const o: Outbreak = { level: adraft.level, cards: outbreakBuild?.pick ? [outbreakBuild.pick] : [], plan: adraft.groups.map((g) => ({ ...g })) };
-  const code = outbreakCode(o);
-  if (!readDuelCode(code)) { toast('That outbreak is not allowed: check the budget.'); return; }
-  void shareOut(`Can you survive my outbreak in the ${organWord(o.level)} in Defend the Heart? Code: ${code}\n${duelLink(siteLink(), code)}`);
-}
 /** A finished duel, in words (with its code's link, so a friend can take on the same). */
 function shareDuel() {
   if (inAttack() && match) {
@@ -1212,8 +1206,8 @@ function shareDuel() {
 // back as a link (with their revenge in it, if they take it). Played as duels are (standard conditions, nothing
 // touches the career); the player's name and the links sent and opened are kept on the device only. ──
 const INFECT_KEY = 'dth-infect-v1';
-let infectSave: InfectSave = (() => { try { return readInfectSave(JSON.parse(localStorage.getItem(INFECT_KEY) ?? 'null')); } catch { return readInfectSave(null); } })();
-function saveInfect() { try { localStorage.setItem(INFECT_KEY, JSON.stringify(infectSave)); } catch { /* storage full: kept for this visit */ } }
+let infectSave: InfectSave = kept(INFECT_KEY, readInfectSave);
+const saveInfect = () => { keep(INFECT_KEY, infectSave); };
 /** The link opened, shown before it is taken on. */
 let infectOpened: Infection | null = null;
 /** The link opened is one this device sent. */
@@ -1261,12 +1255,12 @@ function infectDefend() {
 function infectOrgan(level: number) {
   if (!LEVELS[level]) return;
   adraft = freshDraft(level); match = freshMatch(level, newSeed());
-  outbreakBuild = { infect: { to: infectRevenge?.thread.friend ?? '' } };
+  outbreakBuild = { to: infectRevenge?.thread.friend ?? '' };
   planOnMap();
 }
 /** The outbreak drawn up, made into the next link of the exchange (a new exchange if none). */
 function infectSend() {
-  if (!adraft || !outbreakBuild?.infect) return;
+  if (!adraft || !outbreakBuild) return;
   const o: Outbreak = { level: adraft.level, cards: outbreakBuild.pick ? [outbreakBuild.pick] : [], plan: adraft.groups.map((g) => ({ ...g })) };
   const chk = checkOutbreak(o);
   if (!chk.ok) { toast(chk.reason); return; }
@@ -1309,7 +1303,9 @@ function infectDone() {
   infectOpened = null; infectRevenge = null; infectReady = null;
   leaveDuel(); returnTo([...path, { page: { page: 'infect' }, scroll: 0, from: null }], wasPaused);
 }
-const infectShown = () => menuModes({ heartCleared: !!career.cleared[0], heartWaves: career.heartWaves, careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 }).show.infect;
+/** Which ways to play are open, and which of them are new. */
+const modesNow = () => menuModes({ heartCleared: !!career.cleared[0], heartWaves: career.heartWaves, careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 });
+const infectShown = () => modesNow().show.infect;
 const infectBtn = () => (infectShown() ? '<button data-act="infectPage">Infect a friend</button> ' : '');
 function useAbilityUi(a: Ability) {
   if (!inAttack() || planning()) return;
@@ -1379,12 +1375,12 @@ function downloadReplay(r: Replay) {
 const watchSig = () => { const w = watching!; return JSON.stringify(['watch', w.paused, w.speed, Math.floor(((w.p.s.ticks ?? 0) - w.t0) / 60), w.p.s.phase, w.p.s.wave, playbackOver(w.p)]); };
 function renderWatchPanel() {
   const w = watching!, t = (w.p.s.ticks ?? 0) - w.t0, len = (w.p.r.end?.ticks ?? 0) - w.t0;
-  panel.innerHTML = `<h2><small>Replay</small>${esc(w.p.r.title)}</h2>
+  morph(panel, `<h2><small>Replay</small>${esc(w.p.r.title)}</h2>
     <p class="hint">${esc(w.p.r.date)} · wave ${w.p.s.wave} of ${totalWaves(w.p.s)} · ${clock(t)} of ${clock(len)} · ${resultOf(w.p.r)}</p>
     ${sameRules(w.p.r) ? '' : '<p class="notice small">Recorded under an earlier version of the game\'s rules: the balance has changed since, so it may not play out exactly as it did.</p>'}
     <div class="start"><button data-act="replayPause" ${playbackOver(w.p) ? 'disabled' : ''}>${w.paused ? 'Play' : 'Pause'}</button> <button data-act="replaySpeed">Speed ×${w.speed}</button> <button data-act="replayJump" data-tick="${w.t0}">From the start</button></div>
     <section class="card"><h3>Highlights</h3>${w.hl.length ? `<ul class="replayHl">${w.hl.map((h) => `<li><button data-act="replayJump" data-tick="${h.tick}" class="${h.tick <= w.t0 + t ? 'past' : ''}"><small>${clock(h.tick - w.t0)}</small> ${esc(h.label)}</button></li>`).join('')}</ul>` : '<p class="hint">Nothing stands out yet.</p>'}</section>
-    <div class="start"><button data-act="replaySave">Save as a file</button> <button data-act="replayExit" class="primary">Back</button></div>`;
+    <div class="start"><button data-act="replaySave">Save as a file</button> <button data-act="replayExit" class="primary">Back</button></div>`);
 }
 function renderWatchOverlay() {
   const w = watching!;
@@ -1415,8 +1411,7 @@ function playEndless(confirmed = false) {
   leaveDuel(); closeEndlessRun();
   const sp = s.speed; s = newGame(stageLevel(1), myPerks(undefined, false, { level: stageLevel(1) }), undefined, 1); s.speed = sp;
   putOnScreen();
-  const best = career.endless[career.difficulty]?.[0];
-  toast(`Endless: organ after organ, each stage with longer vessels, more sites and bosses at random${best ? `; your best is ${best.stages} stage${best.stages === 1 ? '' : 's'}` : ''}.`);
+  notices.say(`Endless, stage 1: the ${organTitle(s.level).toLowerCase()}.`);
 }
 /** Today's outbreak is won (its gold paid). */
 const dailyDone = () => !!career.daily && career.daily.won === today();
@@ -1485,8 +1480,7 @@ function playLevel(i: number, confirmed = false, mode?: Difficulty) {
   leaveDuel(); closeEndlessRun();
   const sp = s.speed; s = newGame(i, myPerks(mode, true, { level: i })); s.speed = sp;
   applyAssist(); putOnScreen(); maybeTutorial();
-  const miss = missingTargets(i, s.perks);
-  toast(miss.length ? `Level ${i + 1}: the ${organTitle(i).toLowerCase()} brings ${miss.map((b) => CONFIG.pathogens[b].plural).join(' and ')}, borrow IgG targets for ${miss.length > 1 ? 'them' : 'it'} from the panel.` : `Level ${i + 1}: defend the ${organTitle(i).toLowerCase()}.`);
+  notices.say(`Level ${i + 1}: defend the ${organTitle(i).toLowerCase()}.`);
 }
 
 // ── Saving: at the start of every build phase, and when an organ is won or lost ──
@@ -1510,15 +1504,7 @@ function showWaveSummary() {
   const w = s.lastSummary, el = $('waveSummary');
   if (!w || w.wave !== s.wave - 1) { el.hidden = true; return; }
   s.lastSummary = null; // shown once
-  const top = w.distinctions[0];
-  // the wave's verdict, read from how it went: nothing let through, the organ left critical, or held with losses
-  const L = levelDef(s), frac = s.heartHp / Math.max(1, L.hp);
-  const verdict = w.loss === 0 ? 'Perfect defence' : frac < CONFIG.vitals.bands[3] ? (L.id === 'heart' ? 'Still beating' : 'Still holding') : 'Infection contained';
-  const count = (n: number, sign = '') => `<b data-count="${n}" data-sign="${sign}">${sign}${motion.reduced ? n : 0}</b>`;
-  el.innerHTML = `<div class="verdict${w.loss === 0 ? ' perfect' : frac < CONFIG.vitals.bands[3] ? ' close' : ''}">${verdict}</div><h4>Wave ${w.wave} cleared</h4>${top ? `<div class="dist">${esc(top.name)}</div>` : ''}
-    <ul><li>Destroyed</li><li>${count(w.kills)}</li><li>Organ damage</li><li>${count(w.loss)}</li>${w.mvp ? `<li>Most valuable</li><li><b>${esc(w.mvp)}</b></li>` : ''}
-    <li>Energy</li><li>${count(w.energy, '+')}${w.bonus ? ` and <b>+${w.bonus}</b> for distinctions` : ''}</li></ul>
-    ${w.distinctions.length ? `<div class="tags">${w.distinctions.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}${nextWaveHtml()}`;
+  el.innerHTML = waveEndHtml(w, { share: s.heartHp / Math.max(1, levelDef(s).hp), beating: levelDef(s).id === 'heart', still: motion.reduced });
   el.hidden = false; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   // the figures count up (at once with reduced motion); the card never holds up the next wave
   if (!motion.reduced) {
@@ -1530,15 +1516,9 @@ function showWaveSummary() {
     };
     requestAnimationFrame(tick);
   }
-  clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { el.hidden = true; }, 4200 + 900 * w.distinctions.length); // (a little longer: it shows the next wave too)
+  clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { el.hidden = true; }, 3600 + 900 * w.distinctions.length);
 }
 let summaryTimer: ReturnType<typeof setTimeout> | undefined;
-/** The wave-cleared card's last line: the next wave's name and what it brings (unless the organ hides its waves). */
-function nextWaveHtml(): string {
-  if (s.phase !== 'prep' || s.wave > totalWaves(s) || waveHidden(s) || s.attack) return '';
-  const L = levelDef(s), w = s.endless ? null : L.waves[s.wave - 1];
-  return `<div class="nextWave"><small>Next · wave ${s.wave} of ${totalWaves(s)}</small>${w ? `<b>${esc(w.title)}</b>` : ''}<span class="threatRow">${threatIcons(5, 22)}</span></div>`;
-}
 /** Bosses introduced this visit (a boss is introduced until it has been met: then the Field Guide has it). */
 const bossesIntroduced = new Set<PathogenType>();
 /** Before a wave with a boss never met, a card introduces it: its picture, what it does and how to fight it. */
@@ -1598,7 +1578,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; /** The harder replay asked for. */ mode?: Difficulty } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'mastery' } | { page: 'stats' } | { page: 'replays' } | { page: 'share'; text: string } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating };
+type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; /** The harder replay asked for. */ mode?: Difficulty } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'stats' } | { page: 'replays' } | { page: 'share'; text: string } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -1611,12 +1591,15 @@ let pausedBeforeMenu = false;
 /** The pages behind the one on the screen (src/pageTrail.ts); none once the menu is closed. */
 let trail: Stop<MenuPage>[] = [];
 /** The button last pressed, by what it does: it has the focus again when its page comes back. */
-let pressed: { sel: string | null; info: boolean } = { sel: null, info: false };
+let pressed: { sel: string | null } = { sel: null };
+const selOf = (el: Element | null) => { const b = el?.closest?.('[data-menu], [data-act]') as HTMLElement | null; return b ? selectorOf({ ...b.dataset }) : null; };
 document.addEventListener('click', (e) => {
-  const el = (e.target as HTMLElement).closest?.('[data-menu], [data-act]') as HTMLElement | null;
-  pressed = { sel: el ? selectorOf({ ...el.dataset }) : null, info: !!el && infoEl.contains(el) };
+  // (the top bar's Menu only when a key pressed it: after the mouse, Enter is the wave's again)
+  pressed = { sel: selOf(e.target as Element) ?? ((e.target as Element).closest?.('#btnMenu') && !e.detail ? '#btnMenu' : null) };
 }, true);
-/** The button on the game's own plate, in its panel or its Info drawer, that the menu (or a replay) was opened with. */
+/** The menu opened with Escape: back in the game, the focus is where it was. */
+function menuByKey() { pressed = { sel: selOf(document.activeElement) }; openMenu(); }
+/** The button on the game's own plate, or in its panel, that the menu (or a replay) was opened with. */
 let openedWith = pressed;
 /** The page on the screen, as it stands. */
 const thisStop = (): Stop<MenuPage> | null => (menuPage ? { page: menuPage, scroll: menuEl.querySelector('.plate')?.scrollTop || menuEl.scrollTop, from: pressed.sel } : null);
@@ -1644,10 +1627,10 @@ function menuBack() {
   if (b) { trail = b.trail; showPage(b.to.page, b.to); }
   else if (gameShown) { closeMenu(); backOnPlate(); } else if (menuPage && menuPage.page !== 'main') openMenu();
 }
-/** Back on the plate, the panel or the Info drawer that a page or a replay was opened from, with the focus where it was. */
+/** Back on the plate or the panel that a page or a replay was opened from, with the focus where it was. */
 function backOnPlate() {
-  if (openedWith.info) setInfo(true); else { renderOverlay(); overlay.classList.add('again'); drawPanel(); }
-  const b = openedWith.sel ? (openedWith.info ? infoEl : overlay.hidden ? panel : overlay).querySelector<HTMLElement>(openedWith.sel) : null;
+  renderOverlay(); overlay.classList.add('again'); drawPanel();
+  const b = !openedWith.sel ? null : openedWith.sel === '#btnMenu' ? $('btnMenu') : (overlay.hidden ? panel : overlay).querySelector<HTMLElement>(openedWith.sel);
   const more = b?.closest('details'); if (more) more.open = true; // (among the "More" of an end screen: open, as it was)
   b?.focus({ preventScroll: true });
 }
@@ -1707,7 +1690,7 @@ function labCtx(): LabCtx {
   const kinds = Object.keys(CONFIG.pathogens) as PathogenType[];
   const live = gameShown && !s.attack && !watching && s.phase !== 'victory' && s.phase !== 'defeat';
   return {
-    career, seals: liveSeals(), nodeIcon: (n) => nodeIcon(n), honours: rewardsHtml(), entry: labEntry, fromEnd: !trail.length && gameShown && (s.phase === 'victory' || s.phase === 'defeat'),
+    career, seals: liveSeals(), nodeIcon: (n) => nodeIcon(n), honours: honoursHtml(career, liveSeals()), entry: labEntry, fromEnd: !trail.length && gameShown && (s.phase === 'victory' || s.phase === 'defeat'),
     ...(live ? { playing: { organ: organTitle(s.level), ...(s.perks.doctrine ? { doctrine: s.perks.doctrine } : {}), midWave: s.phase === 'combat' } } : {}),
     found: [
       { label: 'pathogens met', have: kinds.filter((t) => progress.seen.includes(t)).length, of: kinds.length },
@@ -1794,16 +1777,6 @@ function loadoutHtml(): string {
 }
 /** Is there an upgrade the career can afford now? (A dot on the Menu and Shop buttons says so.) */
 const canBuy = () => (Object.keys(UPGRADES) as UpgradeId[]).some((id) => buyCheck(career, id).ok);
-/** The shop's rewards: stars and what they unlock, contracts on offer, and the organ mastery perks. */
-function rewardsHtml(): string {
-  const stars = starsOf(career), k = career.contracts?.list ?? [];
-  return `<h3>Stars <small>${stars} ★ of ${LEVELS.length * 3}</small></h3><p class="sub">One star for clearing an organ, two with 60% of its health left, three at full health (a win at full health also pays a flawless bonus, every time). Rewards unlock for good as stars add up.</p>
-    <ul>${STAR_REWARDS.map((r) => `<li class="${stars >= r.stars ? 'got' : ''}"><span><b>${r.stars} ★</b><small>${esc(r.text)}</small></span><em>${stars >= r.stars ? 'Unlocked' : `${r.stars - stars} to go`}</em></li>`).join('')}</ul>
-    <h3>Contracts</h3><p class="sub">Replay a cleared organ a certain way for extra gold. A met contract pays on the win and a new one takes its place.</p>
-    <ul>${k.length ? k.map((x) => `<li><span><b>${esc(organTitle(x.organ))}</b><small>${esc(contractText(x))}</small></span><em>+${x.gold} gold</em></li>`).join('') : '<li><span><small>Clear an organ to be offered contracts.</small></span></li>'}</ul>
-    <h3>Organ mastery</h3><p class="sub">Earn all three of an organ's seals (see the Anatomy Atlas) and its perk works on every organ, for good.</p>
-    <ul>${LEVELS.map((L) => { const live = liveSeals(), m = masteredOrgan(live, L.id), n = (live[L.id] ?? []).length; return `<li class="${m ? 'got' : ''}"><span><b>${esc(L.organ)}</b><small>${esc(MASTERY_PERKS[L.id] ?? '')}</small></span><em>${m ? 'Mastered' : `${Math.min(n, 3)} of 3 seals`}</em></li>`; }).join('')}</ul>`;
-}
 /** Put the worn cosmetics on the map. */
 function applyLook() {
   const on = (slot: CosmeticSlot) => { const id = career.cosmetics?.[slot]; return id && ownsCosmetic(career, id) ? id : undefined; };
@@ -1840,7 +1813,7 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
       <span class="contRow">${hpLine}<span class="contDiff">${esc(CONFIG.difficulty[career.difficulty].name)}</span></span>
       <span class="contProg" role="img" aria-label="${cleared} of ${LEVELS.length} organs cleared"><i style="width:${Math.round((100 * cleared) / LEVELS.length)}%"></i></span><small class="contProgText">${cleared} of ${LEVELS.length} organs cleared</small></span></button>`;
   }
-  const infectOpen = mm.show.duels || mm.show.infect;
+  const infectOpen = mm.show.duels || mm.show.infect, newOn = (modes: Mode[]) => (hasNew(mm.fresh, modes) ? ' <span class="newMode">new</span>' : '');
   // (each with a short name too, for a phone held sideways)
   const shelf = (k: string, menu: string, label: string, open = true, why = '', badge = false, seal = '') =>
     `<button data-menu="${menu}" class="shelfBtn${badge ? ' badge' : ''}" ${open ? '' : `disabled title="${esc(why)}"`} aria-label="${esc(label)}${open ? (seal ? `: ${seal === 'done' ? 'contained today' : 'not yet played today'}` : '') : `: ${esc(why)}`}">${shelfIcon(k)}${open && seal ? sealHtml(seal === 'done') : ''}<span class="long">${esc(label)}</span><span class="short">${esc(SHELF_SHORT[k] ?? label)}</span></button>`;
@@ -1851,8 +1824,8 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
       <p class="logoRule" aria-hidden="true"><span>❦</span></p></header>
     ${cont}
     <div class="choices">
-      <button data-menu="play" class="choice defend${!cont ? ' lead' : ''}"><span class="choiceArt" aria-hidden="true"><img alt="" src="${unitIcon('white', 64)}"><img alt="" src="${nodeIcon('igm')}" class="second"></span><b>Defend</b><small>Protect the body from invading pathogens.</small></button>
-      <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : `Build an outbreak. Opens once the heart's wave ${UNLOCK_WAVES.infect} is cleared.`}</small></button>
+      <button data-menu="play" class="choice defend${!cont ? ' lead' : ''}"><span class="choiceArt" aria-hidden="true"><img alt="" src="${unitIcon('white', 64)}"><img alt="" src="${nodeIcon('igm')}" class="second"></span><b>Defend${newOn(DEFEND_MODES)}</b><small>Protect the body from invading pathogens.</small></button>
+      <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect${newOn(INFECT_MODES)}</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : `Build an outbreak. Opens once the heart's wave ${UNLOCK_WAVES.infect} is cleared.`}</small></button>
     </div>
     <nav class="shelf" aria-label="More">
       ${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`)}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
@@ -1862,6 +1835,16 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
   </div>`;
 }
 
+/** What the menu's first page knows of the game under it. */
+function gameMenu(): Parameters<typeof gameMenuHtml>[0] {
+  const own = !s.attack && !practice, live = s.phase === 'prep' || s.phase === 'combat';
+  const kicker = !own ? '' : [s.daily ? 'Daily Outbreak' : s.endless ? `Endless · stage ${s.stage}` : '', triesCount() ? triesText() : '', !s.daily && career.patient ? `patient: ${PATIENTS[career.patient].short.toLowerCase()}` : ''].filter(Boolean).join(' · ');
+  return {
+    kind: practice ? 'practice' : inAttack() ? 'attack' : inDefend() ? 'duel' : 'run', organ: LEVELS[s.level].title, kicker,
+    retry: canRetry() && s.phase === 'combat', restart: live && !planning(), triesLeft: triesCount() ? Math.max(0, TRIES - triesUsed(career, s.level)) : null, endless: !!s.endless,
+    gold: career.gold, canResearch: canBuy(), met: `${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met`, keeps: practice ? practice.gameShown : own && live,
+  };
+}
 function renderMenu() {
   if (!menuPage) return;
   const run = career.run, cleared = career.cleared.filter(Boolean).length;
@@ -1871,38 +1854,13 @@ function renderMenu() {
     const next = LEVELS.findIndex((_, i) => i < unlocked && !career.cleared[i]), open = endlessOpen(career);
     const lead = run ? 'continue' : next >= 0 && careerStarted() ? 'next' : open ? 'endless' : 'new';
     // a new player sees only what they can play: locked modes appear as they open, marked new until visited
-    const mm = menuModes({ heartCleared: !!career.cleared[0], heartWaves: career.heartWaves, careerDone: open, started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 });
+    const mm = modesNow();
     const isNew = (k: Mode) => (mm.fresh[k] ? ' <span class="newMode">new</span>' : '');
     const runLine = run ? `${run.daily ? 'Daily Outbreak · ' : ''}${esc(organTitle(run.level))} · ${run.stage ? `endless stage ${run.stage}, wave ${run.wave}` : `wave ${run.wave} of ${LEVELS[run.level].waves.length}`}` : '';
     if (menuPage.page === 'main' && !gameShown) {
       h = titleScreenHtml(run, runLine, lead, next, mm);
-    } else if (menuPage.page === 'main' && practice) {
-      h = `<h2>A practice wave</h2><p class="sub">Nothing in it counts, and your game waits as you left it.</p>
-      <div class="menuButtons">
-        <button data-menu="close" class="primary">Back to the practice</button>
-        <button data-menu="endPractice">End the practice<small>back to ${practice.gameShown ? 'your own game' : 'the title'}</small></button>
-        <button data-menu="howto">How to play<small>the whole game on one page</small></button>
-        <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
-        <button data-menu="settings">Settings<small>text size, motion, music</small></button>
-      </div>`;
     } else if (menuPage.page === 'main') {
-      // every way to play sits under Play; the main menu keeps the collection, the shop and the settings
-      const playLine = run ? `continue: ${runLine}` : lead === 'next' ? `continue: ${esc(LEVELS[next].title)}` : lead === 'new' ? 'start your career, the tutorial and more' : `the career, ${open ? 'endless, ' : ''}the daily modes and duels`;
-      const anyNew = playHasNew(mm.fresh);
-      h = `<h2>Defend the Heart</h2><p class="kicker tagline">An anatomy tower defence</p>
-      <p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : `${LEVELS.length} organs to defend, from the heart to the eye`} · ${esc(CONFIG.difficulty[career.difficulty].name)}${career.patient && careerStarted() ? ` · patient: ${esc(PATIENTS[career.patient].short.toLowerCase())}` : ''}.</p>
-      <div class="menuButtons">
-        <button data-menu="play" class="primary">Defend${anyNew ? ' <span class="newMode">new</span>' : ''}<small>${playLine}</small></button>
-        <button data-menu="infectHub">Infect<small>${mm.show.duels || mm.show.infect ? 'duels and Infect a Friend' : `opens once the heart's wave ${UNLOCK_WAVES.infect} is cleared`}</small></button>
-        <button data-menu="shop" class="${canBuy() ? 'badge' : ''}">Research Laboratory<small>${career.gold} gold · ${canBuy() ? 'research within your gold' : 'permanent research'}</small></button>
-        ${mm.show.collection ? `<button data-menu="atlas">Anatomy Atlas<small>organ mastery: seals, goals and replays</small></button>
-        <button data-menu="guide">Pathogen Field Guide<small>${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met</small></button>
-        <button data-menu="stats">Stats & Replays<small>your totals, each organ's best, and your last games to watch again</small></button>` : ''}
-        <button data-menu="howto">How to play<small>the whole game on one page</small></button>
-        <button data-menu="settings">Settings<small>text size, motion, music, back up your career</small></button>
-        ${gameShown && !watching && !inAttack() && (s.phase === 'prep' || s.phase === 'combat') ? `<button data-menu="restartOrgan" class="danger">Restart this organ<small>${s.endless ? 'the endless run ends: it asks first' : 'from its first wave, with a fresh build'}</small></button>` : ''}
-        ${gameShown ? `<button data-menu="mainMenu">Main menu<small>${career.run && !s.attack ? 'back to the title: Continue picks up right here' : 'back to the title'}</small></button><button data-menu="close">Back to the game</button>` : ''}
-      </div>`;
+      h = gameMenuHtml(gameMenu());
     } else {
       h = `<h2>Defend</h2><p class="sub">${cleared ? `${cleared} of ${LEVELS.length} organs cleared` : 'Protect the body from invading pathogens.'}</p>
       <div class="menuButtons">
@@ -1916,15 +1874,13 @@ function renderMenu() {
       </div>${mm.next ? `<p class="sub nextOpens">${esc(mm.next)}</p>` : ''}${backRow()}`;
     }
   } else if (menuPage.page === 'infectHub') {
-    const mm = menuModes({ heartCleared: !!career.cleared[0], heartWaves: career.heartWaves, careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 });
+    const mm = modesNow();
     const lock = (k: 'duels' | 'infect') => `opens once the heart's wave ${UNLOCK_WAVES[k]} is cleared`;
     h = `<h2 class="infectHead">Infect</h2><p class="sub">Build an outbreak and overwhelm the immune system.</p>${mm.show.duels || mm.show.infect ? rankCardHtml() : ''}
       <div class="menuButtons">
         <button data-menu="duels" class="${mm.show.duels ? 'primary' : 'locked'}" ${mm.show.duels ? '' : 'disabled'}>Duels${mm.fresh.duels ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.duels ? 'play the infection or the defence, against the AI or a friend\'s code' : lock('duels')}</small></button>
         <button data-menu="infect" class="${mm.show.infect ? '' : 'locked'}" ${mm.show.infect ? '' : 'disabled'}>Infect a Friend${mm.fresh.infect ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.infect ? 'send an outbreak as a link, and get their revenge back' : lock('infect')}</small></button>
       </div>${backRow()}`;
-  } else if (menuPage.page === 'mastery') {
-    h = `${masteryCardHtml(s, progress)}${backRow()}`;
   } else if (menuPage.page === 'guide') {
     h = guideHtml(progress, defendersHtml(progress.forms, shown().nodes) + combosCollectionHtml() + featsHtml(progress.feats));
   } else if (menuPage.page === 'guideEntry') {
@@ -1932,9 +1888,9 @@ function renderMenu() {
   } else if (menuPage.page === 'atlas') {
     h = atlasHtml(progress, unlocked);
   } else if (menuPage.page === 'atlasOrgan') {
-    h = atlasOrganHtml(progress, career, menuPage.level, unlocked);
+    h = atlasOrganHtml(progress, career, menuPage.level, unlocked, gameShown && !s.attack && !practice && s.level === menuPage.level ? { seals: s.daily ? {} : atlasRunNotes(s, progress) } : null);
   } else if (menuPage.page === 'howto') {
-    h = howToPlayHtml();
+    h = howToPlayHtml({ bug: icon, node: nodeIcon }, view.touch ? null : settings.keys);
   } else if (menuPage.page === 'patient') {
     const offer = career.patientOffer ?? [];
     h = `<h2>Choose your patient</h2><p class="sub">Every run is fought inside one patient, and their body changes the fight until the run ends. A harder patient pays more gold. Endless and the daily have no patient.</p>
@@ -1942,7 +1898,7 @@ function renderMenu() {
       ${backRow('', 'Not now')}`;
   } else if (menuPage.page === 'lastTry') {
     h = `<h2>No tries left</h2><p>Your ${TRIES} tries at the ${esc(organTitle(menuPage.level).toLowerCase())} are used. Starting it again <b>ends your run</b>: back to the ${esc(organTitle(checkpointFor(menuPage.level)).toLowerCase())}, your checkpoint, which locks again with every organ after it, and the ${career.gold} gold you hold is lost. Your upgrades, stars and records are kept.</p>
-      ${career.run && career.run.level === menuPage.level ? '<p class="sub">Your last try is saved: Continue it from Play on the main menu instead.</p>' : ''}
+      ${career.run && career.run.level === menuPage.level ? '<p class="sub">Your last try is saved: go on with it from Continue instead.</p>' : ''}
       <div class="menuButtons"><button data-menu="endRunYes" class="danger">End my run</button><button data-menu="back" class="primary" data-first>Not now</button></div>`;
   } else if (menuPage.page === 'share') {
     h = `<h2>Share</h2><p class="sub">Copy this and paste it anywhere.</p><textarea class="shareText" readonly rows="6">${esc(menuPage.text)}</textarea>${backRow()}`;
@@ -2057,7 +2013,7 @@ function continueRun() {
     const sp = s.speed; s = resumeGame(r, runPerks(r)); s.speed = sp; lastPhase = ''; spentToasted = 0; maybeTutorial();
   }
   clearTheTable(); closeMenu(); gameShown = true; pausedBeforeMenu = false; s.paused = false;
-  if (!here) toast(`Welcome back: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
+  if (!here) notices.say(`Back in the game: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
 }
 /** Pause or resume the wave. Between waves nothing moves, so there is nothing to pause (the button is off then). */
 function togglePause() {
@@ -2067,14 +2023,6 @@ function togglePause() {
   setHtml($('btnPause'), pauseHtml(s.paused)); // at once, not on the next frame
 }
 
-// ── Info: everything worth reading but not needed to play, in a drawer the player opens and closes ──
-function setInfo(open: boolean) {
-  infoEl.hidden = !open; document.body.classList.toggle('info-open', open);
-  panel.querySelector('[data-act=info]')?.setAttribute('aria-expanded', String(open));
-  if (open) (infoEl.querySelector('.x') as HTMLButtonElement | null)?.focus({ preventScroll: true });
-}
-$('infoClose').addEventListener('click', () => setInfo(false));
-infoEl.addEventListener('click', (e) => { if (e.target === infoEl) setInfo(false); });
 function onAct(e: MouseEvent) {
   if (watching) { replayAct(e); return; }
   if (menuPage) return; // the menu is on top of the game
@@ -2095,16 +2043,14 @@ function onAct(e: MouseEvent) {
     return;
   }
   if (a === 'ability') { useAbilityUi(el.dataset.ability as Ability); return; }
-  if (inAttack() && a !== 'info' && a !== 'watchLast') return;
-  if (a === 'info') { setInfo(infoEl.hidden); return; }
-  if (infoEl.contains(el) && a !== 'borrow') setInfo(false);
-  if (a === 'site') openSite(el.dataset.site!, 'main', e.detail === 0); // (a click made by a key has no count)
-  if (a === 'start') { if (act(s, 'start')) { closeSite(); lastSig = ''; } }
+  if (inAttack() && a !== 'watchLast') return;
+  if (a === 'site') { if (view.pick) setDown(el.dataset.site!, e.detail === 0); else openSite(el.dataset.site!, 'main', e.detail === 0); } // (a click made by a key has no count)
+  if (a === 'start') startTheWave();
   if (a === 'restart') restart();
   if (a === 'level') playLevel(Number(el.dataset.level));
   if (a === 'shop') openLab();
-  if (a === 'mastery') openMenu({ page: 'mastery' });
-  if (a === 'borrow') borrow(el.dataset.target as BacteriumType);
+  if (a === 'atlasPage') openMenu({ page: 'atlasOrgan', level: s.level });
+  if (a === 'pickKind') pickKind(el.dataset.type as NodeType, el.title, e.detail === 0);
   if (a === 'card') {
     const id = el.dataset.card || null;
     if (act(s, 'card', id)) {
@@ -2119,7 +2065,7 @@ function onAct(e: MouseEvent) {
   if (a === 'nextStage') nextStage();
   if (a === 'fever') { raiseFever(); return; }
   if (a === 'abx') { view.abxDrug = (el.dataset.drug as Drug) ?? 'vanco'; startTarget('abx'); }
-  if (a === 'pickCell' && el.classList.contains('off')) { const u = el.dataset.u as Unit; toast(s.phase === 'combat' ? deployCheck(u).reason : 'Send cells during a wave.'); return; }
+  if (a === 'pickCell' && el.classList.contains('off')) { const u = el.dataset.u as Unit; toast(sendUnitCheck(s, u).reason); return; }
   if (a === 'send' || a === 'pickCell') { const u = el.dataset.u as Unit; if (view.target === u) cancelTarget(); else startTarget(u); }
   if (a === 'targetV') commitTarget(el.dataset.v as VesselId);
   if (a === 'cancelTarget') cancelTarget();
@@ -2169,7 +2115,7 @@ cellSqs.addEventListener('mouseleave', () => { cellHover = null; showCellInfo();
 /** Pick a cell (or the antibiotic) to send with the next vessel. `byKey`: picked with its key, which picks that cell
  *  even with none waiting (it says so), so the vessel key that follows never sends some other cell in its place. */
 function startTarget(kind: 'abx' | Unit, byKey = false) {
-  const why = (kind === 'abx' ? abxCheck(s) : deployCheck(kind)).reason;
+  const why = (kind === 'abx' ? abxCheck(s) : sendUnitCheck(s, kind)).reason;
   const keep = byKey && kind !== 'abx' && s.phase === 'combat' && !s.paused && unitAllowed(s, kind);
   if (why && !keep) { toast(why); return; }
   if (why) toast(why);
@@ -2203,13 +2149,13 @@ function targetHtml(): string {
   if (view.target !== 'abx') {
     const u = view.target;
     const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
-    return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u] ? `${s.stock[u]} waiting.` : `None waiting: one is bought for ${unitPrice(s, u)} energy as it goes.`} ${esc(UNIT_BLURB[u])} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
+    return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u] ? `${s.stock[u]} waiting.` : `None waiting: one is bought for ${unitPrice(s, u)} energy as it goes.`} ${esc(UNIT_BLURB[u])} Or click the vessel on the map.</p><div class="targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
   const head = `${D.name}: choose a vessel`;
   const info = `${cost} energy, ${P.now ? `${P.now} at once and then ` : ''}${P.dps} a second for ${P.duration} s to every ${D.gram === '+' ? 'thick-walled (Gram-positive)' : 'thin-walled (Gram-negative)'} bacterium in that vessel (${Math.round(D.other * 100)}% on the others), including any that enter while it lasts. Viruses and your own cells are untouched; a bacterial boss takes ${Math.round(A.bossFactor * 100)}%.`;
   const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${cost} energy${view.touch ? '' : ` · key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
-  return `<section class="card targeting"><h3>${esc(head)}</h3><p class="hint small">${esc(info)} Or tap the vessel on the map.</p><div class="choice targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
+  return `<section class="card targeting"><h3>${esc(head)}</h3><p class="hint small">${esc(info)} Or click the vessel on the map.</p><div class="targets">${rows}</div><button data-act="cancelTarget">Cancel (free)</button></section>`;
 }
 /** The two antibiotics during a wave (one dose a wave, either drug); the treatment choice between waves (Stewardship). */
 /** This organ's bacteria that have grown resistant to antibiotics, in a line (empty if none have). */
@@ -2265,29 +2211,26 @@ function raiseFever() {
   act(s, 'fever'); sfx.burst(); lastSig = '';
   toast(`Fever: for ${CONFIG.fever.dur} s every pathogen slows and burns (−${feverCost(s)} ${levelDef(s).organ.toLowerCase()} health).`);
 }
-infoBody.addEventListener('click', onAct);
 
-/** The cells bar, above the map's top-left corner (never over the battlefield): a small square for each kind, side by
- *  side, with its hotkey's number, its price (or "free" when one waits free) and how many wait free. In a wave a square
- *  picks that cell to send with the next vessel (a free one waiting goes first; otherwise it is paid for as it goes);
- *  between waves the squares only show what is to come. */
+/** The cells to send, in a wave only (a rail beside the map, or a tray under it in an upright window): a small square
+ *  for each kind with its hotkey's number, its price (or "free" when one waits free) and how many wait free. A square
+ *  picks that cell to send with the next vessel (a free one waiting goes first; otherwise it is paid for as it goes). */
 function cellBarHtml(): string {
-  if (s.phase !== 'prep' && s.phase !== 'combat') return '';
-  const units = UNITS.filter((u) => unitAllowed(s, u) && shown().units.includes(u)), combat = s.phase === 'combat';
+  if (!railShows(s.phase)) return '';
+  const units = UNITS.filter((u) => unitAllowed(s, u) && shown().units.includes(u));
   if (!units.length) return '';
   const squares = units.map((u) => {
-    const dep = deployCheck(u), price = unitPrice(s, u), on = view.target === u, n = s.stock[u], ok = combat && dep.ok;
-    const why = combat ? dep.reason : 'Sent during a wave.';
+    const dep = sendUnitCheck(s, u), price = unitPrice(s, u), on = view.target === u, n = s.stock[u];
     const role = u === 'white' ? '' : (u === 'mast' ? CONFIG.mastCell.role : CONFIG.cells[u].role);
-    const info = `${unitName(u)}${role ? `, the ${role}` : ''} · ${n ? `free (${n} waiting)` : `${price} energy`}${view.touch ? '' : ` · key ${keyLabel(settings.keys[u])}`}. ${UNIT_BLURB[u]}${why ? ` ${why}` : ''}`;
-    return `<button data-act="pickCell" data-u="${u}" class="cellSq${on ? ' on' : ''}${ok ? '' : ' off'}" ${ok ? '' : 'aria-disabled="true"'} data-info="${esc(info)}" aria-label="${esc(info)}" aria-pressed="${on}">
+    const info = `${unitName(u)}${role ? `, the ${role}` : ''} · ${n ? `free (${n} waiting)` : `${price} energy`}${view.touch ? '' : ` · key ${keyLabel(settings.keys[u])}`}. ${UNIT_BLURB[u]}${dep.reason ? ` ${dep.reason}` : ''}`;
+    return `<button data-act="pickCell" data-u="${u}" class="cellSq${on ? ' on' : ''}${dep.ok ? '' : ' off'}" ${dep.ok ? '' : 'aria-disabled="true"'} data-info="${esc(info)}" aria-label="${esc(info)}" aria-pressed="${on}">
       ${view.touch ? '' : `<kbd>${esc(keyLabel(settings.keys[u]))}</kbd>`}${newTag(u)}
       <img alt="" width="26" height="26" src="${unitIcon(u)}">
       <small>${n ? 'free' : price}</small>${n ? `<span class="free">×${n}</span>` : ''}</button>`;
   }).join('');
   // Fever, once an organ during a wave: the bar's last square, glowing while it burns, its time running down round it
   let fever = '';
-  if (s.phase === 'combat' && !tut && !s.attack && feverShown()) {
+  if (!tut && !s.attack && feverShown()) {
     const chk = feverCheck(s), F = CONFIG.fever, burning = s.feverT > 0;
     const info = `Fever · −${feverCost(s)} ${levelDef(s).organ.toLowerCase()} health${view.touch ? '' : ` · key ${keyLabel(settings.keys.fever)}`}. For ${F.dur} s every pathogen slows to ${Math.round(F.slow * 100)}% and burns; once an organ.${chk.ok ? '' : ` ${chk.reason}`}`;
     fever = `<button data-act="fever" data-u="fever" class="cellSq feverSq${burning ? ' burning' : ''}${chk.ok ? '' : ' off'}" ${chk.ok ? '' : 'aria-disabled="true"'} data-info="${esc(info)}" aria-label="${esc(info)}">
@@ -2295,7 +2238,7 @@ function cellBarHtml(): string {
   }
   return `${squares}${fever}${abxSquares()}${s.infections ? `<span class="infected" title="White cells infected by hijacker viruses">${s.infections} infected</span>` : ''}`;
 }
-/** Between waves, what the cells will cost in the wave (their rail shows only then): some energy is worth keeping. */
+/** Between waves, what the cells will cost in the wave (they stand by the map only then): some energy is worth keeping. */
 function cellPricesHtml(): string {
   const units = UNITS.filter((u) => unitAllowed(s, u) && shown().units.includes(u));
   if (!units.length) return '';
@@ -2329,7 +2272,7 @@ overlay.addEventListener('click', (e) => {
   if (a?.dataset.act === 'atlasPage') openMenu({ page: 'atlasOrgan', level: s.level });
   // back to the title screen: the main menu on its own, the finished game out of sight behind it
   if (a?.dataset.act === 'mainMenu') toTitle();
-  if (a?.dataset.act === 'guide') openMenu({ page: 'guide' });
+  if (a?.dataset.act === 'menu') openMenu();
 });
 $('btnMenu').addEventListener('click', () => { if (watching) { const byPlate = !watching.path; stopWatching(); if (byPlate) openMenu(); } else if (menuPage) closeMenu(); else openMenu(); });
 // Infect a Friend: the name a link is signed with, kept as it is typed (the link waiting to be sent follows it)
@@ -2508,8 +2451,10 @@ menuEl.addEventListener('click', (e) => {
     lastPhase = ''; spentToasted = 0; organTagFor = ''; prepareOrgan(s.level); lastSig = '';
     openMenu({ page: 'main' }); toast('Career restored.');
   }
-  else if (a === 'close') closeMenu();
+  else if (a === 'close') { closeMenu(); backOnPlate(); } // (as Back and Escape do)
   else if (a === 'restartOrgan') askRestart();
+  else if (a === 'retryWave') { closeMenu(); retryWave(); }
+  else if (a === 'giveUp') { closeMenu(); replan(); }
   else if (a === 'tutorial' && (career.tutorialSeen || runInProgress() || career.cleared.some(Boolean))) startPractice();
   else if (a === 'tutorial') { wantTutorial = true; career.tips = career.tips.filter((x) => !x.startsWith('heart')); // the heart's notes come again too
     playLevel(0); }
@@ -2539,21 +2484,24 @@ function startCareer(mode: Difficulty = 'normal') {
 }
 $('btnPause').addEventListener('click', togglePause);
 // switching away mid-wave (another tab, a phone call) pauses the game, so it waits rather than carrying on on return
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveTelemetryNow(); });
-// (no sound from a tab nobody is looking at; it comes back with the page)
-document.addEventListener('visibilitychange', () => setAudioHidden(document.hidden));
-document.addEventListener('visibilitychange', () => { if (document.hidden && !menuPage && s.phase === 'combat' && !s.paused) { s.paused = true; lastSig = ''; } });
+// (and there is no sound from a tab nobody is looking at: it comes back with the page)
+document.addEventListener('visibilitychange', () => {
+  setAudioHidden(document.hidden);
+  if (!document.hidden) return;
+  saveTelemetryNow();
+  if (!menuPage && s.phase === 'combat' && !s.paused) { s.paused = true; lastSig = ''; }
+});
 // phones: zoom the map to twice its size inside its frame, and swipe to move around it (remembered)
 const mapScroll = $('mapScroll'), btnZoom = $('btnZoom');
 function setZoom(on: boolean) {
   mapScroll.classList.toggle('zoomed', on); btnZoom.setAttribute('aria-pressed', String(on)); btnZoom.textContent = on ? 'Zoom out' : 'Zoom';
-  try { localStorage.setItem('dth-zoom', on ? 'on' : 'off'); } catch { /* no storage */ }
+  keepText('dth-zoom', on ? 'on' : 'off');
   // centre on the organ
   if (on) requestAnimationFrame(() => mapScroll.scrollTo({ left: (map.HEART.x / W) * canvas.clientWidth - mapScroll.clientWidth / 2, top: (map.HEART.y / H) * canvas.clientHeight - mapScroll.clientHeight / 2 }));
   closeSite();
 }
 btnZoom.addEventListener('click', () => setZoom(!mapScroll.classList.contains('zoomed')));
-try { if (localStorage.getItem('dth-zoom') === 'on' && matchMedia('(max-width: 760px)').matches) setZoom(true); } catch { /* no storage */ }
+if (keptText('dth-zoom') === 'on' && matchMedia('(max-width: 760px)').matches) setZoom(true);
 $('btnSpeed').addEventListener('click', () => { if (watching) { watching.speed = nextSpeed(watching.speed); lastSig = ''; } else s.speed = nextSpeed(s.speed); });
 setUpLandscape($<HTMLButtonElement>('btnLandscape'));
 fitToVisibleScreen();
@@ -2564,10 +2512,9 @@ document.querySelector('.hud-buttons')!.addEventListener('click', (e) => (e.targ
 // browsers only allow sound after the player has touched the page
 window.addEventListener('pointerdown', unlockAudio, { capture: true });
 window.addEventListener('keydown', unlockAudio, { capture: true });
-/** Restart, from the top bar or the menu: mid-way through an endless run it would throw the run away, so that asks first
+/** Restart, from the menu: mid-way through an endless run it would throw the run away, so that asks first
  *  (and the run goes on the board). */
 function askRestart() { if (s.endless && playing(s) && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else { closeMenu(); restart(); } }
-$('btnRestart').addEventListener('click', askRestart);
 /** The live panel's "Next move" by what it suggests (not its counts), so the card changes when the suggestion does. */
 const nextMoveKey = (g: State) => { const nx = nextMove(g); return nx ? ('ability' in nx ? nx.ability : `${nx.squad}:${nx.vessel}`) : ''; };
 /** Settings: the action waiting for its new key (the next key pressed is assigned to it). */
@@ -2608,7 +2555,7 @@ window.addEventListener('keydown', (e) => {
     const n = ['1', '2', '3', '4'].indexOf(e.key);
     if (n >= 0 && !planning()) { useAbilityUi(ABILITY_IDS[n]); return; }
     if (keyed && !planning() && s.phase === 'combat') { aim = map.entryOf(keyed); lastSig = ''; toast(`Squads now go up the ${vesselName(aim).toLowerCase()}.`); return; }
-    if (e.key === 'Escape') { closeSite(); closeInspect(); return; }
+    if (e.key === 'Escape') { if (popover.hidden && view.inspectId == null) menuByKey(); closeSite(); closeInspect(); return; }
     if (k === K.pause && !planning()) { e.preventDefault(); togglePause(); return; }
     if (keyed || unit || k === K.start || k === K.fever || e.key === ' ') { if (e.key === ' ' && tag !== 'BUTTON') e.preventDefault(); return; }
   }
@@ -2617,17 +2564,17 @@ window.addEventListener('keydown', (e) => {
   else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit, true); }
   else if (e.key === 'Escape' && view.target) cancelTarget();
   // Esc closes a pathogen's details first, then steps back from the IgG target list, then closes the build menu
-  else if (e.key === 'Escape' && !infoEl.hidden) setInfo(false);
-  else if (e.key === 'Escape') { if (view.inspectId != null) closeInspect(); else if (view.selectedSite && view.popMode !== 'main') openSite(view.selectedSite, 'main'); else closeSite(); }
+  else if (e.key === 'Escape' && view.pick) dropKind();
+  else if (e.key === 'Escape') { if (view.inspectId != null) closeInspect(); else if (view.selectedSite && view.popMode !== 'main') openSite(view.selectedSite, 'main'); else if (!popover.hidden) closeSite(); else menuByKey(); }
   // the details key steps through the pathogens on the map, the one nearest the organ first, showing each one's details
   else if (k === K.inspect && s.phase === 'combat') {
     const on = s.pathogens.filter((p) => p.hp > 0 && p.s > 0).sort((a, b) => b.s / map.VESSELS[b.vessel].length - a.s / map.VESSELS[a.vessel].length);
     if (!on.length) { toast('No pathogens on the map yet.'); return; }
     const i = on.findIndex((p) => p.id === view.inspectId), next = on[(i + 1) % on.length];
-    view.inspectId = next.id; inspectSig = ''; inspectEl.hidden = false; updateInspect();
+    openInspect(next.id);
   }
-  else if (k === K.start && tag !== 'BUTTON' && s.phase === 'prep') { e.preventDefault(); if (act(s, 'start')) { closeSite(); lastSig = ''; } }
-  else if (k === K.pause) { e.preventDefault(); togglePause(); }
+  else if (k === K.start && !pressesControl(k, tag) && s.phase === 'prep') { e.preventDefault(); startTheWave(); }
+  else if (k === K.pause && !(s.phase === 'prep' && pressesControl(k, tag))) { e.preventDefault(); togglePause(); } // (between waves there is nothing to pause: Space works the button in focus)
   else if (k === K.speed) { s.speed = nextSpeed(s.speed); }
   else if (k === K.fever && s.phase === 'combat') raiseFever();
 });
@@ -2642,20 +2589,7 @@ function signature() {
 
 
 
-/** After a wave: what came up each vessel, and what it cost, so the next build can learn from it. */
-function lastWaveHtml(): string {
-  const log = s.waveLog;
-  if (!log || s.phase !== 'prep') return '';
-  const rows = map.ENTRY_IDS.map((e) => {
-    const mine = log.came.filter((x) => x.entry === e);
-    if (!mine.length) return '';
-    const cost = log.cost[e] ?? 0;
-    return `<li><b>${esc(map.entryDef(e).name)}</b>: ${mine.map((x) => `${x.n} ${esc(x.n === 1 ? CONFIG.pathogens[x.type].name : CONFIG.pathogens[x.type].plural)}`).join(', ')}${cost ? ` <span class="needs">· cost ${cost} health</span>` : ''}</li>`;
-  }).join('');
-  return `<section class="card"><h3>Last wave</h3><ul class="lastwave">${rows}</ul></section>`;
-}
-
-/** Experimental: the three research cards on offer after a cleared wave, and what has been chosen on this organ. */
+/** An optional rule: the three research cards on offer after a cleared wave, and what has been chosen on this organ. */
 function researchHtml(): string {
   const chosen = s.research ?? [];
   const list = chosen.length ? `<p class="hint small">Research on this ${esc(levelDef(s).organ.toLowerCase())}: ${chosen.map((id) => `<b title="${esc(cardById(id)?.text ?? '')}">${esc(cardById(id)?.name ?? id)}</b>`).join(', ')}.</p>` : '';
@@ -2664,14 +2598,14 @@ function researchHtml(): string {
     <div class="cards">${s.offer.map((id) => { const c = cardById(id)!; return `<button data-act="card" data-card="${id}" class="${c.rare ? 'rare' : ''}"><b>${esc(c.name)}</b>${c.rare ? '<em>rare</em>' : ''}<small>${esc(c.text)}</small></button>`; }).join('')}</div>
     <button data-act="card" data-card="" class="skip">None this time</button>${list}</section>`;
 }
-/** Experimental: challenges to take on before the first wave, each for a share more of the win's gold. */
+/** An optional rule: challenges to take on before the first wave, each for a share more of the win's gold. */
 function challengesHtml(): string {
   if (!challengeCheck(s).ok) return s.challenges?.length ? `<p class="hint small">Challenges taken on: ${s.challenges.map((c) => `<b>${esc(CHALLENGES[c].name)}</b>`).join(', ')} (+${Math.round(challengeGold(s.challenges) * 100)}% gold on a win).</p>` : '';
   const on = s.challenges ?? [];
   return `<section class="card challenges"><h3>Optional challenges <span class="count">${on.length ? `+${Math.round(challengeGold(on) * 100)}% gold` : 'none'}</span></h3><p class="hint small">Harder rules for this organ, for more of its win gold. Chosen now, before the first wave; they hold until the organ ends.</p>
     <div class="flist">${CHALLENGE_IDS.map((id) => `<button data-act="chall" data-c="${id}" aria-pressed="${on.includes(id)}" class="${on.includes(id) ? 'on' : ''}"><b>${esc(CHALLENGES[id].name)}</b> +${Math.round(CHALLENGES[id].gold * 100)}%<small>${esc(CHALLENGES[id].text)}</small></button>`).join('')}</div></section>`;
 }
-/** Experimental: the wave's event, once announced: what, where, and how long. */
+/** An optional rule: the wave's event, once announced: what, where, and how long. */
 function eventHtml(): string {
   const ev = s.event;
   if (!ev || !ev.told) return '';
@@ -2707,17 +2641,14 @@ function renderOrganTag() {
 }
 
 function renderPanel() {
-  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview, presetsOpen)); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
-  // (patched in place, not rebuilt: it changes several times a second, and a rebuilt button loses the click on it)
-  if (inAttack()) { morph(panel, forTouch(attackPanelHtml(s, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : ''))); infoBody.innerHTML = ''; if (!infoEl.hidden) setInfo(false); return; }
-  const def = wave(s);
-  let h = '', info = '';
+  if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview, presetsOpen)); return; }
+  if (inAttack()) { morph(panel, forTouch(attackPanelHtml(s, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : ''))); return; }
+  const L = levelDef(s);
+  let h = '';
   if (s.phase === 'prep') {
     const c = canStartWave(s);
     const empties = map.SITES.filter((x) => !nodeAt(s, x.id));
-    const L = levelDef(s);
-    // Start wave first, where it is seen without scrolling; then the organ, what you can buy, and the build
-    // the column keeps what you act on: start the wave, what you can afford, last wave's report; the rest is in Info
+    // Start wave first, where it is seen without scrolling; then what comes, what stands in its way, and what to build
     // (the wave's number is in the top bar and on the button, its name on its own card: here only what those don't say)
     const more = [s.endless ? `Stage ${s.stage}` : '', s.attack ? 'the duel\'s one wave' : '', triesCount() ? `<b>${triesText()}</b>` : '', assisted() ? '<b class="assistTag">with help</b>' : ''].filter(Boolean).join(' · ');
     h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : `disabled title="${esc(c.reason)}"`}>Start wave ${s.wave}</button>${more ? `<span class="hint small">${more}</span>` : ''}</div>
@@ -2728,46 +2659,29 @@ function renderPanel() {
       ${adaptHtml()}
       ${(() => { const sp = !s.endless && !s.daily ? s.perks.sepsis?.[levelDef(s).id] ?? 0 : 0; return sp ? `<p class="notice danger">Infection has spread here from neighbouring organs: its pathogens are <b>${Math.round(sp * 100)}% tougher</b>. Clearing it cures it.</p>` : ''; })()}
       ${(() => { const bare = unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
-      ${borrowHtml(missingTargets(s.level, s.perks).filter((b) => !s.borrowed.includes(b)), (b) => borrowCheck(s, b).ok)}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
-      <section class="card nodesCard"><h3>Lymph nodes <span class="count">${s.energy} energy</span></h3>
-        ${s.level === 0 && !career.cleared[0] && !s.attack ? '<p class="hint small buildHow">Click a + beside a vessel, then a kind.</p>' : ''}
-        <ul class="key compact">${shown().nodes.map((t) => { const cost = CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0); return `<li class="${cost > s.energy ? 'dear' : ''}" title="${esc(CONFIG.nodes[t].blurb)}"><img alt="" src="${nodeIcon(t)}" width="34" height="26"><b>${esc(nodeFullName(t, 1))}</b>${newTag(t)} <i class="role">${esc(roleBeside(t))}</i> <span class="cost">${cost}</span></li>`; }).join('')}</ul>
+      <section class="card nodesCard">${kindsHtml(kindRows(), view.pick ?? null, nodeIcon)}
         ${cellPricesHtml()}
+        ${empties.length ? `<details class="byList"${byListOpen ? ' open' : ''} data-v="byList"><summary>Choose a place from a list</summary><div class="flist">${empties.map((x) => `<button data-act="site" data-site="${x.id}">${esc(vesselName(x.vessel))} · ${map.siteLabel(x)}</button>`).join('')}</div></details>` : ''}
       </section>
       ${abxHtml()}
-      ${lastWaveHtml()}`;
-    info = `<section class="card organ"><h3>Level ${s.level + 1} · ${esc(L.title)}</h3><p class="hint small"><b>${esc(L.tagline)}</b> ${esc(L.twist)}</p><p class="hint small needs">${esc(L.handicap.text)}</p>
-        <div class="levels">${LEVELS.map((l, i) => `<button data-act="level" data-level="${i}" class="${i === s.level ? 'on' : ''}" ${i < unlocked ? '' : 'disabled'} title="${i < unlocked ? (i === s.level ? 'Restart this organ' : `Play ${esc(l.title)}`) : 'Locked: clear the previous organ'}">${i + 1}<small>${i < unlocked ? esc(organTitle(i)) : 'locked'}</small></button>`).join('')}</div></section>
-      <h2><small>Prepare · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2>
-      <p class="hint">The tags on the map and the list above show what the next wave brings and up which vessels (a hidden wave marks only its vessels). Building locks once the wave begins.</p>
-      ${s.borrowed.length ? `<p class="hint small">Borrowed for this organ: ${bugNames(s.borrowed)}. At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium${iggExtra()}.</p>` : `<p class="hint small">At most ${CONFIG.iggPerTarget} IgG nodes may aim at each bacterium on an organ${iggExtra()}.</p>`}
-      <section class="card"><h3>Lymph nodes</h3>
-        <p class="hint">Click a + site beside a vessel to place a node. Each fires its antibodies at pathogens on its own vessel.</p>
-        <ul class="key">${shown().nodes.map((t) => `<li><img alt="" src="${nodeIcon(t)}" width="40" height="31"><span><b>${esc(nodeFullName(t, 1))}</b>${newTag(t)} · ${CONFIG.nodes[t].cost + (L.handicap.nodeCost ?? 0)}<small>${esc(CONFIG.nodes[t].blurb)}</small></span></li>`).join('')}</ul>
-        <p class="hint small">A node placed since the last wave can be cancelled, for everything paid back: click it.</p>
-        <details><summary>Place by list (keyboard)</summary><div class="flist">${empties.map((x) => `<button data-act="site" data-site="${x.id}">${esc(vesselName(x.vessel))} · ${map.siteLabel(x)}</button>`).join('') || '<em>Every site has a node.</em>'}</div></details></section>
-      <section class="card"><h3>Cells</h3>
-        <p class="hint">During the wave, send cells up the vessels: click a vessel to send a white cell, or pick another cell beside the map first. Every cell is paid for with energy as it goes: white cells, and neutrophils, basophils and mast cells.</p>
-        <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b> (${unitPrice(s, u)}): ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>`;
+      ${lastWaveHtml(s.waveLog, { entries: map.ENTRY_IDS, vessel: (v) => map.entryDef(v).name, kind: (k, n) => (n === 1 ? CONFIG.pathogens[k].name : CONFIG.pathogens[k].plural), hidden: s.wave > 1 && waveHidden(s, s.wave - 1) })}`;
   } else if (s.phase === 'combat') {
     h = `${targetHtml()}<div id="waveCard">${waveCard()}</div>${lodgedHtml()}
       ${eventHtml()}
       ${resistLine()}`;
-    info = `<h2><small>Defend · ${s.endless ? `stage ${s.stage}, wave ${s.wave} of ${totalWaves(s)}` : `wave ${s.wave} of ${totalWaves(s)}`}</small>${esc(def.title)}</h2><p class="hint">${esc(def.hint)}</p>${s.spawns.length ? `<p class="hint small routeLine"><b>Still to come:</b> ${esc(routeLine(s.spawns, s.level))}.</p>` : ''}
-      <section class="card"><h3>Sending cells</h3><p class="hint">Click a vessel (or press its key) to send a waiting white cell up it; to send another kind, pick it beside the map first, then the vessel. Each cell walks out from the organ along the vessel.</p>
-        <ul class="hint small">${UNITS.filter((u) => unitAllowed(s, u)).map((u) => `<li><b>${esc(unitName(u))}</b>: ${esc(UNIT_BLURB[u])}</li>`).join('')}</ul></section>
-      <section class="card"><h3>White cells</h3><p class="hint">${s.infections ? `${s.infections} infected by hijacker viruses: each goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there.` : 'Keep them clear of hijacker viruses: an infected cell knocks out the first lymph node it reaches.'}</p></section>`;
   } // (at the end the panel is empty, and goes: the end card has the result and every way on)
-  // the foot: Mastery (between waves) and Info, side by side
-  const mastery = s.phase === 'prep' && !s.endless && !s.attack && (s.level > 0 || career.cleared[0]) ? `<button data-act="mastery" class="masteryBtn">Mastery · ${sealCount(progress, s.level)} of 3</button>` : '';
+  // the foot: the organ's own page, with its feature, its seals and how this game stands on them
+  const foot = s.phase === 'prep' ? `<button data-act="atlasPage" class="organBtn">${esc(L.title)}${s.endless || s.attack ? '' : `<small>${sealCount(progress, s.level)} of 3 seals</small>`}</button>` : '';
   if (inDefend() && h) h = (inInfectDefence() ? infectCardLine(infectDefence!.thread.friend, infectDefence!.thread.round) : '') + defendCardHtml(s, defend!.outbreak, defend!.building) + h;
-  panel.innerHTML = forTouch(h + (info ? `<div class="panelFoot">${mastery}<button data-act="info" class="infoBtn" aria-expanded="${!infoEl.hidden}" aria-controls="info" title="${s.phase === 'prep' ? 'The organ, the levels, how to build' : 'This wave, and how it works'}">Info${s.phase === 'prep' ? '' : ': this wave'}</button></div>` : ''));
-  infoBody.innerHTML = forTouch(info);
-  const bar = cellBarHtml(); setHtml(cellSqs, bar); cellBar.hidden = !bar || (inShell() && !railShows(s.phase)); showCellInfo();
-  if (!info && !infoEl.hidden) setInfo(false);
+  morph(panel, forTouch(h + foot));
+  { const card = document.getElementById('waveCard'); if (card) lastHtml.delete(card); } // (written here as well as by renderWaveCard)
+  const bar = cellBarHtml(); setHtml(cellSqs, bar); cellBar.hidden = !bar || !railShows(s.phase); showCellInfo();
 }
 
+/** The kinds of node to build from, each at the price the ring asks for it. */
+const kindRows = (): KindRow[] => shown().nodes.map((t) => { const cost = nodeCost(s, t); return { type: t, name: nodeClass(t), title: nodeTitle(t, 1), cost, blurb: CONFIG.nodes[t].blurb, fresh: shown().fresh.has(t), why: cost > s.energy ? `Costs ${cost} energy: you have ${s.energy}.` : '' }; });
+let byListOpen = false;
 /** The combinations this build can set off now (for the first-hour tip). */
 function readyCombos() {
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
@@ -2793,7 +2707,7 @@ let layout: LayoutKind = layoutFor(window.innerWidth, window.innerHeight);
 const inShell = () => layout !== 'stacked';
 /** The side panel's setting (src/panelState.ts). Kept. */
 let panelMode: PanelMode = 'auto';
-try { const v = localStorage.getItem('dth-panel'); panelMode = v === 'slim' ? 'slim' : v === 'pinned' ? 'pinned' : 'auto'; } catch { /* no storage */ }
+{ const v = keptText('dth-panel'); panelMode = v === 'slim' ? 'slim' : v === 'pinned' ? 'pinned' : 'auto'; }
 /** Opened by hand for now: during a wave it stays until the wave ends, on a phone until it is closed or a wave starts. */
 let panelPeek = false, panelPhase = '';
 /** Whether the panel must show whatever the player chose: an attack's plan and Launch, a replay's controls, and (where
@@ -2810,24 +2724,20 @@ function syncPanel() {
   panelSig = sig;
   document.body.classList.toggle('panel-open', shell && open);
   document.body.classList.toggle('panel-forced', shell && panelForced());
-  // (the older wide layout, a window too tall and narrow for the shell: folded only by the player's own choice)
-  document.body.classList.toggle('panel-slim', !shell && panelMode === 'slim' && !document.body.classList.contains('attacking'));
-  const folded = shell ? !open : panelMode === 'slim', ended = s.phase === 'victory' || s.phase === 'defeat';
+  const folded = !open, ended = s.phase === 'victory' || s.phase === 'defeat';
   const b = $('btnPanel'), pin = $('btnPin') as HTMLButtonElement;
   b.textContent = layout === 'compact' ? (folded ? 'The wave' : 'Close') : folded ? '◂ Panel' : 'Panel ▸';
   b.title = folded ? 'Show the side panel' : 'Hide the side panel: the map takes its room';
   b.setAttribute('aria-pressed', String(folded));
-  (b as HTMLButtonElement).hidden = shell && (panelForced() || ended);
+  (b as HTMLButtonElement).hidden = panelForced() || ended;
   pin.hidden = layout !== 'shell' || !open || panelForced();
   pin.setAttribute('aria-pressed', String(panelMode === 'pinned'));
   pin.title = panelMode === 'pinned' ? 'Pinned: the panel stays open during waves. Click to let it fold away when a wave starts.' : 'Pin the panel open: it stays during waves instead of folding away';
-  if (!shell) window.dispatchEvent(new Event('resize')); // (the map's canvas fits its new size)
 }
 const applyPanel = () => { panelSig = ''; syncPanel(); };
-const savePanel = () => { try { localStorage.setItem('dth-panel', panelMode === 'auto' ? 'full' : panelMode); } catch { /* no storage */ } };
+const savePanel = () => { keepText('dth-panel', panelMode === 'auto' ? 'full' : panelMode); };
 $('btnPanel').addEventListener('click', () => {
-  if (!inShell()) panelMode = panelMode === 'slim' ? 'auto' : 'slim';
-  else if (layout === 'compact') panelPeek = !panelPeek;
+  if (layout === 'compact') panelPeek = !panelPeek;
   else if (panelOpen()) { if (s.phase === 'combat') { panelPeek = false; if (panelMode === 'pinned') panelMode = 'auto'; } else panelMode = 'slim'; }
   else if (s.phase === 'combat') panelPeek = true;
   else panelMode = 'auto';
@@ -2848,9 +2758,11 @@ function playCircles(): Circle[] {
  *  map's edges that covers least of the play (a vessel's mouth, a site), worked out when the organ, the window or
  *  the note's size changes, and kept unless another place is clearly better. */
 let noteSig = '', noteSpot: Spot | null = null, bossSpot: Spot | null = null, tipSpot: Spot | null = null;
+/** The pause plate stands under the boss's bar, where there is one. */
+const lowerPlate = (h: number) => document.body.style.setProperty('--boss-room', `${h ? h + 6 : 0}px`);
 function placeNotices() {
   const bossEl = $('bossBar');
-  if (!inShell()) { if (noteSig) { noteSig = ''; noteSpot = bossSpot = tipSpot = null; for (const el of [noticesEl, bossEl, tipEl]) el.style.left = el.style.top = ''; tipEl.style.bottom = ''; } return; }
+  if (!inShell()) { if (noteSig) { lowerPlate(0); noteSig = ''; noteSpot = bossSpot = tipSpot = null; for (const el of [noticesEl, bossEl, tipEl]) el.style.left = el.style.top = ''; tipEl.style.bottom = ''; } return; }
   const w = noticesEl.offsetWidth, h = Math.max(72, Math.ceil(noticesEl.offsetHeight / 24) * 24), bw = vp.bw, bh = vp.bh, ins = vp.insets;
   const bossW = bossEl.hidden ? 0 : bossEl.offsetWidth, bossH = bossEl.hidden ? 0 : bossEl.offsetHeight;
   // a tip floating over the map (not one moved into a result or pause card, or lying over the open panel's foot)
@@ -2860,7 +2772,7 @@ function placeNotices() {
   const others = [$('fieldStart'), $('btnPanel'), $('btnPin'), coachEl].filter((el) => el && el.isConnected && !el.hidden && el.offsetWidth > 0).map((el) => { const r = el.getBoundingClientRect(); return { x: r.left - c0.left + r.width / 2, y: r.top - c0.top + r.height / 2, r: r.width / 2 + 8, ry: r.height / 2 + 8 }; });
   const sig = `${s.level}|${map.VESSEL_IDS.length}|${bw}|${bh}|${ins.top}|${ins.bottom}|${ins.right}|${w}|${h}|${bossW}|${bossH}|${tipW}|${tipH}|${others.map((b) => `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.r)},${Math.round(b.ry)}`).join(';')}`;
   if (sig === noteSig) return;
-  noteSig = sig;
+  noteSig = sig; lowerPlate(bossH);
   // (a box is counted forty times over: a card covers bare vessel, or a site, long before it covers another card)
   const heavy = (bs: Circle[]) => Array.from({ length: 40 }, () => bs).flat();
   const play = playCircles(), boxes = [...others], x0 = 8, x1 = bw - ins.right - 8, y0 = ins.top + 2, y1 = bh - ins.bottom - 6;
@@ -2896,11 +2808,11 @@ function applyLayout() {
 }
 window.addEventListener('resize', () => { if (layout !== layoutFor(window.innerWidth, window.innerHeight)) applyLayout(); });
 applyLayout();
-$('fieldStart').addEventListener('click', () => { if (s.phase === 'prep' && act(s, 'start')) { closeSite(); lastSig = ''; } });
+$('fieldStart').addEventListener('click', startTheWave);
 /** Start wave on the map, while the panel (with its own) is folded away. */
 function renderFieldStart() {
   const b = $('fieldStart') as HTMLButtonElement;
-  const on = gameShown && !watching && !inAttack() && !planning() && s.phase === 'prep' && (layout === 'compact' || (inShell() ? !panelOpen() : panelMode === 'slim' && matchMedia('(min-width: 981px) and (min-height: 541px)').matches));
+  const on = gameShown && !watching && !inAttack() && !planning() && s.phase === 'prep' && (layout === 'compact' || !panelOpen());
   b.hidden = !on;
   if (on) { const c = canStartWave(s), t = `Start wave ${s.wave}`; if (b.textContent !== t) b.textContent = t; b.disabled = !c.ok; b.title = c.reason; }
 }
@@ -2909,11 +2821,7 @@ function renderHudWave() {
   const total = totalWaves(s), done = Math.min(total, s.wave - 1 + (s.phase === 'combat' ? 0.5 : 0) + (s.phase === 'victory' ? 1 : 0));
   $('waveFill').style.width = `${Math.max(0, Math.min(100, (done / total) * 100))}%`;
   $('bossMark').hidden = !!s.endless || !!s.attack;
-  let h = '';
-  if (!waveHidden(s) && !s.attack && !watching) {
-    h = threatIcons(4, 20);
-  }
-  setHtml($('threats'), h);
+  setHtml($('threats'), comingOnBar({ phase: s.phase, layout, panel: panelOpen() }) && !waveHidden(s) && !s.attack && !watching ? threatIcons(4, 20) : '');
 }
 /** The coming wave's pathogens as icons, a boss first, then the most numerous. */
 function threatIcons(max: number, size: number): string {
@@ -2924,14 +2832,15 @@ function threatIcons(max: number, size: number): string {
 }
 function waveCard(): string {
   if (inAttack() || planning() || (s.phase !== 'prep' && s.phase !== 'combat')) return '';
-  const spawns = comingSpawns(), hide = waveHidden(s) || !!s.attack, all = roster(spawns, s.phase === 'combat'), def = wave(s);
+  const spawns = comingSpawns(), hide = waveHidden(s) || !!s.attack, up = new Map(routesOf(spawns).map((r) => [r.type, upWords(r, s.level)])), def = wave(s);
+  const all = roster(spawns, s.phase === 'combat').map((a) => ({ ...a, up: up.get(a.type) }));
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
   const nodes = s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) }));
   return waveCardHtml({
     title: s.attack ? 'The duel\'s wave' : def.title.replace(/^Stage \d+: /, ''), hint: s.attack || tut ? '' : forTouch(def.hint ?? ''), inWave: s.phase === 'combat',
     coming: hide ? null : all, bosses: s.attack ? [] : all.filter((a) => a.boss), comingCount: spawns.length,
     combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}), combosOpen, vesselName, nodes: known.nodes,
-    pic: (t, boss) => icon(t, boss ? 34 : 26), bossNote, nodePic: (n) => `<img alt="" src="${nodeIcon(n)}" width="27" height="21">`,
+    pic: (t, boss) => icon(t, boss ? 34 : 26), bossNote, borrow: (b) => (hasTarget(s, b as BacteriumType) ? 0 : CONFIG.borrowTargetEnergy), nodePic: (n) => `<img alt="" src="${nodeIcon(n)}" width="27" height="21">`,
   });
 }
 /** What a boss does, for its row: its own words, how it comes in the last wave, and what it does at half health. */
@@ -2946,32 +2855,31 @@ function renderWaveCard() {
 panel.addEventListener('toggle', (e) => {
   const d = e.target as HTMLElement;
   if (d instanceof HTMLDetailsElement && d.dataset.v === 'combos') combosOpen = d.open;
+  if (d instanceof HTMLDetailsElement && d.dataset.v === 'byList') byListOpen = d.open;
 }, true);
 /** Playing the infection, the top bar is yours, not the defender's: in place of its energy, the plan's budget (while
- *  planning) or your infection to spend (in the attack), and in place of its white cells, how many of yours are in and
- *  how much harm reached the organ. The defender's cells bar and immune meter go (src/attackUi.ts has your controls). */
+ *  planning) or your infection to spend (in the attack). The defender's cells bar and immune meter go
+ *  (src/attackUi.ts has your controls). */
 function attackerHud() {
   const on = inAttack();
   if (document.body.classList.contains('attacking') !== on) { document.body.classList.toggle('attacking', on); applyPanel(); }
   const setText = (id: string, t: string) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
-  if (!on) { setText('energyLabel', 'Energy'); setText('cellsLabel', 'White cells'); return; }
+  if (!on) { setText('energyLabel', 'Energy'); return; }
   cellBar.hidden = true;
   if (planning() && adraft) {
     const c = checkPlanCost(adraft.level, adraft.groups);
     setText('energyLabel', 'Budget'); setText('energy', `${c.cost} of ${c.budget}`);
-    setText('cellsLabel', 'Your plan'); setText('cells', `${adraft.groups.reduce((a, g) => a + g.count, 0)} pathogens`);
     return;
   }
-  const du = s.duel, L = levelDef(s), live = s.pathogens.filter((p) => p.hp > 0).length;
+  const du = s.duel;
   setText('energyLabel', 'Infection'); setText('energy', du ? `${Math.floor(du.infection)} of ${reserveCapOf(s.level)}` : '–');
-  setText('cellsLabel', 'Your pathogens'); setText('cells', `${live + s.spawns.length} in · harm ${L.hp - s.heartHp}/${L.hp}`);
 }
-/** Sets an element's markup only when it changes (the top bar is redrawn every frame). */
 /** Set an element's contents only when they change: compared with what was last written here, never with what the
  *  browser reads back (it writes a picture's markup back differently, so that never matches, and a button rebuilt on
- *  every frame loses the click of anyone who presses it: the part pressed is gone before the release). */
+ *  every frame loses the click of anyone who presses it: the part pressed is gone before the release), and patched in
+ *  place for the same reason (src/morph.ts). */
 const lastHtml = new WeakMap<HTMLElement, string>();
-const setHtml = (el: HTMLElement, html: string) => { if (lastHtml.get(el) !== html) { lastHtml.set(el, html); el.innerHTML = html; } };
+const setHtml = (el: HTMLElement, html: string) => { if (lastHtml.get(el) !== html) { lastHtml.set(el, html); morph(el, html); } };
 /** The top bar's buttons' pictures (20 × 20, in the page's ink): shown in the full-window layout, where the words go. */
 const hudIc = (d: string) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`;
 const HUD_IC = {
@@ -2990,7 +2898,7 @@ function renderVitals() {
   drawEcg($('ecg') as HTMLCanvasElement, s, L.hp, failProgress(s, now));
   const bpm = ecgRate(s);
   $('bpm').textContent = bpm ? `· ${bpm} a min` : '· flat';
-  const band = $('hpBand'), word = BAND_NAMES[cond.band];
+  const band = $('hpBand'), word = cond.band === 'healthy' ? '' : BAND_NAMES[cond.band]; // (all well needs no saying)
   if (band.textContent !== word) band.textContent = word;
   band.className = `band band-${cond.band}`;
   if (cond.critical && s.phase === 'combat' && criticalFor !== s) {
@@ -3003,10 +2911,10 @@ function renderHud() {
   const L = levelDef(s);
   setHtml($('title'), `<span class="pre">Defend the </span>${esc(organTitle(s.level))}`);
   if (watching) $('levelName').textContent = `Replay · ${watching.p.r.date}`;
-  else if (inAttack()) { setHtml($('title'), `<span class="pre">Attack the </span>${esc(organTitle(s.level))}`); $('levelName').textContent = planning() ? (outbreakBuild?.infect ? 'Infect a Friend · drawing up an outbreak to send' : outbreakBuild ? 'Duel · drawing up an outbreak to share' : 'Duel · planning the attack') : 'Duel · you are the infection'; }
+  else if (inAttack()) { setHtml($('title'), `<span class="pre">Attack the </span>${esc(organTitle(s.level))}`); $('levelName').textContent = planning() ? (outbreakBuild ? 'Infect a Friend · drawing up an outbreak to send' : 'Duel · planning the attack') : 'Duel · you are the infection'; }
   else if (inInfectDefence()) $('levelName').textContent = `Infected by ${shownName(infectDefence!.thread.friend)} · standard conditions`;
   else if (inDefend()) $('levelName').textContent = `Duel · ${defend!.building ? 'a defence to share' : defend!.outbreak ? 'a shared outbreak' : 'against the AI'} · standard conditions`;
-  else if (s.daily) $('levelName').textContent = `Daily Outbreak · ${DAILY_MODS[dailyOfSave(s.daily, s.dailyV === 2).mod].name} · standard research`;
+  else if (s.daily) $('levelName').textContent = `Daily Outbreak · ${DAILY_MODS[dailyOfSave(s.daily, s.dailyV === 2).mod].name}`;
   else if (practice) $('levelName').textContent = 'A practice wave';
   else $('levelName').textContent = `Level ${s.level + 1} of ${LEVELS.length} · ${CONFIG.difficulty[s.perks.mode ?? career.difficulty].name}${s.perks.mode && s.perks.mode !== career.difficulty ? ' replay' : ''}`;
   $('hpLabel').textContent = `${L.organ} health`;
@@ -3027,16 +2935,13 @@ function renderHud() {
   $('btnMenu').classList.toggle('badge', !s.attack && canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
     const wv = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? `<span class="waveLeft"> · ${left} left</span>` : ''); // (how many are left goes on a phone: the panel says it)
-    if ($('wave').innerHTML !== wv) $('wave').innerHTML = wv; }
-  $('energy').textContent = String(s.energy);
-  { // the energy readout at the head of the cells bar, where the eye is during a wave: bold while one is on, and a
-    // brief green or amber flash as energy comes in or is spent
-    const n = $('cellEnergyN'), box = $('cellEnergy'), was = Number(n.textContent);
-    if (n.textContent !== String(s.energy)) {
-      n.textContent = String(s.energy);
-      if (s.phase === 'combat' && !motion.reduced) for (const el of [box, $('energy')]) { el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(s.energy > was ? 'up' : 'down'); }
+    setHtml($('wave'), wv); }
+  if (!inAttack()) { // (an attack has its own figure there: attackerHud) a brief green or amber flash as energy comes in or is spent
+    const el = $('energy'), was = Number(el.textContent);
+    if (el.textContent !== String(s.energy)) {
+      el.textContent = String(s.energy);
+      if (s.phase === 'combat' && !motion.reduced) { el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(s.energy > was ? 'up' : 'down'); }
     }
-    box.classList.toggle('live', s.phase === 'combat');
   }
   { // immune activation, beside the energy during a wave: a meter with its two lines, and what it does now
     const el = $('immune'), act = s.immune?.act ?? 0, lv = activationLevel(s), A = activationOf(s); // (as the upgrades and cards change it)
@@ -3052,8 +2957,6 @@ function renderHud() {
       el.className = `act-${lv}`;
     }
   }
-  $('gold').textContent = String(career.gold);
-  setHtml($('cells'), unitAllowed(s, 'white') ? `${s.stock.white} waiting${s.phase === 'combat' ? `<span class="cellsOut"> · ${aliveCells(s).filter((c) => c.kind === 'white').length} out</span>` : ''}` : 'none');
   attackerHud();
   // IgE nodes that burnt out: say so once, and close a popover left open on their site
   if (s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
@@ -3063,7 +2966,6 @@ function renderHud() {
   }
   setHtml($('btnPause'), pauseHtml(watching ? watching.paused : s.paused));
   $('btnPause').setAttribute('aria-label', (watching ? watching.paused : s.paused) ? 'Resume' : 'Pause');
-  ($('btnRestart') as HTMLButtonElement).hidden = !!watching; { const word = practice ? 'End the practice' : 'Restart'; if ($('btnRestart').textContent !== word) $('btnRestart').textContent = word; }
   document.body.classList.toggle('practice', !!practice);
   ($('btnPause') as HTMLButtonElement).disabled = watching ? playbackOver(watching.p) : s.phase !== 'combat';
   $('btnPause').title = s.phase === 'combat' ? `Pause (${keyLabel(settings.keys.pause)})` : 'Nothing moves between waves: pause during a wave';
@@ -3160,11 +3062,8 @@ function debriefHtml(earned: string, o: { own?: boolean; gold?: boolean } = {}):
 }
 /** The Field Guide entries first met in each game, for its end screen. */
 const guideNews = new WeakMap<State, string[]>();
-/** The game stopped by its player: Resume, then whatever else can be done from here, and what that would mean. */
-function pausePlate(kicker: string, buttons: string, words: string) {
-  overlay.hidden = false; overlay.className = 'paused';
-  overlay.innerHTML = `<div class="plate"><h2>Paused</h2>${kicker ? `<p class="kicker">${kicker}</p>` : ''}<div class="pauseActions"><button data-act="resume" class="primary">Resume</button>${buttons}</div><p class="sub">${words}</p></div>`;
-}
+/** The game held still by its player: the field stays in sight, to be looked at. */
+function holdStill() { overlay.hidden = false; overlay.className = 'paused'; overlay.innerHTML = pausedCardHtml(); }
 function renderOverlay() {
   if (watching) { renderWatchOverlay(); return; }
   // the organ's last moments play out on the map before the defeat screen
@@ -3177,7 +3076,7 @@ function renderOverlay() {
   if (inAttack()) {
     const out = attackOutcome(s);
     if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, ` ${replayBtn()}${infectBtn()}`).replace('</h2>', `</h2>${ratingLine(s, matchWinner(match!) ? 'This defence was rated the first time you met it.' : 'The ranking moves when the match is decided; a match left early counts as lost.')}`); lastSig = ''; }
-    else if (paused) { pausePlate('', '<button data-act="attackReplan">Give up this attack</button>', 'An attack given up counts as held off.'); }
+    else if (paused) holdStill();
     else { overlay.hidden = true; overlay.innerHTML = ''; }
     return;
   }
@@ -3229,12 +3128,8 @@ function renderOverlay() {
     const tl = triesCount() ? TRIES - triesUsed(career, s.level) : -1;
     overlay.hidden = false; overlay.className = 'defeat';
     overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}${tl >= 0 ? ` · ${triesText()}` : ''}</p>${tl >= 0 ? `<p class="triesLeft"><b>${tl} ${tl === 1 ? 'try' : 'tries'} left.</b> ${tl === 1 ? `If the next fails too, your run ends: back to your checkpoint, the ${esc(organTitle(checkpointFor(s.level)).toLowerCase())}, and your gold is lost.` : 'Retry or restart to use the next.'}</p>` : ''}<div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}${assistHtml(tl)}${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${(() => { const db = debriefHtml(`<b>+${lastPaid}</b> <small>for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''}</small>`); return db.html + endActions(canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button>` : '<button data-act="restart" class="primary">Restart the organ</button>', `${canRetry() ? '<button data-act="restart">Restart the organ</button> ' : ''}<button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt); })()}</div>`;
-  } else if (paused) {
-    if (practice) { pausePlate('A practice wave', '<button data-act="restart">End the practice</button><button data-act="guide">Field Guide</button>', 'Nothing in it counts, and your game waits as you left it.'); return; }
-    const left = triesLeft(), dis = left ? '' : `disabled title="${NO_TRIES}"`;
-    pausePlate(triesCount() ? triesText() : '', `${canRetry() ? `<button data-act="retry" ${dis}>Retry this wave</button>` : ''}<button data-act="restart" ${dis}>Restart the organ</button><button data-act="guide">Field Guide</button>`,
-      `${canRetry() ? 'Retry goes back to the start of this wave\'s build. ' : ''}Restarting keeps the gold the organ has earned so far.${triesCount() ? ` Until this organ is cleared, each ${canRetry() ? 'retry or restart' : 'restart'} uses one of its ${TRIES} tries${left ? '' : ': none are left'}.` : ''}`);
-  } else { overlay.hidden = true; overlay.innerHTML = ''; }
+  } else if (paused) holdStill();
+  else { overlay.hidden = true; overlay.innerHTML = ''; }
 }
 
 /** The pressure on the defence, for the music: pathogens in the last stretch of their vessel, how many there are, the
@@ -3257,7 +3152,7 @@ function drawPanel() {
   lastSig = sig;
   const on = document.activeElement as HTMLElement | null, sel = on && panel.contains(on) ? selectorOf({ ...on.dataset }) : null;
   if (watching) renderWatchPanel(); else renderPanel();
-  if (sel && !panel.contains(document.activeElement)) panel.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+  if (sel && !(panel.contains(document.activeElement) && document.activeElement!.matches(sel))) panel.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
 }
 function refresh(now: number) {
   if (view.target && (s.phase !== 'combat' || menuPage)) view.target = null;
@@ -3316,15 +3211,21 @@ const tipEl = $('tip');
 let tipShown: string | null = null;
 /** The moment (organ, wave, phase) the last tip was dismissed in: the next waits for another. */
 let tipDoneAt = '';
+/** The moment the standing tip came in, and for how long it has stood (seconds). */
+let tipCame = '', tipStood = 0;
+const TIP_READ = 8;
 const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
-const TIPS: { id: string; when: () => boolean; title: string; body: string | (() => string) }[] = [
+/** A boss on the map that your cells can reach. */
+const bossMet = () => s.pathogens.find((p) => p.hp > 0 && p.s > 0 && CONFIG.pathogens[p.type].boss && !CONFIG.pathogens[p.type].ignoresCells);
+/** `done`: what it teaches has been done already, so it goes, or never comes. */
+const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: string; body: string | (() => string) }[] = [
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: so send a white cell up the other (it costs energy: keep some back).' },
   { id: 'heart3', when: () => heartWave(3), title: 'IgA, the binder',
     body: `Fast viruses next. An IgA (${CONFIG.nodes.iga.cost} energy) is quick and light, and every hit slows what it strikes, so your other nodes can land theirs. Put one where the viruses come in.` },
   { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
-    body: 'Two fronts this time. Sites are few, so make nodes stronger: click one and Evolve (a gold arrow marks the ones you can afford). Press Pause (P) whenever you need to think.' },
+    body: () => `Two fronts this time. Sites are few, so make nodes stronger: click one and Evolve (a gold arrow marks the ones you can afford). Press Pause (or press ${keyLabel(settings.keys.pause)}) whenever you need to think.` },
   { id: 'heart5', when: () => heartWave(5), title: 'Aim an IgG',
     body: `Place an IgG (${CONFIG.nodes.igg.cost} energy), the sniper, and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
   { id: 'heart6', when: () => heartWave(6), title: 'The neutrophil',
@@ -3335,16 +3236,14 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string | (()
     body: `A huge staph colony. A warning shows its vessel ${CONFIG.bossWarning} s before it comes. A neutrophil sent up its vessel takes a quarter of its health, and a fever slows it. It bursts into three bacteria: keep nodes further in to catch them.` },
   { id: 'hijackers', when: () => s.phase === 'prep' && levelDef(s).id === 'lungs' && comingSpawns().some((x) => x.type === 'hijacker'), title: 'Hijackers',
     body: 'A hijacker virus takes over any white cell it touches, and the cell goes for your nearest lymph node. Kill hijackers far out, and do not send a white cell up a vessel until its hijackers are dead.' },
-  { id: 'antibiotics', when: () => abxAvailable(s) && s.phase === 'combat', title: 'Two antibiotics',
+  { id: 'antibiotics', when: () => abxAvailable(s) && s.phase === 'combat', done: () => s.stats.doses > 0, title: 'Two antibiotics',
     body: `Once a wave, for ${abxCost(s)} energy, treat one vessel for ${CONFIG.antibiotic.standard.duration} s. Vancomycin is for thick-walled (Gram-positive) bacteria, gentamicin for thin-walled (Gram-negative): click a pathogen to see its wall, then pick the drug that matches what is coming.` },
-  { id: 'shop', when: () => s.phase === 'victory' || s.phase === 'defeat', title: 'The Research Laboratory',
-    body: 'Every run pays gold for each wave it clears, won or lost, and a win adds a bonus. Spend it in the Research Laboratory, from here or the menu at any time, on research that lasts.' },
   { id: 'hidden', when: () => s.phase === 'prep' && waveHidden(s), title: 'A hidden wave',
     body: 'Some waves keep what they bring hidden: the map marks the vessels they come up, not the pathogens. Build for anything. After each wave, the side panel lists what came up each vessel and what it cost.' },
-  { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), title: 'What is that?',
-    body: 'Click or tap any pathogen (or press I) to see its details: its health, its speed and its tricks.' },
-  { id: 'boss', when: () => s.phase === 'combat' && !firstHeart() && s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss), title: 'Mark the boss',
-    body: `A basophil (${CONFIG.cells.basophil.energy} energy) sent up a boss's vessel clings to it, and from then on everything does it ${CONFIG.cells.basophil.factor} times the damage. A neutrophil takes a quarter of its health in one bite.` },
+  { id: 'inspect', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.s > 0), done: () => view.inspectId != null, title: 'What is that?',
+    body: () => `Click any pathogen (or press ${keyLabel(settings.keys.inspect)}) to see its details: its health, its speed and its tricks.` },
+  { id: 'boss', when: () => s.phase === 'combat' && !firstHeart() && !!bossMet(), title: 'Send a cell at the boss',
+    body: () => `${cellsAgainst(bossMet()!.type)} Pick one in the cells bar, then the boss's vessel.` },
   { id: 'gallbladder', when: () => s.phase === 'prep' && !!levelDef(s).gallbladder, title: 'Mind the gallbladder',
     body: 'If the liver falls to half health, its gallbladder bursts and bile destroys two of your lymph nodes. The green drop on the health ring marks the point.' },
   { id: 'jumper', when: () => s.phase === 'combat' && s.pathogens.some((p) => p.type === 'jumper' && p.s > 0), title: 'Jumping viruses',
@@ -3356,33 +3255,43 @@ const TIPS: { id: string; when: () => boolean; title: string; body: string | (()
   // a new player's first hour: each new system explained the first time it is there to use
   ...(['ifn', 'cmp', 'igd'] as const).map((t) => ({ id: `node-${t}`, when: () => s.phase === 'prep' && !s.endless && !s.attack && s.level >= (CONFIG.nodes[t].from ?? 0) && shown().nodes.includes(t), title: `New: the ${CONFIG.nodes[t].name.replace(/ (lymph )?node$/, '')} node`,
     body: `${CONFIG.nodes[t].blurb}${t === 'cmp' ? ' Beside an IgG or IgM on the same vessel, its marks set off immune combinations.' : t === 'ifn' ? ' Send a lymphocyte to kill a virus inside its field and the kill ripples on: the Antiviral Cascade.' : ''}` })),
-  { id: 'comboReady', when: () => s.phase === 'prep' && !s.attack && readyCombos().length > 0, title: 'Your build can set off a combination',
-    body: () => firstHeart() ? 'Two kinds of defence on the same vessel can work together: an IgA hit and a neutrophil sent up its vessel cast an Immune Net. The Vitals card at the top of the panel lists what your nodes can set off, and where; more pairs open after the heart.'
-      : 'Two kinds of defence on the same vessel can work together: an IgG or IgM beside complement, an IgE with a mast cell sent up its vessel, an IgA with a neutrophil, interferon with a lymphocyte. The Vitals card at the top of the panel lists what your nodes can set off, and where.' },
+  { id: 'comboReady', when: () => s.phase === 'prep' && !s.attack && readyCombos().length > 0, done: () => Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0), title: 'Your build can set off a combination',
+    body: () => firstHeart() ? 'Two kinds of defence on the same vessel can work together: an IgA hit and a neutrophil sent up its vessel cast an Immune Net. Under Combinations, the coming wave\'s card lists what your nodes can set off, and where; more pairs open after the heart.'
+      : 'Two kinds of defence on the same vessel can work together: an IgG or IgM beside complement, an IgE with a mast cell sent up its vessel, an IgA with a neutrophil, interferon with a lymphocyte. Under Combinations, the coming wave\'s card lists what your nodes can set off, and where.' },
   { id: 'comboFirst', when: () => s.phase === 'combat' && $('discovery').hidden && Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0), title: 'A combination!',
     body: `Each combination hits hard and raises immune activation, the meter beside your energy. Past its first line your nodes and cells hit ${Math.round((CONFIG.synergy.activation.heightenedDamage - 1) * 100)}% harder; past the red line a cytokine storm hits harder still but costs the organ health. It settles by itself.` },
-  { id: 'fever', when: () => s.phase === 'combat' && (s.level > 0 || (firstHeart() && s.wave >= HEART_FEVER_WAVE)) && !s.attack && feverCheck(s).ok && s.pathogens.filter((p) => p.hp > 0 && p.s > 0).length >= 8, title: 'Raise a fever',
+  { id: 'fever', when: () => s.phase === 'combat' && (s.level > 0 || (firstHeart() && s.wave >= HEART_FEVER_WAVE)) && !s.attack && feverCheck(s).ok && s.pathogens.filter((p) => p.hp > 0 && p.s > 0).length >= 8, done: () => s.feverUsed, title: 'Raise a fever',
     body: `Once an organ, for a little of the organ's health, a fever slows and burns every pathogen on the map for a few seconds. Save it for a wave that is getting away from you: it is the golden square with your cells (key ${keyLabel(settings.keys.fever)}).` },
   { id: 'cellsMore', when: () => s.phase === 'prep' && s.level > 0 && !s.attack && UNITS.some((u) => u !== 'white' && u !== 'mast' && unitAllowed(s, u)), title: 'More cells to send',
-    body: 'Besides white cells: a neutrophil eats a bacterium (a quarter of a boss), a basophil makes everything hit what it clings to harder, a mast cell bursts and stuns what is round it, and a lymphocyte kills viruses. Pick one in the cells bar during a wave, then a vessel.' },
+    body: 'Besides white cells: a neutrophil eats a bacterium, a lymphocyte kills viruses, a basophil makes everything hit what it clings to harder, and a mast cell bursts among whatever it meets. Pick one in the cells bar during a wave, then a vessel.' },
   { id: 'hiv', when: () => s.phase === 'prep' && levelDef(s).id === 'lymphnode' && s.wave === levelDef(s).waves.length, title: 'HIV is coming',
-    body: 'The last wave sends HIV up every vessel. White cells can\'t touch it, and every lymph node it passes is switched off for the rest of the wave: kill it far out, with IgM and IgE.' },
+    body: `The last wave sends HIV up every vessel. None of your cells can touch it, and every ${CONFIG.pathogens.hiv.latches!.every} s each one seizes the nearest lymph node: hurt for good, and silent until it seizes the next or dies. Kill it far out, with IgM and IgE.` },
   // (levelling up comes after the newer things a fresh organ brings)
-  { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.some((n) => levelUpCheck(s, n.site).ok), title: 'Evolve your lymph nodes',
+  { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.some((n) => levelUpCheck(s, n.site).ok), done: () => s.nodes.some((n) => (n.level ?? 1) > 1), title: 'Evolve your lymph nodes',
     body: 'Energy can make a node stronger for the rest of this organ. Between waves, click a node and Evolve: each of its two later forms has its own shape and name, hits harder and learns something new, and its card says exactly what. A gold arrow marks the nodes you can afford to evolve. With so few sites to build on, evolving is how a defence grows.' },
 ];
-function tips() {
+/** A tip is known once it is dismissed, once what it teaches is done, or once it has stood long enough to be read. */
+function tipKnown(id: string) {
+  if (!career.tips.includes(id)) { career.tips.push(id); saveNow(); }
+  if (tipShown === id) tipGoes();
+}
+function tipGoes() { tipShown = null; tipEl.hidden = true; tipDoneAt = tipMoment(); }
+function tips(dt: number) {
   // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)
   // (on a phone the panel, opened over the map, has no room beside it: the tip waits)
   if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || (layout === 'compact' && panelOpen())) { tipEl.hidden = true; placeTip(); return; }
   // (a tip hidden while the menu was open comes back once it closes, and until it is dismissed no other is shown)
-  if (tipShown) { tipEl.hidden = false; placeTip(); return; }
+  // (what has been done needs no telling)
+  for (const x of TIPS) if (x.done && !career.tips.includes(x.id) && x.done()) tipKnown(x.id);
+  // (one leaves with the build phase or the wave it came in: it comes again another time if it had no time to be read)
+  if (tipShown && tipMoment() !== tipCame) { const id = tipShown; if (tipStood >= TIP_READ) tipKnown(id); else tipGoes(); tipDoneAt = ''; }
+  if (tipShown) { tipStood += dt; tipEl.hidden = false; placeTip(); return; }
   placeTip();
   // one new tip a build phase or wave at most, so a new player is not handed a stack of them at once
   if (tipDoneAt === tipMoment()) return;
   const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
   if (!t) return;
-  tipShown = t.id;
+  tipShown = t.id; tipCame = tipMoment(); tipStood = 0;
   tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(typeof t.body === 'function' ? t.body() : t.body))}</p><button data-act="tipOk">Got it</button>`;
   tipEl.hidden = false;
   placeTip();
@@ -3403,8 +3312,7 @@ function placeTip() {
   if (pad !== tipPad) { tipPad = pad; panel.classList.toggle('tipped', !!pad); panel.style.setProperty('--tip-h', pad || '0px'); }
 }
 tipEl.addEventListener('click', (e) => {
-  if (!(e.target as HTMLElement).closest('[data-act=tipOk]') || !tipShown) return;
-  career.tips.push(tipShown); saveNow(); tipShown = null; tipEl.hidden = true; tipDoneAt = tipMoment();
+  if ((e.target as HTMLElement).closest('[data-act=tipOk]') && tipShown) tipKnown(tipShown);
 });
 
 /** What the game reports seeing and defeating goes into the permanent Field Guide. */
@@ -3428,7 +3336,7 @@ function recordDiscoveries() {
   for (const k of s.kills) {
     const r = recordKill(progress, k.type, k.method);
     if (r) changed = true;
-    if (r === 'second') toast(`Field Guide: second discovery for ${CONFIG.pathogens[k.type].name}, defeated two ways.`);
+    if (r === 'second') toast(`Field Guide: a second note on ${CONFIG.pathogens[k.type].name}.`);
   }
   s.seen = []; s.kills = [];
   if (changed) saveProgressNow();
@@ -3543,12 +3451,12 @@ function frame(now: number) {
   recordDiscoveries(); recordCombos(); stormMoment();
   if (discoveryT > 0) { discoveryT -= realDt; if (discoveryT <= 0) $('discovery').hidden = true; }
   // (the coming wave's advice, as a note only while the panel that says it is folded away)
-  notices.tick(s, realDt, gameShown && !menuPage && !tut && !s.attack && !watching && s.phase === 'prep' && !panelOpen() && !waveHidden(s) ? comingSpawns() : null);
+  notices.tick(s, realDt, gameShown && !menuPage && !tut && !s.attack && !watching && s.phase === 'prep' && !panelOpen() && !waveHidden(s));
   refresh(now);
   updateInspect();
   describeMap();
   playSounds(s, dt);
-  tips();
+  tips(realDt);
   // once an organ is won, ink the next one while the player reads the result, so it opens without a pause
   if (s.phase === 'victory' && preparedFor !== s.level + 1) { preparedFor = s.level + 1; prepareOrgan(s.level + 1); }
   requestAnimationFrame(frame);

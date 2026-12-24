@@ -3,11 +3,10 @@
 import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type VesselId } from './config';
 import { UNITS, unitName, type State } from './sim';
 import { favouriteNode, freshTotals, organStars, type Career } from './career';
-import { backRow, esc } from './text';
+import { backRow, esc, plural } from './text';
 import { fullNameOf, nodeFullName } from './evolution';
 import { COMBOS, COMBO_IDS } from './synergy';
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The organ just won or lost, in a few lines: kills by node, the best node, leaks by vessel, cells sent. */
 export function organSummaryHtml(s: State, vesselName: (v: VesselId) => string): string {

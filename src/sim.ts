@@ -175,6 +175,7 @@ export const freshTally = (hp: number): WaveTally => ({ kills: 0, byNode: {}, by
 export interface Distinction { id: string; name: string; why: string }
 /** A cleared wave's summary, shown as the next build phase opens. */
 export interface WaveSummary { wave: number; kills: number; loss: number; mvp: string | null; energy: number; bonus: number; distinctions: Distinction[];
+  /** Health the organ got back after it (the liver regrows; the laboratory's repairs). */ regrown?: number;
   /** The node that destroyed the most in the wave (absent when the white cells did, or nothing did). */ mvpNode?: { type: NodeType; level: number; kills: number; site: string } }
 
 /** The distinctions a wave earned (each only when it was truly met). */
@@ -476,7 +477,7 @@ export interface State {
   wt?: WaveTally; lastSummary?: WaveSummary | null;
   /** Time carried to the next frame, short of a whole step (see `advance`). */
   acc?: number;
-  /** Experimental (experiments.ts): research cards chosen on this organ, in order, and the three on offer now; the
+  /** The optional rules (experiments.ts): research cards chosen on this organ, in order, and the three on offer now; the
    *  challenges taken on; and the wave's event. */
   research?: string[]; offer?: string[] | null; challenges?: ChallengeId[]; event?: LiveEvent | null;
   /** Pathogens defeated, and kinds seen for the first time in this game, for the page to record (it empties them). */
@@ -612,7 +613,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
     for (const [t, n] of Object.entries(run.leaks.byType ?? {})) if (CONFIG.pathogens[t as PathogenType] && ok(n)) s.leaks.byType[t as PathogenType] = n;
     if (ok(run.leaks.remade)) s.leaks.remade = run.leaks.remade;
   }
-  // experimental: research chosen (its lasting part goes back on the perks; what it gave at once is in the save
+  // the optional rules: research chosen (its lasting part goes back on the perks; what it gave at once is in the save
   // already), the offer still open, and the challenges taken on. Unknown ids (a save from elsewhere) are dropped.
   if (Array.isArray(run.research)) { s.research = run.research.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 20); s.perks = withResearch(s.perks, s.research); }
   if (Array.isArray(run.offer)) { const o = run.offer.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 3); if (o.length) s.offer = o; }
@@ -768,15 +769,9 @@ export function organFlow(s: State, p: Pathogen): number {
   if (filtered(s, p)) k *= LEVELS[s.level].filtration!.factor;
   return k;
 }
-/** The boss currently in play, if any. */
-export const activeBoss = (s: State) => s.pathogens.find((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss);
 /** Every boss still alive (the last wave sends one up each vessel). */
 export const activeBosses = (s: State) => s.pathogens.filter((p) => p.hp > 0 && !p.decoy && CONFIG.pathogens[p.type].boss);
 export const aliveCells = (s: State) => s.cells.filter((c) => c.hp > 0 && !c.infected);
-/** White cells (not neutrophils or basophils) out on vessels. */
-export const whiteCells = (s: State) => aliveCells(s).filter((c) => c.kind === 'white');
-/** Living cells out on the open vessel: the only ones that fight, pulse or can be infected. */
-export const outCells = aliveCells;
 export const nodeAt = (s: State, site: string) => s.nodes.find((n) => n.site === site);
 /** A node's level (1 to 3), bought with energy on this organ. */
 export const nodeLevel = (n: { level?: 2 | 3 }): 1 | 2 | 3 => n.level ?? 1;
@@ -785,17 +780,17 @@ export function levelUpPrice(n: { type: NodeType; level?: 2 | 3 }, s?: State): n
   const lv = nodeLevel(n);
   return lv < 3 ? Math.round(CONFIG.nodeLevels.energy[n.type][lv as 1 | 2] * (s?.perks.levelCost ?? 1)) : 0;
 }
-/** Can this node be levelled up with the organ's energy? Between waves, up to level 3. */
+/** Can this node evolve with the organ's energy? Between waves, up to its third form. */
 export function levelUpCheck(s: State, siteId: string): { ok: boolean; reason: string } {
   const n = nodeAt(s, siteId);
   if (!n) return { ok: false, reason: 'No lymph node here.' };
-  if (s.phase !== 'prep') return { ok: false, reason: 'Nodes can only be levelled up between waves.' };
-  if (nodeLevel(n) >= 3) return { ok: false, reason: 'Already at its top level.' };
+  if (s.phase !== 'prep') return { ok: false, reason: 'A node evolves between waves.' };
+  if (nodeLevel(n) >= 3) return { ok: false, reason: 'Already fully evolved.' };
   const price = levelUpPrice(n, s);
   if (s.energy < price) return { ok: false, reason: `Needs ${price} energy (you have ${s.energy}).` };
   return { ok: true, reason: '' };
 }
-/** Raise the node a level, paying the organ's energy; returns the energy paid (0 if it can't). */
+/** Evolve the node to its next form, paying the organ's energy; returns the energy paid (0 if it can't). */
 export function levelUpNode(s: State, siteId: string): number {
   if (!levelUpCheck(s, siteId).ok) return 0;
   const n = nodeAt(s, siteId)!, price = levelUpPrice(n, s), site = siteById(siteId);
@@ -1147,11 +1142,13 @@ export function buyUnit(s: State, u: Unit): boolean {
   if (u === 'mast') s.stats.mastsBought++;
   return true;
 }
+/** Why nothing can be sent or used while the game is held still. */
+const HELD = 'The game is paused: resume it first.';
 /** Can one be sent (up vessel v) now: one waiting, or else one paid for with energy as it goes? */
 export function sendUnitCheck(s: State, u: Unit, v?: VesselId): { ok: boolean; reason: string } {
   const name = unitName(u).toLowerCase();
   if (s.phase !== 'combat') return { ok: false, reason: `Send a ${name} during a wave.` };
-  if (s.paused) return { ok: false, reason: 'Paused.' };
+  if (s.paused) return { ok: false, reason: HELD };
   if (s.stock[u] <= 0) { const pay = buyUnitCheck(s, u); if (!pay.ok) return pay; }
   if (v && !VESSELS[v]) return { ok: false, reason: 'Not a vessel of this organ.' };
   return { ok: true, reason: '' };
@@ -1194,7 +1191,7 @@ export const feverCost = (s: State) => Math.ceil(LEVELS[s.level].hp * CONFIG.fev
 export function feverCheck(s: State): { ok: boolean; reason: string } {
   if (s.feverUsed) return { ok: false, reason: 'Fever is used: once an organ.' };
   if (s.phase !== 'combat') return { ok: false, reason: 'Raise a fever during a wave.' };
-  if (s.paused) return { ok: false, reason: 'Paused.' };
+  if (s.paused) return { ok: false, reason: HELD };
   if (s.heartHp <= feverCost(s)) return { ok: false, reason: `Too weak for a fever: it costs ${feverCost(s)} health.` };
   return { ok: true, reason: '' };
 }
@@ -1208,11 +1205,6 @@ export function feverUp(s: State): boolean {
   return true;
 }
 
-// (mast cells, as they were first written)
-export const buyMastCheck = (s: State) => buyUnitCheck(s, 'mast');
-export const buyMast = (s: State) => buyUnit(s, 'mast');
-export const mastCheck = (s: State, v?: VesselId) => sendUnitCheck(s, 'mast', v);
-export const sendMast = (s: State, v: VesselId) => sendUnit(s, 'mast', v);
 export const mastPos = (m: { vessel: VesselId; s: number }) => pointAt(VESSELS[m.vessel], m.s);
 /** Mast cells run out along their vessels; each bursts at the first pathogen it reaches (or the vessel's end). */
 function moveMasts(s: State, dt: number) {
@@ -1261,7 +1253,7 @@ export function abxCheck(s: State, r?: VesselId): { ok: boolean; reason: string 
   const A = CONFIG.antibiotic, cost = abxCost(s);
   if (!s.perks.antibiotic) return { ok: false, reason: 'Research the antibiotics in the laboratory (in the menu).' };
   if (s.phase !== 'combat') return { ok: false, reason: 'An antibiotic is used during a wave.' };
-  if (s.paused) return { ok: false, reason: 'Paused.' };
+  if (s.paused) return { ok: false, reason: HELD };
   const doses = A.perWave + (s.perks.abxExtra ?? 0);
   if (s.abxUsed >= doses) return { ok: false, reason: doses > 1 ? `${doses} doses a wave: they are used.` : 'One dose a wave: it is used.' };
   if (s.energy < cost) return { ok: false, reason: `Needs ${cost} energy (you have ${s.energy}).` };
@@ -1318,8 +1310,8 @@ export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perk
 /** Free white cells given at the start of every wave: none since 2026-12-23 (CONFIG.freeCells), but in a duel, where
  *  the scripted defender still has the one a wave its attacker plans against (none on the eye). */
 export const cellCount = (s: State): number => (s.attack ? LEVELS[s.level].cells : Math.min(LEVELS[s.level].cells, CONFIG.freeCells)); // (a duel's defender keeps its one a wave: the attacker plans against it)
-/** The marrow's white cell grows stronger every wave cleared: its health and damage are multiplied by this. */
-/** White cells' strength (damage and health) ×: the organ's own boost each wave, and the shop's training. */
+/** White cells' strength (damage and health) ×: the organ's own boost each wave cleared (the marrow's), and the
+ *  research's training. */
 export const cellBoost = (s: State): number => (1 + (LEVELS[s.level].cellBoost?.perWave ?? 0) * (s.wave - 1)) * (s.perks.whiteBoost ?? 1);
 
 /** The share of waves whose pathogens are kept hidden before they start (only the vessels they come up are marked),
@@ -1458,7 +1450,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   // H. pylori in the stomach's acid: strengthened by it, it shrugs off part of every hit
   const acid = LEVELS[s.level].acid;
   if (acid && CONFIG.pathogens[p.type].acidProof && inAcid(s, p)) dmg *= 1 - acid.proofGuard;
-  // a clot on its vessel (an experimental event) holds it for the nodes: it takes more
+  // a clot on its vessel (an event, one of the optional rules) holds it for the nodes: it takes more
   if (s.event?.vessel && entryOf(p.vessel) === s.event.vessel && eventOn(s, 'clot')) dmg *= EVENT_POWER.clot;
   // a heightened immune response (or a storm) hits harder
   if (by === 'node' || by === 'cell' || by === 'pulse') dmg *= activationBoost(s);
@@ -2425,13 +2417,13 @@ function endWave(s: State) {
   s.heartHp += regen;
   // the laboratory's tissue repair: after a wave in which the organ lost nothing, 1 health back, while repairs are left
   if (s.aid?.mend && !loss && s.heartHp < L.hp) { s.aid.mend -= 1; if (!s.aid.mend) delete s.aid.mend; s.heartHp += 1; regen += 1; s.stats.mended = (s.stats.mended ?? 0) + 1; }
+  if (regen > 0 && s.lastSummary) s.lastSummary.regrown = regen;
   s.wave += 1;
   // the wave is over: a node knocked out, trampled or seized in it is itself again at once (it was reset only as the
   // next wave began, so it stood greyed through the whole build); a broken one stays out until it is repaired
   for (const n of s.nodes) { n.knocked = false; delete n.heldBy; n.stunT = 0; n.off = broken(n); }
   s.phase = 'prep'; s.masts = [];
   s.wounds = woundsFor(s);
-  s.message = `Wave cleared: +${bonus} energy${regen > 0 ? `, the ${L.organ.toLowerCase()} regrows +${regen} health` : ''}. Send cells up the vessels during the next wave.`;
   s.event = null;
   if (experiments.research && !s.daily) s.offer = offerFor(s);
 
@@ -2450,6 +2442,5 @@ export function lodgePer(level: number, t: PathogenType): number {
 }
 export const lodgeCost = (s: State) => (Object.entries(s.lodged) as [PathogenType, number][]).reduce((a, [t, n]) => a + n * lodgePer(s.level, t), 0);
 
-export function whenLabel(start: number): string { return start < 4 ? 'at once' : start < 12 ? 'soon' : start < 20 ? 'later' : 'late'; }
 
 export { HEART, NODE_TYPES };

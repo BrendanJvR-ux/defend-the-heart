@@ -79,7 +79,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 - Every key can be rebound.
 - Colour is never the only clue: every node carries its letter and every pathogen its own shape.
 - Speeds of ×1 to ×3, pause, and retrying a wave from its build phase.
-- **Experimental** (off unless you turn it on): research cards after cleared waves, events during waves, and optional challenges.
+- **Optional rules** (Settings; off unless you turn them on): research cards after cleared waves, events during waves, and optional challenges.
 
 ### Keys
 
@@ -126,12 +126,14 @@ npm run build      # type-check and build into dist/
 | `src/level.ts`, `src/geometry.ts` | An organ's routes and build sites. |
 | `src/draw.ts`, `src/ink.ts`, `src/organs.ts`, `src/bacteria.ts`, `src/bosses.ts` | Drawing, and the pen-and-ink look. |
 | `src/career.ts`, `src/progress.ts` | The career, its save and permanent progress. |
+| `src/store.ts` | The one place that reads and writes the browser's storage. |
 | `src/main.ts` | The page: HUD, panel, menus, input. |
+| `src/morph.ts` | Redraws a part of the page in place, so that a button being pressed is still there when it is let go. |
 | `src/attack.ts`, `src/attackUi.ts` | Duels: budgets and plans, mutations, abilities, the AI on both sides, codes and links; and their panels. |
 | `src/net.ts` | Interfaces for live multiplayer (lockstep commands, an authority that checks them), for a future server. |
 | `src/replay.ts` | Replays: a starting state and every action by simulation step. |
 | `src/howto.ts`, `src/guide.ts`, `src/inspect.ts` | How to play, the Field Guide and the pathogen card. |
-| `src/experiments.ts` | The experimental systems behind their switches. |
+| `src/experiments.ts` | The optional rules (research cards, events, challenges) behind their switches. |
 | `src/telemetry.ts` | The local-only play data. |
 | `src/sound.ts` | Sound and music, made on the fly with Web Audio. |
 | `public/` | The web app manifest, icons and the offline service worker. |

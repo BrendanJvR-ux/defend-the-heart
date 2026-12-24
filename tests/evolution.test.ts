@@ -5,7 +5,7 @@ import { CONFIG, LEVELS, NODE_TYPES, igaHold, type NodeType } from '../src/confi
 import * as M from '../src/level';
 import { newGame, startWave, step, resumeGame, placeNode, levelUpNode, nodeAt, nodeLevel, PACE, type State } from '../src/sim';
 import { snapshot } from '../src/career';
-import { EVOLUTION, MAX_LEVEL, ALL_FORMS, MARKINGS, MARKING_IDS, MARK_KILLS, nodeTitle, nodeFullName, fullNameOf, levelGain, levelGainShort, abilitiesOf, formKey, formKnown, markingsOf } from '../src/evolution';
+import { EVOLUTION, MAX_LEVEL, ALL_FORMS, MARKINGS, MARK_KILLS, nodeTitle, nodeFullName, fullNameOf, levelGain, levelGainShort, abilitiesOf, formKey, formKnown, markingsOf } from '../src/evolution';
 import { defendersHtml, markingsHtml, roleBeside } from '../src/evolutionUi';
 import { freshProgress, parseProgress, recordForm, exportBackup, importBackup } from '../src/progress';
 import { freshCareer } from '../src/career';
@@ -113,7 +113,7 @@ describe('Evolving a node', () => {
     expect(markingsOf({ kills: MARK_KILLS.veteran - 1 })).toEqual(['firstBlood']);
     expect(markingsOf({ kills: MARK_KILLS.veteran })).toEqual(['veteran']);
     expect(markingsOf({ kills: MARK_KILLS.centurion, mvp: 2 })).toEqual(['centurion', 'mvp']);
-    for (const m of MARKING_IDS) { expect(MARKINGS[m].name.length).toBeGreaterThan(3); expect(MARKINGS[m].text).toMatch(/\.$/); }
+    for (const m of Object.values(MARKINGS)) { expect(m.name.length).toBeGreaterThan(3); expect(m.text).toMatch(/\.$/); }
     expect(markingsHtml({})).toBe('');
     expect(markingsHtml({ kills: 30, bossKills: 1 })).toContain('Veteran'); expect(markingsHtml({ kills: 30, bossKills: 1 })).toContain('Giant Slayer');
   });

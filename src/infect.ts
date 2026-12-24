@@ -5,7 +5,7 @@
 // short versioned code checked in full when read (a bad, cut or old link is refused with a reason). Pure: no page,
 // no randomness of its own. The exchanges played are kept on the device only.
 import { LEVELS, type PathogenType } from './config';
-import { checkOutbreak, type Outbreak } from './attack';
+import { checkOutbreak, b64, unb64, type Outbreak } from './attack';
 import { cleanRating } from './rating';
 
 export const INFECT_VERSION = 1;
@@ -40,8 +40,6 @@ export const shownName = (name: string) => name || 'A friend';
 /** A new exchange's id: six base-36 characters (from the caller's random number in [0, 1)). */
 export const threadId = (r: number) => Math.floor(r * 36 ** 6).toString(36).padStart(6, '0').slice(-6);
 
-const b64 = (x: unknown) => btoa(unescape(encodeURIComponent(JSON.stringify(x)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64 = (t: string): unknown => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return undefined; } };
 
 /** An infection as its code: `I<version>.` and its fields, packed. */
 export function infectCode(x: Infection): string {

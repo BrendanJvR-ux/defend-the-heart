@@ -1649,4 +1649,9 @@ one for bosses, signs before a split, a leap, a seizure and a trampling, fewer w
 drawn; one compact card for a placed node (`src/nodeCard.ts`); evolving measured as a real second way to play beside
 building wide, the game as hard as it was; rules stamp `11p98km`. Phase 4 (interface) is done: the practice is kept
 apart from the campaign (`src/practice.ts`), Back and Escape go the way one came with the focus where it was
-(`src/pageTrail.ts`), and every page, plate and card was gone through at three sizes; no rule changed.
+(`src/pageTrail.ts`), and every page, plate and card was gone through at three sizes; no rule changed. Phase 5
+(redundancy, 2026-12-25) is done: each thing on the screen said once, one page for each subject, every node, cell,
+pathogen and reward measured and none found to do another's work (so no number changed, fifteen texts did; rules stamp
+`110g2cz`), storage reached in one place (`src/store.ts`), dead code and about a tenth of the style sheet gone, upright
+windows in one column, and what changes in a wave patched in place so that no press is lost; `tests/redundancy.test.ts`
+keeps it so.

@@ -8,6 +8,7 @@
 // rules themselves make the strongest: an IgG's strike on what it is aimed at, which does double.
 
 import type { KillHow } from './sim';
+import { esc } from './text';
 
 // ── How heavy a blow is ──
 export type Impact = 'light' | 'medium' | 'heavy' | 'decisive';
@@ -139,7 +140,6 @@ export function moodShape(m: { mood: Mood; k: number }): { reach: number; sx: nu
 }
 
 // ── The Field Guide's page of feats ──
-const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /** Every feat with what it takes, ticked once it has been seen in the player's own games. */
 export function featsHtml(found: readonly string[] = []): string {
   const have = FEAT_IDS.filter((f) => found.includes(f));

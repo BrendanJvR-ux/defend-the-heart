@@ -5,11 +5,62 @@ import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, typ
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, UPGRADES, type Perks, type UpgradeId } from '../src/career';
 import {
-  newGame, covers, startWave, step, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, aliveCells,
+  newGame, covers, startWave, step, STEP, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, nodeHp, repairCheck, repairNode,
   type State, type Pathogen,
 } from '../src/sim';
-import { guarding, bossHelp, danger, sensibleSend, blindBuild, levelUp, repairWorn } from '../src/defender';
-export { guarding, bossHelp, danger, sensibleSend, blindBuild };
+import { guarding, danger, blindBuild, levelUp } from '../src/defender';
+import { launchAttack, attackOutcome, aiAttackerTick, type AttackGroup, type Learnt, type Defence } from '../src/attack';
+export { guarding, danger, blindBuild };
+
+/** Is a hijacker (it infects a white cell it touches) on route v? The careful player keeps its white cells away. */
+const hijacked = (s: State, v: VesselId) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && CONFIG.pathogens[p.type].infects);
+
+/** The scripted players' help at a boss: when one is on the map, buy a basophil (if the energy is there) and send it
+ *  up the boss's vessel, once a boss; and send a waiting neutrophil at a tough bacterium (40+ health) about to reach
+ *  the organ. `min` 999 = never. */
+export const bossHelp = (min: number) => (s: State) => {
+  if (min >= 999 || s.phase !== 'combat') return;
+  const boss = s.pathogens.find((p) => p.hp > 0 && p.s > 0 && CONFIG.pathogens[p.type].boss && !p.marked);
+  if (boss && !aliveCells(s).some((c) => c.kind === 'basophil' && M.entryOf(c.vessel) === M.entryOf(boss.vessel))) {
+    if (!s.stock.basophil && buyUnitCheck(s, 'basophil').ok) buyUnit(s, 'basophil');
+    if (s.stock.basophil) sendUnit(s, 'basophil', boss.vessel);
+  }
+  if (s.stock.neutrophil) {
+    const tough = s.pathogens.find((p) => p.hp >= 40 && p.s > M.alongOwn(p.vessel, 0.85) && CONFIG.pathogens[p.type].taxon);
+    if (tough) sendUnit(s, 'neutrophil', tough.vessel);
+  }
+};
+
+/** A sensible player's cells, every tick of a wave: a white cell goes up the vessel in most danger (one with no white
+ *  cell of its own out on it, and no hijacker), once the danger is close: the free one, then ones it buys while it has
+ *  the energy to spare. */
+export function sensibleSend(s: State) {
+  if (s.phase !== 'combat') return;
+  const free = M.VESSEL_IDS.filter((v) => !hijacked(s, v) && !aliveCells(s).some((c) => c.kind === 'white' && c.vessel === v));
+  const best = free.sort((a, b) => danger(s, b) - danger(s, a))[0];
+  if (!best || danger(s, best) === 0) return;
+  // none waiting: buy one with the wave's kill energy, keeping as much again back for nodes
+  if (!s.stock.white && s.energy >= 2 * unitPrice(s, 'white')) buyUnit(s, 'white');
+  if (s.stock.white) sendUnit(s, 'white', best);
+}
+
+/** Between waves, repair what pathogens have damaged: broken nodes first, then those below `below` of their health,
+ *  the most damaged first, while the energy lasts. */
+export function repairWorn(s: State, below = 0.6) {
+  if (s.phase !== 'prep') return;
+  const worn = s.nodes.filter((n) => n.wear && nodeHp(n) < CONFIG.nodeHealth.max * below).sort((a, b) => nodeHp(a) - nodeHp(b));
+  for (const n of worn) if (repairCheck(s, n.site).ok) repairNode(s, n.site);
+}
+
+/** Play an attack through to its end (for tests and balance checks); `live` plays the attacker's wave as the AI does
+ *  (reinforcements and abilities). */
+export function simulateAttack(level: number, plan: AttackGroup[], learnt: Learnt = { seen: {} }, opts: { cards?: string[]; defence?: Defence; live?: boolean } = {}) {
+  const s = launchAttack(level, plan, learnt, opts);
+  if (!s) return null;
+  let n = 0;
+  while (attackOutcome(s) === 'running' && n++ < 60 * 600) { if (opts.live) aiAttackerTick(s); step(s, STEP); }
+  return { outcome: attackOutcome(s), hp: s.heartHp, maxHp: LEVELS[level].hp, s };
+}
 
 export function tick(s: State, seconds: number, each?: (s: State) => void) { for (let t = 0; t < seconds; t += 1 / 30) { step(s, 1 / 30); each?.(s); } }
 export function finishWave(s: State, each?: (s: State) => void) { let n = 0; while (s.phase === 'combat' && n++ < 30 * 400) { step(s, 1 / 30); each?.(s); } }

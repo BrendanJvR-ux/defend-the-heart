@@ -2,7 +2,8 @@
 // does what the live panel's "Next move" says (checked each half second), and played live as the AI plays:
 // npx vite-node tests/balance/presetProbe.ts
 import { LEVELS } from '../../src/config';
-import { simulateAttack, launchAttack, attackOutcome, nextMove, useAbility, reinforce, MUTATION_IDS } from '../../src/attack';
+import { launchAttack, attackOutcome, nextMove, useAbility, reinforce, MUTATION_IDS } from '../../src/attack';
+import { simulateAttack } from '../players';
 import { presetPlans } from '../../src/attackPresets';
 import { step, STEP } from '../../src/sim';
 import './attackers';

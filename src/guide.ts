@@ -30,10 +30,19 @@ export function nodeFit(t: PathogenType): string {
   return `Complement's marks add only ${pctMark(CMP.virus)}% each, and ${slows}.`;
 }
 
+/** What your cells can do to a boss: the one that eats its kind takes a share of its health at once, and a basophil clings to it. */
+export function cellsAgainst(t: PathogenType): string {
+  const st = CONFIG.pathogens[t], C = CONFIG.cells;
+  if (st.ignoresCells) return 'None of your cells can touch it.';
+  const eats = (who: string, share: number) => `A ${who} takes ${share === 0.25 ? 'a quarter' : share === 0.125 ? 'an eighth' : `${Math.round(share * 100)}%`} of its health at once. `;
+  return `${st.taxon ? eats('neutrophil', C.neutrophil.bossShare * (st.taxon.species === 'mtb' ? C.neutrophil.tbFactor : 1)) : isVirus(t) ? eats('lymphocyte', C.lymphocyte.bossShare) : ''}A basophil clings to it, and then everything does it ${C.basophil.factor === 2 ? 'twice' : `${C.basophil.factor} times`} the damage.`;
+}
+
 /** Where it comes, in campaign order. */
 function comesIn(t: PathogenType): string {
+  if (t === 'infected') return 'One of your own white cells, once a hijacker has got into it.';
   const where = LEVELS.filter((L) => L.waves.some((w) => w.groups.some((g) => g.type === t))).map((L) => L.title.replace(/^The /, '').toLowerCase());
-  return where.length ? `Comes in: ${where.join(', ')}.` : 'Comes only in endless.';
+  return where.length ? `Comes in: ${where.join(', ')}.` : CONFIG.pathogens[t].boss ? 'Comes in endless runs, and in outbreaks.' : 'Comes only in outbreaks: a duel\'s, or one a friend sends.';
 }
 
 export function guideEntry(t: PathogenType): GuideEntry {
@@ -42,8 +51,10 @@ export function guideEntry(t: PathogenType): GuideEntry {
   const traits = [`${st.hp} health · speed ${st.speed} · ${st.heartDamage} organ damage.`, comesIn(t), nodeFit(t)];
   if (st.infects && !st.ability) traits.push(st.infectsMany ? 'Infects every white cell it touches.' : 'Infects the first white cell it touches.');
   if (st.slowImmune && !st.ability) traits.push('IgA cannot slow it.');
-  // its own trick, then (for a boss, whose tricks are its whole fight) each in a line
+  // its own trick, and the lasting harm it does to nodes; then (for a boss, whose tricks are its whole fight) each in a line
   if (st.ability) traits.push(st.ability);
+  if (st.toxin) traits.push('Its toxin wears down the lymph nodes it passes close by, for good (repair them between waves).');
+  if (isVirus(t) && CONFIG.virusDrain.dps > 0) traits.push('Drains a little health from the lymph nodes it passes close by, for good; nodes in an interferon\'s field are shielded.');
   if (st.boss || !st.ability) {
     if (st.acidProof) traits.push('Acid-proof: stomach acid heals it.');
     if (st.regen) traits.push(`Heals ${st.regen} a second.`);
@@ -57,9 +68,7 @@ export function guideEntry(t: PathogenType): GuideEntry {
     if (st.partners) traits.push('Comes in pairs: when one dies, its partner surges on, faster, for a few seconds.');
     if (st.dormant) traits.push('Goes dormant at half health, then wakes partly healed.');
     if (st.ignoresCells) traits.push('White cells can\'t touch it.');
-    if (st.toxin) traits.push('Its toxin wears down the lymph nodes it passes close by, for good (repair them between waves).');
     if (st.latches) traits.push(`Every ${st.latches.every} s it seizes the nearest lymph node: damaged for good, and silent until it seizes the next or dies.`);
-    if (isVirus(t) && CONFIG.virusDrain.dps > 0) traits.push('Drains a little health from the lymph nodes it passes close by, for good; nodes in an interferon\'s field are shielded.');
     if (st.tramples) traits.push(`Tramples each lymph node it passes: ${st.tramples.hit} damage for good, and out for ${st.tramples.stun} s.`);
     if (st.jumps) traits.push('Leaps once to another vessel.');
     if (st.lodges) traits.push(`Lodges in the ${st.lodges.only ?? 'organ'} if it gets through: health lost every wave after.`);
@@ -81,16 +90,17 @@ export function guideEntry(t: PathogenType): GuideEntry {
     : st.rallies ? 'Kill it first: the pathogens in its halo are tougher and faster while it lives.'
     : st.inflames ? 'Kill it before activation reaches the storm, and hold back a fever while it lives.'
     : st.ignoresCells ? 'White cells and neutrophils can\'t reach it: only lymph nodes stop it, so stack IgM and IgE far out on its vessel.'
-    : st.infects ? 'It turns white cells against you: kill it with nodes before your cells meet it, or keep the cells on another vessel.'
+    : st.infects ? 'It turns white cells against you: kill it with nodes, or send a lymphocyte, which it cannot take over.'
+    : st.walled && st.walled.hits < 5 ? `Its clot halves only the first ${st.walled.hits} hits: let quick, light ones (IgA, IgG) strip it before the heavy ones land.`
     : st.walled ? 'Its wall soaks up most of every hit until enough antibodies land: many fast-firing nodes, or a neutrophil, break it.'
     : st.frenzy ? 'Each hit speeds it up: slow it with IgA where it enters and finish it fast with IgE.'
     : st.jumps ? 'It leaps to another vessel partway in: guard the inner sites of more than one vessel.'
     : st.dormant ? 'It comes back healed: keep enough on its vessel to finish it after it wakes.'
     : tx ? `IgG aimed at ${species} hits it twice as hard; IgG aimed at anything else hits it half as hard.`
     : 'Fast and fragile: IgM and IgE finish it in a hit or two, and IgA slows the group so they land.';
-  const second = st.boss ? 'Annotated: the boss comes up every vessel in its wave, each carrying a share of its health; a neutrophil takes a quarter of one, a basophil doubles the damage it takes, and the matching antibiotic (bacterial bosses only) works on it at reduced strength.'
-    : tx ? `Annotated: it is ${tx?.gram === '+' ? 'thick-walled (Gram-positive), so vancomycin' : 'thin-walled (Gram-negative), so gentamicin'} is the antibiotic for it; a dose works on every ${species === '' ? 'bacterium' : species} in its vessel for its whole course, so it is best spent where a group is about to arrive.`
-    : t === 'infected' ? 'Annotated: an infected cell heads for the nearest lymph node on its vessel and knocks it out for the wave; nodes and white cells stop it.'
-    : 'Annotated: antibiotics do nothing to it. Count on nodes and white cells, and a basophil to make it easier to kill.';
+  const second = st.boss ? `One comes up every vessel in its wave, each with a share of its health. ${cellsAgainst(t)} ${tx ? `${tx.gram === '+' ? 'Vancomycin' : 'Gentamicin'} works on it too, but less.` : 'Antibiotics do nothing to it.'}`
+    : tx ? `It is ${tx?.gram === '+' ? 'thick-walled (Gram-positive), so vancomycin' : 'thin-walled (Gram-negative), so gentamicin'} is the antibiotic for it; a dose works on every ${species === '' ? 'bacterium' : species} in its vessel for its whole course, so it is best spent where a group is about to arrive.`
+    : t === 'infected' ? 'An infected cell heads for the nearest lymph node on its vessel and knocks it out for the wave; nodes and white cells stop it.'
+    : 'Antibiotics do nothing to it. Count on nodes, on white cells and lymphocytes, and on a basophil to make it easier to kill.';
   return { name: st.common ? `${st.common} (${st.name})` : st.name, kind, looks: LOOKS[t] ?? (st.short ?? ''), traits, note, second };
 }

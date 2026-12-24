@@ -1,7 +1,8 @@
 // Help for a weaker attacker: the live panel's "Next move" (an ability when it pays, else a squad once infection
 // builds up), and ready-made plans that send bacteria the defender's IgG is not aimed at.
 import { describe, it, expect } from 'vitest';
-import { nextMove, squadCost, isBoss, attackTypesFor, launchAttack, reserveCap, useAbility, reinforce, abilityPays, attackOutcome, simulateAttack, type NextMove } from '../src/attack';
+import { nextMove, squadCost, isBoss, attackTypesFor, launchAttack, reserveCap, useAbility, reinforce, abilityPays, attackOutcome, type NextMove } from '../src/attack';
+import { simulateAttack } from './players';
 import { presetPlans } from '../src/attackPresets';
 import { attackPanelHtml } from '../src/attackUi';
 import { organBacteria } from '../src/career';

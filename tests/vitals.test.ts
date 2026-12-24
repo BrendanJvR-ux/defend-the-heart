@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { bandOf, conditionOf, beatStrength, ecgAt, BANDS } from '../src/vitals';
+import { bandOf, conditionOf, beatStrength, ecgAt } from '../src/vitals';
 import { CONFIG } from '../src/config';
 import { loadSettings } from '../src/settings';
 
@@ -11,7 +11,6 @@ describe('The organ shows its condition', () => {
     expect(bandOf(0.39)).toBe('severe'); expect(bandOf(0.2)).toBe('severe');
     expect(bandOf(0.19)).toBe('critical'); expect(bandOf(0.01)).toBe('critical');
     expect(bandOf(0)).toBe('failed');
-    expect(BANDS).toHaveLength(6);
   });
 
   it('shows nothing at full health, and every sign only grows as health falls', () => {

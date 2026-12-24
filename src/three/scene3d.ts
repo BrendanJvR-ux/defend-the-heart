@@ -13,7 +13,8 @@ import { CONFIG, type LevelDef, type NodeType, type PathogenType, type VesselId 
 import * as map from '../level';
 import { W, H } from '../level';
 import { type State, pathogenPos, cellPos, levelDef } from '../sim';
-import { organArt, paperArt, drawPathogen, drawWhiteCell, vesselWidth, NODE_COLORS } from '../draw';
+import { paperArt } from './paper';
+import { organArt, drawPathogen, drawWhiteCell, vesselWidth, NODE_COLORS } from '../draw';
 
 export const K = 0.01;
 /** A vessel's tube radius in the world, from its width on the map: a dilated vessel swells, but a little less than

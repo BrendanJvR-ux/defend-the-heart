@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import { newGame, startWave, step, pathogenPos } from '../src/sim';
-import { personaOf, poseOf, poseOffset, chargeCycle, formationSide, platesLeft, entrancePose, bossLore, bossFullName, BOSS_LORE, ARMOUR, ARMOUR_AT, POSE_MAX, SCARE, FLINCH, PERSONA_NOTES, type Persona, type PoseIn } from '../src/personality';
+import { personaOf, poseOf, poseOffset, chargeCycle, formationSide, platesLeft, entrancePose, bossLore, BOSS_LORE, ARMOUR, ARMOUR_AT, POSE_MAX, SCARE, FLINCH, PERSONA_NOTES, type Persona, type PoseIn } from '../src/personality';
 import { shownPos, SPREAD_MAX } from '../src/stage';
 import { findCrowds, CROWD_MIN, CROWD_SPAN } from '../src/draw';
 import { mk, quiet } from './players';
@@ -110,7 +110,6 @@ describe('Bosses', () => {
     for (const b of bosses) { const l = bossLore(b)!; expect(l, b).toBeTruthy(); expect(l.title).toMatch(/^The /); expect(l.line.length).toBeGreaterThan(20); }
     expect(Object.keys(BOSS_LORE).sort()).toEqual([...bosses].sort());
     expect(new Set(bosses.map((b) => bossLore(b)!.title)).size).toBe(bosses.length);
-    expect(bossFullName('colony')).toBe('Staph colony, The Golden Horde'); expect(bossFullName('virus')).toBe('Virus');
   });
   it('a title fits what its boss really does', () => {
     expect(CONFIG.pathogens.colony.splitInto?.count).toBe(3); expect(BOSS_LORE.colony.line).toMatch(/three/);

@@ -5,7 +5,6 @@
 import { CONFIG } from './config';
 
 export type Band = 'healthy' | 'stressed' | 'damaged' | 'severe' | 'critical' | 'failed';
-export const BANDS: Band[] = ['healthy', 'stressed', 'damaged', 'severe', 'critical', 'failed'];
 export const BAND_NAMES: Record<Band, string> = { healthy: 'Stable', stressed: 'Stressed', damaged: 'Damaged', severe: 'Severe', critical: 'Critical', failed: 'Failed' };
 
 /** Which band a share of health (0 to 1) is in. */

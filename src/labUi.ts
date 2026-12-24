@@ -38,7 +38,7 @@ export interface LabCtx {
   career: Career;
   seals: Record<string, string[]>;
   /** A node kind's own picture, as an image address. */ nodeIcon: (n: NodeType) => string;
-  /** The stars, contracts and organ mastery, as the shop always showed them. */ honours: string;
+  /** The stars, contracts and organ mastery (rewards.ts). */ honours: string;
   /** The game on screen, if one is being played: its organ and the doctrine it began under. */
   playing?: { organ: string; doctrine?: DoctrineId; midWave: boolean };
   /** What has been found, for the collection: [found, of]. */
@@ -181,7 +181,7 @@ function inspectHtml(x: LabCtx, v: LabState, d: ResearchDept): string {
   else if (asking) buy = `<p class="insAsk">Spend <b>${num(st.price)}</b> of your ${num(c.gold)} gold on ${esc(u.name)}${st.max > 1 ? ` ${roman(st.rank + 1)}` : ''}?</p><div class="insRow"><button type="button" class="primary" data-menu="buyYes" data-up="${id}">${COIN}Spend ${num(st.price)} gold</button><button type="button" data-menu="labBack">Not now</button></div>`;
   else if (st.state === 'affordable') buy = `<div class="insRow"><button type="button" class="primary" data-menu="buy" data-up="${id}">${COIN}Research · ${num(st.price)} gold</button></div>`;
   else buy = `<p class="insWhy">${st.state === 'locked' ? LOCK : ''}${esc(st.reason === 'Not enough gold.' ? `${num(st.price - c.gold)} more gold needed (${num(st.price)} in all).` : st.reason)}</p>`;
-  return `<aside class="inspect" aria-live="polite">
+  return `<aside class="insPanel" aria-live="polite">
       <div class="insHead">${medal(x, id, st)}<div><h3>${esc(u.name)}</h3><p class="insDept">${esc(DEPT_INFO[d].name)} · ${st.max > 1 ? `rank ${st.rank} of ${st.max}` : st.rank ? 'researched' : 'not researched'}</p></div></div>
       <p class="insBlurb">${esc(u.blurb)}</p>
       <dl class="insStats">${rows.join('')}</dl>
@@ -278,7 +278,7 @@ const journalHtml = (j: NonNullable<LabState['journal']>) => `<div class="journa
 /** The whole page. */
 export function labHtml(x: LabCtx, v: LabState): string {
   const r = v.room;
-  const body = r === 'hall' ? hallHtml(x) : r === 'doctrine' ? doctrineHtml(x, v) : r === 'collection' ? collectionHtml(x, v) : r === 'honours' ? `<div class="shop labHonours">${x.honours}</div>` : r === 'bonuses' ? bonusesHtml(x) : deptHtml(x, v, r);
+  const body = r === 'hall' ? hallHtml(x) : r === 'doctrine' ? doctrineHtml(x, v) : r === 'collection' ? collectionHtml(x, v) : r === 'honours' ? x.honours : r === 'bonuses' ? bonusesHtml(x) : deptHtml(x, v, r);
   return `<div class="labPage" data-room="${r}">${headHtml(x, v)}
       <section class="labRoom">${body}</section>
       <footer class="labFoot"><button type="button" data-menu="labBack">${r === 'hall' || r === x.entry ? (x.fromEnd ? 'Back to the result' : 'Back') : 'Back to the hall'}</button>${r === 'bonuses' ? '' : '<button type="button" class="quiet" data-menu="labRoom" data-room="bonuses">Every bonus in force</button>'}</footer>

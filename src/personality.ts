@@ -249,8 +249,6 @@ export const BOSS_LORE: Record<string, BossLore> = {
   pandemic: { title: 'The Last Chapter', line: 'It has read every defence you ever built.', entrance: 'loom', downfall: 'shatter' },
 };
 export const bossLore = (type: PathogenType): BossLore | undefined => BOSS_LORE[type];
-/** A boss's name with its title ("Staph colony, The Golden Horde"). */
-export const bossFullName = (type: PathogenType) => { const l = BOSS_LORE[type]; return l ? `${CONFIG.pathogens[type].name}, ${l.title}` : CONFIG.pathogens[type].name; };
 
 /** How a boss comes in: over its first stretch (`born` 0 to 1) it turns, swings aside and overshoots its size by
  *  this much. All zero once it is in. */
