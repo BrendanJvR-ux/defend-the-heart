@@ -406,6 +406,13 @@ and endless runs, with effectiveness measured by damage done.
   sender's game says). A player on a copy of the game cached before this update cannot open a link that carries a
   ranking until their game updates ("damaged"). The backup code does not carry the ranking (nor the duel record).
 
+## The ranking released to the game's own site (2026-12-24)
+
+- On the owner's "Ship it": main pushed (225022d), then `npm run deploy`. Its own test run passed (829 tests,
+  exit 0); gh-pages is 0cbb9e4, built from 225022d.
+- All 13 files the live site serves are byte for byte the local build's (checked by script after the deploy).
+- Not done: the live site opened and played in a browser after this deploy; nothing uploaded to itch.io.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)
