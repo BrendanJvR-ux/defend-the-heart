@@ -370,6 +370,42 @@ on, marked as recorded under earlier rules.
 - Not done: the live site opened and played in a browser after this deploy (the service worker taking the new
   files over, a wave played); nothing uploaded to itch.io, whose ZIP is still rc.1's.
 
+## The ranking (2026-12-24; not pushed, not deployed)
+
+The owner asked for a player ranking like a team game's matchmaking rating: wins earn, more effective attacks earn
+more, losses cost. Their choices: kept on the device (no server), counting Duels, Infect a Friend, the Daily Outbreak
+and endless runs, with effectiveness measured by damage done.
+
+- **The rule** (`src/rating.ts`, pure): everyone starts at 1000. A match is against a rating; the expected result
+  is the usual curve (400 points apart is ten to one). The match's score is 0.7 for a win plus 0.3 of how well it
+  went (an attack: the share of the organ's health taken; a defence: the share kept), and the rating moves by 50
+  times the score less the expectation. Between equals a clear win is +25 and a rout lost is -25; the worst win
+  (+11) is still above the best loss (-11). A win is never under +1, a loss never under -1. Range 0 to 5000.
+- **Opponents:** a friend's ranking travels in their infection link (an eighth field, written only when there is
+  one; a link without it reads as before and counts as 1000). The computer in a duel is 900 + 40 an organ; a Daily
+  Outbreak 900 to 1300 by its difficulty. An endless run is rated by the stages it cleared against the stage the
+  ranking expects on that difficulty (at most 25 either way).
+- **Counted once:** a friend's outbreak (by exchange and round), the result of an outbreak of the player's own when
+  the reply link is opened, a duel code (by its text), the day's first Daily result. Duels against the computer
+  and endless runs count every time. Not rated: the player's own link tried out, an endless run left before its
+  first wave.
+- **Ranks:** Student, Intern (900), Resident (1100), Registrar (1300), Fellow (1500), Consultant (1700), Professor
+  (1900), Chief of Immunology (2100).
+- **Where it shows:** a line on the end screen of every rated match ("Ranking 1039 +39 · Intern"), a card on the
+  Infect page, and the card with the last eight matches at the top of Stats. Saved as `dth-rating-v1`.
+- **Tests:** `tests/rating.test.ts` (12; written first and watched failing): win and loss signs for every pairing,
+  the 25s, effectiveness, opponent strength, endless, ranks, once-only, the range, the save read back, the link.
+  The type check passes; 829 tests pass with exit 0.
+- **Seen in the Browser pane** (development build): a link from "Sam" rated 1400 opened, the heart held with 11 of
+  20: "Ranking 1039 +39 · Intern" on the end screen and in the save; a rematch of it not rated again ("rated the
+  first time you met it"); the reply link carrying 1039; the card on Stats; no console error.
+- **Not checked:** the lines on a duel attack's, a Daily's and an endless run's end screens (wired the same way,
+  not played); the result of one's own outbreak coming back; the card on the Infect page and at the top of Stats
+  after it was moved there; phones. No balance pass on the numbers: they are first values.
+- **Known limits:** with no server the number is the player's own (a save can be edited, and a link says what its
+  sender's game says). A player on a copy of the game cached before this update cannot open a link that carries a
+  ranking until their game updates ("damaged"). The backup code does not carry the ranking (nor the duel record).
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

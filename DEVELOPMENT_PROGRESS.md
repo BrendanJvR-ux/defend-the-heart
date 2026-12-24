@@ -1628,3 +1628,11 @@ The skin and the eye were eased to keep Normal passable. Rules stamp `vfmp7o`. 8
 
 Open: a playtest by a person at the new pace. (The route line's "the vessel and the vessel" on forked organs
 is fixed in the commit after.)
+
+## The ranking (2026-12-24)
+
+A rating kept on the device (`src/rating.ts`, `dth-rating-v1`): 1000 to start, moved by duels, Infect a Friend (the
+friend's ranking travels in the link), the Daily Outbreak's first result of the day and endless runs. A win earns, a
+loss costs, more against a stronger opponent and by the health taken or kept. Eight ranks, Student to Chief of
+Immunology. Shown on rated end screens, the Infect page and Stats. 829 tests pass. Details, what was seen in the
+browser and what was not, in RELEASE_CHECKLIST.md under "The ranking". Committed locally only.

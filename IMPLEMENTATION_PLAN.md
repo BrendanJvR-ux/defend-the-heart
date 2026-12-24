@@ -420,3 +420,6 @@ try Safari and Firefox, then say whether to push, deploy and upload. `npm run it
 The harder game (2026-12-23, the owner's eleven points after rc.1) is built and recorded in RELEASE_CHECKLIST.md
 under "The harder game". Committed locally only: to push and deploy it needs the owner's word. The route line's vessel
 names on forked organs are fixed too. Next, if wanted: a playtest at the new pace before it goes live.
+
+The ranking (2026-12-24) is built and committed locally; see RELEASE_CHECKLIST.md, "The ranking". Next, if wanted:
+play a duel, a Daily and an endless run to their end screens, then tune the numbers from real play.

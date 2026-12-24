@@ -6,6 +6,7 @@
 // no randomness of its own. The exchanges played are kept on the device only.
 import { LEVELS, type PathogenType } from './config';
 import { checkOutbreak, type Outbreak } from './attack';
+import { cleanRating } from './rating';
 
 export const INFECT_VERSION = 1;
 /** The longest a sender's name may be. */
@@ -25,6 +26,7 @@ export interface Infection {
    *  its sender; one held, a point to the defender. */ score: [number, number];
   /** The outbreak to survive (absent from a reply sent without revenge). */ outbreak?: Outbreak;
   /** The sender's result against the outbreak they were sent (absent from the first link). */ reply?: Strike;
+  /** The sender's ranking when they sent it (rating.ts; absent from links made before there was one). */ rating?: number;
 }
 
 /** A name as it may travel: letters, digits, spaces and a little punctuation, trimmed, at most NAME_MAX. */
@@ -45,7 +47,9 @@ const unb64 = (t: string): unknown => { try { return JSON.parse(decodeURICompone
 export function infectCode(x: Infection): string {
   const o = x.outbreak ? [x.outbreak.level, x.outbreak.cards, x.outbreak.plan.map((g) => [g.type, g.vessel, g.count, g.delay])] : 0;
   const r = x.reply ? [x.reply.level, x.reply.held ? 1 : 0, x.reply.hp, x.reply.of, x.reply.killed] : 0;
-  return `I${INFECT_VERSION}.${b64([cleanName(x.from), x.id, x.round, x.score[0], x.score[1], o, r])}`;
+  // (the rating is an eighth field, written only when there is one: a link without it reads as before)
+  const rating = cleanRating(x.rating);
+  return `I${INFECT_VERSION}.${b64([cleanName(x.from), x.id, x.round, x.score[0], x.score[1], o, r, ...(rating === undefined ? [] : [rating])])}`;
 }
 /** The link that opens it. */
 export const infectLink = (base: string, x: Infection) => `${base}?infect=${infectCode(x)}`;
@@ -66,11 +70,12 @@ export function readInfection(text: unknown): ReadInfection {
   if (v > INFECT_VERSION) return { ok: false, why: 'This infection link was made by a newer version of Defend the Heart. Reload the game to update it, then open the link again.' };
   if (v < INFECT_VERSION) return { ok: false, why: 'This infection link was made by an older version of Defend the Heart and cannot be played any more. Ask your friend to send a new one.' };
   const x = unb64(m[2]);
-  if (!Array.isArray(x) || x.length !== 7) return { ok: false, why: DAMAGED };
-  const [from, id, round, s0, s1, o, r] = x as unknown[];
+  if (!Array.isArray(x) || (x.length !== 7 && x.length !== 8)) return { ok: false, why: DAMAGED };
+  const [from, id, round, s0, s1, o, r, rated] = x as unknown[];
+  if (x.length === 8 && cleanRating(rated) === undefined) return { ok: false, why: DAMAGED };
   if (typeof from !== 'string' || from.length > NAME_MAX || !NAME_OK.test(from) || typeof id !== 'string' || !/^[0-9a-z]{6}$/.test(id)) return { ok: false, why: DAMAGED };
   if (!int(round, 1, ROUND_MAX) || !int(s0, 0, SCORE_MAX) || !int(s1, 0, SCORE_MAX)) return { ok: false, why: DAMAGED };
-  const out: Infection = { from, id, round, score: [s0, s1] };
+  const out: Infection = { from, id, round, score: [s0, s1], ...(x.length === 8 ? { rating: rated as number } : {}) };
   if (o !== 0) {
     if (!Array.isArray(o) || o.length !== 3 || !int(o[0], 0, LEVELS.length - 1) || !Array.isArray(o[1]) || !Array.isArray(o[2])) return { ok: false, why: DAMAGED };
     const plan = (o[2] as unknown[]).map((g) => (Array.isArray(g) && g.length === 4 && typeof g[0] === 'string' && typeof g[1] === 'string' ? { type: g[0] as PathogenType, vessel: g[1], count: Number(g[2]), delay: Number(g[3]) } : null));
@@ -104,9 +109,9 @@ export const scoreAfter = (t: Thread, held: boolean): [number, number] => (held 
 
 /** The next link in the exchange: signed by `me`, with my result against their outbreak (if I defended one) and my
  *  outbreak for them (if I take revenge, or start the exchange). */
-export function nextInfection(t: Thread, me: string, opts: { reply?: Strike; outbreak?: Outbreak }): Infection {
+export function nextInfection(t: Thread, me: string, opts: { reply?: Strike; outbreak?: Outbreak; rating?: number }): Infection {
   const score = opts.reply ? scoreAfter(t, opts.reply.held) : t.score;
-  return { from: cleanName(me), id: t.id, round: Math.min(ROUND_MAX, t.round + 1), score, ...(opts.outbreak ? { outbreak: opts.outbreak } : {}), ...(opts.reply ? { reply: opts.reply } : {}) };
+  return { from: cleanName(me), id: t.id, round: Math.min(ROUND_MAX, t.round + 1), score, ...(opts.outbreak ? { outbreak: opts.outbreak } : {}), ...(opts.reply ? { reply: opts.reply } : {}), ...(cleanRating(opts.rating) === undefined ? {} : { rating: opts.rating }) };
 }
 
 // ── The record kept on this device (`dth-infect-v1`): the player's name and the links sent and opened ──

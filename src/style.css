@@ -1971,3 +1971,16 @@ body.shell #app #notices > #bossBar > span:not(.bar) { order: 4; flex: none; fon
 body.shell #app #notices > #bossBar > .bar { order: 3; flex: 1 1 110px; min-width: 80px; height: 12px; }
 body.shell #app #notices > #bossBar.peek { opacity: 1; }
 @media (max-width: 1100px) { body.shell #app #bossBar > i em.bossTitle { display: none; } }
+
+/* The ranking (rating.ts): a line on an end screen, and a card on the Infect and Stats pages. */
+.ranking { margin: 4px 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.ranking.none { font-size: 13px; font-style: italic; opacity: 0.75; }
+.ranking .up, .rankLog .up { color: #2f6b3a; font-weight: 700; }
+.ranking .down, .rankLog .down { color: var(--burgundy); font-weight: 700; }
+.rankCard { margin: 10px auto; padding: 8px 14px; max-width: 460px; border: 1px solid var(--brass); border-radius: 4px; background: rgba(168, 132, 58, 0.08); text-align: center; }
+.rankCard .kicker { margin: 0; }
+.rankNow { margin: 2px 0; font-size: 19px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--burgundy); }
+.rankNow b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.rankCard .sub { margin: 2px 0; }
+.rankLog { list-style: none; margin: 6px 0; padding: 0; text-align: left; font-size: 13px; }
+.rankLog li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-top: 1px dotted rgba(59, 38, 24, 0.3); font-variant-numeric: tabular-nums; }
