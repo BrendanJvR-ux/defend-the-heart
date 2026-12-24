@@ -433,6 +433,12 @@ and endless runs, with effectiveness measured by damage done.
   exit 0); gh-pages is 6d42c69, built from a5897e4. All 13 live files are byte for byte the local build's.
 - Not done: the live site opened in a browser after this deploy; the fixed card looked at in a browser.
 
+## The once-a-match duel rating released (2026-12-24)
+
+- On the owner's "Ship it": main pushed (c51285c), then `npm run deploy`. Its own test run passed (830 tests,
+  exit 0); gh-pages is ce81ce9, built from c51285c. All 13 live files are byte for byte the local build's.
+- Not done: the live site opened and a duel played in a browser after this deploy.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)
