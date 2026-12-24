@@ -1,7 +1,7 @@
 // The ranking: a rating kept on the device, moved by rated matches (duels, Infect a Friend, the Daily Outbreak,
 // endless runs). A win always earns, a loss always costs; how well it went and how strong the opponent was say how much.
 import { describe, it, expect } from 'vitest';
-import { RATING, expected, ratingChange, endlessChange, endlessPar, duelOpp, dailyOpp, rankOf, RANKS, readRatingSave, applyRated, freshRating, cleanRating } from '../src/rating';
+import { RATING, expected, ratingChange, endlessChange, endlessPar, duelOpp, dailyOpp, rankOf, RANKS, matchEff, readRatingSave, applyRated, freshRating, cleanRating } from '../src/rating';
 import { infectCode, readInfection, nextInfection, newThread } from '../src/infect';
 
 describe('the ranking', () => {
@@ -43,6 +43,13 @@ describe('the ranking', () => {
   it('the computer and the daily have ratings of their own, harder ones higher', () => {
     expect(duelOpp(10)).toBeGreaterThan(duelOpp(0));
     expect(dailyOpp(5)).toBeGreaterThan(dailyOpp(1));
+  });
+  it('a duel match is rated once, by how its attacks went together: the mean of them, nothing for no attack', () => {
+    expect(matchEff([1, 0.5, 0])).toBeCloseTo(0.5); expect(matchEff([0.2])).toBeCloseTo(0.2); expect(matchEff([])).toBe(0);
+    expect(matchEff([7, NaN, -3])).toBeCloseTo(1 / 3);
+    // a match lost two attacks to none costs once what one lost attack did, not twice
+    const m = { won: false, eff: matchEff([0, 0]), opp: duelOpp(0) };
+    expect(ratingChange(1000, m)).toBe(ratingChange(1000, { won: false, eff: 0, opp: duelOpp(0) }));
   });
   it('ranks: every rating has one, a new player starts in the first above the bottom, the top has no next', () => {
     expect(rankOf(RATING.start).name).toBe(RANKS[1].name);

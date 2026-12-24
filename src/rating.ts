@@ -30,6 +30,9 @@ export function ratingChange(mine: number, m: { won: boolean; eff: number; opp: 
   return m.won ? Math.max(1, d) : Math.min(-1, d);
 }
 
+/** How a duel match went as a whole: the mean of its attacks (each 0 to 1), 0 for a match with no attack in it. */
+export const matchEff = (effs: number[]) => (effs.length ? effs.reduce((a, e) => a + unit(e), 0) / effs.length : 0);
+
 /** The computer's rating in a duel on an organ (later organs are harder to take and to hold). */
 export const duelOpp = (level: number) => 900 + 40 * level;
 /** A Daily Outbreak's rating, from its difficulty (1 to 5). */

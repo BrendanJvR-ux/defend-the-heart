@@ -56,7 +56,7 @@ import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { vitalsHtml, roster, comboStatus } from './vitalsPanel';
 import { menuModes, MODES, UNLOCK_WAVES, menuParent, playHasNew, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
-import { RATING, KIND_WORDS, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
+import { RATING, KIND_WORDS, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
 import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
 import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, infectCardLine, strikeToSender } from './infectUi';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
@@ -1019,14 +1019,33 @@ function launch() {
   aim = null; showDuelGame(g);
   toast(match.defence ? 'The attack is under way, against the defence you were sent.' : `The attack is under way: the defender built ${g.nodes.length} lymph nodes.`);
 }
+/** The match whose attacks have not gone to the ranking yet. */
+let duelPending: { m: AttackMatch; effs: number[] } | null = null;
+/** The pending match rated: won or lost, by how its attacks went together. One against a defence that came as a code
+ *  is the same every time, and is rated once. */
+function rateDuelMatch(g: State | null, won: boolean) {
+  const p = duelPending; if (!p) return null;
+  duelPending = null;
+  return rate(g, p.m.code ? `dcode:${textHash(p.m.code, 7)}` : null, { date: new Date().toISOString(), kind: 'duel-attack', won, eff: matchEff(p.effs), opp: duelOpp(p.m.level), vs: `the ${organWord(p.m.level)}` });
+}
+/** A match left before it was decided (another organ, a new match, another mode) is lost, as a game walked out of is. */
+function forfeitDuelMatch() {
+  if (!duelPending || duelPending.m === match) return;
+  const r = rateDuelMatch(null, false);
+  if (r) toast(`The duel you left counts as lost: ranking ${r.after} (${signed(r.delta)}).`);
+}
 /** Count a finished attack in the match, once; one given up part-way counts as held. A match won or lost goes on the
  *  record of duels. */
 function settleAttack() {
+  forfeitDuelMatch();
   if (!attack || attack.recorded || attack.planning || !match) return;
   const out = attackOutcome(attack.state);
   attack.recorded = true;
   recordAttack(match, attack.draft.groups, out === 'won' ? 'won' : 'held');
-  { const g = attack.state, of = levelDef(g).hp; rate(g, null, { date: new Date().toISOString(), kind: 'duel-attack', won: out === 'won', eff: out === 'won' ? 1 : 1 - Math.max(0, g.heartHp) / of, opp: duelOpp(match.level), vs: `the ${organWord(match.level)}` }); }
+  // the ranking takes the match, once, when it is decided: each attack adds how much of the organ's health it took
+  if (duelPending?.m !== match) duelPending = { m: match, effs: [] };
+  duelPending.effs.push(out === 'won' ? 1 : 1 - Math.max(0, attack.state.heartHp) / levelDef(attack.state).hp);
+  if (matchWinner(match)) rateDuelMatch(attack.state, matchWinner(match) === 'attacker');
   const w = matchWinner(match), sc = matchScore(match);
   if (w) recordDuel({ date: new Date().toISOString(), kind: match.defence ? 'attack-code' : 'attack-ai', level: match.level, won: w === 'attacker', score: `${sc.attacker}–${sc.defender}`, ...(match.code ? { code: match.code } : {}) });
 }
@@ -1592,6 +1611,7 @@ let clearAsked = false;
 applySettings(settings); watchSystemMotion(() => settings);
 let pausedBeforeMenu = false;
 function openMenu(p: MenuPage = { page: 'main' }) {
+  forfeitDuelMatch();
   if (!menuPage) { pausedBeforeMenu = s.paused; s.paused = true; }
   // (a mode's page opened: no longer new on the main menu)
   if ((MODES as string[]).includes(p.page) && !(career.seenModes ?? []).includes(p.page)) { career.seenModes = [...(career.seenModes ?? []), p.page]; saveNow(); }
@@ -3121,7 +3141,7 @@ function renderOverlay() {
   if (planning()) { overlay.hidden = true; overlay.innerHTML = ''; return; }
   if (inAttack()) {
     const out = attackOutcome(s);
-    if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, ` ${replayBtn()}${infectBtn()}`).replace('</h2>', `</h2>${ratingLine(s)}`); lastSig = ''; }
+    if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, ` ${replayBtn()}${infectBtn()}`).replace('</h2>', `</h2>${ratingLine(s, matchWinner(match!) ? 'This defence was rated the first time you met it.' : 'The ranking moves when the match is decided; a match left early counts as lost.')}`); lastSig = ''; }
     else if (s.paused) { overlay.hidden = false; overlay.className = 'paused'; overlay.innerHTML = '<div class="plate"><h2>Paused</h2><button data-act="resume" class="primary">Resume</button> <button data-act="attackReplan">Give up this attack (it counts as held)</button></div>'; }
     else { overlay.hidden = true; overlay.innerHTML = ''; }
     return;

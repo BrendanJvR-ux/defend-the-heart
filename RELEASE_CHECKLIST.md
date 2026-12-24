@@ -408,6 +408,14 @@ and endless runs, with effectiveness measured by damage done.
   endless run that fell on stage 1 ("Ranking 935 −16 · Intern"); the card on the Infect page. Found there and
   fixed: the Infect page's card listed every rated match (it was meant to show none; the list is on Stats).
   Still not played: a won duel, a won Daily, a duel defence against the computer, one's own outbreak's result.
+- **A duel match is rated once (2026-12-24, the owner's word):** each attack of a best of three was rated on its
+  own, so a match lost to the computer could cost about 90. Now the match is rated when it is decided: won or
+  lost, with the mean of its attacks' effectiveness (`matchEff`). A match left before it is decided (another
+  organ, a new match, another mode) counts as lost, with a notice; one against a defence that came as a code is
+  rated once. Seen in the Browser pane: attack 1 held, no change ("The ranking moves when the match is
+  decided…"); attack 2 held, the match lost 0–2: "Ranking 968 −32 · Intern", one rated match; a rematch left
+  after one attack for another organ: 938 (−30), once. Not seen: the notice (added after), a match won, a code's
+  match. Closing the game in the middle of a match costs nothing.
 - **Known limits:** with no server the number is the player's own (a save can be edited, and a link says what its
   sender's game says). A player on a copy of the game cached before this update cannot open a link that carries a
   ranking until their game updates ("damaged"). The backup code does not carry the ranking (nor the duel record).
