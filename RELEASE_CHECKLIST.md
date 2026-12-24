@@ -419,6 +419,12 @@ and endless runs, with effectiveness measured by damage done.
 - All 13 files the live site serves are byte for byte the local build's (checked by script after the deploy).
 - Not done: the live site opened and played in a browser after this deploy; nothing uploaded to itch.io.
 
+## The ranking card's fix released (2026-12-24)
+
+- On the owner's "Ship it": main pushed (a5897e4), then `npm run deploy`. Its own test run passed (829 tests,
+  exit 0); gh-pages is 6d42c69, built from a5897e4. All 13 live files are byte for byte the local build's.
+- Not done: the live site opened in a browser after this deploy; the fixed card looked at in a browser.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)
