@@ -218,7 +218,7 @@ export function tickImmune(s: State, dt: number) {
         s.stats.stormLoss = (s.stats.stormLoss ?? 0) + 1;
         s.heartKick = Math.max(s.heartKick, 0.6);
         const L = LEVELS[s.level], c = L.map.center;
-        s.floaters.push({ x: c.x, y: c.y - L.map.ry - 50, text: '−1 cytokine storm', t: 0, color: '#a3202a' });
+        s.floaters.push({ x: c.x, y: c.y, organ: true, text: '−1 cytokine storm', t: 0, color: '#a3202a' });
       }
       announce(s, 'Cytokine Storm', false, false, stormLine(s));
     }

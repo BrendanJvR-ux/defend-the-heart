@@ -139,19 +139,45 @@ export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: numb
 }
 
 /** Give an inked sprite body: light from the upper left over it (a glow there, deepening to the lower right, and a
- *  sheen), then a soft shadow on the paper beneath it. `r`: the body's rough radius in sprite units. */
-export function sculptSprite(c: HTMLCanvasElement, px: number, r: number, shadow = true) {
+ *  sheen), then a soft shadow on the paper beneath it. `r`: the body's rough radius in sprite units. `rim`: the width
+ *  of an ivory line round it, as a picture cut out and pasted on the plate has (the player's nodes; no pathogen). */
+export function sculptSprite(c: HTMLCanvasElement, px: number, r: number, shadow = true, rim = 0, rimCol = '#fdf6e4') {
   const g = c.getContext('2d')!, s = c.width, m = s / 2, R = r * px;
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
   const sh = g.createRadialGradient(m - R * 0.45, m - R * 0.5, R * 0.05, m - R * 0.1, m - R * 0.1, R * 1.5);
   sh.addColorStop(0, 'rgba(255,252,240,0.4)'); sh.addColorStop(0.4, 'rgba(255,248,236,0.06)'); sh.addColorStop(0.75, 'rgba(60,30,20,0.08)'); sh.addColorStop(1, 'rgba(40,20,14,0.3)');
   g.fillStyle = sh; g.fillRect(0, 0, s, s);
   g.restore();
+  if (rim) keyline(c, px, rim, rimCol);
   if (!shadow) return;
   const copy = document.createElement('canvas'); copy.width = copy.height = s; copy.getContext('2d')!.drawImage(c, 0, 0);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s, s);
   g.shadowColor = 'rgba(70,45,30,0.34)'; g.shadowBlur = 5 * px; g.shadowOffsetX = 2.5 * px; g.shadowOffsetY = 3.5 * px;
   g.drawImage(copy, 0, 0); g.restore();
+}
+
+/** A picture an instant after a blow: its washes go pale while its ink stays, so what was struck is still known by
+ *  shape and by colour (it was drawn all white until 2026-12-24). In place, on RGBA pixels. */
+export function strikePixels(d: Uint8ClampedArray) {
+  for (let j = 0; j < d.length; j += 4) {
+    if (!d[j + 3]) continue;
+    const l = (0.3 * d[j] + 0.59 * d[j + 1] + 0.11 * d[j + 2]) / 255, k = 0.5 * Math.min(1, Math.max(0, (l - 0.2) / 0.16));
+    for (let i = 0; i < 3; i++) d[j + i] += (255 - d[j + i]) * k;
+  }
+}
+/** The same on a finished sprite (for inkSprite's last step). */
+export function struck(c: HTMLCanvasElement) {
+  const g = c.getContext('2d')!, im = g.getImageData(0, 0, c.width, c.height);
+  strikePixels(im.data); g.putImageData(im, 0, 0);
+}
+
+/** A line `w` units wide round everything opaque in an image. */
+function keyline(c: HTMLCanvasElement, px: number, w: number, col: string) {
+  const s = c.width, copy = document.createElement('canvas'); copy.width = copy.height = s;
+  const k = copy.getContext('2d')!; k.drawImage(c, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = col; k.fillRect(0, 0, s, s);
+  const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over';
+  for (let i = 0; i < 16; i++) g.drawImage(copy, Math.cos((i / 16) * Math.PI * 2) * w * px, Math.sin((i / 16) * Math.PI * 2) * w * px);
+  g.restore();
 }
 
 /** A slightly wobbly ink line through points; the wobble is seeded so it never shimmers. */

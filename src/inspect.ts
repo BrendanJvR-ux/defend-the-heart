@@ -2,7 +2,7 @@
 import { attackOf } from './bossAi';
 import { CONFIG, describeBug, type NodeType } from './config';
 import { dist, siteById, VESSELS } from './level';
-import { shownPos, shownSize } from './stage';
+import { shownPos, drawnSize } from './stage';
 import { type State, type Pathogen, iggMultiplier, selectableTargets, hasTarget, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes } from './sim';
 import { esc } from './text';
 import { nodeFit } from './guide';
@@ -15,7 +15,7 @@ export function pathogenAt(s: State, p: { x: number; y: number }, extra = 0, fig
     if (q.hp <= 0 || q.s <= 0) continue;
     // small enough that the rest of a busy vessel still opens it when clicked
     // (measured where and as large as it is drawn: stage.ts)
-    const st = CONFIG.pathogens[q.type], d = dist(p, shownPos(q)), reach = (st.boss ? 44 : q.type === 'infected' ? 20 : 16) * shownSize(q.type) * figure + extra;
+    const st = CONFIG.pathogens[q.type], d = dist(p, shownPos(q)), reach = (st.boss ? 44 : q.type === 'infected' ? 20 : 16) * drawnSize(q) * figure + extra;
     if (d <= reach && d < bd) { bd = d; best = q; }
   }
   return best;

@@ -43,6 +43,17 @@ export const PERSONA_NOTES: Record<Persona, string> = {
   boss: '',
 };
 
+// ── Omens: what one is about to do, shown by its body before it does it ──
+export interface Omen { kind: 'divide' | 'leap'; /** 0 as the warning begins, 1 as it happens. */ k: number }
+/** How long beforehand each shows: a split in seconds, a leap in map units of the way left to it. */
+export const OMEN = { divide: 1.1, leap: 70 };
+/** What a pathogen is about to do by its own clocks, or null. `toLeap`: how far it still has to where it leaps. */
+export function omenOf(p: { divideT?: number; breedT?: number; breeds?: number; jumped?: boolean }, toLeap = Infinity): Omen | null {
+  const split = 1 - Math.min(p.divideT ?? Infinity, p.breeds ? p.breedT ?? Infinity : Infinity) / OMEN.divide, leap = p.jumped ? -Infinity : 1 - toLeap / OMEN.leap;
+  const k = Math.max(split, leap);
+  return k > 0 ? { kind: split >= leap ? 'divide' : 'leap', k: Math.min(1, k) } : null;
+}
+
 // ── Pose ──
 export interface PoseIn {
   persona: Persona; id: number;
@@ -58,6 +69,8 @@ export interface PoseIn {
   rush: boolean;
   /** Others of its family close by on its vessel. */
   crowd: number;
+  /** What it is about to do (`omenOf`). */
+  omen?: Omen | null;
   /** A death close by: the way directly away from it (a unit vector) and how fresh it is (1 just now, 0 forgotten). */
   scare?: { ux: number; uy: number; k: number };
 }
@@ -95,6 +108,11 @@ export function chargeCycle(u: number): { fwd: number; stretch: number } {
 export function poseOf(i: PoseIn, still = false): Pose {
   const o: Pose = { fwd: 0, side: 0, dx: 0, dy: 0, turn: 0, sx: 1, sy: 1 };
   if (i.rush && i.persona !== 'boss') { o.sx = 1.12; o.sy = 0.93; }
+  // about to split it is drawn out along its way; about to leap it crouches
+  if (i.omen && i.persona !== 'boss') {
+    const e = i.omen.k * i.omen.k * (3 - 2 * i.omen.k), out = i.omen.kind === 'divide';
+    o.sx *= out ? 1 + 0.22 * e : 1 - 0.2 * e; o.sy *= out ? 1 - 0.1 * e : 1 + 0.12 * e;
+  }
   if (still || i.persona === 'boss') return o;
   const { t, id } = i, held = i.slowed ? 0.4 : 1;
   switch (i.persona) {
@@ -150,6 +168,7 @@ export function poseOf(i: PoseIn, still = false): Pose {
       const p = 1 + Math.sin(t * 3.4 + id) * 0.06; o.sx *= p; o.sy *= p; o.turn = Math.sin(t * 0.9 + id) * 0.35;
     }
   }
+  if (i.omen?.kind === 'leap') o.side += Math.sin(t * 37 + id) * 1.3 * i.omen.k; // (and trembles)
   // bound by IgA: it strains against the threads, stretched forward and tugging
   if (i.slowed) { o.fwd += Math.sin(t * 14 + id) * 0.8; o.sx *= 1.05; o.sy *= 0.97; }
   // struck: knocked back along its way and squashed, springing out again as the flash fades
@@ -189,10 +208,12 @@ export function formationSide(type: PathogenType, id: number, side: number): num
 // ── Armour: what a tank's coat has left, by its real health ──
 /** The kinds that wear a coat in the drawing, and what it is made of. */
 export const ARMOUR: Partial<Record<PathogenType, { name: string; plates: number; fill: string; edge: string }>> = {
-  mtb: { name: 'waxy wall', plates: 6, fill: '#e2cf9a', edge: '#7a5a1e' },
+  mtb: { name: 'waxy wall', plates: 6, fill: '#cbb8d0', edge: '#5a3a62' },
   kpneumo: { name: 'mucus coat', plates: 6, fill: '#cfe6c4', edge: '#4a7a4a' },
-  nmening: { name: 'capsule', plates: 6, fill: '#f0deb0', edge: '#8a6a2a' },
+  nmening: { name: 'capsule', plates: 6, fill: '#f0c2cc', edge: '#8a2c40' },
 };
+/** The clot a staph wraps itself in, and the decoy a meningococcus sheds (never the gold of the player's nodes). */
+export const CLOT = '#b0564a', BLEB = '#f4ccd6';
 /** The health at which a third of a coat comes away. */
 export const ARMOUR_AT = [0.75, 0.5, 0.25];
 /** How many of its plates a coat still has at this share of its health (all, two thirds, a third, none). */

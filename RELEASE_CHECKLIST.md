@@ -498,6 +498,38 @@ and 844×390 opening what is under the pointer (a click under an open notice goe
 and an attack at two sizes; the end card on a phone. Tests: 848 pass, 8 skipped, exit 0; type check clean.
 Not checked: a real phone or tablet, Safari, Firefox.
 
+### Phase 2: combat readability and impact
+
+- Friend from foe at a glance. Every node has an ivory rim (and its top form a gold halo), a clean outline and its
+  letter; pathogens are deeper in colour with no rim. Staphylococcus is a burnt-orange bunch of nine cocci, IgM a gold
+  node with its pentamer; H. pylori is moss green, Salmonella brown, the hijacker wine red, clots and decoy blebs have
+  colours of their own. `tests/friendFoe.test.ts` measures the distances between them as they appear on the paper.
+- Our cells wear one quiet mark, a pale blue wash with a fine edge, drawn under all of them.
+- Bosses: one ring of thorns, which bristles as a move winds up. The auras round them are gone.
+- Shots fly over the pathogens and each kind is its own: IgM a turning five-armed star, IgG a straight Y on a long
+  line, IgA a tumbling pair with drops of mucus, IgE a harpoon on a jagged trail, complement three protein beads.
+  They are drawn 35% larger, and larger again at the second and third forms.
+- What is dangerous is announced: a pathogen draws out and buds before it splits; a jumping virus crouches inside a
+  closing ring before it leaps; HIV's brackets close on the node it will seize, and the flesh-eating strep's on the one
+  it will trample (`src/personality.ts` `omenOf`, `drawNodeThreats` in `src/draw.ts`). The two halves of a split are
+  drawn apart and smaller, so two are seen where there are two.
+- Fewer words and numbers on the map: a number only for a strong IgG match, no ticking number on bosses (they have a
+  bar), "Seized" and "Trampled" instead of sentences, one word for a group of hidden pathogens, a node's health bar
+  only below 95%. What the organ loses is written just above it as it is drawn (it used to land on the great vessels).
+- The struck flash is a paler version of the pathogen's own ink for an instant, not a white shape.
+- With reduced motion every sign stays and stands still; trails, turning and trembling are off.
+
+No rule of the game changed (stamp `vfmp7o`); replays recorded before still play back exactly.
+
+Speed, old and new build in turn, headless Chrome, 1440×900 at double density, last waves of the two most crowded
+organs (two runs each): stomach 37 and 32 fps before, 36 and 44 after; liver 33 and 45 before, 37 and 42 after. No
+slower, and still short of 60 at that density: see phase 6.
+
+Checked in the headless Chrome: strips of every kind of shot, hit, death, split, leap, seizure, trampling, poisoning,
+boss's wind-up, breach and wave's end; all forms and pathogens side by side, in colour and in grey; reduced motion; no
+console errors. Tests: 864 pass, 8 skipped, exit 0; type check clean.
+Not checked: how it reads to a person with colour blindness, beyond the grey pictures.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

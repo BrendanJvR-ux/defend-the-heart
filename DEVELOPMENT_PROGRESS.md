@@ -1642,4 +1642,6 @@ browser and what was not, in RELEASE_CHECKLIST.md under "The ranking". Committed
 The owner's seven-phase brief: refine, simplify, make ready for release; no new modes, currencies or engine. Record,
 figures and what was not checked: RELEASE_CHECKLIST.md, "The final refinement". Phase 1 (battlefield and screen use)
 is done: a full-window field in every wide window, a panel that folds itself in a wave, three layouts
-(`src/panelState.ts`), a quieter ground, figures up to 21% larger in a wave, controls first in an attack.
+(`src/panelState.ts`), a quieter ground, figures up to 21% larger in a wave, controls first in an attack. Phase 2 (combat readability) is
+done: nodes and pathogens told apart by rim, shape and measured colour, five kinds of shot, one mark for our cells and
+one for bosses, signs before a split, a leap, a seizure and a trampling, fewer words and numbers on the map.

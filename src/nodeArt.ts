@@ -72,7 +72,7 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
   const capsule = (rx: number, ry: number, cx = 0, cy = 0, w = 1.4, a = 0.45, c: string = col.dark) => { outline(ctx, cx, cy, rx, ry, 5); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1; };
   const line = (pts: number[][], style: string, w: number) => { ctx.strokeStyle = style; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
   const [ex, ey] = extent(type, skin);
-  const gold = level >= 2, glow = level === 3;
+  const gold = level >= 2;
   // the badge: white, ringed in gold from level 2
   const badge = (x = 0, y = 2, r = 12) => {
     ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -92,12 +92,8 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
     ctx.restore();
   };
 
-  // behind everything: a soft halo at level 3, then the afferent lymphatics, pink tendrils reaching off the node
-  if (glow) {
-    const g = ctx.createRadialGradient(0, 0, Math.min(ex, ey), 0, 0, ex + 12);
-    g.addColorStop(0, 'rgba(255,214,120,0.75)'); g.addColorStop(1, 'rgba(255,214,120,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, ex + 12, ey + 12, 0, 0, Math.PI * 2); ctx.fill();
-  }
+  // behind everything: the afferent lymphatics, pink tendrils reaching off the node (and a gold halo at level 3, put
+  // under the finished sprite: gild)
   const R = seeded(type.length * 7 + (type === 'igg' ? skin.length : 0));
   for (const a of [-2.6, -0.5, 0.35, 2.75, 1.95]) {
     const x0 = Math.cos(a) * ex * 0.92, y0 = Math.sin(a) * ey * 0.92, len = 11 + R() * 6, b = a + (R() - 0.5) * 0.8;
@@ -107,13 +103,14 @@ function body(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, s
 
   if (type === 'igm') {
     if (level === 1) {
-      // Guardian: the plain rosette, five follicles round a hub
+      // Guardian: five antibodies joined at a hub, the pentamer that IgM is (five round follicles until 2026-12-24,
+      // which looked like a cluster of staph)
       outline(ctx, 0, 0, 40, 29, 6); fill(wash(0, 0, 40), 3.2);
       capsule(34, 23, 0, 0, 1.4, 0.45, col.dark);
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, x = Math.cos(a) * 25, y = 2 + Math.sin(a) * 17, fr = 6.2;
-        ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); fill(col.light, 1.5);
-        dot(x - 1.3, y - 1.3, 2.2, col.dark, 0.5);
+      const at = (b: number, r: number) => [Math.cos(b) * r, 2 + Math.sin(b) * r * 0.7];
+      for (const [c, w] of [[INK, 5.4], ['#fffaf0', 3]] as const) for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i / 5) * Math.PI * 2, fork = at(a, 21);
+        line([at(a, 10), fork], c, w); line([at(a - 0.27, 31), fork, at(a + 0.27, 31)], c, w);
       }
     } else {
       // Bastion: the follicles swell into walled chambers on spokes, and the capsule bows out round each.
@@ -431,11 +428,12 @@ export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, leve
   };
   const bead = (x: number, y: number, r: number, c: string) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(); };
   const glow = (x: number, y: number, r: number, c: string, a: number) => { if (a <= 0.02) return; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; };
-  if (type === 'iga' && under) {
+  // (the second form's strands grow from its edge, over its ivory rim; the third form's web hangs behind it)
+  if (type === 'iga' && under === (level === 3)) {
     if (level === 2) {
       // six sticky strands, a bead of mucus on each
       STRAND_AT.forEach((a, i) => {
-        const sway = Math.sin(t * 1.3 + i * 1.7) * 0.16, b = a + sway, x0 = Math.cos(a) * 43, y0 = Math.sin(a) * 27, len = 15 + (i % 2) * 4;
+        const sway = Math.sin(t * 1.3 + i * 1.7) * 0.16, b = a + sway, x0 = Math.cos(a) * 41, y0 = Math.sin(a) * 25.5, len = 17 + (i % 2) * 4;
         const mx = x0 + Math.cos(b + 0.5) * len * 0.5, my = y0 + Math.sin(b + 0.5) * len * 0.45, x1 = x0 + Math.cos(b) * len, y1 = y0 + Math.sin(b) * len * 0.9;
         stroke2([[x0, y0], [mx, my], [x1, y1]], '#cfeedd', 1.7, 'rgba(42,30,24,0.75)'); bead(x1, y1, 2.7, '#e8f8ee');
       });
@@ -505,6 +503,16 @@ export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, leve
 /** How far above its body a node's form reaches at a level: the level stars sit clear of it. */
 const rise = (type: NodeType, level: 1 | 2 | 3) => (level === 1 ? 0 : ({ igm: [2, 6], igg: [0, 0], iga: [5, 15], ige: [2, 8], ifn: [13, 15], cmp: [0, 3], igd: [8, 15] } as Record<NodeType, [number, number]>)[type][level - 2]);
 
+/** The width of the ivory line round every node, in its own units. */
+const RIM = 2.4;
+/** A soft gold halo under a finished sprite: the top form's. */
+function gild(c: HTMLCanvasElement, px: number, rx: number, ry: number) {
+  const g = c.getContext('2d')!, m = c.width / 2, r = (rx + 14) * px;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.translate(m, m); g.scale(1, (ry + 14) / (rx + 14));
+  const h = g.createRadialGradient(0, 0, r * 0.5, 0, 0, r); h.addColorStop(0, 'rgba(255,206,96,0.85)'); h.addColorStop(1, 'rgba(255,214,120,0)');
+  g.fillStyle = h; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
+}
+
 /** A lymph node at (x, y), scaled by k (and swelling while it flashes): inked once, then its letter and level stars set
  *  crisp. Stars are shown only for a placed node (`stars`), not for the icons of the build menu. `life`: the time and
  *  the way it is aimed, for what moves on it (absent: a still pose). */
@@ -515,7 +523,7 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12 + throb), k * (1 + flash * 0.12 + throb));
   const [rx, ry] = extent(type, skin);
   drawNodeLife(ctx, type, level, true, life?.t ?? 0, life?.aim, skin);
-  inkSprite(ctx, `node:${type}:${level}:${skin}`, level === 1 ? 62 : 70, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => sculptSprite(c, px, (rx + ry) / 2));
+  inkSprite(ctx, `node:${type}:${level}:${skin}`, level === 1 ? 66 : 74, (c) => body(c, type, level, skin), { gap: 2.4, lw: 0.38, wash: 0.6 }, 6, (c, px) => { sculptSprite(c, px, (rx + ry) / 2, true, RIM); if (level === 3) gild(c, px, rx, ry); });
   drawNodeLife(ctx, type, level, false, life?.t ?? 0, life?.aim, skin);
   const ox = type === 'igg' && skin === 'inclusion' ? 20 : 0;
   ctx.fillStyle = NODE_COLORS[type].dark; ctx.font = 'italic 900 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

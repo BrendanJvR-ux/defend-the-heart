@@ -30,8 +30,6 @@ export interface Pathogen {
   id: number; type: PathogenType; vessel: VesselId; committed: boolean; s: number; hp: number; maxHp: number; hit: number; side: number; wob: number;
   /** Seconds left of the pulse on a basophil's mark, after a hit it made stronger. */
   markPulse?: number;
-  /** A boss's damage taken since its last number was shown, and the time since. */
-  dmgAcc?: number; dmgT?: number;
   /** IgA: speed multiplier and how long it lasts. */
   slow: number; slowT: number;
   /** A walled boss: antibody strikes its wall has taken. */
@@ -59,6 +57,9 @@ export interface Pathogen {
   divideT?: number;
   /** An organ where pathogens multiply (the kidney): seconds until it next splits, and splits left. */
   breedT?: number; breeds?: number;
+  /** One of the two that a split leaves: the side of the vessel it is drawn on, clear of its twin, and whether it is
+   *  only half of what split. Read by the drawing alone (src/stage.ts). */
+  apart?: 1 | -1; half?: boolean;
   /** A sprinter: seconds of its sprint left, and whether it has sprinted. */
   sprintT?: number; sprinted?: boolean;
   /** A pneumococcus whose partner died: seconds of its surge left. */
@@ -255,7 +256,7 @@ export interface Fx {
 }
 export const freshFx = (): Fx => ({ tethers: [], engulfs: [], breaches: [], strikes: [], recoil: null, beat: 0, beats: 0, bossKills: 0 });
 /** How long the feedback lasts, in game seconds. */
-export const FX = { bossNumbers: 0.6, tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30,
+export const FX = { tether: 0.55, engulf: 0.5, engulfBoss: 0.7, breachTrace: 6, breachRipple: 0.7, recoil: 0.35, markPulse: 0.3, maxTethers: 30,
   /** How long each node's attack shows, and how many at once at most. */
   strike: { clamp: 0.32, sight: 0.38, bolt: 0.26, cascade: 0.34, pore: 0.5, ripple: 1.1, spark: 0.34 } as Record<Strike['kind'], number>, maxStrikes: 60, rippleEvery: 1.4 };
 /** Show a node's attack (the oldest goes when there are too many). */
@@ -321,6 +322,8 @@ export interface Floater {
   x: number; y: number; text: string; t: number; color: string; size?: number; /** Seconds shown (1.4 if not given). */ life?: number; /** A damage number (hidden when the player turns them off). */ dmg?: boolean;
   /** A node's new title on a slip of parchment as it evolves ('max': its top form, edged in gold), with a line under it. */
   slip?: 'form' | 'max'; sub?: string;
+  /** What the organ itself has lost: written just above it as it is drawn, whatever its size (`x`, `y` are then only its centre). */
+  organ?: boolean;
 }
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
@@ -1152,7 +1155,7 @@ export function feverUp(s: State): boolean {
   s.heartHp -= feverCost(s); s.feverT = CONFIG.fever.dur; s.feverUsed = true;
   activate(s, CONFIG.synergy.fever); // a fever is the immune system roused
   s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 60, t: 0, dur: 0.9, kind: 'burst' });
-  s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: `Fever! −${feverCost(s)} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8501a', size: 20 });
+  s.floaters.push({ x: HEART.x, y: HEART.y, organ: true, text: `Fever! −${feverCost(s)} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: '#c8501a', size: 20 });
   return true;
 }
 
@@ -1419,7 +1422,6 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   }
   p.hp -= dmg;
   p.hit = 0.15;
-  if (CONFIG.pathogens[p.type].boss) p.dmgAcc = (p.dmgAcc ?? 0) + Math.max(0, dmg);
   const fz = CONFIG.pathogens[p.type].frenzy;
   if (fz && struck) p.frenzy = Math.min(fz.max, (p.frenzy ?? 1) + fz.per);
   const sp = CONFIG.pathogens[p.type].sprint;
@@ -1691,14 +1693,6 @@ function stepFx(s: State, dt: number) {
   F.breaches = F.breaches.filter((x) => x.t < x.dur);
   if (F.recoil) { F.recoil.t += dt; if (F.recoil.t >= FX.recoil) F.recoil = null; }
   for (const p of s.pathogens) if (p.markPulse) p.markPulse = Math.max(0, p.markPulse - dt);
-  // a boss's damage, shown as a small number every so often (not every hit, so a busy fight stays readable)
-  for (const p of s.pathogens) {
-    if (!p.dmgAcc) continue;
-    p.dmgT = (p.dmgT ?? 0) + dt;
-    if (p.dmgT < FX.bossNumbers) continue;
-    if (p.dmgAcc >= 1 && p.hp > 0) { const q = pathogenPos(p); s.floaters.push({ x: q.x + 48, y: q.y - 40, text: `−${Math.round(p.dmgAcc)}`, t: 0, color: '#6e2622', size: 17, life: 0.9, dmg: true }); }
-    p.dmgAcc = 0; p.dmgT = 0;
-  }
   F.beat += (dt * heartRate(s)) / 60;
   if (F.beat >= 1) { F.beats += Math.floor(F.beat); F.beat %= 1; }
 }
@@ -1863,7 +1857,7 @@ export function step(s: State, dtRaw: number) {
   for (const p of bred) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
     delete q.divideT; delete q.breedT; delete q.breeds; if (p.committed) q.committed = true; q.side = -p.side;
-    q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * hc(s).multiply!.hp));
+    q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * hc(s).multiply!.hp)); q.half = true; part(p, q);
     const at = pathogenPos(q);
     s.rings.push({ x: at.x, y: at.y, r: 22, t: 0, dur: 0.4, kind: 'jump' });
   }
@@ -1871,10 +1865,11 @@ export function step(s: State, dtRaw: number) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
     delete q.divideT; if (p.committed) q.committed = true; q.side = -p.side;
     const rule = dividesOf(p.type), share = rule?.hp ?? 0.5;
+    q.half = true; part(p, q);
     if (CONFIG.pathogens[p.type].divides) q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * share)); // (E. coli: a whole daughter, the mother untouched)
     else {
       // fission: what the mother has left is shared between the two, so there are two to stop, each smaller
-      const give = Math.max(1, Math.round(p.hp * share));
+      const give = Math.max(1, Math.round(p.hp * share)); p.half = true;
       q.hp = q.maxHp = give; p.hp = Math.max(1, p.hp - give); p.maxHp = Math.max(p.hp, Math.round(p.maxHp * (1 - share)));
     }
     const at = pathogenPos(q);
@@ -1918,10 +1913,8 @@ export function step(s: State, dtRaw: number) {
       const st = CONFIG.nodes[sh.type];
       const dmg = antibodyDamage(sh.type, sh.targets, p.type) * s.perks.dmg[sh.type] * aimed(s, sh.type, sh.targets, p.type) * sh.power;
       if (sh.type === 'igg') {
-        // show how well the IgG matched: big and bright for a good match, small and grey for a poor one
-        const m = iggMultiplier(sh.targets, p.type), q = pathogenPos(p);
-        if (m >= CONFIG.iggMatch.target) s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}!`, t: 0, color: '#1e5fa8', size: 25, dmg: true }); // a strong match: the critical hit
-        else if (m <= CONFIG.iggMatch.other) s.floaters.push({ x: q.x, y: q.y - 22, text: `${dmg}`, t: 0, color: 'rgba(90,80,75,0.8)', size: 14, dmg: true });
+        // a strong match is the game's critical hit: its number, big and blue (a poor one only greys the sight)
+        if (iggMultiplier(sh.targets, p.type) >= CONFIG.iggMatch.target) { const q = pathogenPos(p); s.floaters.push({ x: q.x, y: q.y - 26, text: `${Math.round(dmg)}!`, t: 0, color: '#1e5fa8', size: 25, dmg: true }); }
       }
       let blow: Strike | undefined, share = 0;
       { const q = pathogenPos(p);
@@ -2022,7 +2015,7 @@ export function step(s: State, dtRaw: number) {
       s.rings.push({ x: HEART.x, y: HEART.y, r: Math.max(LEVELS[s.level].map.rx, LEVELS[s.level].map.ry) + 30, t: 0, dur: 0.6, kind: 'heart' });
       // a duel's pincer: breaches up two vessels at once overwhelm the organ (attackCombos.ts)
       if (s.duel && duelHooks.breach && s.heartHp > 0) { const extra = duelHooks.breach(s, entry); if (extra > 0) { s.heartHp = Math.max(0, s.heartHp - extra); s.stats.waveLoss[s.wave] = (s.stats.waveLoss[s.wave] ?? 0) + extra; } }
-      s.floaters.push({ x: HEART.x, y: HEART.y - LEVELS[s.level].map.ry - 50, text: dmg < harm && !dmg ? 'Absorbed by the reserve' : `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: dmg ? '#c8202a' : '#8a5a12' });
+      s.floaters.push({ x: HEART.x, y: HEART.y, organ: true, text: dmg < harm && !dmg ? 'Absorbed by the reserve' : `−${dmg} ${LEVELS[s.level].organ.toLowerCase()} health`, t: 0, color: dmg ? '#c8202a' : '#8a5a12' });
     }
   }
   s.pathogens = s.pathogens.filter((p) => p.hp > 0);
@@ -2082,6 +2075,24 @@ function wearNode(s: State, n: LymphNode, amount: number) {
   }
 }
 const INK_BROKEN = '#8a2a1a';
+/** The two a split leaves walk almost in one place: each is drawn on a side of its own, so they are seen as two. */
+function part(p: Pathogen, q: Pathogen) { p.apart = p.side < 0 ? -1 : 1; q.apart = p.apart === 1 ? -1 : 1; }
+/** The node HIV would seize now: the nearest one guarding its vessel within its reach, neither held nor broken. */
+export function latchTarget(s: State, p: Pathogen): LymphNode | null {
+  const q = pathogenPos(p);
+  let best: LymphNode | null = null, bd = CONFIG.pathogens[p.type].latches?.reach ?? -1;
+  for (const n of s.nodes) { if (n.heldBy != null || broken(n)) continue; const site = siteById(n.site), d = Math.hypot(site.x - q.x, site.y - q.y); if (d <= bd && covers(n.vessel, p, site.stem)) { bd = d; best = n; } }
+  return best;
+}
+/** The next node the flesh-eating strep will trample on its way, and how far off it is. */
+export function trampleNext(s: State, p: Pathogen): { node: LymphNode; gap: number } | null {
+  let node: LymphNode | null = null, gap = Infinity;
+  if (CONFIG.pathogens[p.type].tramples) for (const n of s.nodes) {
+    const site = siteById(n.site), d = site.at - p.s;
+    if (d > 0 && d < gap && !broken(n) && !p.trampled?.includes(n.id) && covers(n.vessel, p, site.stem)) { node = n; gap = d; }
+  }
+  return node && { node, gap };
+}
 /** Pseudomonas' toxin wears down the nodes near it; HIV seizes the nearest node every few seconds; the flesh-eating
  *  strep tramples each node it passes. Then every node's silence is brought up to date. */
 function hurtNodes(s: State, dt: number) {
@@ -2100,15 +2111,14 @@ function hurtNodes(s: State, dt: number) {
       p.latchT = (p.latchT ?? 1) - dt;
       if (p.latchT <= 0) {
         p.latchT += st.latches.every;
-        let best: LymphNode | null = null, bd = st.latches.reach;
-        for (const n of s.nodes) { if (n.heldBy != null || broken(n)) continue; const site = siteById(n.site), d = Math.hypot(site.x - q.x, site.y - q.y); if (d <= bd && covers(n.vessel, p, site.stem)) { bd = d; best = n; } }
+        const best = latchTarget(s, p);
         if (best) {
           // it holds one node at a time: the last one it seized fires again (its damage stays)
           for (const n of s.nodes) if (n.heldBy === p.id) delete n.heldBy;
           const site = siteById(best.site);
           best.heldBy = p.id; wearNode(s, best, st.latches.hit);
           s.rings.push({ x: site.x, y: site.y, r: 36, t: 0, dur: 0.7, kind: 'infect' });
-          s.floaters.push({ x: site.x, y: site.y - 34, text: `Seized by ${st.name}: silent till it moves on`, t: 0, color: '#5a2878', size: 17 });
+          s.floaters.push({ x: site.x, y: site.y - 34, text: 'Seized', t: 0, color: '#5a2878', size: 17 });
         }
       }
     }
@@ -2117,7 +2127,7 @@ function hurtNodes(s: State, dt: number) {
       if ((p.trampled ??= []).includes(n.id) || !covers(n.vessel, p, site.stem) || p.s < site.at) continue;
       p.trampled.push(n.id); wearNode(s, n, st.tramples.hit); n.stunT = Math.max(n.stunT ?? 0, st.tramples.stun);
       s.rings.push({ x: site.x, y: site.y, r: 46, t: 0, dur: 0.8, kind: 'knock' });
-      s.floaters.push({ x: site.x, y: site.y - 34, text: `Trampled: out for ${st.tramples.stun} s`, t: 0, color: INK_BROKEN, size: 17 });
+      s.floaters.push({ x: site.x, y: site.y - 34, text: 'Trampled', t: 0, color: INK_BROKEN, size: 17 });
     }
   }
   for (const n of s.nodes) {

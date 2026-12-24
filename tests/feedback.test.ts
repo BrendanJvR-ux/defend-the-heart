@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as M from '../src/level';
-import { newGame, startWave, step, placeNode, nodeAt, type State } from '../src/sim';
+import { newGame, startWave, step, placeNode, nodeAt, feverUp, type State } from '../src/sim';
 import { loadSettings } from '../src/settings';
 import { display } from '../src/draw';
 import { setFxLevels, setAmbientVolume, setAmbience, setMusicLevel, sfx } from '../src/sound';
@@ -41,6 +41,33 @@ describe('Phase 1 feedback', () => {
     const nums = s.floaters.filter((f) => f.dmg);
     expect(nums.length).toBeGreaterThan(0);
     expect(nums.every((f) => /^\d+!?$/.test(f.text))).toBe(true); // a strong match ends in "!": the critical hit
+  });
+  it('only a strong match puts a number on the map: a boss is read from its bar, a poor match from its grey sight', () => {
+    for (const [type, foe] of [['igm', 'colony'], ['igg', 'ecoli']] as const) {
+      const s = newGame(0); s.nodes = []; s.energy = 999; s.borrowed = ['saureus'];
+      const site = M.SITES.find((x) => x.vessel === M.VESSEL_IDS[0] && x.index >= 0 && !nodeAt(s, x.id))!;
+      placeNode(s, site.id, type, type === 'igg' ? ['saureus'] : undefined); startWave(s); quiet(s);
+      const p = mk(s, foe, M.VESSEL_IDS[0], beside(M.VESSEL_IDS[0], site)); p.hp = p.maxHp = 1e4; p.slow = 0.0001; p.slowT = 99; delete p.divideT;
+      let shown = 0;
+      for (let t = 0; t < 4; t += 1 / 60) { step(s, 1 / 60); shown = Math.max(shown, s.floaters.filter((f) => f.dmg).length); }
+      expect(p.hp, foe).toBeLessThan(p.maxHp); expect(shown, foe).toBe(0);
+    }
+  });
+  it('what the organ loses is written over the organ itself, whatever size it is drawn; the words on a struck node are one word', () => {
+    const s = newGame(0); s.nodes = []; startWave(s); quiet(s);
+    mk(s, 'ecoli', M.VESSEL_IDS[0], M.VESSELS[M.VESSEL_IDS[0]].length - 2); mk(s, 'ecoli', M.VESSEL_IDS[1], 5); run(s, 1); // (the second keeps the wave going)
+    const lost = s.floaters.filter((f) => /heart health/.test(f.text));
+    expect(lost.length).toBe(1); expect(lost[0].organ).toBe(true);
+    s.energy = 999; s.floaters.length = 0; expect(feverUp(s)).toBe(true);
+    expect(s.floaters.find((f) => /Fever/.test(f.text))?.organ).toBe(true);
+    for (const foe of ['necrotizer', 'hiv'] as const) {
+      const g = newGame(0); g.nodes = []; g.energy = 999;
+      const site = M.SITES.find((x) => x.vessel === M.VESSEL_IDS[0] && x.index >= 0 && !nodeAt(g, x.id))!;
+      placeNode(g, site.id, 'igm'); startWave(g); quiet(g);
+      const p = mk(g, foe, M.VESSEL_IDS[0], beside(M.VESSEL_IDS[0], site) - 20); p.hp = p.maxHp = 1e6;
+      const said = new Set<string>(); for (let k = 0; k < 900; k++) { step(g, 1 / 30); for (const f of g.floaters) if (Math.hypot(f.x - site.x, f.y - site.y) < 60 && !f.dmg) said.add(f.text); }
+      expect([...said], foe).toEqual([foe === 'hiv' ? 'Seized' : 'Trampled']);
+    }
   });
   it('the volumes: older On, Quiet or Off choices carry over, and nonsense falls back', () => {
     const store = new Map<string, string>();
