@@ -437,3 +437,5 @@ Seven phases, each committed locally when its checks pass; results in RELEASE_CH
 5. Redundancy in menus, the top bar and panel, rules and code (done).
 6. Every mode and window size tested; speed before and after (done).
 7. Visual review, before and after (done).
+
+Released to the game's own site on 2026-12-25 on the owner's say-so (gh-pages bd79b24, built from af1ae0c).

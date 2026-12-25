@@ -304,7 +304,7 @@ Chrome on an empty profile: the new service worker registered and in charge of t
 page kept under its own address, no console error or warning. Not done: loading the live site with the network off;
 playing a wave on the live site (the same code was played from the itch.io ZIP). Nothing was uploaded to itch.io.
 
-## The harder game (2026-12-23, after rc.1 went live; not pushed, not deployed)
+## The harder game (2026-12-23, after rc.1 went live; released that day, see the next section)
 
 The owner's eleven points, each as built. Rules stamp `vfmp7o` (`1f7a2cr` at rc.1): replays recorded before play
 on, marked as recorded under earlier rules.
@@ -370,7 +370,7 @@ on, marked as recorded under earlier rules.
 - Not done: the live site opened and played in a browser after this deploy (the service worker taking the new
   files over, a wave played); nothing uploaded to itch.io, whose ZIP is still rc.1's.
 
-## The ranking (2026-12-24; not pushed, not deployed)
+## The ranking (2026-12-24; released that day, see the next section)
 
 The owner asked for a player ranking like a team game's matchmaking rating: wins earn, more effective attacks earn
 more, losses cost. Their choices: kept on the device (no server), counting Duels, Infect a Friend, the Daily Outbreak
@@ -450,7 +450,7 @@ and endless runs, with effectiveness measured by damage done.
   exit 0); gh-pages is ba8c403, built from e86b1ed. All 13 live files are byte for byte the local build's.
 - Not done: the live site opened in a browser after this deploy.
 
-## The final refinement (2026-12-24 and 25; not pushed, not deployed)
+## The final refinement (2026-12-24 and 25; released on 2026-12-25, see its end)
 
 The owner's brief in seven phases: battlefield and screen, combat readability, tower evolution, faults (the tutorial's
 state, navigation, polish), redundancy, testing, a visual review. Each phase is committed locally as it is done.
@@ -926,6 +926,23 @@ Known and left: on a phone a placed node's card still hides most of the organ an
 middle), the node itself.
 No rule changed: stamp `110g2cz` as before. Tests: 1144 pass, 8 skipped, exit 0; type check clean (`tests/mapWords.test.ts`
 is new, and `tests/fakePage.ts`, one page without a screen for every test that draws).
+
+### Released to the game's own site (2026-12-25)
+
+- On the owner's "Ship it": the seven commits pushed to main one at a time (53f877f to af1ae0c), then `npm run deploy`.
+  Its own test run passed (1144 tests, 8 skipped, exit 0); gh-pages is bd79b24, built from af1ae0c. All 13 live files are
+  byte for byte the local build's.
+- Played on the live site in a headless Chrome with a profile of its own, by real mouse and touch events (one build site
+  was opened from the panel's list by script), no console errors. A returning player: GitHub Pages lets a browser keep
+  the page for ten minutes, so for that long after the deploy it still had the old version, which played on as before: a
+  heart started, two nodes built, wave 1 won. With the browser's cache cleared by hand the new version came and opened
+  that save as it was (wave 2, health 20 of 20, energy 220, six nodes with their kills); a node was built and wave 2 won.
+  A replay of the old version plays, marked as recorded under earlier rules, and leaves the campaign alone. With the
+  network cut the game opens and continues. The same save goes on by touch at 844×390, into wave 3. A first visit on
+  empty storage: title, tutorial, skip. No test hook is on the page.
+- Not seen: the new version coming by itself once the ten minutes are over (the cache was cleared instead of waiting).
+- Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: what the phases
+  above list as not checked.
 
 ## Files modified
 

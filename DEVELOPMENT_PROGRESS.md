@@ -1597,7 +1597,8 @@ The whole record, phase by phase, with what was tested and what was not, is RELE
 - Decided and left: pacing (measured, unchanged, so the rules stamp stays 1f7a2cr), enemy personality and combat
   effects (nothing added), separate end-screen music, infection-based dailies.
 
-The type check passes; 802 tests pass with a clean exit; both builds build. Nothing pushed, deployed or uploaded.
+The type check passes; 802 tests pass with a clean exit; both builds build. Released to the game's own site on
+2026-12-23; nothing uploaded to itch.io.
 
 ## Next step
 
@@ -1618,8 +1619,8 @@ order of worth:
 
 ## The harder game (2026-12-23)
 
-After rc.1 went live the owner asked for a harder game in eleven points. All are built and committed locally;
-nothing is pushed or deployed. RELEASE_CHECKLIST.md, "The harder game", has each point, the measurements and what
+After rc.1 went live the owner asked for a harder game in eleven points. All are built, and released to the game's own
+site that day (gh-pages 1f51e60). RELEASE_CHECKLIST.md, "The harder game", has each point, the measurements and what
 was not checked. In short: about a quarter fewer node sites (the heart 19, 26 before), IgD reaches 420, every bacterium and virus splits
 once after 12 s sharing its health, no free white cell (a white cell is 25 energy), repairs at 85% of the price,
 standard speed is the old double (`PACE`), the boss's bar is docked under the top bar and the map fitted clear of
@@ -1635,7 +1636,7 @@ A rating kept on the device (`src/rating.ts`, `dth-rating-v1`): 1000 to start, m
 friend's ranking travels in the link), the Daily Outbreak's first result of the day and endless runs. A win earns, a
 loss costs, more against a stronger opponent and by the health taken or kept. Eight ranks, Student to Chief of
 Immunology. Shown on rated end screens, the Infect page and Stats. 829 tests pass. Details, what was seen in the
-browser and what was not, in RELEASE_CHECKLIST.md under "The ranking". Committed locally only.
+browser and what was not, in RELEASE_CHECKLIST.md under "The ranking". Released that day (gh-pages 0cbb9e4).
 
 ## The final refinement (2026-12-24)
 
@@ -1663,5 +1664,5 @@ network cut. About twenty faults were mended on the way, half of them in the rel
 pair looked at. Cards over the map stand beside what they are about, by one function (`src/callout.ts`); the map's labels
 and words share one pattern and keep off nodes, vessels and each other (`src/stage.ts`); a wave is interrupted by fewer
 notes; the panel and the ring offer what the organ allows; the title, the end cards and the Daily page fit every window,
-a phone's of 340 px too. No rule changed; 1144 tests pass. All seven phases are committed locally; nothing is pushed or
-deployed.
+a phone's of 340 px too. No rule changed; 1144 tests pass. All seven phases were pushed and deployed to the game's
+own site on 2026-12-25 (gh-pages bd79b24), and played there with a save of the old version.
