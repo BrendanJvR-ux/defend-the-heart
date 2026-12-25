@@ -1693,9 +1693,9 @@ Pushed and deployed to the game's own site on 2026-12-25 (gh-pages c75e415, buil
 by mouse with saves and a replay of the old version; 1246 tests pass. A browser that had the old page got the new one by
 itself after GitHub's ten minutes. The owner then tried it on a real phone: it runs well.
 
-After that, on the owner's "Fix it" (not pushed, not deployed): the Atlas, the Field Guide and Stats & Replays no longer stay
-closed to a new player who loses the heart in its very first wave (`hasPlayed`, src/firstHour.ts; RELEASE_CHECKLIST.md, "After
-the first game, whatever its end").
+After that, on the owner's "Fix it" (released that night, gh-pages d300d27): the Atlas, the Field Guide and Stats & Replays
+no longer stay closed to a new player who loses the heart in its very first wave (`hasPlayed`, src/firstHour.ts;
+RELEASE_CHECKLIST.md, "After the first game, whatever its end").
 
 Lessons: in Apple's engine a container's own units (`cqi`) are not divided by `zoom`, so the style sheet uses none (a test
 keeps it so); a finger's landing is no consent for sound there; speed measured with other game tabs left open is worthless.

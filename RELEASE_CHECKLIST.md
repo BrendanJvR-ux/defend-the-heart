@@ -1082,7 +1082,7 @@ a cell's description is one line with its name where no clear place is found for
 - Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: Firefox,
   Samsung's browser, sound by ear.
 
-## After the first game, whatever its end (2026-12-25; not pushed, not deployed)
+## After the first game, whatever its end (2026-12-25; released that night, see its end)
 
 The Atlas, the Field Guide and Stats & Replays are open from the first game on, also for a new player who loses the heart in
 its very first wave. The title asked whether there was a career to keep (an organ cleared, a game under way, gold), and such a
@@ -1099,6 +1099,22 @@ Seen in a headless Chrome on the production build, by touch in an iPhone 14's wi
 released build, with real input and no node placed: after the loss the released build has the three pages closed, this one has
 them open; each opens and comes back to the title, the lost game is in the replays, and they are open when the page is loaded
 again; no console errors.
+
+Released to the game's own site on 2026-12-25 on the owner's "Ship it": main pushed (2269292), then `npm run deploy`, whose own test
+run passed (1249 tests, 8 skipped, exit 0); gh-pages is d300d27, built from 2269292. All 13 live files are byte for byte the
+local build's. Seen on the live site, without console errors:
+
+- New players who lose the first wave, by touch in an iPhone 14's window and by mouse at 1440×900, in Chrome and in Apple's
+  own engine: the three pages are open, also after a reload.
+- Two players (the same two windows, Chrome) who had lost it on the old version just before the deploy, the pages closed: for
+  the ten minutes GitHub Pages lets a browser keep the page they were given the old version, after that the new one by
+  itself, nothing cleared, with the pages open and that game's figures in them.
+- Two saves of the version before the smartphone work (wave 2, health 14 of 20, energy 245, six nodes) open as they were, and
+  their wave 2 runs.
+- With the network cut (Chrome started again on the same profile with the site's address unreachable) the game opens and a
+  wave runs; the one request that failed was the check's own, made to prove that nothing gets through.
+
+Not checked for this change: a real phone, Firefox.
 
 ## Files modified
 

@@ -446,5 +446,5 @@ The five known faults of the live version are mended, and the game fits and runs
 Apple's own engine on this Mac; see RELEASE_CHECKLIST.md, "Smartphones". Released to the game's own site on 2026-12-25 on
 the owner's say-so (gh-pages c75e415, built from 7cca096). The owner tried it on a real phone that evening: it runs
 well. The one small fault found on the way (three pages that stayed closed to a new player who loses in the very first wave)
-is mended since, not released yet (RELEASE_CHECKLIST.md, "After the first game, whatever its end"). Open, if wanted: the
-other kind of phone, Firefox and Samsung's browser.
+is mended and released since (gh-pages d300d27, built from 2269292; RELEASE_CHECKLIST.md, "After the first game, whatever its
+end"). Open, if wanted: the other kind of phone, Firefox and Samsung's browser.
