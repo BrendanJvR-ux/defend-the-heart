@@ -15,7 +15,7 @@ import { hidden, wallLeft, nodeHp, broken, latchTarget, trampleNext, pathogenPos
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, nextBreath, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife, blazing, bleeding, type LymphNode } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
-import { inkify, inkSprite, inkedSoFar, hatchPattern, seeded, struck } from './ink';
+import { inkify, inkSprite, inkedSoFar, hatchPattern, keptPath, seeded, struck } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { markingsOf, type Marking } from './evolution';
 import { personaOf, poseOf, poseOffset, omenOf, bossLore, entrancePose, ARMOUR, BLEB, CLOT, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
@@ -28,6 +28,7 @@ import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } 
 import { Viewport, roundOut, covers, type Rect } from './viewport';
 import { paintTissue, tissuePalette } from './tissueWorld';
 import { VESSEL_LOOKS, AURAS, PAPERS } from './looks';
+import { touchScreen } from './text';
 
 /** The view of the map on the canvas: the one mapping between the map's coordinates and the screen (viewport.ts).
  *  The page lays it out (main.ts); everything drawn, every click and every card beside the map goes through it. */
@@ -85,40 +86,47 @@ const C = {
   cell: '#fdfcf8', nucleus: '#6a4aa8', pulse: '#4ab8d8',
 };
 
+/** Add a round cell to the path being drawn: many of a kind are then filled and ringed at once. Drawn one by one, the
+ *  small cells in the blood and between the vessels were two fifths of all the strokes in a frame. */
+const oval = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, turn: number) => { ctx.moveTo(x + Math.cos(turn) * rx, y + Math.sin(turn) * rx); ctx.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2); };
+
 /** Faint cells drifting slowly through the tissue between the vessels (kept off the vessels themselves); none with
- *  reduced motion. */
-let drift: { key: unknown; sig: string; open: Uint8Array; cells: { x: number; y: number; vx: number; vy: number; r: number; ph: number; kind: number }[] } | null = null;
+ *  reduced motion. `at`: where each is drawn in this frame. */
+const DRIFT_CELLS: Record<Quality, number> = { ultra: 1.3, high: 1, medium: 0.75, low: 0.5 };
+let drift: { key: unknown; sig: string; open: Uint8Array; cells: { x: number; y: number; vx: number; vy: number; r: number; ph: number; kind: number; at: Vec | null }[] } | null = null;
 const DRIFT_GRID = 20;
 function drawDrift(ctx: CanvasRenderingContext2D, dt: number, t: number, beat = 0) {
   if (motion.reduced || !display.ambient) return;
   // (they drift over all the tissue the window can show: on a wide window that is more than the map)
-  const reach = roundOut(vp.reach(), 200), sig = `${reach.x}:${reach.y}:${reach.w}:${reach.h}:${display.quality}`;
+  // (every quality draws the first so many of the same ones: a step from one to another moves none of them)
+  const reach = roundOut(vp.reach(), 200), sig = `${reach.x}:${reach.y}:${reach.w}:${reach.h}`, number = (k: number) => Math.min(70, Math.round(22 * (reach.w * reach.h) / (W * H) * k));
   if (!drift || drift.key !== VESSELS || drift.sig !== sig) {
     const R = seeded(LEVEL.id.length * 59 + 7), gw = Math.ceil(W / DRIFT_GRID), gh = Math.ceil(H / DRIFT_GRID), open = new Uint8Array(gw * gh).fill(1);
     for (const v of VESSEL_IDS) { const ves = VESSELS[v]; for (let d = 0; d < ves.length; d += 10) { const q = pointAt(ves, d); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const gx = Math.floor(q.x / DRIFT_GRID) + dx, gy = Math.floor(q.y / DRIFT_GRID) + dy; if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) open[gy * gw + gx] = 0; } } }
-    const n = Math.min(70, Math.round(22 * (reach.w * reach.h) / (W * H) * (display.quality === 'low' ? 0.5 : display.quality === 'medium' ? 0.75 : display.quality === 'ultra' ? 1.3 : 1)));
-    drift = { key: VESSELS, sig, open, cells: Array.from({ length: n }, () => ({ x: R() * reach.w, y: R() * reach.h, vx: (R() - 0.5) * 8, vy: (R() - 0.5) * 8, r: 6 + R() * 5, ph: R() * 6, kind: R() < 0.3 ? 1 : 0 })) };
+    drift = { key: VESSELS, sig, open, cells: Array.from({ length: number(DRIFT_CELLS.ultra) }, () => ({ x: R() * reach.w, y: R() * reach.h, vx: (R() - 0.5) * 8, vy: (R() - 0.5) * 8, r: 6 + R() * 5, ph: R() * 6, kind: R() < 0.3 ? 1 : 0, at: null })) };
   }
-  const gw = Math.ceil(W / DRIFT_GRID), gh = Math.ceil(H / DRIFT_GRID), O = LEVEL.map.center;
+  const gw = Math.ceil(W / DRIFT_GRID), gh = Math.ceil(H / DRIFT_GRID), O = LEVEL.map.center, cells = drift.cells.slice(0, number(DRIFT_CELLS[display.quality] ?? 1));
   ctx.save();
-  for (const c of drift.cells) {
+  for (const c of cells) {
     c.x = (c.x + c.vx * dt + reach.w) % reach.w; c.y = (c.y + c.vy * dt + reach.h) % reach.h;
     let x = reach.x + c.x, y = reach.y + c.y;
     const gx = Math.floor(x / DRIFT_GRID), gy = Math.floor(y / DRIFT_GRID);
-    if (gx >= 0 && gy >= 0 && gx < gw && gy < gh && !drift.open[gy * gw + gx]) continue;
+    c.at = null; if (gx >= 0 && gy >= 0 && gx < gw && gy < gh && !drift.open[gy * gw + gx]) continue;
     // each beat nudges it outward from the organ, and it settles back
     if (beat > 0) { const dx = x - O.x, dy = y - O.y, d = Math.hypot(dx, dy) || 1, push = 2.4 * beat * Math.max(0, 1 - d / 1100); x += (dx / d) * push; y += (dy / d) * push; }
-    const wob = Math.sin(t * 0.8 + c.ph) * 0.15;
-    if (c.kind) {
-      // a platelet cluster: a few small pale discs drifting together
-      ctx.globalAlpha = 0.3; ctx.fillStyle = '#f0dcae'; ctx.strokeStyle = 'rgba(120,90,40,0.8)'; ctx.lineWidth = 0.7;
-      for (let i = 0; i < 3; i++) { const a = c.ph + i * 2.1 + t * 0.2; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * c.r * 0.6, y + Math.sin(a) * c.r * 0.6, 2.4, 1.7, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-      continue;
-    }
-    ctx.globalAlpha = 0.24; ctx.fillStyle = '#e8c4b8'; ctx.strokeStyle = 'rgba(140,80,70,0.8)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(x, y, c.r * (1 + wob), c.r * (1 - wob) * 0.9, c.ph, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(150,90,130,0.9)'; ctx.beginPath(); ctx.arc(x + 1, y - 1, c.r * 0.35, 0, Math.PI * 2); ctx.fill();
+    c.at = { x, y };
   }
+  // the cells, each with its nucleus
+  ctx.globalAlpha = 0.24; ctx.fillStyle = '#e8c4b8'; ctx.strokeStyle = 'rgba(140,80,70,0.8)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (const { at, kind, r, ph } of cells) if (at && !kind) { const wob = Math.sin(t * 0.8 + ph) * 0.15; oval(ctx, at.x, at.y, r * (1 + wob), r * (1 - wob) * 0.9, ph); }
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(150,90,130,0.9)'; ctx.beginPath();
+  for (const { at, kind, r } of cells) if (at && !kind) oval(ctx, at.x + 1, at.y - 1, r * 0.35, r * 0.35, 0);
+  ctx.fill();
+  // platelet clusters: a few small pale discs drifting together
+  ctx.globalAlpha = 0.3; ctx.fillStyle = '#f0dcae'; ctx.strokeStyle = 'rgba(120,90,40,0.8)'; ctx.lineWidth = 0.7; ctx.beginPath();
+  for (const { at, kind, r, ph } of cells) if (at && kind) for (let i = 0; i < 3; i++) { const a = ph + i * 2.1 + t * 0.2; oval(ctx, at.x + Math.cos(a) * r * 0.6, at.y + Math.sin(a) * r * 0.6, 2.4, 1.7, a); }
+  ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 
@@ -449,21 +457,23 @@ const atRest = (s: State, v: VesselId, view: View) => !lit(s, v, view);
  *  world: it covers everything the canvas can show (the map itself and the tissue past its edge that a wide or tall
  *  window shows), at the screen's sharpness, and is laid down each frame through the view. Redrawing the long winding
  *  vessels stroke by stroke every frame was most of a frame's cost. Remade when the organ, the look, or the window's
- *  reach or sharpness changes (while a window is dragged, not more than four times a second). */
-let restLayer: { key: unknown; sig: string; ext: Rect; res: number; at: number; canvas: HTMLCanvasElement } | null = null;
+ *  reach or sharpness changes (while a window is dragged, not more than four times a second). In a wave (`fighting`) one
+ *  that is sharp enough serves whatever quality it was painted at: a step down in the middle of a fight, because the
+ *  drawing is slow, must not begin with the slowest thing there is to draw. */
+let restLayer: { key: unknown; sig: string; quality: Quality; ext: Rect; res: number; at: number; canvas: HTMLCanvasElement } | null = null;
 /** The most pixels the kept picture may hold. */
 const REST_BUDGET = 16e6;
 /** How much of the tissue's fine work each quality paints. */
 const GROUND_DETAIL: Record<string, number> = { low: 0.5, medium: 0.8, high: 1, ultra: 1.25 };
-function restingMap(ctx: CanvasRenderingContext2D, t: number) {
+function restingMap(ctx: CanvasRenderingContext2D, t: number, fighting: boolean) {
   const dens = density(ctx);
   // as sharp as it is ever shown (a little over on a screen of one pixel to the point, where shrinking it shows)
   const want = vp.sharpest * dens * (dens < 1.5 ? 1.25 : 1);
   const reach = vp.reach(), need = { x: reach.x - 40, y: reach.y - 40, w: reach.w + 80, h: reach.h + 80 };
-  const have = restLayer, sig = `${display.quality}:${look.paper ?? ''}:${organScale()}`;
+  const have = restLayer, quality = display.quality, sig = `${look.paper ?? ''}:${organScale()}`;
   if (have && have.key === VESSELS && have.sig === sig) {
-    if (have.res >= want * 0.94 && have.res <= want * 1.3 && covers(have.ext, need)) return have;
-    if (t >= have.at && t - have.at < 0.25) return have; // (mid-drag: the one we have serves a moment longer)
+    if (have.res >= want * 0.94 && covers(have.ext, need) && (fighting || (have.quality === quality && have.res <= want * 1.3))) return have;
+    if (have.quality === quality && t >= have.at && t - have.at < 0.25) return have; // (mid-drag: the one we have serves a moment longer)
   }
   const ext = roundOut({ x: need.x - 40, y: need.y - 40, w: need.w + 80, h: need.h + 80 }, 80);
   const res = Math.min(want * 1.04, Math.sqrt(REST_BUDGET / (ext.w * ext.h)));
@@ -481,7 +491,7 @@ function restingMap(ctx: CanvasRenderingContext2D, t: number) {
   for (const v of VESSEL_IDS) drawVesselBody(x, VESSELS[v], w, false, true);
   for (const v of ENTRY_IDS) drawVesselMouth(x, VESSELS[routesOf(v)[0]], w);
   groundShadow(x, LEVEL, organScale()); // the organ's weight on what lies under it
-  restLayer = { key: VESSELS, sig, ext, res, at: t, canvas: c };
+  restLayer = { key: VESSELS, sig, quality, ext, res, at: t, canvas: c };
   return restLayer;
 }
 
@@ -515,11 +525,14 @@ function updateLooks(s: State, dt: number): Map<VesselId, VesselLook> {
   if (calmFor !== s) { calmFor = s; calmOf.clear(); wasBusy.clear(); }
   return m;
 }
-/** Cached strokes along a vessel (its shape never changes in a game): `off` from its centre line, from `from` on. */
+/** Cached strokes along a vessel (its shape never changes in a game): `off` from its centre line, from `from` on. To the
+ *  half unit: the glow on its walls swells with what is in it, and every hair's breadth of it used to be made and kept,
+ *  about 250 outlines for each second of a fight. */
 const alongCache = new WeakMap<Vessel, Map<string, Path2D>>();
 function alongPath(ves: Vessel, off: number, from: number): Path2D {
   let m = alongCache.get(ves);
   if (!m) { m = new Map(); alongCache.set(ves, m); }
+  off = Math.round(off * 2) / 2;
   const key = `${off}:${from}`, have = m.get(key);
   if (have) return have;
   const p = new Path2D();
@@ -632,28 +645,30 @@ function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: 
     }
     // plasma: pale streaks sliding along the middle of the stream
     if (!few) {
-      ctx.strokeStyle = 'rgba(255,246,236,0.42)'; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255,246,236,0.42)'; ctx.lineWidth = 1.5; ctx.beginPath();
       for (let i = 0; i < 5; i++) {
         const d = (flowT * 58 + i * 131 + v.length * 17) % ves.length, a = pointAt(ves, d), b = pointAt(ves, Math.min(ves.length, d + 16)), side = ((i * 53) % 7 - 3) * (w / 16);
-        ctx.beginPath(); ctx.moveTo(a.x - Math.sin(a.angle) * side, a.y + Math.cos(a.angle) * side); ctx.lineTo(b.x - Math.sin(b.angle) * side, b.y + Math.cos(b.angle) * side); ctx.stroke();
+        ctx.moveTo(a.x - Math.sin(a.angle) * side, a.y + Math.cos(a.angle) * side); ctx.lineTo(b.x - Math.sin(b.angle) * side, b.y + Math.cos(b.angle) * side);
       }
+      ctx.stroke();
     }
     // red cells carried with the blood: a rose disc ringed in fine ink, paler at its dimple, turning as it goes
-    const n = few ? 8 : 15;
+    const n = few ? 8 : 15, red: (Vec & { turn: number })[] = [];
     for (let i = 0; i < n; i++) {
-      const d = ((flowT * 40 + i * (ves.length / n + 13)) % ves.length);
-      const p = pointAt(ves, d), side = ((i * 37) % 9 - 4) * (w / 12), x = p.x - Math.sin(p.angle) * side, y = p.y + Math.cos(p.angle) * side, turn = p.angle + (still ? 0 : Math.sin(flowT * 1.3 + i * 2.2) * 0.9);
-      ctx.fillStyle = 'rgba(198,72,68,0.6)'; ctx.strokeStyle = 'rgba(35,26,20,0.6)'; ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.ellipse(x, y, 5.4, 3.5, turn, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(244,206,196,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, 2.3, 1.3, turn, 0, Math.PI * 2); ctx.fill();
+      const d = ((flowT * 40 + i * (ves.length / n + 13)) % ves.length), p = pointAt(ves, d), side = ((i * 37) % 9 - 4) * (w / 12);
+      red.push({ x: p.x - Math.sin(p.angle) * side, y: p.y + Math.cos(p.angle) * side, turn: p.angle + (still ? 0 : Math.sin(flowT * 1.3 + i * 2.2) * 0.9) });
     }
+    ctx.fillStyle = 'rgba(198,72,68,0.6)'; ctx.strokeStyle = 'rgba(35,26,20,0.6)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); for (const c of red) oval(ctx, c.x, c.y, 5.4, 3.5, c.turn); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(244,206,196,0.55)'; ctx.beginPath(); for (const c of red) oval(ctx, c.x, c.y, 2.3, 1.3, c.turn); ctx.fill();
     // platelets: small pale flecks hugging the walls
     if (!few) {
-      ctx.fillStyle = 'rgba(244,226,176,0.85)'; ctx.strokeStyle = 'rgba(110,84,40,0.7)'; ctx.lineWidth = 0.6;
+      ctx.fillStyle = 'rgba(244,226,176,0.85)'; ctx.strokeStyle = 'rgba(110,84,40,0.7)'; ctx.lineWidth = 0.6; ctx.beginPath();
       for (let i = 0; i < 7; i++) {
         const d = (flowT * 27 + i * 97 + 40) % ves.length, p = pointAt(ves, d), side = (i % 2 ? 1 : -1) * w * 0.33;
-        ctx.beginPath(); ctx.ellipse(p.x - Math.sin(p.angle) * side, p.y + Math.cos(p.angle) * side, 2.2, 1.5, p.angle + i, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        oval(ctx, p.x - Math.sin(p.angle) * side, p.y + Math.cos(p.angle) * side, 2.2, 1.5, p.angle + i);
       }
+      ctx.fill(); ctx.stroke();
     }
   }
   ctx.restore();
@@ -1100,10 +1115,10 @@ function drawSilk(ctx: CanvasRenderingContext2D, s: State) {
 /** A slowed pathogen's mark, for as long as the slow lasts: a little coiled spring of ink beneath it. */
 function slowMark(ctx: CanvasRenderingContext2D, x: number, y: number, boss: boolean) {
   const z = boss ? 1.7 : 1.25, w = 30 * z, top = y + (boss ? 54 : 26), loops = 4;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const coil = () => { ctx.beginPath(); for (let i = 0; i <= 56; i++) { const u = i / 56, a = u * loops * Math.PI * 2; const px = x - w / 2 + u * w + Math.sin(a) * 4 * z, py = top - Math.cos(a) * 4.5 * z; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } };
-  coil(); ctx.strokeStyle = 'rgba(242,233,212,0.9)'; ctx.lineWidth = 5; ctx.stroke(); // a paper halo, so it reads on the vessel
-  coil(); ctx.strokeStyle = '#1e4a2e'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.translate(x, top);
+  const coil = keptPath(`coil:${z}`, (p) => { for (let i = 0; i <= 56; i++) { const u = i / 56, a = u * loops * Math.PI * 2, px = -w / 2 + u * w + Math.sin(a) * 4 * z, py = -Math.cos(a) * 4.5 * z; if (i) p.lineTo(px, py); else p.moveTo(px, py); } });
+  ctx.strokeStyle = 'rgba(242,233,212,0.9)'; ctx.lineWidth = 5; ctx.stroke(coil); // a paper halo, so it reads on the vessel
+  ctx.strokeStyle = '#1e4a2e'; ctx.lineWidth = 2.2; ctx.stroke(coil);
   ctx.restore();
 }
 /** A basophil's mark: a broken ring of brush strokes round the pathogen (it turns slowly), swelling for a moment each
@@ -1187,13 +1202,17 @@ function layWaveLabels(ctx: CanvasRenderingContext2D, s: State): WaveLabel[] {
   const boxes = layLabels(labels.map((l) => ({ at: l.mouth, w: l.w, h: LABEL.h })), SITES.map((x) => ({ x: x.x, y: x.y, r: NODE_ROOM })));
   return labels.map((l, i) => ({ ...l, box: boxes[i] }));
 }
+/** Where on the map the tags of the wave to come are, for the notes laid over it to keep clear of. */
+let waveBoxes: Box[] = [];
+export const waveTags = (s: State): Box[] => (previewing(s) ? waveBoxes : []);
 function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
   if (!previewing(s)) return;
   drawRoutes(ctx, t);
   const bk = `${previewKey}:${s.nodes.map((n) => `${n.site}${n.type}${n.level ?? 1}`).join()}`;
   if (bk !== bareKey) { bareKey = bk; bare = unguarded(s, previewSpawns); }
   const bob = motion.reduced ? 0 : Math.sin(t * 2) * 2;
-  for (const l of waveLot(`${labelKey()}${previewKey}:${waveHidden(s)}:${bare.join()}`, () => layWaveLabels(ctx, s))) {
+  const lot = waveLot(`${labelKey()}${previewKey}:${waveHidden(s)}:${bare.join()}`, () => layWaveLabels(ctx, s)); waveBoxes = lot.map((l) => l.box);
+  for (const l of lot) {
     const { box, w } = l, h = LABEL.h;
     pointer(ctx, { ...box, y: box.y + bob }, l.mouth);
     ctx.save(); ctx.translate(box.x, box.y + bob); ctx.scale(label, label);
@@ -1713,17 +1732,15 @@ function drawFxOver(ctx: CanvasRenderingContext2D, s: State, t: number) {
 /** Organ health as a ring of beads around the organ. */
 function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
   const n = LEVEL.hp, { rx, ry } = beadRing(LEVEL, organScale());
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-    const x = HEART.x + Math.cos(a) * rx, y = HEART.y + 4 + Math.sin(a) * ry;
-    // a bead of health: a hatched rose wash ringed in ink; a lost one is an empty pen circle
-    ctx.fillStyle = PAPERC; ctx.beginPath(); ctx.arc(x, y, 8.5, 0, Math.PI * 2); ctx.fill();
-    if (i < s.heartHp) {
-      ctx.fillStyle = WASH.red; ctx.fill();
-      const hp = hatchPattern(ctx); if (hp) { ctx.fillStyle = hp; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1; }
-      ctx.strokeStyle = INKC; ctx.lineWidth = 1.6; ctx.stroke();
-    } else { ctx.strokeStyle = 'rgba(35,26,20,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]); }
+  // a bead of health: a hatched rose wash ringed in ink; a lost one is an empty pen circle
+  const beads = (from: number, to: number) => { ctx.beginPath(); for (let i = from; i < to; i++) { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; oval(ctx, HEART.x + Math.cos(a) * rx, HEART.y + 4 + Math.sin(a) * ry, 8.5, 8.5, 0); } };
+  const left = Math.max(0, Math.min(n, Math.ceil(s.heartHp)));
+  if (left) {
+    beads(0, left); ctx.fillStyle = PAPERC; ctx.fill(); ctx.fillStyle = WASH.red; ctx.fill();
+    const hp = hatchPattern(ctx); if (hp) { ctx.fillStyle = hp; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.strokeStyle = INKC; ctx.lineWidth = 1.6; ctx.stroke();
   }
+  if (left < n) { beads(left, n); ctx.fillStyle = PAPERC; ctx.fill(); ctx.strokeStyle = 'rgba(35,26,20,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]); }
   // the liver's gallbladder: a note beside it of the health at which it bursts, redder and larger as that comes near
   const gb = LEVEL.gallbladder;
   if (gb && !s.bile.length) {
@@ -2219,10 +2236,22 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   drawNodeAuras(ctx, s, view, t);
   const dread = drawNodeThreats(ctx, s, t);
   // under all of them: the tether of each to the stretch of vessel it guards, and how far a node reaches
+  const free = sitesDown.filter((x) => !nodeAt(s, x.id));
+  ctx.lineWidth = 2.4;
+  for (const built of [false, true]) {
+    ctx.strokeStyle = built ? 'rgba(42,30,24,0.55)' : 'rgba(42,30,24,0.22)'; ctx.setLineDash(built ? [] : [4, 5]); ctx.beginPath();
+    for (const site of sitesDown) if (free.includes(site) !== built) { ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // (in a wave a free site is no more than a faint ring)
+  if (s.phase !== 'prep' && free.length) {
+    ctx.strokeStyle = 'rgba(42,30,24,0.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.beginPath();
+    for (const site of free) oval(ctx, site.x, site.y, 18, 18, 0);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
   for (const site of sitesDown) {
     const node = nodeAt(s, site.id), hot = view.hoverSite === site.id || view.selectedSite === site.id;
-    ctx.strokeStyle = node ? 'rgba(42,30,24,0.55)' : 'rgba(42,30,24,0.22)'; ctx.lineWidth = 2.4; ctx.setLineDash(node ? [] : [4, 5]);
-    ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); ctx.stroke(); ctx.setLineDash([]);
     if (node && (hot || s.phase === 'prep')) {
       ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
       ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
@@ -2273,9 +2302,6 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.beginPath(); ctx.arc(site.x, site.y, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle = hot ? '#1e6a8a' : 'rgba(42,30,24,0.6)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(site.x - 9, site.y); ctx.lineTo(site.x + 9, site.y); ctx.moveTo(site.x, site.y - 9); ctx.lineTo(site.x, site.y + 9); ctx.stroke();
-    } else {
-      ctx.strokeStyle = 'rgba(42,30,24,0.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
-      ctx.beginPath(); ctx.arc(site.x, site.y, 18, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
   }
   for (const site of sitesDown) { const node = nodeAt(s, site.id); if (node) drawNodeWear(ctx, s, view, node, site, t); }
@@ -2754,6 +2780,9 @@ export const QUALITY: Record<Quality, { dpr: number; rings: number; floaters: nu
 /** `particles`: the share of each cosmetic burst's pieces that is drawn (Settings: 1, 0.6 or 0.3); `ambient`: whether the
  *  tissue's own life (drifting cells, the flow in the vessels, the ground's slow movement) is drawn at all. */
 export const display = { damageNumbers: true, shake: true, quality: 'high' as Quality, screenEffects: true, particles: 1, ambient: true };
+/** Too soon for the next picture, `ms` after the last: a phone whose screen shows 120 a second draws every other one, 60
+ *  and evenly. All of them would be twice the work: a hot phone, and jerks wherever it could not keep up. */
+export const tooSoon = (ms: number, touch = touchScreen) => touch && ms < 10;
 /** The newest `n` of a list of passing effects (all of them if fewer): what this quality draws. */
 export function capped<T>(list: T[], n: number): T[] { return list.length > n ? list.slice(list.length - n) : list; }
 const cap = () => QUALITY[display.quality] ?? QUALITY.high;
@@ -2856,7 +2885,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   flowT += dt * (surging(s) ? LEVEL.surge!.factor * 1.6 : 1) * pulse * (1 - failProgress(s, t));
   { // the kept picture of the map at rest, laid down through the view (if a window is mid-drag and it falls short for
     // a moment, plain paper shows past it)
-    const R = restingMap(ctx, t), seen = vp.visible();
+    const R = restingMap(ctx, t, s.phase === 'combat'), seen = vp.visible();
     if (!covers(R.ext, seen)) { ctx.fillStyle = PAPERC; ctx.fillRect(seen.x - 40, seen.y - 40, seen.w + 80, seen.h + 80); }
     ctx.drawImage(R.canvas, R.ext.x, R.ext.y, R.ext.w, R.ext.h);
   }
@@ -3118,16 +3147,15 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       // the granuloma's wall: a ring of stone blocks, one fewer for each share of the strikes it has taken
       // (sized to what it walls in: the granuloma's great ring, or a small clot shield round a bacterium)
       const total = CONFIG.pathogens[p.type].walled!.hits, big = !!st.boss, n = big ? 20 : 10, R0 = big ? 55 : 23, bz = big ? 1 : 0.55, standing = Math.ceil((n * wl) / total);
-      ctx.save();
+      // (its blocks are one shape: a small shield alone was thirty strokes of the pen, and they come in dozens)
+      ctx.save(); ctx.beginPath();
       for (let i = 0; i < standing; i++) {
         const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-        ctx.save(); ctx.translate(q.x + Math.cos(a) * R0, q.y + Math.sin(a) * R0); ctx.rotate(a + Math.PI / 2); ctx.scale(bz, bz);
-        ctx.beginPath(); ctx.roundRect(-7.5, -5, 15, 10, 2.5);
-        ctx.fillStyle = big ? '#cfc6ba' : CLOT; ctx.fill();
-        const hp = hatchPattern(ctx); if (hp) { ctx.fillStyle = hp; ctx.globalAlpha = 0.4; ctx.fill(); ctx.globalAlpha = 1; }
-        ctx.strokeStyle = INKC; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.restore();
+        ctx.save(); ctx.translate(q.x + Math.cos(a) * R0, q.y + Math.sin(a) * R0); ctx.rotate(a + Math.PI / 2); ctx.roundRect(-7.5 * bz, -5 * bz, 15 * bz, 10 * bz, 2.5 * bz); ctx.restore();
       }
+      ctx.fillStyle = big ? '#cfc6ba' : CLOT; ctx.fill();
+      const hp = hatchPattern(ctx); if (hp) { ctx.fillStyle = hp; ctx.globalAlpha = 0.4; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = INKC; ctx.lineWidth = 1.4 * bz; ctx.stroke();
       ctx.restore();
       if (big) mapWord(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18, true);
     }

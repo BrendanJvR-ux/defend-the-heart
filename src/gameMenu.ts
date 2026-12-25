@@ -16,6 +16,8 @@ export interface GameMenuIn {
   gold: number; canResearch: boolean;
   /** "7 of 33 kinds met". */ met: string;
   /** Does the title's Continue come back to this game? */ keeps: boolean;
+  /** On a phone, whose column holds the speed, Pause and the menu alone: is the sound on, is the screen full (null: it cannot be)? */
+  phone?: { sound: boolean; full: boolean | null };
 }
 
 export function gameMenuHtml(x: GameMenuIn): string {
@@ -34,6 +36,7 @@ export function gameMenuHtml(x: GameMenuIn): string {
       <button data-menu="guide">Field Guide<small>${esc(x.met)}</small></button>
       <button data-menu="howto">How to play<small>the rules, on one page</small></button>
       <button data-menu="settings">Settings<small>text size, motion, sound, keys</small></button>
-      ${row(x.kind !== 'practice', `<button data-menu="mainMenu">Main menu<small>${x.keeps ? 'your other games and collections; Continue comes back here' : 'your other games and collections'}</small></button>`)}
+      ${row(x.kind !== 'practice', `<button data-menu="mainMenu">Main menu<small>${!x.keeps ? 'your other games and collections' : x.phone ? 'Continue comes back here' : 'your other games and collections; Continue comes back here'}</small></button>`)}
+      ${x.phone ? `<button data-menu="sound" aria-pressed="${x.phone.sound}">Sound: ${x.phone.sound ? 'on' : 'off'}</button>${x.phone.full === null ? '' : `<button data-menu="fullScreen" aria-pressed="${x.phone.full}">${x.phone.full ? 'Leave full screen' : 'Full screen'}</button>`}` : ''}
     </div>`;
 }

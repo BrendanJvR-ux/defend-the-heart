@@ -1,7 +1,9 @@
 // Cards laid over the map (the tutorial's callouts, a site's and the organ's cards, the planner's pop-up): inside what
 // is free of it, clear of what must stay in view, near what they are about, and steady (not hopping as pathogens move).
 import { describe, it, expect } from 'vitest';
-import { organBox, OFF_ORGAN, placeCallout, playCircles, type Circle } from '../src/callout';
+import { readFileSync } from 'node:fs';
+import { clearSpot, columnFor, courses, entrances, organBox, OFF_ORGAN, placeCallout, playCircles, sideSpot, sideWidth, type Circle, drawnSize, putCard } from '../src/callout';
+import { PHONES } from './phones';
 import { tutorialKeepClear } from '../src/tutorial';
 import { loadLevel, HEART, VESSELS, VESSEL_IDS, SITES, W, H, entryOf, pointAt, routesOf } from '../src/level';
 import { LEVELS } from '../src/config';
@@ -70,8 +72,35 @@ describe('a card about one place on the map', () => {
       expect(mean(all.map((x) => x.organ)), String(bw)).toBeLessThan(0.1);
     }
   });
-  it('on a phone the list of all seven kinds stands beside its site, which it used to cover on four sites of five', () => {
-    for (const x of eachSite(844, 390, { top: 0, right: 142, bottom: 4, left: 0 }, 318, 374)) expect(x.gap, x.name).toBeGreaterThanOrEqual(20);
+  it('on a phone it is one column at the side of the map away from its site: it hides neither the site nor the organ, whatever its height, on any phone', () => {
+    for (const P of PHONES) {
+      const a = { x: P.left, y: 4, w: P.w - P.left - P.right, h: P.h - 8 }, w = sideWidth(a), hid: number[] = [];
+      for (let i = 0; i < LEVELS.length; i++) {
+        loadLevel(i);
+        const f = fitFrame(W, H, P.w, P.h, { top: 4, bottom: 4, left: P.left, right: P.right }), ring = beadRing(LEVELS[i], 1.2), o = organBox(f, ring, 1);
+        for (const x of SITES) {
+          const p = frameToScreen(f, x.x, x.y); if (p.x < a.x || p.x > a.x + a.w || p.y < a.y || p.y > a.y + a.h) continue;
+          const c = sideSpot(w, a, p), name = `${P.name}, ${LEVELS[i].organ}, ${x.id}`;
+          expect(c.top, name).toBe(a.y + 6); expect(c.left, name).toBeGreaterThanOrEqual(a.x + 6); expect(c.left + w, name).toBeLessThanOrEqual(a.x + a.w - 6);
+          expect(Math.max(c.left - p.x, p.x - c.left - w), name).toBeGreaterThanOrEqual(23);
+          hid.push(Math.max(0, Math.min(c.left + w, o.x + o.r) - Math.max(c.left, o.x - o.r)) / (2 * o.r));
+        }
+      }
+      expect(hid.length, P.name).toBeGreaterThan(300); expect(Math.max(...hid), P.name).toBeLessThan(0.55); expect(mean(hid), P.name).toBeLessThan(0.35); // (all of it, or nearly, was hidden at most sites)
+      expect(w, P.name).toBeGreaterThanOrEqual(200); // (wide enough to read)
+    }
+    expect(sideWidth({ x: 0, y: 0, w: 2000, h: 400 })).toBeLessThanOrEqual(300); expect(sideWidth({ x: 0, y: 0, w: 300, h: 400 })).toBeGreaterThanOrEqual(170);
+  });
+  it('a card about something that moves keeps its side of the phone\'s map until that is well past the middle', () => {
+    const a = { x: 50, y: 4, w: 600, h: 320 }, open = sideSpot(220, a, { x: 330 }); expect(open.left).toBe(50 + 600 - 220 - 6);
+    const on = sideSpot(220, a, { x: 370 }, open); expect(on).toEqual(open); // (past the middle by a little)
+    const over = sideSpot(220, a, { x: 440 }, on); expect(over.left).toBe(56); expect(sideSpot(220, a, { x: 340 }, over)).toEqual(over); expect(sideSpot(220, a, { x: 250 }, over)).toEqual(open);
+  });
+  it("on a phone the organ's card is such a column too, the organ in sight beside it, where all its words have room there", () => {
+    const a = { x: 48, y: 4, w: 604, h: 332 };
+    expect(columnFor(a, () => true)).toBe(sideWidth(a)); expect(columnFor(a, () => false)).toBe(0); // (0: as wide as it is by itself)
+    const open = readFileSync('src/main.ts', 'utf8').match(/\nfunction openOrgan\([^]*?\n\}/)![0];
+    expect(open).toMatch(/layout === 'compact' \? columnFor\(a, /); expect(open).toMatch(/if \(col\) putCard\(popover, sideSpot\(/);
   });
   it("the planner's pop-up leaves the vessel it is about and the organ in sight, where it hid half the vessel", () => {
     for (const [bw, bh, ins, w, h, most] of [[1440, 900, { top: 62, right: 290, bottom: 8, left: 0 }, 420, 300, 0.02], [1024, 768, { top: 62, right: 260, bottom: 8, left: 0 }, 400, 240, 0.02], [844, 390, { top: 0, right: 256, bottom: 4, left: 0 }, 340, 200, 0.12]] as const) {
@@ -88,6 +117,64 @@ describe('a card about one place on the map', () => {
       }
       expect(mean(hid), `${bw}x${bh}`).toBeLessThan(most);
     }
+  });
+});
+
+describe('a note over a phone\'s map', () => {
+  const area = { x: 48, y: 4, w: 600, h: 330 }, S = (w: number, h: number) => ({ w, h });
+  it('stands where it hides nothing that must be seen, inside the free part of the window, over as little of the vessels as it can', () => {
+    const hard = [{ x: 90, y: 40, r: 14 }, { x: 600, y: 40, r: 14 }, { x: 90, y: 300, r: 14 }], soft = [{ x: 560, y: 290, r: 60 }];
+    const at = clearSpot([S(200, 60)], area, hard, soft)!;
+    expect(at.form).toBe(0);
+    for (const c of hard) expect(overlaps(at, 200, 60, c)).toBe(false);
+    expect(at.left).toBeGreaterThanOrEqual(area.x); expect(at.top).toBeGreaterThanOrEqual(area.y); expect(at.left + 200).toBeLessThanOrEqual(area.x + area.w); expect(at.top + 60).toBeLessThanOrEqual(area.y + area.h);
+    expect(overlaps(at, 200, 60, soft[0]), 'nor over a vessel, where there is room beside it').toBe(false);
+    expect(Math.min(at.left - area.x, area.x + area.w - at.left - 200, at.top - area.y, area.y + area.h - at.top - 60), 'at an edge of the map').toBeLessThan(12);
+  });
+  it('takes the fullest of its forms that has such a place; none, where none has', () => {
+    const wall = Array.from({ length: 13 }, (_, i) => ({ x: 48 + i * 50, y: 167, r: 14 })), rows = [...wall.map((c) => ({ ...c, y: 60 })), ...wall, ...wall.map((c) => ({ ...c, y: 280 }))];
+    expect(clearSpot([S(200, 200), S(160, 24)], area, rows, [])!.form).toBe(1);
+    expect(clearSpot([S(200, 200)], area, rows, [])).toBeNull(); expect(clearSpot([S(900, 20)], area, [], [])).toBeNull();
+  });
+  it('one that must be shown goes where it hides least', () => {
+    const wall = [{ x: 200, y: 167, r: 14 }, { x: 330, y: 167, r: 14 }, { x: 520, y: 100, r: 14 }];
+    const at = clearSpot([S(560, 300), S(300, 220)], area, wall, [], null, true)!;
+    expect(at.form).toBe(1); expect(wall.filter((c) => overlaps(at, 300, 220, { ...c, r: 1 })), 'at most the edge of one').toEqual([]);
+  });
+  it('keeps the place it has while that is as clear', () => {
+    const was = { left: 300, top: 200 };
+    expect(clearSpot([S(120, 30)], area, [], [], was)).toMatchObject(was);
+    expect(clearSpot([S(120, 30)], area, [{ x: 350, y: 215, r: 9 }], [], was)).not.toMatchObject(was);
+    expect(clearSpot([S(120, 30)], area, [], [], { left: 5000, top: 200 })!.left).toBeLessThan(600);
+  });
+  it('on every phone the title of every wave stands clear of every site, every vessel\'s mouth and the organ\'s middle, nearly everywhere all of its advice does not', () => {
+    let n = 0, none = 0, full = 0;
+    for (const P of PHONES) for (let i = 0; i < LEVELS.length; i++) {
+      loadLevel(i);
+      const f = fitFrame(W, H, P.w, P.h, { top: 4, bottom: 4, left: P.left, right: P.right }), a = { x: P.left, y: 4, w: P.w - P.left - P.right, h: P.h - 8 };
+      const sites = SITES.map((x) => ({ ...frameToScreen(f, x.x, x.y), r: 12 })), mouths = entrances(f, a), soft = playCircles(f, beadRing(LEVELS[i], 1.2));
+      expect(mouths.length, 'some at every entrance').toBeGreaterThanOrEqual(3 * new Set(VESSEL_IDS.map((v) => entryOf(v))).size);
+      for (const w of LEVELS[i].waves) {
+        // (as wide as their words, at 13 px in an Android's wider letters; the advice in a box a third of the window wide)
+        const title = 30 + w.title.length * 7.6, wide = Math.min(280, P.w * 0.34), lines = Math.ceil((w.hint?.length ?? 0) * 6.4 / (wide - 22)), at = clearSpot([S(wide, 42 + lines * 16), S(title, 30)], a, [...sites, ...mouths], soft);
+        n++; if (!at) { none++; continue; } if (at.form === 0) full++;
+        const [bw, bh] = at.form === 0 ? [wide, 42 + lines * 16] : [title, 30];
+        for (const c of [...sites, ...mouths]) expect(c.x + c.r > at.left && c.x - c.r < at.left + bw && c.y + c.r > at.top && c.y - c.r < at.top + bh, `${P.name}, ${LEVELS[i].organ}, ${w.title}`).toBe(false);
+      }
+    }
+    expect(n).toBeGreaterThan(700); expect(none / n, 'left to "The wave" alone').toBeLessThan(0.05); expect(full / n, 'most need the short form').toBeLessThan(0.5);
+  });
+  it('on every phone and in every organ what a cell in hand does stands clear of every vessel, mostly with all its words', () => {
+    let n = 0, full = 0; const forms = [S(270, 58), S(360, 42), S(190, 90), S(136, 34)];
+    for (const P of PHONES) for (let i = 0; i < LEVELS.length; i++) {
+      loadLevel(i);
+      const f = fitFrame(W, H, P.w, P.h, { top: 4, bottom: 4, left: P.left, right: P.right }), a = { x: P.left, y: 4, w: P.w - P.left - P.right, h: P.h - 8 }, at = clearSpot(forms, a, courses(f), []);
+      expect(at, `${P.name}, ${LEVELS[i].organ}`).not.toBeNull(); n++; if (at!.form < 3) full++;
+      // (clear of the vessels as they are drawn, not only at the points they are measured by)
+      const { w, h } = forms[at!.form], on = VESSEL_IDS.filter((id) => { for (let d = 0; d <= VESSELS[id].length; d += 12) { const q = pointAt(VESSELS[id], d), p = frameToScreen(f, q.x, q.y); if (p.x > at!.left - 3 && p.x < at!.left + w + 3 && p.y > at!.top - 3 && p.y < at!.top + h + 3) return true; } return false; });
+      expect(on, `${P.name}, ${LEVELS[i].organ}`).toEqual([]);
+    }
+    expect(n).toBe(PHONES.length * LEVELS.length); expect(full / n).toBeGreaterThan(0.7);
   });
 });
 
@@ -116,5 +203,20 @@ describe('what the tutorial keeps clear', () => {
       const p = placeCallout(box.w, box.h, field(fw, fh), t, keep);
       expect(keep.some((c) => overlaps(p, box.w, box.h, { ...c, r: c.r * 0.6 })), `${box.h} ${JSON.stringify(t)}`).toBe(false);
     }
+  });
+});
+
+describe('a card drawn larger than its own pixels, as larger text does', () => {
+  // (at 1920 x 1080 with the largest text a node's card hung 314 px out of the map, and the ring of kinds stood 290 px from its site)
+  it('is measured as it is drawn, and its place and width are written in its own pixels', () => {
+    const now: Record<string, string> = {}, el = { offsetWidth: 330, offsetHeight: 382, style: { setProperty: (k: string, v: string | null) => { now[k] = v ?? ''; } } };
+    expect(drawnSize(el, 1.3)).toEqual({ w: 429, h: 496.6 });
+    putCard(el, { left: 26, top: 13 }, 1.3, 260); expect(now).toEqual({ left: '20px', top: '10px', width: '200px' });
+    putCard(el, { left: 14, top: 290 }, 1); expect(now).toEqual({ left: '14px', top: '290px', width: '200px' });
+  });
+  it('every card over the map goes by it', () => {
+    const main = readFileSync('src/main.ts', 'utf8');
+    for (const el of ['popover', 'inspectEl', 'coachEl']) { expect(main, el).not.toMatch(new RegExp(`${el}\\.style\\.(left|top|width) =`)); expect(main, el).not.toMatch(new RegExp(`${el}\\.offset(Width|Height)[,;)]`)); }
+    expect(main).toMatch(/function layBeside\([^]*?drawnSize\(el, z\)[^]*?putCard\(el, spot, z\)/);
   });
 });

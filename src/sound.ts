@@ -83,11 +83,15 @@ function makeRoom(a: AudioContext, to: AudioNode): AudioNode | null {
   } catch { return null; }
 }
 
-/** Start the audio (call from a user gesture). */
+/** Start the audio, or bring it back after a phone call or the like (call from a user gesture). */
 export function unlockAudio() {
+  if (!ac) makeAudio();
+  if (ac && ac.state !== 'running') Promise.resolve(ac.resume()).catch(() => undefined); // (refused: the next touch asks again)
+}
+function makeAudio() {
   // (older Safari has only the prefixed constructor; a browser with neither plays silently)
   const Ctx = typeof AudioContext !== 'undefined' ? AudioContext : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (ac || !Ctx) { void ac?.resume(); return; }
+  if (!Ctx) return;
   try { ac = new Ctx(); } catch { return; /* audio not allowed here: the game plays silently */ }
   master = ac.createGain(); master.gain.value = muted ? 0 : MASTER * masterGain;
   // a gentle limiter last, so a busy moment (a boss falling amid a combination) swells rather than clips
@@ -111,6 +115,12 @@ export function unlockAudio() {
   if (room) { musicOut = ac.createGain(); musicOut.connect(master); const send = ac.createGain(); send.gain.value = ROOM.music; musicOut.connect(send); send.connect(room); }
   music = new Music(ac, musicOut, musicGain);
   music.setMood(musicGain === 0 ? 'off' : musicMood);
+}
+
+/** Start the sound with the player's first touch, click or key anywhere on the page, and bring it back with the next one.
+ *  (A mouse consents as its button goes down, a finger only as it lifts: Safari on an iPhone starts nothing before.) */
+export function soundOnTouch(page: EventTarget) {
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) page.addEventListener(e, unlockAudio, { capture: true });
 }
 
 /** The music's mood, as the game stands (it starts once the audio is unlocked). */

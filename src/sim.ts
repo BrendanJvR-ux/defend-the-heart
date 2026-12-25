@@ -5,7 +5,7 @@ import { fullNameOf, titleOf, levelGainShort } from './evolution';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
 import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
-import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec } from './level';
+import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec, type Site } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
@@ -143,14 +143,14 @@ export const freshStats = (): RunStats => ({ cellHits: [], mastsBought: 0, units
 /** Which pathogen in reach a node fires at: the one furthest in (as every node did), the one furthest back, the one
  *  with most health or least, the fastest, or (IgG) its own target first. */
 export type Priority = 'first' | 'last' | 'strong' | 'weak' | 'fast' | 'threat' | 'aimed';
-export const PRIORITIES: { id: Priority; label: string; blurb: string }[] = [
-  { id: 'first', label: 'First', blurb: 'the one furthest in' },
-  { id: 'last', label: 'Last', blurb: 'the one furthest back' },
-  { id: 'strong', label: 'Strongest', blurb: 'the one with the most health' },
-  { id: 'weak', label: 'Weakest', blurb: 'the one with the least health, to finish it off' },
-  { id: 'fast', label: 'Fastest', blurb: 'the quickest mover' },
-  { id: 'threat', label: 'Threats', blurb: 'whatever damages lymph nodes first (Pseudomonas, HIV, flesh-eating strep), then the one furthest in' },
-  { id: 'aimed', label: 'Its target', blurb: 'what it is aimed at first, then the one furthest in' },
+export const PRIORITIES: { id: Priority; label: string; blurb: string; brief: string }[] = [
+  { id: 'first', label: 'First', blurb: 'the one furthest in', brief: 'the one furthest in' },
+  { id: 'last', label: 'Last', blurb: 'the one furthest back', brief: 'the one furthest back' },
+  { id: 'strong', label: 'Strongest', blurb: 'the one with the most health', brief: 'the most health' },
+  { id: 'weak', label: 'Weakest', blurb: 'the one with the least health, to finish it off', brief: 'the least health' },
+  { id: 'fast', label: 'Fastest', blurb: 'the quickest mover', brief: 'the quickest mover' },
+  { id: 'threat', label: 'Threats', blurb: 'whatever damages lymph nodes first (Pseudomonas, HIV, flesh-eating strep), then the one furthest in', brief: 'what harms your nodes' },
+  { id: 'aimed', label: 'Its target', blurb: 'what it is aimed at first, then the one furthest in', brief: 'what it is aimed at' },
 ];
 /** The priorities a node of this kind can take (interferon and IgD fire nothing; only IgG has a target). */
 export const prioritiesFor = (t: NodeType): Priority[] => (CONFIG.nodes[t].kind ? [] : PRIORITIES.map((p) => p.id).filter((p) => p !== 'aimed' || t === 'igg'));
@@ -506,16 +506,17 @@ export const stageMap = (stage: number) => ({
   extraSites: Math.floor((stage - 1) / CONFIG.endless.sitesEvery),
 });
 
-/** A fresh game on the given organ (default: the one already loaded). Loads that organ's map. `stage`: an endless
- *  stage (its map winds longer and has more sites), or 0. */
 /** The page sets `vary`: every new game then shuffles which vessel each group takes (tests keep the organs as listed). */
 export const play = { vary: false };
-export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEVELS[level]?.seed ?? 1 + level, stage = 0): State {
+/** A fresh game on the given organ (default: the one already loaded). Loads that organ's map. `stage`: an endless
+ *  stage (its map winds longer and has more sites), or 0. `vary`: its shuffle, where that is known already (a saved
+ *  game's, a Daily Outbreak's): what is placed for the first wave is placed by it. */
+export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEVELS[level]?.seed ?? 1 + level, stage = 0, vary = play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0): State {
   loadLevel(level, stage ? stageMap(stage) : {});
   const L = LEVELS[level];
   const s: State = {
     level, phase: 'prep', paused: false, speed: 1, wave: 1, heartHp: L.hp, energy: Math.round(L.startEnergy * diffOf(perks).energy * (stage > 0 ? 1 + CONFIG.endless.energyGrowth * (stage - 1) : 1)),
-    perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: CONFIG.cells.lymphocyte.kills, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary: play.vary ? 1 + Math.floor(Math.random() * 1e9) : 0, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
+    perks, endless: stage > 0, stage, stock: { white: 0, neutrophil: 0, basophil: 0, lymphocyte: 0, mast: 0 }, lymphoLevel: CONFIG.cells.lymphocyte.kills, neutroWave: false, lodged: {}, borrowed: [], wounds: [], vary, goldEarned: 0, warnings: [], bile: [], waveLog: null, discountUsed: false, rng: seed >>> 0, respawns: [], leaks: { byVessel: {}, byType: {} },
     forkFlip: {}, spent: [], nodes: [], pathogens: [], cells: [], masts: [], shots: [], rings: [], floaters: [], notices: [], spawns: [],
     waveTime: 0, time: 0, heartKick: 0, fx: freshFx(), nextId: 1, leaked: 0, killed: 0, infections: 0, message: '',
     abx: null, abxUsed: 0, feverT: 0, feverUsed: false, stats: freshStats(), kills: [], seen: [], seenTypes: [],
@@ -531,13 +532,14 @@ export function newGame(level = LEVEL_INDEX, perks: Perks = NO_PERKS, seed = LEV
   { const aid = aidOf(perks); if (aid) s.aid = aid; }
   for (const [u, k] of Object.entries(perks.startStock ?? {}) as [Unit, number][]) if (unitAllowed(s, u)) s.stock[u] = Math.min(unitConf(u).max, k);
   if (perks.extraNode) {
-    // one more IgM, on the first free site guarding the vessel bringing the most into wave 1
+    // one more IgM, on the entrance that brings the most into wave 1 (this game's own: its vessels are shuffled), where
+    // the most of it passes; on the organ's own sites, not the zoomed-out map's far outer ones
     const hp = new Map<VesselId, number>();
-    for (const sp of waveSpawns(1, level)) hp.set(sp.vessel, (hp.get(sp.vessel) ?? 0) + CONFIG.pathogens[sp.type].hp);
-    const busiest = [...hp].sort((a, b) => b[1] - a[1])[0]?.[0] ?? VESSEL_IDS[0];
-    // (on the organ's own sites, not the zoomed-out map's far outer ones)
-    const site = SITES.find((x) => x.index >= 0 && (x.vessel === busiest || (x.stem && entryOf(x.vessel) === entryOf(busiest))) && !s.nodes.some((n) => n.site === x.id))
-      ?? SITES.find((x) => x.index >= 0 && !s.nodes.some((n) => n.site === x.id)) ?? SITES.find((x) => !s.nodes.some((n) => n.site === x.id));
+    for (const sp of waveSpawns(1, level, stage, perks.mode, s.vary)) hp.set(sp.vessel, (hp.get(sp.vessel) ?? 0) + CONFIG.pathogens[sp.type].hp);
+    const sum = (up: (r: VesselId) => boolean) => [...hp].reduce((n, [r, h]) => n + (up(r) ? h : 0), 0);
+    const comes = (x: Site) => sum((r) => entryOf(r) === entryOf(x.vessel)), passes = (x: Site) => sum((r) => r === x.vessel || (x.stem && entryOf(r) === entryOf(x.vessel)));
+    const free = SITES.filter((x) => !s.nodes.some((n) => n.site === x.id)), own = free.filter((x) => x.index >= 0);
+    const site = own.sort((a, b) => comes(b) - comes(a) || passes(b) - passes(a))[0] ?? free[0];
     if (site) s.nodes.push({ id: s.nextId++, site: site.id, vessel: site.vessel, type: 'igm', cd: 0, flash: 0, targets: [], wavesFought: 0 });
   }
   s.wounds = woundsFor(s);
@@ -583,7 +585,7 @@ function giveFreeNodes(s: State) {
  *  organ no longer has are dropped; an organ that does not exist starts a fresh heart. */
 export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   if (!(run.level >= 0 && run.level < LEVELS.length)) return newGame(0, perks);
-  const s = newGame(run.level, perks, undefined, Math.max(0, Math.floor(run.stage ?? 0)));
+  const s = newGame(run.level, perks, undefined, Math.max(0, Math.floor(run.stage ?? 0)), Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0);
   const L = LEVELS[run.level];
   s.wave = Math.max(1, Math.min(L.waves.length, Math.floor(run.wave)));
   // an endless stage saved before it began starts as its "Stage" button starts it: the new organ's own energy, the
@@ -598,7 +600,6 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   s.heartHp = Math.max(1, Math.min(L.hp, run.heartHp));
   if (!fresh) s.energy = Math.max(0, Math.floor(run.energy));
   s.borrowed = (run.borrowed ?? []).filter((b, i, a) => CONFIG.pathogens[b]?.taxon && a.indexOf(b) === i);
-  s.vary = Number.isInteger(run.vary) && run.vary! > 0 ? run.vary! : 0;
   s.goldEarned = Math.max(0, Math.floor(run.goldEarned ?? 0));
   if (typeof run.daily === 'string') { s.daily = run.daily.slice(0, 10); if (run.dailyV === 2) s.dailyV = 2; }
   if (run.strain && CONFIG.pathogens[run.strain]?.taxon && !CONFIG.pathogens[run.strain].boss) s.strain = run.strain;

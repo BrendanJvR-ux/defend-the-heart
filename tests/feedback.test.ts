@@ -83,7 +83,8 @@ describe('Phase 1 feedback', () => {
     expect([x.musicVol, x.sfxVol, x.ambientVol]).toEqual([100, 100, 100]);
     expect([x.heartbeat, x.numbers, x.shake]).toEqual(['on', 'on', 'on']);
     // (and the two added with the full-window battlefield: every piece of a burst drawn, the tissue's own life drawn)
-    expect([x.graphics, x.particles, x.ambient]).toEqual(['high', 'full', 'on']);
+    // (Automatic since the phones' pass: it draws High, as below, and goes lower only where that is slow)
+    expect([x.graphics, x.particles, x.ambient]).toEqual(['auto', 'full', 'on']);
     expect(display).toEqual({ damageNumbers: true, shake: true, quality: 'high', screenEffects: true, particles: 1, ambient: true });
     // with no audio started (as here) the sound calls do nothing, and don't throw
     expect(() => { setFxLevels('quiet', 'off'); setFxLevels(0.3, 'on'); setAmbientVolume(0.5); setAmbience(1, 90); setMusicLevel(0); sfx.fire('igm'); sfx.mastBoom(); sfx.place(); sfx.waveClear(); }).not.toThrow();

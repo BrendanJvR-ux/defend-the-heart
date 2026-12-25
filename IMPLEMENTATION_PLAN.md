@@ -439,3 +439,10 @@ Seven phases, each committed locally when its checks pass; results in RELEASE_CH
 7. Visual review, before and after (done).
 
 Released to the game's own site on 2026-12-25 on the owner's say-so (gh-pages bd79b24, built from af1ae0c).
+
+## Smartphones, and the five known faults (2026-12-25)
+
+The five known faults of the live version are mended, and the game fits and runs on thirteen phone sizes, in Chrome and in
+Apple's own engine on this Mac; see RELEASE_CHECKLIST.md, "Smartphones". Committed locally; not pushed, not deployed.
+What remains is the owner's: try it on a real iPhone and a real Android phone (sound with the first tap, the screen staying
+on through a wave, how warm it gets), and say whether to ship it.

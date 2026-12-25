@@ -5,7 +5,7 @@ import { newGame, startWave, advance, placeNode, nodeAt, resumeGame, SPEEDS, STE
 import { SAVE_KEY, freshCareer, loadCareer, snapshot, NO_PERKS, type KV, type RunSave } from '../src/career';
 import { experiments } from '../src/experiments';
 import { QUALITY, capped } from '../src/draw';
-import { loadSettings } from '../src/settings';
+import { freshAuto, loadSettings } from '../src/settings';
 import { freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryText, saveTelemetry, loadTelemetry, TELEMETRY_KEY } from '../src/telemetry';
 
 afterEach(() => { experiments.research = false; experiments.events = false; experiments.challenges = false; });
@@ -72,10 +72,11 @@ describe('Saves from earlier versions still load', () => {
 describe('Graphics quality', () => {
   const withStored = (o: object) => { (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => JSON.stringify(o), setItem() {} }; };
   afterEach(() => { delete (globalThis as { localStorage?: unknown }).localStorage; });
-  it('High unless chosen; an unknown level is not trusted', () => {
-    withStored({}); expect(loadSettings().graphics).toBe('high');
+  it('Automatic unless chosen, which starts with High; an unknown level is not trusted', () => {
+    withStored({}); expect(loadSettings().graphics).toBe('auto'); expect(freshAuto().now).toBe('high');
     withStored({ graphics: 'low' }); expect(loadSettings().graphics).toBe('low');
-    withStored({ graphics: 'extreme' }); expect(loadSettings().graphics).toBe('high');
+    withStored({ graphics: 'extreme' }); expect(loadSettings().graphics).toBe('auto');
+    withStored({ graphics: 'high' }); expect(loadSettings().graphics).toBe('high');
     withStored({ graphics: 'ultra' }); expect(loadSettings().graphics).toBe('ultra');
     withStored({ graphics: 'auto' }); expect(loadSettings().graphics).toBe('auto');
   });

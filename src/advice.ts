@@ -2,7 +2,7 @@
 // did it (sim.ts leakSummary), how thinly that vessel was guarded, energy and cells left unused, a fever never
 // raised, a cytokine storm's cost, IgG nodes aimed at the wrong bacterium. Pure, so it is tested; main.ts shows it.
 import { CONFIG, type BacteriumType, type VesselId } from './config';
-import { leakSummary, nodeCost, feverCost, UNITS, unitName, type State } from './sim';
+import { leakSummary, nodeCost, nodeLevel, feverCost, UNITS, unitName, type Spawn, type State } from './sim';
 
 export interface Tip { id: string; text: string }
 
@@ -40,4 +40,30 @@ export function defeatTips(s: State, entryOf: (v: VesselId) => VesselId, vesselN
   const storm = s.stats.stormLoss ?? 0;
   if (storm >= 2) out.push({ id: 'storm', text: `The cytokine storm cost ${storm} health: when the meter nears the red line, hold back a combination and let it fall.` });
   return out.slice(0, max);
+}
+
+// ── The tips before the heart's waves: what each asks for, read against what stands on the map ──
+export type HeartTipId = 'heart3' | 'heart4' | 'heart5' | 'heart6';
+/** The words of one of the heart's tips, and whether what it asks for is done already (it then goes, or never comes).
+ *  `coming`: the pathogens of the wave to come; `evolve`: how a node is made to evolve, and the game paused. */
+export function heartTip(id: HeartTipId, s: State, coming: readonly Spawn[], entryOf: (v: VesselId) => VesselId, vesselName: (v: VesselId) => string, pauseKey = 'Space'): { body: string; done: boolean } {
+  /** The vessels the wave's bacteria come up, or its viruses. */
+  const up = (bacteria: boolean) => [...new Set(coming.filter((x) => !!CONFIG.pathogens[x.type].taxon === bacteria).map((x) => entryOf(x.vessel)))];
+  const by = (v: VesselId) => `the ${vesselName(v).toLowerCase()}`, either = (vs: VesselId[]) => (vs.length ? vs.map(by).join(' or ') : 'a vessel they come up');
+  const iga = s.nodes.filter((n) => n.type === 'iga').map((n) => entryOf(n.vessel)), igg = s.nodes.filter((n) => n.type === 'igg');
+  if (id === 'heart3') {
+    const to = up(false), price = CONFIG.nodes.iga.cost;
+    return { done: iga.some((v) => to.includes(v)), body: iga.length
+      ? `Fast viruses next, up ${either(to)}. Your IgA stands beside another vessel, where it cannot slow them: put one (${price} energy) beside theirs.`
+      : `Fast viruses next. An IgA (${price} energy) is quick and light, and every hit slows what it strikes, so your other nodes can land theirs. Put one beside ${either(to)}, where the viruses come in.` };
+  }
+  if (id === 'heart4') return { done: s.nodes.some((n) => nodeLevel(n) > 1),
+    body: `Two fronts this time. Sites are few, so make nodes stronger: click one and Evolve (a gold arrow marks the ones you can afford). Press Pause (or press ${pauseKey}) whenever you need to think.` };
+  if (id === 'heart5') return { done: igg.some((n) => n.targets.includes('saureus')), body: igg.length
+    ? 'Your IgG is the sniper, but it is aimed at another bacterium: click it and re-aim it at staph, which it then hits twice as hard as an IgM. Staph\'s trick: a clot shield halves its first 2 antibody hits.'
+    : `Place an IgG (${CONFIG.nodes.igg.cost} energy), the sniper, and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` };
+  const to = up(true), net = iga.find((v) => to.includes(v));
+  return { done: (s.stats.sent?.neutrophil ?? 0) > 0,
+    body: `A new cell beside the map: the neutrophil, the devourer (${CONFIG.cells.neutrophil.energy} energy). Sent up a vessel, it engulfs the first bacterium it meets. ${net
+      ? `Up ${by(net)}, where your IgA stands, it casts an Immune Net that catches two more.` : `With an IgA beside ${either(to)}, it casts an Immune Net there that catches two more.`}` };
 }

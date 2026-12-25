@@ -10,6 +10,27 @@ const PAPER_RGB = [242, 233, 212];
 
 export function seeded(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 
+/** Boxes with round corners for a browser that has no call for them (Safari before 16: an iPhone 7 stays at 15). */
+export function roundBoxes(ctx: CanvasRenderingContext2D) {
+  if (typeof ctx.roundRect === 'function') return;
+  ctx.roundRect = function (this: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number) {
+    const r = Math.min(radius, w / 2, h / 2);
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+  } as CanvasRenderingContext2D['roundRect'];
+}
+if (typeof CanvasRenderingContext2D !== 'undefined') roundBoxes(CanvasRenderingContext2D.prototype);
+
+/** An outline that never changes, traced once and kept by its name. */
+const paths = new Map<string, Path2D>();
+export function keptPath(name: string, trace: (p: Path2D) => void): Path2D {
+  let p = paths.get(name);
+  if (!p) { trace(p = new Path2D()); paths.set(name, p); }
+  return p;
+}
+
 /** A fixed hash of up to three integers to [0, 1): the same stroke breaks in the same place every time. */
 function hash(a: number, b: number, c: number) {
   let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;

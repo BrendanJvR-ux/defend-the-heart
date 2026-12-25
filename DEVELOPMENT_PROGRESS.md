@@ -1666,3 +1666,28 @@ and words share one pattern and keep off nodes, vessels and each other (`src/sta
 notes; the panel and the ring offer what the organ allows; the title, the end cards and the Daily page fit every window,
 a phone's of 340 px too. No rule changed; 1144 tests pass. All seven phases were pushed and deployed to the game's
 own site on 2026-12-25 (gh-pages bd79b24), and played there with a save of the old version.
+
+## Smartphones, and the five known faults (2026-12-25)
+
+On the owner's word ("fix all 5 and made sure it fits and runs well in smartphone screens"). Figures, sizes and what was
+not checked: RELEASE_CHECKLIST.md, "Smartphones". No rule changed.
+
+The five: the free node of the research "Starting node" stands by this game's own first wave (`newGame` knows its shuffle
+from the start: src/sim.ts); a placed node's card and the list of kinds are a column at the side of a phone's map, away
+from the site (`sideSpot`, src/callout.ts); every note over a phone's map has a place of its own clear of sites, entrances
+and tags, or is one line (`clearSpot`, `entrances`, and src/phoneNotes.ts, new); what a node fires at is one line with two
+arrows on a phone (`prioStep`, src/nodeCard.ts); the heart's tips look at what stands on the map (`heartTip`,
+src/advice.ts).
+
+Phones: thirteen window sizes (tests/phones.ts), a column at the right laid out anew, pages with controls for a finger (in
+src/style.css between "Phones held sideways: the pages" and "end of the pages on a phone"), sound and full screen in the
+game's menu, larger text only as far as a page has room. Speed: many things of a kind drawn as one shape, outlines kept
+(`keptPath`, src/ink.ts), a boss wave's picture of the map made beforehand (`viewInsets(true)`), Automatic graphics by
+default and judged by stretches of five seconds (`autoStep`, src/settings.ts). A phone's own ways: sound as the finger
+lifts (`soundOnTouch`, src/sound.ts), the screen kept on in a wave (`stayAwake`), a wave that waits when the phone is turned
+upright (`whenUpright`), the page kept in place but not under a keyboard (`keepInPlace`, all in src/orientation.ts), a
+stand-in for the drawing call iOS 15 lacks (`roundBoxes`, src/ink.ts), every other picture on a screen of 120 (`tooSoon`,
+src/draw.ts), the page's colours left alone by a browser that darkens pages (`color-scheme` in index.html).
+
+Lessons: in Apple's engine a container's own units (`cqi`) are not divided by `zoom`, so the style sheet uses none (a test
+keeps it so); a finger's landing is no consent for sound there; speed measured with other game tabs left open is worthless.

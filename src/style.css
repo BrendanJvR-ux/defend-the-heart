@@ -10,10 +10,13 @@
   --sketch: 10px 3px 9px 4px / 4px 9px 3px 10px;
   --sketch-sm: 6px 2px 7px 3px / 3px 6px 2px 7px;
   --serif: Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  /* the window's own margins, read by the script too (a notch, a camera hole, the home bar) */
+  --safe-left: env(safe-area-inset-left, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* (an iPhone held sideways enlarges a page's words by itself unless told not to) */
+html, body { margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; } /* (a finger's swipe down is no wish to load the game anew) */
 /* no double-tap zoom or long-press text selection getting in the way of play */
 #app { touch-action: manipulation; }
 #board, #hud, #panel button, .popover button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -608,7 +611,7 @@ em.gram.pos { color: #5a2a8a; } em.gram.neg { color: #b23a5a; }
 .organRow button:not(:first-child) { flex: 0 0 104px; font-size: 13.5px; }
 .organRow small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
 .organRow .primary small { color: var(--red-dark); }
-@media (max-width: 640px) { .organsPage { grid-template-columns: 1fr; } }
+@media (orientation: portrait) and (max-width: 640px) { .organsPage { grid-template-columns: 1fr; } }
 
 /* ── The HUD and the panel, finished like the map: parchment shading, small inked icons, ruled card heads ── */
 #hud, #panel { background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #e9dcc0); }
@@ -1216,7 +1219,7 @@ body.shell #app #immune .lab { display: block; font-size: 10px; }
 body.shell #app #immune .meter { width: 100%; }
 body.shell #app #immune small { min-width: 0; font-size: 11.5px; }
 body.shell #app #cellInfo { position: absolute; right: calc(100% + 8px); top: 0; width: min(300px, 60vw); display: none; padding: 7px 11px; font-size: 13px; line-height: 1.35; text-align: left; background: var(--paper); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); box-shadow: 2px 3px 0 rgba(35, 26, 20, 0.3); -webkit-line-clamp: none; }
-body.shell #app #cellInfo.on, body.shell #app #cellBar:hover #cellInfo, body.shell #app #cellBar:focus-within #cellInfo { display: block; }
+body.shell #app #cellInfo.on, body.shell:not(.compact) #app #cellBar:is(:hover, :focus-within) #cellInfo { display: block; }
 body.shell #app #cellBar .infected { grid-column: 1 / -1; margin: 0; text-align: center; max-width: 58px; line-height: 1.1; }
 /* (a short window: the rail two squares wide) */
 @media (max-height: 660px) { body.shell { --rail-cols: 2; } body.shell #app #cellBar .infected { max-width: none; } }
@@ -1359,7 +1362,7 @@ body.shell #app #panel.tipped::after { content: ''; flex: none; height: var(--ti
 .ncFigs { list-style: none; display: flex; margin: 6px 0; padding: 5px 0; border-block: 1px solid rgba(35, 26, 20, 0.4); }
 .ncFigs li { flex: 1 1 0; min-width: 0; padding: 0 4px; text-align: center; }
 .ncFigs li + li { border-left: 1px solid rgba(35, 26, 20, 0.2); }
-.ncFigs b { display: block; font-size: 18px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ncFigs b { display: block; font-size: 18px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ncFigs small { display: block; margin-top: 1px; font-size: 11px; line-height: 1.15; color: var(--soft); }
 .ncAbility { font-size: 13px; }
 .ncAbility b { color: var(--red-dark); }
@@ -1376,6 +1379,7 @@ body.shell #app #panel.tipped::after { content: ''; flex: none; height: var(--ti
 .nodeCard button.evolve[disabled] img { opacity: 0.6; }
 .nodeCard .prio { gap: 3px; margin: 6px 0; }
 .nodeCard .prio button { min-height: 25px; padding: 1px 7px; font-size: 12px; }
+@media (pointer: coarse) { .nodeCard .prio button { min-height: 36px; padding: 3px 10px; } } /* (a tablet; on a phone it is one line with two arrows) */
 .nodeCard [data-act="repair"] { width: 100%; margin: 4px 0; }
 .ncLast { display: flex; align-items: center; gap: 8px; }
 .ncLast p { flex: 1; min-width: 0; font-size: 12.5px; color: var(--soft); }
@@ -1684,6 +1688,7 @@ svg.bench { display: block; width: 100%; height: auto; max-height: 160px; stroke
 /* (the three actions and "More" stay in sight at the foot of a long end plate, whatever is written above them; the
    last shadow is paper under the foot, down to the plate's edge, so that nothing scrolls past beneath it: a shadow,
    not a box, so that it adds nothing to scroll to on a plate that fits) */
+body.shell.compact #overlay .ways,
 .endFoot { position: sticky; bottom: calc(-1 * var(--py)); z-index: 2; margin: 8px calc(4px - var(--px)) calc(-1 * var(--py)); padding: 8px calc(var(--px) - 4px) 13px; background: linear-gradient(to top, transparent 3px, rgba(35, 26, 20, 0.55) 3px 3.8px, transparent 3.8px), var(--paper); box-shadow: 0 -9px 9px -7px var(--paper), 0 -1px 0 rgba(35, 26, 20, 0.12); }
 .endActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .endActions button { flex: 1 1 150px; min-height: 46px; }
@@ -1732,93 +1737,248 @@ body.shell #app #notices > #bossBar.peek { opacity: 1; }
    right holds everything: the figures and the buttons at its head, the rail of cells in a wave (or the way to the wave's
    details and Start wave between waves) at its foot. The panel opens over the map, beside the column; an attack's or a
    replay's own controls live in the panel, so there the column widens and the panel stands in it. */
-body.shell.compact { --tab-row: 0px; --panel-w: 262px; --col-w: 138px; --dock-r: calc(var(--col-w) + 10px); --rail-cols: 3; }
+body.shell.compact { --tab-row: 0px; --panel-w: 262px; --col-w: 138px; --dock-r: calc(var(--col-w) + 6px + max(4px, env(safe-area-inset-right, 0px))); --rail-cols: 3; }
 body.shell.compact.panel-forced { --col-w: 250px; }
 /* (a page needs the whole width: it lies over the column, whose Menu button it covers; a press there is one on the shade, and closes it as well) */
 body.shell.compact.menu-open #app #hud { z-index: 10; }
-body.shell.compact #app #hud { top: max(4px, env(safe-area-inset-top)); left: auto; right: max(4px, env(safe-area-inset-right)); width: var(--col-w); display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+/* (the figures, each known by its picture, its name for a screen reader alone: health and energy on one line, the health's
+   bar under them, then the wave; the buttons for a thumb. The sound and full screen are in the menu there: src/gameMenu.ts) */
+body.shell.compact #app #hud { top: max(4px, env(safe-area-inset-top)); left: auto; right: max(4px, env(safe-area-inset-right)); width: var(--col-w); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 4px; padding: 6px 7px 7px; pointer-events: auto; background: radial-gradient(ellipse at 30% 0%, #f8f1e0, var(--paper) 60%, #e9dcc0); border: 2px solid var(--ink); border-radius: var(--sketch); box-shadow: inset 0 0 0 2.5px var(--paper), inset 0 0 0 3.2px rgba(35, 26, 20, 0.45), 3px 4px 0 rgba(35, 26, 20, 0.3); }
 body.shell.compact #hud .hud-id { display: none; }
-body.shell.compact #hud .stats-vital, body.shell.compact #hud .hud-own { height: auto; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 4px 7px 5px; }
-body.shell.compact #hud .stats-own { padding: 0; border: 0; gap: 10px; flex: 1 1 100%; justify-content: space-between; }
-body.shell.compact #hud .stat dt { font-size: 9px; letter-spacing: 0.05em; }
-body.shell.compact #hud .stat dd { font-size: 16px; gap: 4px; }
-body.shell.compact #hud .stats-own .stat dd { font-size: 17px; }
-body.shell.compact #hud .stat dd::before { width: 14px; height: 14px; }
-body.shell.compact #hud .stat-hp { flex: 1 1 100%; }
-body.shell.compact #hud .stat-hp .bar { display: inline-block; flex: 1 1 auto; width: auto; min-width: 30px; height: 11px; }
-body.shell.compact #hud .stat-vitals, body.shell.compact #hud .waveTrack { display: none; }
-body.shell.compact #hud .stat-wave { flex: 1 1 100%; }
-body.shell.compact #hud .stat-wave dd { flex-wrap: wrap; }
-body.shell.compact #hud .waveLeft { display: inline; font-size: 11.5px; }
-body.shell.compact #threats { display: inline-flex; flex-wrap: wrap; gap: 0 5px; font-size: 11.5px; }
+body.shell.compact #hud :is(.stats-vital, .hud-own, .stats-own) { display: contents; }
+body.shell.compact #hud .stat dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body.shell.compact #hud .stat dd { font-size: 15px; line-height: 18px; gap: 3px; } body.shell.compact #hud #energy.long { font-size: 13.5px; } body.shell.compact #hud #energy.longer { font-size: 11px; }
+body.shell.compact #hud .stat dd::before { width: 13px; height: 13px; margin: 0; }
+body.shell.compact #hud .stat-hp { grid-area: 1 / 1 / 2 / 3; } body.shell.compact #hud .stat-energy { grid-area: 1 / 2 / 2 / 3; align-self: start; }
+body.shell.compact #hud .stat-hp dd { flex-wrap: wrap; gap: 4px 3px; }
+body.shell.compact #hud #hp { flex: 1 0 calc(100% - 16px); font-size: 13.5px; line-height: 18px; }
+body.shell.compact #hud .stat-hp .bar { display: block; flex: 1 1 50px; width: auto; min-width: 50px; height: 9px; border-width: 1.5px; }
+body.shell.compact #hud #aid { margin: 0; } body.shell.compact #hud #aid b { font-size: 11px; line-height: 13px; }
+body.shell.compact #hud :is(.stat-vitals, .waveTrack) { display: none; }
+body.shell.compact #hud .stat-wave { grid-column: 1 / 3; }
+body.shell.compact #hud .stat-wave dd { flex-wrap: wrap; position: relative; padding-left: 16px; } body.shell.compact #hud .stat-wave dd::before { position: absolute; left: 0; top: 2.5px; }
+body.shell.compact #hud :is(.waveLeft, .stageNo) { display: inline; font-size: 12px; }
+body.shell.compact #threats { display: inline-flex; flex-wrap: wrap; gap: 0 5px; font-size: 12px; }
 body.shell.compact[data-phase="combat"] #threats { display: none; }
-/* (a set number to a row: left to fit as many as it can, the box was measured for one row more than it showed) */
-body.shell.compact #hud .hud-buttons { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-/* (the wide column of an attack or a replay: health and wave on one line, every button on the next, so what is played
-   with below them has the room) */
-body.shell.compact.panel-forced #hud .hud-buttons { grid-template-columns: repeat(5, 1fr); }
-body.shell.compact.panel-forced #hud :is(.stat-hp, .stat-wave) { flex: 0 1 auto; }
-body.shell.compact.panel-forced #hud .stat-hp { flex: 1 1 60%; min-width: 0; }
-body.shell.compact.panel-forced #hud .stats-vital { flex-wrap: nowrap; }
-body.shell.compact.panel-forced #hud .stat-energy { display: flex; align-items: baseline; gap: 8px; }
-body.shell.compact #hud .hud-buttons button { height: 34px; min-width: 0; padding: 0; }
-body.shell.compact #btnSpeed .ic { display: none; }
+body.shell.compact #hud .hud-buttons { grid-column: 1 / 3; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; margin-top: 2px; }
+body.shell.compact #hud .hud-buttons button { height: 40px; min-width: 0; padding: 0; }
+body.shell.compact #hud :is(#btnSound, #btnFull) { display: none; }
+/* (it has no room to grow: larger text is for the cards over the map, the notes, the panel and the pages) */
+body.shell.compact #app :is(#hud, #cellBar, #panelTab, #btnPanel, #fieldStart) { --ui: 1; }
+body.shell.compact #btnSpeed .ic { display: none; } body.shell.compact #btnSpeed b { font-size: 16px; }
 body.shell.compact #btnMenu .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-body.shell.compact #app #cellBar { top: auto; bottom: max(4px, env(safe-area-inset-bottom)); right: max(4px, env(safe-area-inset-right)); width: var(--col-w); padding: 5px; gap: 4px; align-items: stretch; }
-body.shell.compact #app #cellSqs { grid-template-columns: repeat(3, 1fr); gap: 4px; }
-body.shell.compact #app #cellBar .cellSq { width: auto; height: 38px; }
-body.shell.compact #app #cellBar .cellSq :is(img, svg) { width: 22px; height: 22px; margin-top: 1px; }
-body.shell.compact #app #cellBar .cellSq.feverSq .feverGlyph { font-size: 18px; margin-top: 1px; }
-body.shell.compact #app #cellBar .cellSq small { font-size: 10px; }
+/* (the wide column of an attack or a replay: health and wave on one line; under them the three buttons, and beside those
+   what is left to spend with its name. Once an attack is over that says nothing more) */
+body.shell.compact.panel-forced #hud :is(.stats-vital, .hud-own) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 9px; grid-column: 1 / 3; justify-self: stretch; height: auto; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+body.shell.compact.panel-forced #hud .stat-hp { flex: 1 1 auto; } body.shell.compact.panel-forced #hud .stat-hp dd, body.shell.compact.panel-forced #hud .stat-wave dd { flex-wrap: nowrap; } body.shell.compact.panel-forced #hud #hp { flex: none; }
+body.shell.compact.panel-forced #hud .stat-hp .bar { flex: 1 1 24px; min-width: 24px; }
+body.shell.compact.panel-forced #hud .hud-buttons { flex: 1 1 0; margin: 0; } body.shell.compact.panel-forced #hud .hud-buttons button { height: 36px; }
+body.shell.compact.panel-forced #hud .stats-own { display: block; order: 2; flex: none; padding: 0; border: 0; } body.shell.compact.panel-forced #hud .stat-energy { text-align: center; }
+body.shell.compact.panel-forced #hud .stat-energy dt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; line-height: 13px; letter-spacing: 0; text-transform: none; } body.shell.compact.panel-forced #hud .stat-energy dd { font-size: 14px; } body.shell.compact.panel-forced #hud .stat-energy dd::before { display: none; }
+body.shell.compact.attacking:not(.panel-forced) #hud .stat-energy { display: none; }
+/* (the cells' squares stand at the column's foot and share the height the figures leave them, so they never go under those) */
+body.shell.compact #app #cellBar { top: auto; bottom: max(4px, env(safe-area-inset-bottom)); right: max(4px, env(safe-area-inset-right)); width: var(--col-w); max-height: calc(100% - var(--col-h, 110px) - 13px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 5px; gap: 3px; align-items: stretch; }
+body.shell.compact #app #cellBar > * { flex: none; }
+body.shell.compact #app #cellSqs { flex: 0 1 auto; min-height: 0; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(30px, 1fr); align-items: stretch; gap: 4px; }
+body.shell.compact #app #cellBar .cellSq { width: auto; height: auto; min-height: 30px; padding: 1px 0; overflow: visible; }
+body.shell.compact #app #cellBar .cellSq :is(img, svg, .feverGlyph) { flex: 0 1 28px; min-height: 0; width: 28px; height: 28px; margin: 0; }
+body.shell.compact #app #cellBar .cellSq img { object-fit: contain; }
+body.shell.compact #app #cellBar .cellSq.feverSq .feverGlyph { display: grid; place-items: center; font-size: 19px; line-height: 1; }
+body.shell.compact #app #cellBar .cellSq small { flex: none; margin: 0; font-size: 11.5px; line-height: 1.05; }
+body.shell.compact #app #cellBar .cellSq .free { font-size: 11px; top: -4px; right: -4px; }
+/* (on the lowest phones the price stands over the foot of its picture, which keeps its size) */
+@media (max-height: 310px) { body.shell.compact #app #cellBar .cellSq small { margin-top: -6px; text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 4px var(--paper); } }
+body.shell.compact #app #cellBar .infected { grid-column: 1 / -1; align-self: center; font-size: 11px; line-height: 1; }
 body.shell.compact #app #immune { flex-direction: row; align-items: center; gap: 5px; padding: 0 0 3px; }
 body.shell.compact #app #immune .lab { display: none; }
 body.shell.compact #app #immune .meter { flex: 1; width: auto; }
-body.shell.compact #app #cellInfo { font-size: 12px; top: auto; bottom: 0; }
-body.shell.compact #app #fieldStart { right: max(4px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom)); width: var(--col-w); min-height: 46px; padding: 4px; font-size: 16px; }
-body.shell.compact #app #panelTab { top: auto; right: max(4px, env(safe-area-inset-right)); bottom: calc(max(4px, env(safe-area-inset-bottom)) + 52px); width: var(--col-w); }
-body.shell.compact #app #btnPanel { flex: 1; min-height: 36px; font-size: 14px; }
+/* (what the cell in hand does: a note clear of every vessel, src/phoneNotes.ts, through which a touch goes to the map) */
+body.shell.compact #app #cellInfo { left: 0; top: 0; right: auto; bottom: auto; width: max-content; max-width: min(290px, 36vw); padding: 4px 9px 6px; font-size: 12.5px; line-height: 1.3; pointer-events: none; }
+body.shell.compact #app #cellInfo.wide { max-width: min(430px, 54vw); } body.shell.compact #app #cellInfo.narrow { max-width: min(210px, 26vw); }
+body.shell.compact #app #fieldStart { right: max(4px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom)); width: var(--col-w); min-height: 48px; padding: 4px; font-size: 16px; }
+body.shell.compact #app #panelTab { top: auto; right: max(4px, env(safe-area-inset-right)); bottom: calc(max(4px, env(safe-area-inset-bottom)) + 54px); width: var(--col-w); }
+body.shell.compact #app #btnPanel { flex: 1; min-height: 38px; font-size: 14px; }
 body.shell.compact[data-phase="combat"] #app #panelTab { display: none; }
 /* (lines in the middle of a card end evenly: no word left alone on the last) */
 .plate > p, #discovery p, #waveSummary .news { text-wrap: balance; }
 /* (a wave's end on a small window: its figures small, so that the map shows round it) */
-body.shell.compact #app #waveSummary { top: 8px; min-width: 0; max-width: 380px; padding: 6px 14px 7px; font-size: 12px; }
+body.shell.compact #app #waveSummary.brief .verdict { letter-spacing: 0.08em; } body.shell.compact #app #waveSummary.brief .verdict::before, body.shell.compact #app #waveSummary.brief .verdict::after { display: none; }
+/* (a new boss's card within the lowest window: a smaller picture with Ready under it, the words beside them) */
+body.shell.compact #app #bossIntro { left: calc((100% - var(--dock-r) + max(4px, env(safe-area-inset-left, 0px))) / 2); width: 540px; max-height: calc(100% - 12px); overflow-y: auto; align-items: start; gap: 14px; padding: 9px 14px 10px; }
+body.shell.compact #app #bossIntro .pic { width: 96px; padding: 4px; margin-bottom: 50px; } body.shell.compact #app #bossIntro .pic > * { width: 100%; height: auto; }
+body.shell.compact #app #bossIntro h4 { font-size: 20px; line-height: 1.15; margin: 0 0 3px; } body.shell.compact #app #bossIntro h4 .bossTitle { font-size: 14px; } body.shell.compact #app #bossIntro p { font-size: 13px; line-height: 1.3; margin: 0 0 4px; }
+body.shell.compact #app #bossIntro button { position: absolute; left: 14px; bottom: 10px; width: 96px; min-height: 40px; margin: 0; }
 body.shell.compact #app #waveSummary .verdict { font-size: 15px; margin: 0; } body.shell.compact #app #waveSummary h4 { font-size: 12.5px; }
 body.shell.compact #app #waveSummary ul { margin-top: 2px; gap: 0 12px; } body.shell.compact #app #waveSummary li b { font-size: 13.5px; } body.shell.compact #app #waveSummary .news { margin-top: 4px; padding-top: 3px; font-size: 12px; }
 /* (a combination found, on a small window: its name and its pair, under a boss's bar and never over half the map) */
-body.shell.compact #app #discovery { top: calc(8px + var(--boss-room, 0px)); width: auto; padding: 3px 16px 5px; border-top-width: 4px; }
-body.shell.compact #app #discovery small { font-size: 9.5px; letter-spacing: 0.12em; } body.shell.compact #app #discovery b { font-size: 17px; margin: 0; } body.shell.compact #app #discovery i { font-size: 12px; margin: 0; } body.shell.compact #app #discovery .coll { display: none; }
-body.shell.compact #app #waveBanner { top: 8px; min-width: 0; padding: 3px 18px 5px; font-size: 18px; }
-body.shell.compact #app #waveBanner small { font-size: 10px; }
-body.shell.compact.boss-up #app #waveBanner { top: 58px; }
+body.shell.compact #app #discovery { padding: 3px 16px 5px; border-top-width: 4px; }
+body.shell.compact #app #discovery small { font-size: 10.5px; letter-spacing: 0.06em; } body.shell.compact #app #discovery b { font-size: 17px; margin: 0; } body.shell.compact #app #discovery i { font-size: 12px; margin: 0; } body.shell.compact #app #discovery .coll { display: none; }
 body.shell.compact #app #tip.onPanel { right: var(--dock-r); max-height: calc(100% - 60px); }
 /* cards, notes and the panel at the phone's size: nothing smaller than 11 px, buttons for a thumb */
 body.shell.compact #app .popover { width: min(270px, 42vw); max-height: calc(100% - 12px); padding: 9px 11px; font-size: 13px; }
 body.shell.compact #app .popover.wide { width: min(560px, 74vw); }
 body.shell.compact #app .popover.planPop { width: min(340px, 50vw); }
-/* (the kinds of node to place, by touch: one narrow column, so that the site and its reach stay in sight beside it, and
-   all seven show at once down to a window 340 px high) */
-body.shell.compact #app .popover.kindsCard { width: min(318px, 46vw); padding: 7px 10px 8px; }
-body.shell.compact #app .kindsCard h3 { font-size: 15px; }
-body.shell.compact #app .kindsCard .types { gap: 3px; margin-top: 4px; }
-body.shell.compact #app .kindsCard .types button { padding: 2px 9px 2px 6px; font-size: 14px; line-height: 1.12; }
+/* (a card about one site stands in a column at the side of the map away from it, as wide as src/callout.ts sideWidth
+   says: the site, its reach and the organ stay in sight beside it) */
+body.shell.compact #app .popover:is(.nodeCard, .kindsCard) { padding: 7px 10px 8px; }
+body.shell.compact #app .popover .x { top: 2px; right: 2px; min-width: 38px; min-height: 36px; padding: 0; }
+body.shell.compact #app .kindsCard h3 { font-size: 15px; line-height: 1.1; min-height: 32px; display: flex; align-items: center; margin: 0; padding-right: 34px; } /* (the × beside it, not over the first kinds) */
+body.shell.compact #app .kindsCard .types { gap: 4px; margin-top: 2px; }
+body.shell.compact #app .kindsCard .types button { gap: 6px; padding: 2px 7px 2px 5px; font-size: 14px; line-height: 1.12; }
 body.shell.compact #app .kindsCard .types button small { line-height: 1.12; }
-body.shell.compact #app .kindsCard .types img { width: 40px; height: 31px; }
-body.shell.compact #app .kindsCard .types:has(> :nth-child(5)) button { min-height: 42px; }
-@media (max-height: 384px) { body.shell.compact #app .kindsCard .types:has(> :nth-child(5)) button { min-height: 38px; } body.shell.compact #app .kindsCard:has(.types > :nth-child(5)) .sub { display: none; } }
-/* (a placed node's card, on a small window: what it is and does on the left, what can be done with it on the right) */
-body.shell.compact #app .popover.nodeCard:not([hidden]) { display: grid; grid-template-columns: 1fr 1.12fr; gap: 0 12px; align-items: start; width: min(500px, 70vw); padding: 7px 10px; }
-body.shell.compact #app .nodeCard .ncDo { padding: 3px 22px 0 0; }
-body.shell.compact #app .nodeCard .ncDo > .evolve, body.shell.compact #app .nodeCard .ncDo > .ncLast { width: calc(100% + 18px); }
-body.shell.compact #app .nodeCard .ncHead { margin-right: 0; gap: 5px; }
-body.shell.compact #app .nodeCard .ncHead img { width: 58px; height: 46px; }
-body.shell.compact #app #notices { width: min(290px, 31vw); }
-body.shell.compact #app :is(#toast, #waveHint, #organTag, #bossBar) { font-size: 12px; padding: 3px 8px 4px; border-left-width: 4px; }
-body.shell.compact #app #waveHint b { font-size: 13px; }
-body.shell.compact #app #tip { width: min(330px, 44vw); } body.shell.compact #app #tip p { font-size: 12.5px; margin: 0 0 4px; } body.shell.compact #app #tip h3 { font-size: 13.5px; margin: 0; }
+body.shell.compact #app .kindsCard .types img { width: 36px; height: 28px; }
+/* (more kinds than fit one above the other: tiles, each its picture and price over its name; one that cannot be placed says why when it is pressed) */
+body.shell.compact #app .kindsCard.tiles .types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.shell.compact #app .kindsCard.tiles .types button { position: relative; flex-wrap: wrap; justify-content: space-between; gap: 0; min-height: 44px; padding: 2px 6px 3px 4px; }
+body.shell.compact #app .kindsCard.tiles .types button > span { display: contents; }
+body.shell.compact #app .kindsCard.tiles .types img { width: 34px; height: 26px; order: 0; } body.shell.compact #app .kindsCard.tiles .cost { float: none; order: 1; margin: 0; font-size: 15px; }
+body.shell.compact #app .kindsCard.tiles :is(b, i) { order: 2; flex: 1 1 100%; line-height: 1.1; } body.shell.compact #app .kindsCard.tiles b { font-size: min(12.5px, calc((var(--w) - 42px) * 0.07)); margin-right: -6px; /* (as large as its tile has room for, whatever the letters and the text size; --w: the card's width, src/main.ts popWidth) */ } body.shell.compact #app .kindsCard.tiles i { font-size: 12px; }
+body.shell.compact #app .kindsCard.tiles .newTag { position: absolute; top: 3px; left: 42px; } body.shell.compact #app .kindsCard.tiles :is(small, .sub) { display: none; }
+@media (max-height: 300px) { body.shell.compact #app .kindsCard.tiles i { display: none; } }
+/* (a placed node's card: what it is, then what can be done with it, and what it can do last, which is only to be read) */
+body.shell.compact #app .popover.nodeCard:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+body.shell.compact #app .nodeCard > :is(.ncNow, .ncDo) { display: contents; }
+body.shell.compact #app .nodeCard > div > * { flex: none; margin: 0; }
+body.shell.compact #app .nodeCard .ncHead { margin-right: 30px; gap: 6px; }
+body.shell.compact #app .nodeCard .ncHead img { width: 46px; height: 36px; }
+body.shell.compact #app .nodeCard .ncHead h3 { font-size: 15px; }
+body.shell.compact #app .nodeCard .ncHead .sub { margin: 0; font-size: 12px; }
+body.shell.compact #app .nodeCard .where { display: none; }
+body.shell.compact #app .nodeCard .ncFigs { padding: 3px 0; }
+body.shell.compact #app .nodeCard .ncFigs b { font-size: 16px; }
+/* (a small phone, or larger text: four figures stand two to a row) */
+body.shell.compact #app .popover:is(.nodeCard, .inspect) { container-type: inline-size; }
+@container (max-width: 200px) { .popover .ncFigs:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 0; } .popover .ncFigs > :nth-child(3) { border-left: 0; } }
+body.shell.compact #app .nodeCard :is(.evolve, .motto) { order: 1; } body.shell.compact #app .nodeCard :is(.prioStep, .ncDo > .sub) { order: 2; }
+body.shell.compact #app .nodeCard .ncLast { order: 3; } body.shell.compact #app .nodeCard .ncAbility { order: 4; }
+body.shell.compact #app .nodeCard button.evolve { grid-template-columns: 46px 1fr; gap: 0 7px; margin: 0; padding: 3px 7px 5px 5px; }
+body.shell.compact #app .nodeCard button.evolve img { grid-row: 1 / 3; width: 46px; height: 36px; } body.shell.compact #app .nodeCard button.evolve > b { align-self: end; } body.shell.compact #app .nodeCard button.evolve em { align-self: start; line-height: 1.15; }
+body.shell.compact #app .nodeCard button.evolve small { font-size: 12px; line-height: 1.2; }
+body.shell.compact #app .nodeCard .aimCard { padding: 2px 6px; } body.shell.compact #app .nodeCard .aimPic { width: 34px; height: 34px; } body.shell.compact #app .nodeCard .aimWho { display: block; line-height: 1.15; } body.shell.compact #app .nodeCard .aimWho small { margin-right: 5px; } body.shell.compact #app .nodeCard .aimWho .gram { display: block; margin: 0; }
+@media (max-width: 720px) { body.shell.compact #app .nodeCard .ncHead img { display: none; } body.shell.compact #app .kindsCard h3 { font-size: 13.5px; } }
+.prioStep { display: flex; align-items: stretch; gap: 5px; }
+.prioStep button { flex: none; width: 42px; min-height: 38px; padding: 0; font-size: 22px; line-height: 1; }
+.prioStep p { flex: 1; min-width: 0; margin: 0; align-self: center; text-align: center; line-height: 1.15; } .prioStep small { font-size: 11.5px; color: var(--soft); } .prioStep p small:last-child { display: block; }
+/* (the notes over the map: src/phoneNotes.ts puts each where it hides no site, no vessel's mouth and no tag, with all its
+   words or as one line, which a touch opens) */
+body.shell.compact #app #notices { display: contents; }
+body.shell.compact #app :is(#toast, #waveHint, #organTag, #bossBar) { font-size: 12.5px; padding: 3px 8px 4px; border-left-width: 4px; }
+body.shell.compact #app :is(#toast, #waveHint, #organTag, #waveSummary, #discovery, #waveBanner) { position: absolute; z-index: 8; left: 0; top: 0; width: max-content; min-width: 0; max-width: min(280px, 34vw); transform: none; animation: noteIn 0.25s ease both; }
+body.shell.compact #app #waveSummary { max-width: min(380px, 52vw); padding: 6px 14px 7px; font-size: 12px; } body.shell.compact #app #waveSummary.wide { max-width: 62vw; }
+body.shell.compact #app #waveBanner { max-width: none; padding: 3px 12px 4px; font-size: 15px; white-space: nowrap; }
+body.shell.compact #app #waveBanner small { display: inline; margin-right: 8px; font-size: 11px; letter-spacing: 0.06em; }
+body.shell.compact #app :is(#toast, #waveHint, #organTag).narrow { max-width: min(200px, 25vw); } body.shell.compact #app #toast.wide { max-width: 56vw; }
+@keyframes noteIn { from { opacity: 0; } }
+body.shell.compact #app #notices > #bossBar { gap: 8px; width: max-content; min-width: calc(min(420px, 60vw) * var(--ui)); max-width: calc(100vw - var(--dock-r, 0px) - max(4px, env(safe-area-inset-left, 0px)) - 8px); } body.shell.compact #app #notices > #bossBar > .bar { min-width: 60px; }
+/* (they keep clear of the sites, so what is touched there is the note: a finger reaches a site 30 pixels off) */
+body.shell.compact:not(.card-open) #app #notices > :is(#waveHint, #organTag) { pointer-events: auto; cursor: pointer; }
+body.shell.compact #app #waveHint b { font-size: 13.5px; } body.shell.compact #app #waveHint small { font-size: 10.5px; letter-spacing: 0.06em; }
+body.shell.compact #app :is(#waveHint, #organTag, #waveSummary, #discovery, #tip, #cellInfo):is(.brief, .tiny) { display: flex; align-items: center; gap: 7px; width: max-content; max-width: none; min-height: 34px; padding: 0 10px; white-space: nowrap; line-height: 1.2; cursor: pointer; pointer-events: auto; }
+:is(.brief, .tiny)::after { content: "›"; font: 700 19px/1 var(--serif); color: var(--soft); margin-top: -3px; }
+body.shell.compact #app :is(#cellInfo.brief > span, #waveHint.brief :is(small, span), #organTag.brief :is(small, span), #waveSummary.brief > :not(.verdict), #discovery.brief > :not(b), #tip.brief > :not(h3), #tip.tiny > *) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+body.shell.compact #app #tip:is(.brief, .tiny) button { display: none; }
+body.shell.compact #app #tip.tiny::before { content: "Tip"; font-weight: 700; font-style: italic; color: var(--red-dark); }
+body.shell.compact #app .noRoom { visibility: hidden; }
+body.shell.compact #app #tip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; width: min(340px, 46vw); padding: 6px 10px 8px; bottom: auto; }
+body.shell.compact #app #tip.wide { width: min(470px, 62vw); } body.shell.compact #app #tip.narrow { width: min(250px, 34vw); }
+body.shell.compact #app #tip h3 { font-size: 14px; margin: 0; } body.shell.compact #app #tip p { grid-column: 1 / 3; font-size: 12.5px; margin: 0; } body.shell.compact #app #tip button { grid-area: 1 / 2; min-height: 36px; }
 body.shell.compact.attacking #panel h2 { font-size: 17px; margin: 0; } body.shell.compact.attacking #panel h2 small { display: none; } body.shell.compact.attacking #panel .matchLine { margin: 0; font-size: 12px; }
 body.shell.compact #panel button.nextMove { padding: 4px 8px; } body.shell.compact #panel button.nextMove small { font-size: 11.5px; }
 body.shell.compact #panel .card { padding: 6px 8px; } body.shell.compact #panel .card h3 { font-size: 14px; margin-bottom: 5px; padding-bottom: 3px; }
-body.shell.compact #panel .hint { font-size: 12px; margin: 2px 0; } body.shell.compact #panel button { min-height: 34px; font-size: 13px; }
+body.shell.compact #panel summary { min-height: 36px; line-height: 36px; } body.shell.compact #panel .hint { font-size: 12px; margin: 2px 0; } body.shell.compact #panel button { min-height: 34px; font-size: 13px; }
 body.shell.compact #panel .start button { display: none; } /* (Start wave stays on the map, in the column) */
 body.shell.compact #app #panel { top: max(4px, env(safe-area-inset-top)); right: var(--dock-r); max-height: calc(100% - 8px); padding: 7px 8px; gap: 5px; }
 body.shell.compact.panel-forced #app #panel { top: calc(var(--col-h, 110px) + 8px); right: max(4px, env(safe-area-inset-right)); width: var(--col-w); max-height: calc(100% - var(--col-h, 110px) - 12px); }
+
+/* ── Phones held sideways: the pages ──
+   Buttons a finger can press (40 px for the way back and the one thing a page is for, 36 for the rest), and the little
+   height for what the page is about. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #menu .backRow { padding: 4px 0 7px; margin-top: 3px; }
+  #menu .backRow button { min-height: 40px; }
+  #menu .plate { scroll-padding-bottom: 56px; }
+  body.title #menu .plate h2 { font-size: 25px; line-height: 1.1; margin: 0 0 3px; }
+  .menuButtons .newMode { top: -8px; font-size: 10.5px; }
+  .choice3 button { min-height: 38px; } .howto summary { min-height: 40px; } .atlasCard small { font-size: 11px; }
+  #replayFile { min-height: 38px; } #replayFile::file-selector-button { min-height: 34px; margin-right: 8px; padding: 2px 12px; font: 700 13px var(--serif); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); }
+  #menu p a { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
+  /* larger text: as far as there is room (at 1.3 the settings' own buttons hung out of the screen, and the laboratory's room was a slit) */
+  body.text-large #menu .plate { zoom: 1.08; }
+  body.text-larger #menu .plate { zoom: 1.16; }
+  .settings { grid-template-columns: minmax(100px, 24%) minmax(0, 1fr); gap: 8px 12px; }
+  /* the organs: the body narrower, so an organ keeps its name beside its harder replays */
+  #menu .organsPage { grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); gap: 4px 14px; }
+  .organRow button { padding: 3px 8px; } .organRow button:not(:first-child) { flex: 0 0 84px; padding: 3px 4px; font-size: 12.5px; } .organRow small { font-size: 11.5px; }
+  .bmName { font-size: 14px; } .bmNum { font-size: 13px; } .bmStars { display: none; }
+  /* the laboratory: its way back beside its name, then its rooms' tabs; the room has the rest */
+  .labPage { display: grid; grid-template: "foot head" auto "tabs tabs" auto "room room" minmax(0, 1fr) / auto minmax(0, 1fr); gap: 5px 12px; }
+  .labFoot { grid-area: foot; flex-wrap: nowrap; padding: 0; border: 0; } .labHead { grid-area: head; align-items: center; padding: 0; border: 0; } .labTabs { grid-area: tabs; } .labRoom { grid-area: room; }
+  .labFoot button { min-height: 38px; font-size: 13.5px; } .labPage button.quiet { min-height: 38px; } .lookCard button { min-height: 38px; } .honours li > button { min-height: 38px; align-items: center; } .labReset small, .ribbon { font-size: 11px; }
+  body:is(.text-large, .text-larger) .labTab { min-width: 0; font-size: 10.5px; } /* (drawn larger with the page: nine tabs in one row) */
+  .labTab { min-height: 38px; flex-direction: column; gap: 0; padding: 2px 2px 3px; } .labTab svg.labArt { width: 18px; height: 18px; } .labTab.fresh::before { font-size: 10.5px; }
+  body #menu .plate .labTitle h2 { font-size: 17px; line-height: 1; margin: 0; } .labPurse { font-size: 17px; padding: 2px 11px 2px 5px; } .labPurse svg.coin { width: 20px; height: 20px; }
+}
+/* (a name of research in whole words: its column has nothing to spare; where seven columns are too narrow for the longest,
+   on a small phone or with larger text, the tree becomes rows, as in every narrow window) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .labSplit { container: research / inline-size; grid-template-columns: minmax(0, 1fr) 208px; }
+  .rnode { margin: 18px 1px 2px; padding-left: 0; padding-right: 0; } .rname { padding: 0; }
+  @container research (max-width: 682px) {
+    .tree { display: flex; flex-wrap: wrap; } .tree .links, .tree .cap { display: none; }
+    .rnode { width: 25%; padding-top: 8px; min-width: 76px; flex: 1 1 76px; }
+  }
+}
+/* (a narrow one too: research beside what is picked, as on a wider phone; a sheet at the foot would hide all of it) */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+  body #menu .plate .labTitle h2 { font-size: 15px; } .labTab svg.labArt { width: 22px; height: 22px; } .labPurse small { display: none; } /* (the coin says it) */
+  .labSplit { grid-template-columns: minmax(0, 1fr) 208px; }
+  .insPanel { position: sticky; top: 0; bottom: auto; z-index: auto; max-height: none; box-shadow: 2px 2px 0 rgba(59, 38, 24, 0.45); }
+  .roomHead { flex-wrap: nowrap; } .roomProg { flex: 0 0 104px; margin-left: auto; min-width: 0; text-align: right; }
+}
+/* (the largest text on one hardly wider: the tabs' pictures alone, as on a narrow one) */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 800px) { body.text-larger .labTab span { display: none; } body.text-larger .labTab svg.labArt { width: 22px; height: 22px; } }
+/* (planning an attack, and the smaller ways on of the panel and the pop-ups, for a finger) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .stepper button, .agroup .x { min-height: 38px; min-width: 38px; } .stepper button.small { min-width: 38px; } .agroup select { min-height: 38px; }
+  #panel .notice button, .popover p > button[data-act="back"], .replayHl button, .atkComboCard summary, details.rules > summary { min-height: 36px; }
+  .loadout button.chip, .loadout button.quiet { min-height: 36px; }
+}
+/* (the lowest of them, 280 px between a small phone's bars) */
+@media (orientation: landscape) and (max-height: 320px) {
+  body.title #menu .plate h2 { font-size: 21px; }
+  .titleScreen { width: 60vw; gap: 5px; padding: 4px 0; } .contCard { padding: 4px 10px 4px 6px; } .contPic { width: 38px; height: 38px; } .contProg { margin-top: 1px; }
+  .choice { flex-flow: row wrap; justify-content: flex-start; gap: 0 8px; padding: 5px 10px 6px; text-align: left; } .choiceArt { height: 26px; } .choiceArt img { width: 26px; } .choiceArt img.second, .choiceArt .ico.second { display: none; } .choice small { flex: 1 0 100%; }
+  .shelfBtn { min-height: 38px; } .roomHead .sub { display: none; }
+}
+/* (the game's own menu: all of it in view on the lowest phone, five rows and the organ's name) */
+@media (orientation: landscape) and (max-height: 320px) {
+  #menu .plate > .menuButtons { gap: 4px 6px; margin: 4px 0 0; } #menu .plate > .menuButtons button { min-height: 36px; }
+}
+/* ── end of the pages on a phone ── */
+
+/* ── Phones: the plates over the map ── */
+/* (an end card stands beside the column, not under it, as wide as there is room for; the stars and what is new of them on
+   one line, so that what the organ paid shows before the first scroll) */
+body.shell.compact #app #overlay { padding: 0 var(--dock-r) 0 max(4px, env(safe-area-inset-left, 0px)); }
+body.shell.compact #app #overlay.paused { padding-top: calc(6px + var(--boss-room, 0px)); }
+body.shell.compact #app #overlay:not(.paused) .plate { --px: 18px; --py: 10px; width: min(580px, 100% - 12px); max-width: none; }
+body.shell.compact #overlay .flourish { display: none; }
+body.shell.compact #overlay:not(.paused) .plate > h2 { font-size: 22px; margin: 0 0 3px; }
+body.shell.compact #overlay:not(.paused) .plate > p { margin: 5px 0; font-size: 14.5px; }
+body.shell.compact #overlay:not(.paused) .plate > :is(.starRow, .newBest) { display: inline-block; vertical-align: middle; margin: 0 6px 2px; } body.shell.compact #overlay:not(.paused) .plate > .starRow { font-size: 24px; letter-spacing: 4px; }
+body.shell.compact #overlay .debrief { margin: 6px auto; padding: 7px 11px; }
+body.shell.compact #overlay details.more summary { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; }
+body.shell.compact #overlay details.summary summary { min-height: 34px; line-height: 34px; } /* (no flex box: it would lose its arrow) */
+body.shell.compact #overlay .feedbackAsk button { min-height: 36px; }
+/* (a duel's: up to five ways on, in one row; against a friend's outbreak six, in two) */
+body.shell.compact #overlay .ways { display: flex; justify-content: center; gap: 6px; } body.shell.compact #overlay .ways:has(> :nth-child(6)) { flex-wrap: wrap; }
+body.shell.compact #overlay .ways button { min-height: 40px; padding: 2px 9px; font-size: 13.5px; line-height: 1.15; } body.shell.compact #overlay .ways .primary { flex-shrink: 0.5; }
+/* (the tutorial's callout: its two buttons beside each other, for a finger) */
+body.shell.compact #app #coach { max-width: 216px; } body.shell.compact #app .coachButtons { gap: 6px; } body.shell.compact #app .coachButtons button { min-height: 38px; }
+body.shell.compact .planTime :is(.bar b, .ticks u) { font-size: 11px; }
+
+/* ── Fields ── */
+/* A list to choose from, in the game's own hand: Safari gives its own kind 18 to 24 px of height, whatever it is asked for. */
+#app :is(.agroup select, #panel select) { -webkit-appearance: none; appearance: none; padding-right: 24px; background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 12px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 7px center / 5px 5px no-repeat, var(--paper); }
+/* (Safari on a phone magnifies the whole page when a field smaller than this is touched, and leaves it so) */
+@media (pointer: coarse) { #app :is(input[type="text"], textarea, select) { font-size: 16px; } }

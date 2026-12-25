@@ -366,7 +366,7 @@ export function attackResultHtml(s: State, d: AttackDraft, won: boolean, m: Atta
   return `<div class="plate"><p class="kicker">${m.defence ? 'Break this defence' : 'Attack mode'} · ${cost} of ${attackBudget(s.level)} spent${s.duel?.sent ? ` · ${s.duel.sent} sent during the wave` : ''}</p>
     <h2>${won ? `The ${esc(org)} ${organMany(s.level) ? 'have' : 'has'} fallen` : `The ${esc(org)} held`}</h2>${matchLine(m)}
     <p>${won ? `Your attack brought its ${L.hp} health to 0 in ${Math.round(s.waveTime)} s.` : `It kept ${s.heartHp} of ${L.hp} health; ${s.killed} of your pathogens were destroyed.`} ${top}${s.infections ? ` ${s.infections} white cell${s.infections === 1 ? ' was' : 's were'} infected.` : ''}</p>${tip}
-    ${matchWinner(m) ? '<button data-act="attackNewMatch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button>' : `<button data-act="attackReplan" class="primary">Plan attack ${matchRound(m)} of ${ATTACK.rounds}</button>`} <button data-act="attackOrgans">Another organ</button> <button data-act="duelsPage">Duels</button>${extra}</div>`;
+    <div class="ways">${matchWinner(m) ? '<button data-act="attackNewMatch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button>' : `<button data-act="attackReplan" class="primary">Plan attack ${matchRound(m)} of ${ATTACK.rounds}</button>`} <button data-act="attackOrgans">Another organ</button> <button data-act="duelsPage">Duels</button>${extra}</div></div>`;
 }
 
 /** A defending duel's result. */
@@ -376,5 +376,5 @@ export function defendResultHtml(s: State, o: Outbreak | null, won: boolean, vs:
     <h2>${won ? `The ${esc(organWord(s.level))} held` : `The ${esc(organWord(s.level))} ${organMany(s.level) ? 'have' : 'has'} fallen`}</h2>
     <p>${won ? `${s.heartHp} of ${L.hp} health kept` : `It fell after ${Math.round(s.waveTime)} s`} · ${destroyed(s.killed)}${s.duel?.cards.length ? ` · the outbreak's mutation: ${esc(MUTATIONS[s.duel.cards[0]].name)}` : ''}</p>
     ${vs ? `<p class="vs">Your challenger: <b>${esc(vs)}</b></p>` : ''}
-    <button data-act="duelRematch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button> <button data-act="duelsPage">Duels</button>${extra}</div>`;
+    <div class="ways"><button data-act="duelRematch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button> <button data-act="duelsPage">Duels</button>${extra}</div></div>`;
 }

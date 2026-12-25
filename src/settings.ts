@@ -53,7 +53,8 @@ export interface Settings { text: TextSize; motion: Motion; vibrate: Vibrate; ke
   /** The optional rules (experiments.ts), all off at first; and the event kinds left out. */
   research: OnOff; events: OnOff; challenges: OnOff; eventsOff: EventKind[];
   /** Graphics quality: High as the game always was; Medium and Low draw fewer passing effects at a lower resolution;
-   *  Ultra more of them, sharper on a large screen; Automatic settles on one by how smoothly the game is drawing. */
+   *  Ultra more of them, sharper on a large screen; Automatic, until the player chooses, begins at High and settles on
+   *  one by how smoothly the game is drawing. */
   graphics: Graphics;
   /** How many pieces each cosmetic burst throws (all, most, few); whether the tissue's own life is drawn. */
   particles: Particles; ambient: OnOff;
@@ -65,7 +66,7 @@ export const QUALITY_NAME: Record<Quality, string> = { ultra: 'Ultra', high: 'Hi
 const TEXT: TextSize[] = ['compact', 'normal', 'large', 'larger'], GRAPHICS: Graphics[] = ['auto', 'ultra', 'high', 'medium', 'low'], PARTICLES: Particles[] = ['full', 'some', 'few'], MOTION: Motion[] = ['system', 'reduced', 'full'], MUSIC: FxLevel[] = ['on', 'quiet', 'off'];
 
 export function loadSettings(): Settings {
-  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, masterVol: 100, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'high', particles: 'full', ambient: 'on', telemetry: 'on' };
+  const out: Settings = { text: 'normal', motion: 'system', vibrate: 'on', keys: { ...DEFAULT_KEYS }, masterVol: 100, musicVol: 100, sfxVol: 100, ambientVol: 100, heartbeat: 'on', alarm: 'on', screenFx: 'on', numbers: 'on', shake: 'on', research: 'off', events: 'off', challenges: 'off', eventsOff: [], graphics: 'auto', particles: 'full', ambient: 'on', telemetry: 'on' };
   try {
     const raw = JSON.parse(keptText(KEY) ?? '{}');
     if (TEXT.includes(raw?.text)) out.text = raw.text;
@@ -125,15 +126,30 @@ export function applySettings(x: Settings) {
 }
 /** The share of a cosmetic burst's pieces drawn at each Particles setting. */
 export const PARTICLE_SHARE: Record<Particles, number> = { full: 1, some: 0.6, few: 0.3 };
-/** Automatic graphics: the quality it has settled on this visit (it starts at High), and how often it has stepped down. */
-export const autoGraphics = { now: 'high' as Quality, downs: 0 };
-/** Automatic's next quality, from how a stretch of play drew: a step down once a quarter of at least 600 frames were
- *  slow; a step back up (never past High, and not once it has had to step down twice) after 3600 frames with under
- *  2% of them slow; null for no change yet. */
-export function autoStep(now: Quality, frames: number, slow: number, downs: number): Quality | null {
-  if (frames >= 600 && slow / frames >= 0.25) return now === 'ultra' ? 'high' : now === 'high' ? 'medium' : now === 'medium' ? 'low' : null;
-  if (frames >= 3600 && slow / frames < 0.02 && downs < 2) return now === 'low' ? 'medium' : now === 'medium' ? 'high' : null;
-  return null;
+/** Automatic graphics: the quality it has settled on this visit (it starts at High), how often it has stepped down, how
+ *  long the fighting has been smooth (ms), and the stretch of play being judged. */
+export const freshAuto = () => ({ now: 'high' as Quality, downs: 0, smooth: 0, fighting: false, ms: 0, frames: 0, slow: 0 });
+export const autoGraphics = freshAuto();
+/** How Automatic judges the drawing: five seconds of play at a time, a frame slow from 40 ms on (under 25 a second: a
+ *  phone that saves its battery draws 30, evenly, and is not slow); a minute of smooth fighting before a step back up. */
+const AUTO = { stretch: 5000, slow: 40, smooth: 60000 };
+/** A frame of play that took `ms`, in a wave or while building: Automatic's next quality, or null for no change. Each
+ *  stretch is judged by itself, so a slow wave is not hidden by the building before it: a quarter of its frames slow,
+ *  and it is a step down. A step up comes only while the player builds (what is shown changes then), never past High,
+ *  and not once it has had to step down twice. */
+export function autoStep(a: ReturnType<typeof freshAuto>, ms: number, fighting: boolean): Quality | null {
+  if (a.fighting !== fighting) { a.fighting = fighting; a.ms = a.frames = a.slow = 0; }
+  a.ms += ms; a.frames++; if (ms >= AUTO.slow) a.slow++;
+  if (a.ms < AUTO.stretch) return null;
+  const slow = a.slow / a.frames, took = a.ms; a.ms = a.frames = a.slow = 0;
+  if (slow >= 0.25) {
+    const down = a.now === 'ultra' ? 'high' : a.now === 'high' ? 'medium' : a.now === 'medium' ? 'low' : null;
+    a.smooth = 0; if (down) { a.downs++; a.now = down; }
+    return down;
+  }
+  if (fighting) { a.smooth = slow < 0.02 ? a.smooth + took : 0; return null; }
+  if (a.smooth < AUTO.smooth || a.downs >= 2 || (a.now !== 'low' && a.now !== 'medium')) return null;
+  a.smooth = 0; return a.now = a.now === 'low' ? 'medium' : 'high';
 }
 /** Follow the system's reduced-motion setting while the player leaves it to the system. */
 export function watchSystemMotion(get: () => Settings) { systemReduced.addEventListener('change', () => applySettings(get())); }

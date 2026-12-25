@@ -20,6 +20,8 @@ export interface CardView {
   /** What draws a form's picture and a pathogen's (the page's own, unless a test passes others). */
   pic?: (t: NodeType, level: 1 | 2 | 3, skin: IggSkin, silhouette: boolean) => string;
   bug?: (b: BacteriumType, size: number) => string;
+  /** A narrow card (a phone's): what the node fires at is one line with two arrows, large enough for a thumb. */
+  narrow?: boolean;
 }
 /** One number of a node: `value` over a short `label`; `full`: how it is said in the list of what evolving changes. */
 export interface Figure { id: string; value: string; label: string; word: string; full: string }
@@ -67,9 +69,9 @@ const TRAIT: Record<NodeType, { name: string; text: string }> = {
 export function kindLine(s: State, t: NodeType): string {
   const waves = igeLife(s);
   const lines: Record<NodeType, string> = {
-    igm: TRAIT.igm.text, igg: 'Double on its target, little on the rest.', iga: 'Slows what it strikes, which splits later.',
-    ige: `Hits hardest and furthest; lasts ${waves} wave${waves === 1 ? '' : 's'}.`, ifn: 'Slows and burns every virus in its reach.',
-    cmp: 'Marks its target: other hits hurt it more.', igd: 'Lifts every other node in its reach.',
+    igm: TRAIT.igm.text, igg: 'Double on its target, little else.', iga: 'Slows what it hits; it splits later.',
+    ige: `Hits hardest; lasts ${waves} wave${waves === 1 ? '' : 's'}.`, ifn: 'Slows and burns viruses in reach.',
+    cmp: 'Marks a target: all hits hurt more.', igd: 'Lifts the other nodes in its reach.',
   };
   return lines[t];
 }
@@ -86,7 +88,7 @@ function aimHtml(targets: readonly BacteriumType[], bug: NonNullable<CardView['b
 export function nodeCardHtml(s: State, n: LymphNode, v: CardView): string {
   const t = n.type, lv = nodeLevel(n), prep = s.phase === 'prep', pic = v.pic ?? formIcon, skin = iggSkin(n), role = roleBeside(t, lv);
   const ability = (a: { name: string; text: string }, won = true) => `<p class="ncAbility${won ? ' won' : ''}"><b>${esc(a.name)}</b> ${esc(a.text)}</p>`;
-  const head = `<div class="ncHead"><img alt="" src="${pic(t, lv, skin, false)}" width="74" height="58"><div><h3>${esc(fullNameOf(n))}</h3><p class="sub">Form ${lv} of ${MAX_LEVEL}${role ? ` · ${esc(role)}` : ''}<br>Beside the ${esc(v.vessel.toLowerCase())}</p></div></div>`;
+  const head = `<div class="ncHead"><img alt="" src="${pic(t, lv, skin, false)}" width="74" height="58"><div><h3>${esc(fullNameOf(n))}</h3><p class="sub">Form ${lv} of ${MAX_LEVEL}${role ? ` · ${esc(role)}` : ''}<span class="where"><br>Beside the ${esc(v.vessel.toLowerCase())}</span></p></div></div>`;
   const figs = `<ul class="ncFigs">${figuresOf(s, n).map((f) => `<li class="${f.id}"><b>${esc(f.value)}</b><small>${esc(f.label)}</small></li>`).join('')}</ul>`;
   const aim = t === 'igg' ? aimHtml(n.targets, v.bug ?? icon, prep && selectableTargets(s).length > 1 ? `<button data-act="toreaim">Re-aim<small>${CONFIG.iggRetarget} energy</small></button>` : '') : '';
 
@@ -98,7 +100,9 @@ export function nodeCardHtml(s: State, n: LymphNode, v: CardView): string {
 
   // which pathogen in its reach it goes for
   const can = prioritiesFor(t), at = n.priority ?? 'first', picks = PRIORITIES.filter((p) => can.includes(p.id));
-  const fires = !picks.length ? '' : !prep ? `<p class="sub">Fires at: <b>${esc(picks.find((p) => p.id === at)?.label ?? 'First')}</b></p>`
+  const now = Math.max(0, picks.findIndex((p) => p.id === at)), turn = (by: number, mark: string) => { const p = picks[(now + by + picks.length) % picks.length]; return `<button data-act="prio" data-prio="${p.id}" aria-label="Fire at: ${esc(p.label)}">${mark}</button>`; };
+  const fires = !picks.length ? '' : !prep ? `<p class="sub">Fires at: <b>${esc(picks[now].label)}</b></p>`
+    : v.narrow ? `<div class="prioStep" role="group" aria-label="Fires at">${turn(-1, '‹')}<p><small>Fires at</small> <b>${esc(picks[now].label)}</b> <small>${esc(picks[now].brief)}</small></p>${turn(1, '›')}</div>`
     : `<div class="prio" role="group" aria-label="Fires at"><span class="sub">Fires at:</span> ${picks.map((p) => `<button data-act="prio" data-prio="${p.id}" class="${at === p.id ? 'on' : ''}" aria-pressed="${at === p.id}" title="${esc(p.blurb)}">${esc(p.label)}</button>`).join('')}</div>`;
 
   // the next form: its picture and name (kept back while the last one has not been found), what it brings, its price

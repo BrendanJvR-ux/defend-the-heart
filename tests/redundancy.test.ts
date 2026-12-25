@@ -119,7 +119,7 @@ describe('The card of a pathogen pressed in a wave', () => {
 describe('Tips', () => {
   const tips = main.slice(main.indexOf('const TIPS'), main.indexOf('function tips(')), flow = main.slice(main.indexOf('function tips('), main.indexOf('function placeTip()'));
   it('one that asks for something to be done goes once it is done, and never comes if it was done before', () => {
-    for (const id of ['inspect', 'levelsEnergy', 'fever', 'antibiotics', 'comboReady']) expect(tips, id).toMatch(new RegExp(`id: '${id}',[^\\n]*done: \\(\\) =>`));
+    for (const id of ['heart3', 'heart4', 'heart5', 'heart6', 'inspect', 'levelsEnergy', 'fever', 'antibiotics', 'comboReady']) expect(tips, id).toMatch(new RegExp(`id: '${id}',[^\\n]*done: \\(\\) =>`));
     expect(flow).toMatch(/x\.done\(\)/);
   });
   it('one leaves with the build phase or the wave it came in', () => { expect(flow).toMatch(/tipMoment\(\) !== tipCame/); });
@@ -325,6 +325,18 @@ describe('A game held still, and the menu over it', () => {
     expect(gameMenuHtml(base)).toMatch(/data-menu="close" class="primary"/);
     expect(acts(gameMenuHtml({ ...base, retry: true }))).toEqual(['close', 'retryWave', 'restartOrgan', 'shop', 'guide', 'howto', 'settings', 'mainMenu']);
   });
+  it('on a phone, whose column has room for the speed, Pause and the menu alone, the sound and full screen are here, each saying how it stands', () => {
+    const on = gameMenuHtml({ ...base, phone: { sound: true, full: false } }), off = gameMenuHtml({ ...base, phone: { sound: false, full: true } });
+    expect(acts(on)).toEqual(['close', 'restartOrgan', 'shop', 'guide', 'howto', 'settings', 'mainMenu', 'sound', 'fullScreen']);
+    expect(on).toMatch(/data-menu="sound" aria-pressed="true">Sound: on</); expect(on).toMatch(/data-menu="fullScreen" aria-pressed="false">Full screen</);
+    expect(off).toMatch(/data-menu="sound" aria-pressed="false">Sound: off</); expect(off).toMatch(/data-menu="fullScreen" aria-pressed="true">Leave full screen</);
+    expect(acts(gameMenuHtml({ ...base, phone: { sound: true, full: null } })), 'an iPhone has no full screen to offer').not.toContain('fullScreen');
+    // (one line under each: with two under one of them the last row fell off the foot of a small phone)
+    expect(gameMenuHtml({ ...base, keeps: true })).toMatch(/your other games and collections; Continue comes back here/); for (const m of on.match(/<small>[^<]*/g)!) expect(m.length - 7, m).toBeLessThan(40);
+    const css = readFileSync('src/style.css', 'utf8'); expect(css).toContain('body.shell.compact #hud :is(#btnSound, #btnFull) { display: none; }');
+    // (the squares of the cells share what height the figures leave: never under them)
+    expect(css).toMatch(/body\.shell\.compact #app #cellBar \{[^}]*max-height: calc\(100% - var\(--col-h, 110px\) - \d+px/);
+  });
   it('other games, the collections and the ranking are on the title, one press away, and not said again here', () => {
     for (const other of ['play', 'infectHub', 'atlas', 'stats', 'organs', 'daily']) expect(acts(gameMenuHtml(base)), other).not.toContain(other);
   });
@@ -465,7 +477,22 @@ describe('What is empty or in the way is not drawn', () => {
     expect(css).toMatch(/#overlay:not\(\[hidden\]\) ~ #waveBanner \{ visibility: hidden; \}/);
     expect(html).toMatch(/<div id="overlay" hidden><\/div>\s*<div id="waveBanner"/); // (side by side, the plate first)
   });
-  it('on a phone a tip waits while a cell is in the hand: what the cell does is told in the same corner', () => {
-    expect(main.match(/\nfunction tips\([^]*?\n\}/)![0]).toContain("(layout === 'compact' && (panelOpen() || !!view.target))");
+  it('no rule is thrown away by the browser: a part drawn before or after an element does not stand inside :is() or :where()', () => {
+    expect(css.match(/:(?:is|where)\([^)]*::[a-z-]+[^)]*\)/g) ?? []).toEqual([]);
+  });
+  it('a new boss\'s card stays within the lowest phone, with Ready always in view', () => {
+    const card = css.match(/body\.shell\.compact #app #bossIntro \{([^}]*)\}/)?.[1] ?? '', ready = css.match(/body\.shell\.compact #app #bossIntro button \{([^}]*)\}/)?.[1] ?? '';
+    expect(card).toMatch(/max-height: calc\(100% - \d+px\)/); expect(card).toMatch(/overflow-y: auto/); expect(ready).toMatch(/position: absolute/); expect(ready).toMatch(/bottom: \d+px/);
+  });
+  it('on a phone the map\'s free part begins after the window\'s own margin on the left (a camera hole may be on one side alone), and notes keep off the home bar', () => {
+    expect(css).toMatch(/--safe-left: env\(safe-area-inset-left, 0px\); --safe-bottom: env\(safe-area-inset-bottom, 0px\);/);
+    expect(main.match(/function viewInsets[^]*?\n\}/)![0]).toMatch(/layout === 'compact'\) return \{[^}]*left: up\(Math\.max\(4, windowEdge\('left'\)\)\)/);
+    expect(main.match(/function placeOnPhone[^]*?\n\}/)![0]).toMatch(/windowEdge\('bottom'\)/);
+  });
+  it('a tip that is one line for now has no button nobody sees', () => {
+    expect(css).toMatch(/body\.shell\.compact #app #tip:is\(\.brief, \.tiny\) button \{ display: none; \}/);
+  });
+  it('on a phone a tip waits while a cell is in the hand or a card is open: a card stood half over it', () => {
+    expect(main.match(/\nfunction tips\([^]*?\n\}/)![0]).toContain("(layout === 'compact' && (panelOpen() || !!view.target || !inspectEl.hidden || !popover.hidden))");
   });
 });

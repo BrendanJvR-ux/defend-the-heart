@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { bindKey, assignable, keyName, keyLabel, DEFAULT_KEYS, loadSettings, autoStep, PARTICLE_SHARE, QUALITY_NAME, settingsHtml } from '../src/settings';
+import { bindKey, assignable, keyName, keyLabel, DEFAULT_KEYS, loadSettings, autoStep, freshAuto, PARTICLE_SHARE, QUALITY_NAME, settingsHtml } from '../src/settings';
 
 describe('Assignable keys', () => {
   it('the defaults are all different, and none is a vessel key', () => {
@@ -29,15 +29,19 @@ describe('Graphics, particles and the tissue\'s life', () => {
     vi.unstubAllGlobals();
     return out;
   };
-  it('a saved choice of each is kept; anything else falls back to High, every piece, the tissue alive, normal text', () => {
+  it('a saved choice of each is kept; anything else falls back to Automatic, every piece, the tissue alive, normal text', () => {
     for (const g of ['auto', 'ultra', 'high', 'medium', 'low'] as const) expect(saved({ graphics: g }).graphics).toBe(g);
     for (const p of ['full', 'some', 'few'] as const) expect(saved({ particles: p }).particles).toBe(p);
     expect(saved({ ambient: 'off' }).ambient).toBe('off');
     expect(saved({ text: 'compact' }).text).toBe('compact');
     const junk = saved({ graphics: 'cinematic', particles: 9, ambient: true, text: 'huge' });
-    expect([junk.graphics, junk.particles, junk.ambient, junk.text]).toEqual(['high', 'full', 'on', 'normal']);
+    expect([junk.graphics, junk.particles, junk.ambient, junk.text]).toEqual(['auto', 'full', 'on', 'normal']);
   });
-  it('a save from before these settings loads as it was: High, with nothing turned down', () => {
+  it('a player who has chosen nothing is on Automatic, which begins at High: a slow phone helps itself, and nobody else sees a difference', () => {
+    // (it was High: a slow phone got a line of text pointing to this page, once)
+    expect(saved({}).graphics).toBe('auto'); expect(freshAuto().now).toBe('high'); expect(saved({ graphics: 'high' }).graphics, 'chosen by hand: it stays').toBe('high');
+  });
+  it('a save from before some of these settings keeps what it has, with nothing turned down', () => {
     const old = saved({ graphics: 'medium', numbers: 'off', shake: 'off', musicVol: 40 });
     expect([old.graphics, old.particles, old.ambient, old.numbers, old.shake, old.musicVol]).toEqual(['medium', 'full', 'on', 'off', 'off', 40]);
   });
@@ -46,21 +50,30 @@ describe('Graphics, particles and the tissue\'s life', () => {
     expect(PARTICLE_SHARE.some).toBeLessThan(PARTICLE_SHARE.full); expect(PARTICLE_SHARE.few).toBeLessThan(PARTICLE_SHARE.some); expect(PARTICLE_SHARE.few).toBeGreaterThan(0);
     expect(Object.keys(QUALITY_NAME).sort()).toEqual(['high', 'low', 'medium', 'ultra']);
   });
-  it('Automatic steps down a quality once a quarter of at least 600 frames were slow, and never below Low', () => {
-    expect(autoStep('high', 600, 150, 0)).toBe('medium');
-    expect(autoStep('ultra', 900, 400, 0)).toBe('high');
-    expect(autoStep('medium', 600, 300, 1)).toBe('low');
-    expect(autoStep('low', 600, 600, 2)).toBeNull();
-    expect(autoStep('high', 599, 599, 0)).toBeNull(); // (too short a stretch to judge)
-    expect(autoStep('high', 600, 149, 0)).toBeNull(); // (under a quarter slow)
+  /** Automatic graphics over a stretch of play: `n` seconds of frames that take `ms` each (`odd`: one frame in four takes that long instead), in a wave or while building. */
+  const play = (a: ReturnType<typeof freshAuto>, n: number, ms: number, fighting = true, odd = ms) => { for (let t = 0, i = 0; t < n * 1000; i++) { const d = i % 4 ? ms : odd; t += d; autoStep(a, d, fighting); } return a.now; };
+  it('Automatic steps down a quality after a few seconds in which a quarter of the frames were slow, and never below Low', () => {
+    const a = freshAuto(); expect(a.now).toBe('high');
+    expect(play(a, 4, 50), 'too short a stretch to judge').toBe('high'); expect(play(a, 3, 50)).toBe('medium'); expect(play(a, 6, 50)).toBe('low'); expect(play(a, 30, 50)).toBe('low');
+    expect(a.downs).toBe(2);
+    expect(play(freshAuto(), 6, 16.7, true, 50), 'one frame in four').toBe('medium');
+    expect(play(freshAuto(), 60, 33.3), 'a phone that saves its battery draws thirty frames a second, evenly: that is not slow').toBe('high');
+    expect(play(freshAuto(), 60, 16.7, true, 33.4)).toBe('high');
   });
-  it('Automatic steps back up only after a long smooth stretch, never past High, and not once it has stepped down twice', () => {
-    expect(autoStep('low', 3600, 10, 1)).toBe('medium');
-    expect(autoStep('medium', 3600, 0, 1)).toBe('high');
-    expect(autoStep('high', 3600, 0, 0)).toBeNull();
-    expect(autoStep('low', 3600, 0, 2)).toBeNull();
-    expect(autoStep('low', 3599, 0, 0)).toBeNull();
-    expect(autoStep('low', 3600, 72, 0)).toBeNull(); // (2% slow is not smooth enough)
+  it('Automatic judges a stretch of play by itself: a minute of smooth building hides no slow wave', () => {
+    // (it judged all the frames since the last step together, so a slow wave after a long build phase counted for little)
+    const a = freshAuto(); play(a, 60, 16.7, false); expect(play(a, 6, 50)).toBe('medium');
+    // nor do a few slow frames at the start of a wave count with the build phase before it
+    const b = freshAuto(); play(b, 4.9, 50, false); expect(play(b, 5, 16.7)).toBe('high');
+  });
+  it('Automatic steps back up only after a minute of smooth fighting, while the player builds; never past High, and not once it has stepped down twice', () => {
+    const a = freshAuto(); play(a, 6, 50); expect(a.now).toBe('medium');
+    expect(play(a, 90, 16.7, false), 'building says nothing about a fight').toBe('medium');
+    expect(play(a, 40, 16.7)).toBe('medium'); expect(play(a, 6, 16.7, false), 'not a minute yet').toBe('medium');
+    expect(play(a, 35, 16.7), 'not in the middle of a wave').toBe('medium'); expect(play(a, 6, 16.7, false)).toBe('high');
+    expect(play(a, 90, 16.7)).toBe('high'); expect(play(a, 6, 16.7, false), 'never past High').toBe('high');
+    play(a, 6, 50); expect(a.now).toBe('medium'); play(a, 90, 16.7); expect(play(a, 6, 16.7, false), 'down twice: it stays').toBe('medium');
+    const b = freshAuto(); play(b, 6, 50); play(b, 40, 16.7); play(b, 6, 16.7, true, 41); play(b, 30, 16.7); expect(play(b, 6, 16.7, false), 'a slow stretch between: the minute starts again').not.toBe('high');
   });
   it('a master volume, with the three others: saved, read back, and 100 for a save from before it', () => {
     expect(saved({ musicVol: 40 }).masterVol).toBe(100);

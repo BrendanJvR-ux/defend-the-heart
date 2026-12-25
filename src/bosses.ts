@@ -2,7 +2,7 @@
 // each on the one mark every boss wears (bossMark), so it reads as a boss at a glance whatever its shape.
 import type { BossType } from './config';
 import { FOE_WASH } from './bacteria';
-import { inkSprite } from './ink';
+import { inkSprite, keptPath } from './ink';
 
 const INK = '#2a1e18';
 
@@ -18,16 +18,16 @@ export function bossMark(ctx: CanvasRenderingContext2D, x: number, y: number, t:
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R + 6, 0, Math.PI * 2); ctx.fill();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const ring = () => { ctx.beginPath(); ctx.arc(0, 0, R, from, from + span); };
-  const thorns = () => {
-    ctx.beginPath();
+  const trace = (p: Path2D) => {
     for (let i = 0; i < n; i++) {
       const a = from + (span * (i + 0.5)) / n, len = (i % 2 ? 6 : 9) * (1 + wind * 0.9), w = 0.05;
-      ctx.moveTo(Math.cos(a - w) * R, Math.sin(a - w) * R); ctx.lineTo(Math.cos(a) * (R + len), Math.sin(a) * (R + len)); ctx.lineTo(Math.cos(a + w) * R, Math.sin(a + w) * R); ctx.closePath();
+      p.moveTo(Math.cos(a - w) * R, Math.sin(a - w) * R); p.lineTo(Math.cos(a) * (R + len), Math.sin(a) * (R + len)); p.lineTo(Math.cos(a + w) * R, Math.sin(a + w) * R); p.closePath();
     }
   };
+  let thorns: Path2D; if (wind > 0) trace(thorns = new Path2D()); else thorns = keptPath('thorns', trace);
   // (an ivory edge first, so the ring holds on dark tissue as on pale)
-  ctx.strokeStyle = 'rgba(250,240,220,0.75)'; ctx.lineWidth = 6; ring(); ctx.stroke(); ctx.lineWidth = 3; thorns(); ctx.stroke();
-  ctx.strokeStyle = ctx.fillStyle = wind > 0 ? '#b3261c' : '#7a1f1c'; ctx.lineWidth = 2.6; ring(); ctx.stroke(); thorns(); ctx.fill(); ctx.lineWidth = 0.9; ctx.stroke();
+  ctx.strokeStyle = 'rgba(250,240,220,0.75)'; ctx.lineWidth = 6; ring(); ctx.stroke(); ctx.lineWidth = 3; ctx.stroke(thorns);
+  ctx.strokeStyle = ctx.fillStyle = wind > 0 ? '#b3261c' : '#7a1f1c'; ctx.lineWidth = 2.6; ring(); ctx.stroke(); ctx.fill(thorns); ctx.lineWidth = 0.9; ctx.stroke(thorns);
   ctx.restore();
 }
 

@@ -116,7 +116,7 @@ export function kindsHtml(rows: KindRow[], picked: NodeType | null, pic: (t: Nod
 /** The same kinds on a touch screen, where none can be pointed at first: each with a line on what it does, or on what
  *  stands in its way (that it costs more than the `energy` in hand, its price says). */
 export function placeKindsHtml(rows: KindRow[], energy: number, pic: (t: NodeType) => string): string {
-  return `<div class="types">${rows.map((x) => { const dear = x.cost > energy; return `<button data-act="build" data-type="${x.type}"${x.why ? ' disabled' : ''}><img alt="" src="${pic(x.type)}" width="44" height="34"><span><span class="cost${dear ? ' dear' : ''}">${x.cost}<span class="vh"> energy</span></span><b>${esc(x.name)}</b> <i>${esc(x.title)}</i>${x.fresh ? ' <em class="newTag">new</em>' : ''}<small>${esc(x.why && !dear ? x.why : x.blurb)}</small></span></button>`; }).join('')}</div>`;
+  return `<div class="types">${rows.map((x) => { const dear = x.cost > energy; return `<button data-act="build" data-type="${x.type}"${x.why ? ` disabled title="${esc(x.why)}"` : ''}><img alt="" src="${pic(x.type)}" width="44" height="34"><span><span class="cost${dear ? ' dear' : ''}">${x.cost}<span class="vh"> energy</span></span><b>${esc(x.name)}</b> <i>${esc(x.title)}</i>${x.fresh ? ' <em class="newTag">new</em>' : ''}<small>${esc(x.why && !dear ? x.why : x.blurb)}</small></span></button>`; }).join('')}</div>`;
 }
 
 /** What the last wave brought and took, by vessel: only where something got through, unless the wave was hidden (then

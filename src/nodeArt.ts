@@ -1,7 +1,7 @@
 // The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, in one of three forms
 // (it evolves with energy on an organ: a different structure at each level, named in src/evolution.ts, with stars along
 // the top for each level), and an IgG in the look of the family of bacteria it is aimed at.
-import { inkSprite, sculptSprite, seeded } from './ink';
+import { inkSprite, keptPath, sculptSprite, seeded } from './ink';
 import type { BacteriumType, NodeType, PathogenType } from './config';
 
 export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
@@ -428,31 +428,31 @@ export interface NodeLife {
 export function drawNodeLife(ctx: CanvasRenderingContext2D, type: NodeType, level: 1 | 2 | 3, under: boolean, life: NodeLife = { t: 0 }, skin: IggSkin = 'classic') {
   if (level === 1) return;
   const t = life.t, aim = life.aim ?? -0.55;
-  const stroke2 = (pts: number[][], c: string, w: number, ink = INK) => {
-    for (const [style, lw] of [[ink, w + 1.7], [c, w]] as const) { ctx.strokeStyle = style; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
+  // (its threads all at once, the dark edge and then the light, and all its beads: a web alone was seventy strokes of the pen)
+  const threads = (trace: () => void, c: string, w: number, ink: string, edge = w + 1.7) => {
+    for (const [style, lw] of [[ink, edge], [c, w]] as const) { ctx.strokeStyle = style; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); trace(); ctx.stroke(); }
   };
-  const bead = (x: number, y: number, r: number, c: string) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(); };
+  const beads = (at: number[][], r: number, c: string) => { ctx.beginPath(); for (const [x, y] of at) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); } ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke(); };
+  const stroke2 = (pts: number[][], c: string, w: number) => threads(() => pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))), c, w, INK);
+  const bead = (x: number, y: number, r: number, c: string) => beads([[x, y]], r, c);
   const glow = (x: number, y: number, r: number, c: string, a: number) => { if (a <= 0.02) return; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; };
   // (the second form's strands grow from its edge, over its ivory rim; the third form's web hangs behind it)
   if (type === 'iga' && under === (level === 3)) {
     if (level === 2) {
       // six sticky strands, a bead of mucus on each
-      STRAND_AT.forEach((a, i) => {
+      const strands = STRAND_AT.map((a, i) => {
         const sway = Math.sin(t * 1.3 + i * 1.7) * 0.16, b = a + sway, x0 = Math.cos(a) * 41, y0 = Math.sin(a) * 25.5, len = 17 + (i % 2) * 4;
-        const mx = x0 + Math.cos(b + 0.5) * len * 0.5, my = y0 + Math.sin(b + 0.5) * len * 0.45, x1 = x0 + Math.cos(b) * len, y1 = y0 + Math.sin(b) * len * 0.9;
-        stroke2([[x0, y0], [mx, my], [x1, y1]], '#cfeedd', 1.7, 'rgba(42,30,24,0.75)'); bead(x1, y1, 2.7, '#e8f8ee');
+        return [[x0, y0], [x0 + Math.cos(b + 0.5) * len * 0.5, y0 + Math.sin(b + 0.5) * len * 0.45], [x0 + Math.cos(b) * len, y0 + Math.sin(b) * len * 0.9]];
       });
+      threads(() => { for (const [p, m, q] of strands) { ctx.moveTo(p[0], p[1]); ctx.lineTo(m[0], m[1]); ctx.lineTo(q[0], q[1]); } }, '#cfeedd', 1.7, 'rgba(42,30,24,0.75)'); beads(strands.map((x) => x[2]), 2.7, '#e8f8ee');
     } else {
       // The Widow's web: ten radial threads from the coat, two rounds of thread sagging between them, dew on the outer
       const N = 10, R1: [number, number] = [50, 34], R2: [number, number] = [59, 42], ang = (i: number) => -Math.PI / 2 + ((i + 0.5) / N) * Math.PI * 2;
       const pt = (i: number, R: [number, number], k = 1) => { const a = ang(i) + Math.sin(t * 0.9 + i * 2.1) * 0.035 * k; return [Math.cos(a) * R[0], Math.sin(a) * R[1]]; };
-      ctx.lineCap = 'round';
-      for (let i = 0; i < N; i++) { const a = ang(i), p = pt(i, R2); stroke2([[Math.cos(a) * 40, Math.sin(a) * 25], p], WEB, 1.25, WEB_D); }
-      for (const [R, sag] of [[R1, 0.86], [R2, 0.88]] as const) for (let i = 0; i < N; i++) {
-        const p = pt(i, R), q = pt((i + 1) % N, R), m = [(p[0] + q[0]) / 2 * sag, (p[1] + q[1]) / 2 * sag];
-        for (const [c, w] of [[WEB_D, 2.5], [WEB, 1.2]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(m[0], m[1], q[0], q[1]); ctx.stroke(); }
-      }
-      for (let i = 0; i < N; i += 2) { const p = pt(i, R2); bead(p[0], p[1], 2.1, '#d8fbf8'); }
+      const at = (R: [number, number]) => Array.from({ length: N }, (_, i) => pt(i, R)), inner = at(R1), outer = at(R2);
+      threads(() => outer.forEach((p, i) => { const a = ang(i); ctx.moveTo(Math.cos(a) * 40, Math.sin(a) * 25); ctx.lineTo(p[0], p[1]); }), WEB, 1.25, WEB_D);
+      threads(() => { for (const [round, sag] of [[inner, 0.86], [outer, 0.88]] as const) round.forEach((p, i) => { const q = round[(i + 1) % N]; ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo((p[0] + q[0]) / 2 * sag, (p[1] + q[1]) / 2 * sag, q[0], q[1]); }); }, WEB, 1.2, WEB_D, 2.5);
+      beads(outer.filter((_, i) => i % 2 === 0), 2.1, '#d8fbf8');
     }
   } else if (type === 'ifn') {
     if (under && level === 3) {
@@ -554,12 +554,17 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   ctx.fillText(({ igm: 'M', igg: 'G', iga: 'A', ige: 'E', ifn: 'I', cmp: 'C', igd: 'D' } as Record<NodeType, string>)[type], ox, 3);
   ctx.textBaseline = 'alphabetic';
   // level stars along the top edge: one, two or three
-  if (stars) for (let i = 0; i < level; i++) star(ctx, (i - (level - 1) / 2) * 11, -ry - 7 - rise(type, level), 5);
+  if (stars) starRow(ctx, level, -ry - 7 - rise(type, level));
   ctx.restore();
 }
 
-function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
-  ctx.closePath(); ctx.fillStyle = GOLD_L; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+/** `n` small gold stars side by side, the middle of the row at 0. */
+function starRow(ctx: CanvasRenderingContext2D, n: number, y: number) {
+  const row = keptPath(`stars:${n}`, (p) => {
+    for (let k = 0; k < n; k++) for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 2.25 : 5, X = (k - (n - 1) / 2) * 11 + Math.cos(a) * q, Y = Math.sin(a) * q;
+      if (i) p.lineTo(X, Y); else p.moveTo(X, Y); if (i === 9) p.closePath();
+    }
+  });
+  ctx.save(); ctx.translate(0, y); ctx.fillStyle = GOLD_L; ctx.fill(row); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(row); ctx.restore();
 }

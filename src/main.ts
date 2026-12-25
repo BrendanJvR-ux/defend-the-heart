@@ -1,5 +1,5 @@
 import './style.css';
-import { defeatTips } from './advice';
+import { defeatTips, heartTip, type HeartTipId } from './advice';
 import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from './reveal';
 import { cardById, withResearch, CHALLENGES, CHALLENGE_IDS, challengeCheck, challengeGold, EVENTS, eventOn, type EventKind, type ChallengeId } from './experiments';
 import { CONFIG, LEVELS, NODE_TYPES, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId, organTitle, organWord, organMany } from './config';
@@ -36,10 +36,10 @@ import { startTitle, stopTitle, setTitleMood } from './titleScene';
 import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, endlessOpen, type Career, type KV, type UpgradeId,
   dailyStreakNow, storageState, loadState, starsOf, organStars, refreshContracts, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
-import { placeCallout, pickSpot, playCircles, mapBox, organBox, OFF_ORGAN, edgeSpots, type Spot, type Circle } from './callout';
+import { placeCallout, pickSpot, playCircles, mapBox, organBox, OFF_ORGAN, edgeSpots, entrances, courses, sideSpot, sideWidth, columnFor, type Spot, type Circle, drawnSize, putCard } from './callout';
 import { morph } from './morph';
 import { setText, setAttr, setHidden, setStyle, setHtml, forgetHtml } from './write';
-import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience, setAudioHidden } from './sound';
+import { unlockAudio, soundOnTouch, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience, setAudioHidden } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
 import { presetPlans } from './attackPresets';
@@ -48,8 +48,9 @@ import { pathogenAt, inspectHtml } from './inspect';
 import { backRow, esc, forTouch, destroyed } from './text';
 import { fadeWhenMore } from './moreFade';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, SLOW_FRAME, type Telemetry, type EventGroup } from './telemetry';
-import { organScale, draw, bossTags, setView, vp, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, QUALITY, failing, failProgress, type View } from './draw';
-import { canvasDensity, autoScale, NO_INSETS, type Insets } from './viewport';
+import { organScale, draw, bossTags, waveTags, setView, vp, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, tooSoon, QUALITY, failing, failProgress, type View } from './draw';
+import { canvasDensity, autoScale, frameToScreen, NO_INSETS, type Insets, stripRoom } from './viewport';
+import { createPhoneNotes } from './phoneNotes';
 import { comingOnBar, layoutFor, panelShows, railShows, type LayoutKind, type PanelMode } from './panelState';
 import { intoFootprint, beadRing, shownPos, figureScale } from './stage';
 import { drawEcg, ecgRate } from './ecg';
@@ -69,7 +70,7 @@ import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResul
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, outbreakHead, outbreakWhen, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF } from './nodeArt';
-import { setUpLandscape, fitToVisibleScreen } from './orientation';
+import { setUpLandscape, whenUpright, keepInPlace, stayAwake } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, pressesControl, assignable, bindKey, DEFAULT_KEYS, slowerQuality, autoStep, autoGraphics, QUALITY_NAME, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { gameMenuHtml, pausedCardHtml } from './gameMenu';
@@ -164,17 +165,23 @@ const panel = $('panel');
 const cellBar = $('cellBar'), cellSqs = $('cellSqs'), cellInfo = $('cellInfo');
 /** The cells bar's line beside the squares: what the hovered (or focused) square's cell does, else how to send. */
 let cellHover: string | null = null;
+/** The square of what is in hand. */
+const inHand = () => (view.target === 'abx' ? view.abxDrug ?? 'vanco' : view.target);
 function showCellInfo() {
-  const sq = cellHover ? cellSqs.querySelector<HTMLElement>(`.cellSq[data-u="${cellHover}"]`) : null;
+  const told = view.touch ? inHand() ?? cellHover : cellHover, sq = told ? cellSqs.querySelector<HTMLElement>(`.cellSq[data-u="${told}"]`) : null;
   const u = sq?.dataset.u, text = sq?.dataset.info ?? `${view.touch ? 'Tap' : 'Pick'} a cell, then a vessel: it goes at once, paid for with energy.`;
-  if (cellInfo.textContent !== text) cellInfo.textContent = text;
-  cellInfo.classList.toggle('on', !!u);
+  // (on a phone a note of its own, clear of the vessels: src/phoneNotes.ts; where that is one line, its name)
+  if (cellInfo.textContent !== text) { const cut = text.indexOf(' · '); if (layout === 'compact' && cut > 0) cellInfo.innerHTML = `<b>${esc(text.slice(0, cut))}</b><span>${esc(text.slice(cut))}</span>`; else cellInfo.textContent = text; }
+  cellInfo.classList.toggle('on', !!u); setHidden(cellInfo, layout === 'compact' && !u);
 }
+/** Nothing is in hand any more. By touch nothing hovers, and the square pressed last keeps the focus: its line goes with the cell. */
+function emptyHand() { view.target = null; if (view.touch) cellHover = null; lastSig = ''; }
 const hoverCell = (e: Event) => { const sq = (e.target as HTMLElement).closest('.cellSq') as HTMLElement | null; cellHover = sq?.dataset.u ?? null; showCellInfo(); };
 const overlay = $('overlay');
 /** A new boss's card, before the wave it comes in. */
 const bossCard = $('bossIntro');
 const toastEl = $('toast');
+const tipEl = $('tip');
 const popover = $('popover');
 fadeWhenMore(popover); // a long list of nodes or targets scrolls: its foot fades while there is more below
 const menuEl = $('menu');
@@ -187,10 +194,13 @@ const fitHud = () => { const h = $('hud').offsetHeight, side = layout === 'compa
 new ResizeObserver(fitHud).observe($('hud'));
 // full screen (the full-window layout's top bar): the whole page, so the menus and cards come with the map. Hidden
 // where the browser cannot (an iPhone) or the page may not (a frame without leave)
-{ const b = $('btnFull') as HTMLButtonElement, can = typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false;
-  b.hidden = !can;
-  b.addEventListener('click', () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined); });
-  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Leave full screen' : 'Full screen'; }); }
+const canFill = typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false;
+const fillScreen = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined); };
+{ const b = $('btnFull') as HTMLButtonElement;
+  b.hidden = !canFill;
+  b.addEventListener('click', fillScreen);
+  // (the menu has it too on a phone, and says how it stands)
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Leave full screen' : 'Full screen'; if (menuPage?.page === 'main') renderMenu(true); }); }
 // the volume sliders (Settings): heard at once while dragged, kept when let go; the effects play a sound to judge by
 menuEl.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement, k = el.dataset?.vol as 'masterVol' | 'musicVol' | 'sfxVol' | 'ambientVol' | undefined;
@@ -222,34 +232,37 @@ document.addEventListener('pointerup', (e) => {
 // ── Canvas sizing and input ─────────────────────────────────────────────────
 /** The most canvas pixels each graphics quality fills (a 4K window at double density would be 33 million). */
 const PIXEL_BUDGET: Record<string, number> = { low: 2.6e6, medium: 5.2e6, high: 9.5e6, ultra: 15e6 };
+/** The window's own margin on a side, in CSS pixels: a notch or a camera hole (which may be on one side alone), the home bar. */
+const windowEdge = (side: 'left' | 'bottom') => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
 /** What covers the canvas's edges in the full-window layout (the top bar; at the right the rail of cells in a wave and
  *  the side panel while it is open, or on a phone the column that holds everything): the map is fitted into what is
  *  left, and the rest of the canvas shows tissue beyond the map's edge. On a phone a panel opened by hand lies over the
- *  map, which stays where it is. Rounded up to 4 px, so a pixel's change in a bar's height never sets the view easing. */
+ *  map, which stays where it is. Rounded up to 4 px, so a pixel's change in a bar's height never sets the view easing.
+ *  `wave`: as it will be in a wave, a boss's too, for the picture of the map to be painted beforehand. */
 function viewInsets(wave = false): Insets {
   if (!document.body.classList.contains('shell')) return NO_INSETS;
   const up = (n: number) => Math.ceil(Math.max(0, n) / 4) * 4;
   const c = canvas.getBoundingClientRect(), hud = $('hud').getBoundingClientRect();
   // (the boss's bar is part of the top bar: the map is fitted below it for the whole of a boss's wave)
-  if (layout === 'compact') return { top: up(4) + bossRoom(), left: up(hud.right ? c.right - hud.right : 4), bottom: 4, right: up(hud.width ? c.right - hud.left + 6 : 0) };
-  // (the panel's and the rail's own widths, not where they are drawn: both slide in and out. `wave`: as it will be in a
-  // wave, for the picture of the map to be painted beforehand)
+  if (layout === 'compact') return { top: up(4) + bossRoom(wave), left: up(Math.max(4, windowEdge('left'))), bottom: 4, right: up(hud.width ? c.right - hud.left + 6 : 0) };
+  // (the panel's and the rail's own widths, not where they are drawn: both slide in and out)
   if (!cellBar.hidden) railW = cellBar.offsetWidth;
   const open = wave ? panelShows({ layout, phase: 'combat', mode: panelMode, peek: false, forced: inAttack() || !!watching }) : panelOpen();
   const dock = open ? panel.offsetWidth + 14 : 0, rail = cellBar.hidden && (!wave || inAttack() || !!watching) ? 0 : railW + 14;
-  return { top: up(hud.height ? hud.bottom - c.top + 6 : 0) + bossRoom(), left: 8, bottom: 8, right: up(dock + rail) };
+  return { top: up(hud.height ? hud.bottom - c.top + 6 : 0) + bossRoom(wave), left: 8, bottom: 8, right: up(dock + rail) };
 }
 let bossWave = '', bossStripH = 0;
 /** Room under the top bar for the boss's bar, through the whole of a wave that brings a boss (so the map does not
  *  move when the boss comes in or dies), in CSS pixels; none in any other wave. */
-function bossRoom(): number {
+function bossRoom(wave: boolean): number {
+  if (wave) return stripRoom(bossStripH || 38);
   if (!gameShown || s.phase !== 'combat') { bossWave = ''; return 0; }
   const key = `${s.level}:${s.stage}:${s.wave}`;
   if (bossWave !== key && (s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) || s.spawns.some((x) => CONFIG.pathogens[x.type].boss))) bossWave = key;
   if (bossWave !== key) return 0;
   const el = $('bossBar');
   if (!el.hidden && el.offsetHeight) bossStripH = el.offsetHeight;
-  return Math.ceil(((bossStripH || 38) + 6) / 4) * 4;
+  return stripRoom(bossStripH || 38);
 }
 /** How wide the rail of cells stands (as last seen; its usual width until then). */
 let railW = 74;
@@ -287,10 +300,11 @@ function inSafe(left: number, top: number, w: number, h: number, pad = 6): { lef
 /** Lays a card beside a point of the window, inside the part of the map nothing covers and off what is to stay in sight
  *  (src/callout.ts), and says where it went: `was` keeps it there while it is open. */
 function layBeside(el: HTMLElement, at: { x: number; y: number } | null, keep: Circle[], was?: Spot | null, gap?: number): Spot {
-  const spot = placeCallout(el.offsetWidth, el.offsetHeight, vp.safe(), at, keep, was, gap);
-  el.style.left = `${spot.left}px`; el.style.top = `${spot.top}px`;
-  return spot;
+  const z = cardZoom(el), { w, h } = drawnSize(el, z), spot = placeCallout(w, h, vp.safe(), at, keep, was, gap);
+  putCard(el, spot, z); return spot;
 }
+/** How many times its own pixels a card over the map is drawn: once, or more with larger text (style.css). */
+const cardZoom = (el: HTMLElement) => Number(getComputedStyle(el).zoom) || 1;
 /** How far the organ reaches on the map, with its health round it. */
 const organRing = () => beadRing(levelDef(s), organScale());
 function vesselAt(p: { x: number; y: number }): VesselId | null {
@@ -308,9 +322,11 @@ function vesselAt(p: { x: number; y: number }): VesselId | null {
 const inspectEl = $('inspect');
 /** The pointer is on the card: it stands still under it (else it goes along with its pathogen), so its button can be pressed. */
 let inspectHeld = false;
+/** On a phone it stands at the side of the map, like a node's: where. */
+let inspectSpot: Spot | null = null;
 inspectEl.addEventListener('pointerenter', () => { inspectHeld = true; }); inspectEl.addEventListener('pointerleave', () => { inspectHeld = false; });
 function closeInspect() { view.inspectId = null; inspectEl.hidden = true; inspectHeld = false; }
-function openInspect(id: number) { view.inspectId = id; inspectEl.hidden = false; inspectHeld = false; updateInspect(); }
+function openInspect(id: number) { view.inspectId = id; inspectEl.hidden = false; inspectHeld = false; inspectSpot = null; updateInspect(); }
 function updateInspect() {
   if (view.inspectId == null) return;
   const q = s.pathogens.find((x) => x.id === view.inspectId && x.hp > 0);
@@ -318,12 +334,13 @@ function updateInspect() {
   setHtml(inspectEl, inspectHtml(s, q, shown().nodes, (n) => `<img alt="" src="${nodeIcon(n)}" width="22" height="17">`));
   if (inspectHeld) return;
   // keep the card beside the pathogen, inside the map (in the map's own coordinates, so it scrolls with a zoomed map)
-  const pos = pathogenPos(q), { x, y } = vp.toScreen(pos.x, pos.y), a = vp.safe();
-  const w = inspectEl.offsetWidth, h = inspectEl.offsetHeight;
-  const at = inSafe(x + (x + w + 40 > a.x + a.w ? -w - 30 : 30), y - h / 2, w, h);
-  inspectEl.style.left = `${at.left}px`; inspectEl.style.top = `${at.top}px`;
+  const pos = pathogenPos(q), { x, y } = vp.toScreen(pos.x, pos.y), a = vp.safe(), z = cardZoom(inspectEl);
+  if (layout === 'compact') { const w = Math.min(250, sideWidth(a)); inspectSpot = sideSpot(w, a, { x }, inspectSpot); putCard(inspectEl, inspectSpot, z, w); return; }
+  setStyle(inspectEl, 'width', '');
+  const { w, h } = drawnSize(inspectEl, z);
+  putCard(inspectEl, inSafe(x + (x + w + 40 > a.x + a.w ? -w - 30 : 30), y - h / 2, w, h), z);
 }
-$('waveSummary').addEventListener('click', () => { $('waveSummary').hidden = true; });
+$('waveSummary').addEventListener('click', () => { if (openNote($('waveSummary'))) clearTimeout(summaryTimer); else $('waveSummary').hidden = true; });
 bossCard.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act="bossIntroClose"]')) bossCard.hidden = true; });
 bossCard.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); bossCard.hidden = true; } });
 inspectEl.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act=closeInspect]')) closeInspect(); });
@@ -342,7 +359,12 @@ function openOrgan() {
     ${lodged ? `<p class="sub">Infection lodged in it costs <b>${lodged}</b> health at the end of every wave.</p>` : ''}
     ${!s.endless ? `<p class="sub">Organ ${s.level + 1} of ${LEVELS.length}: pathogens here have ${Math.round(CONFIG.levelHpGrowth * s.level * 100)}% more health than on the heart.</p>` : ''}`;
   popover.hidden = false;
-  layBeside(popover, vp.toScreen(map.HEART.x, map.HEART.y), [], null, organRing().rx * vp.scale + 12);
+  // (on a phone a column at the side of the map, so the organ stays in sight beside what is said of it, if the words have room there)
+  const a = vp.safe(), z = cardZoom(popover), at = vp.toScreen(map.HEART.x, map.HEART.y);
+  const col = layout === 'compact' ? columnFor(a, (w) => { popWidth(z, w); return popover.scrollHeight <= popover.clientHeight + 1; }) : 0;
+  popWidth(z, col);
+  if (col) putCard(popover, sideSpot(drawnSize(popover, z).w, a, at), z);
+  else layBeside(popover, at, [], null, organRing().rx * vp.scale + 12);
 }
 let organCardOpen = false;
 
@@ -406,6 +428,7 @@ const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatc
 /** What the one popover over the map holds now, as its class: a site's ring of kinds to build, a placed node's card, the
  *  IgG target list, the organ's card, a vessel of an attack being planned, or (touch) the list of kinds. */
 function popoverIs(kind: '' | 'radial' | 'wide' | 'kindsCard' | 'nodeCard' | 'organCard' | 'planPop') { popover.className = kind ? `popover ${kind}` : 'popover'; }
+const cardView = (v: VesselId) => ({ vessel: vesselName(v), found: progress.forms, narrow: layout === 'compact' });
 /** The ring was opened with a key from the panel's list of places: the list has the focus again when it closes. */
 let fromList = false;
 /** `byKey`: opened from the keyboard, so the first kind takes the focus. */
@@ -432,7 +455,7 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
     popover.innerHTML = `${x}<h3>Re-aim the IgG node</h3><p class="sub">Now aimed at ${targetNames(node.targets)}. Re-aiming costs ${CONFIG.iggRetarget} energy.</p>
       ${targetList('reaim', id)}${back}`;
   } else if (node) {
-    popover.innerHTML = nodeCardHtml(s, node, { vessel: vesselName(site.vessel), found: progress.forms });
+    popover.innerHTML = nodeCardHtml(s, node, cardView(site.vessel));
   } else if (!view.touch) {
     // with a pointer: the kinds of node in a ring round the site; pointing at one (or focusing it) previews it on the
     // site, reach and all, and describes it under the ring, with the combinations it would join here
@@ -459,24 +482,33 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
   }
   placePopover(site, byKey);
 }
+/** The pop-up's width: `w` as a column at the side of a phone's map, else its own (style.css). Larger text takes it no farther than the free part of the map. */
+function popWidth(z: number, w = 0) {
+  const own = w ? `${Math.round(w / z)}px` : ''; setStyle(popover, 'width', own); setStyle(popover, '--w', own);
+  const most = vp.safe().w - 12; if (z > 1 && popover.offsetWidth * z > most) setStyle(popover, 'width', `${Math.floor(most / z)}px`);
+}
 /** Shows the site's popover beside it, kept wholly inside the map (in the map's own coordinates: a zoomed map scrolls). */
 function placePopover(site: ReturnType<typeof siteById>, byKey = false) {
   popover.hidden = false;
-  const a = vp.safe();
-  const pw = popover.offsetWidth, ph = popover.offsetHeight;
+  const a = vp.safe(), side = layout === 'compact' && /nodeCard|kindsCard/.test(popover.className); // (on a phone, a column at the side)
+  const z = cardZoom(popover); popWidth(z, side ? sideWidth(a) : 0);
+  // (kinds that do not all fit one above the other become tiles, two to a row: none has to be scrolled for)
+  popover.classList.toggle('tiles', side && popover.classList.contains('kindsCard') && popover.scrollHeight > popover.clientHeight + 1);
+  const { w: pw, h: ph } = drawnSize(popover, z);
   const { x: cx, y: cy } = vp.toScreen(site.x, site.y);
   if (popover.classList.contains('radial')) {
     // the ring keeps to the map's uncovered part: near an edge it slides inward rather than run under a bar
     const at = inSafe(cx - pw / 2, cy - ph / 2, pw, ph, 4);
-    popover.style.left = `${at.left}px`; popover.style.top = `${at.top}px`;
+    putCard(popover, at, z);
     popover.classList.toggle('up', cy > a.y + a.h * 0.55); // (its description above the ring when the site is low on the map)
-    const cap = popover.querySelector<HTMLElement>('.rcap')!, half = cap.offsetWidth / 2, mid = at.left + pw / 2; // (and moved aside near an edge)
-    cap.style.setProperty('--aside', `${Math.round(Math.max(a.x + 6 + half, Math.min(a.x + a.w - 6 - half, mid)) - mid)}px`);
+    const cap = popover.querySelector<HTMLElement>('.rcap')!, half = cap.offsetWidth * z / 2, mid = at.left + pw / 2; // (and moved aside near an edge)
+    cap.style.setProperty('--aside', `${Math.round((Math.max(a.x + 6 + half, Math.min(a.x + a.w - 6 - half, mid)) - mid) / z)}px`);
     popover.setAttribute('aria-label', 'Place a lymph node');
     ((byKey ? popover.querySelector<HTMLElement>('.rbtn:not([data-off])') : null) ?? popover).focus({ preventScroll: true }); // (as below)
     return;
   }
-  if (popover.classList.contains('wide')) { const at = inSafe(a.x + (a.w - pw) / 2, a.y + (a.h - ph) / 2, pw, ph); popover.style.left = `${at.left}px`; popover.style.top = `${at.top}px`; }
+  if (popover.classList.contains('wide')) putCard(popover, inSafe(a.x + (a.w - pw) / 2, a.y + (a.h - ph) / 2, pw, ph), z);
+  else if (side) putCard(popover, sideSpot(pw, a, { x: cx }), z);
   else layBeside(popover, { x: cx, y: cy }, [organBox(vp.to, organRing(), OFF_ORGAN)]);
   // (the card itself takes the focus, not its first button: a press of the space bar must never buy something)
   popover.setAttribute('aria-label', popover.querySelector('h3')?.textContent ?? '');
@@ -512,7 +544,7 @@ let planVessel: VesselId | null = null, planSpot: Spot | null = null;
 let nodePeek = false, peekHtml = '', peekAt = 0;
 /** That card, with the node as it is now: its kills, its health. */
 function showPeek(n: LymphNode) {
-  const h = nodeCardHtml(s, n, { vessel: vesselName(siteById(n.site).vessel), found: progress.forms });
+  const h = nodeCardHtml(s, n, cardView(siteById(n.site).vessel));
   if (h !== peekHtml || popover.hidden) { peekHtml = h; morph(popover, h); }
 }
 function closeSite() {
@@ -522,7 +554,7 @@ function closeSite() {
     if (fromList) panel.querySelector<HTMLElement>(`[data-act="site"][data-site="${view.selectedSite}"]`)?.focus({ preventScroll: true });
   }
   fromList = false;
-  popover.hidden = true; view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popoverIs('');
+  popover.hidden = true; setStyle(popover, 'width', ''); view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popoverIs('');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
 let preloadedLast = -1;
@@ -820,7 +852,7 @@ function renderCoach() {
     at = { x: Math.max(area.x, Math.min(area.x + area.w, r.left + r.width / 2 - c.left)), y: Math.max(area.y, Math.min(area.y + area.h, r.top + r.height / 2 - c.top)) };
   }
   coachSpot = layBeside(coachEl, at, tutorialKeepClear(s, tut).map((q) => ({ ...vp.toScreen(q.x, q.y), r: q.r * vp.scale })), coachSpot);
-  drawCoachLink(at, coachSpot, coachEl.offsetWidth, coachEl.offsetHeight);
+  const { w, h } = drawnSize(coachEl, cardZoom(coachEl)); drawCoachLink(at, coachSpot, w, h);
 }
 /** A dashed leader from the callout's nearest edge to what it is about (a point on the map, or the map's edge
  *  nearest the panel control it highlights), so the eye goes from the words to the place. Hidden when they touch. */
@@ -1077,7 +1109,7 @@ function openPlanVessel(entry: VesselId) {
   const y = popover.querySelector('.attackGroups')?.scrollTop ?? 0;
   popover.innerHTML = forTouch(vesselPopHtml(adraft, entry));
   popoverIs('planPop');
-  popover.hidden = false;
+  popover.hidden = false; popWidth(cardZoom(popover));
   // near the vessel's middle, but off the vessel and the organ: the planned attack walks up it while the pop-up is open
   const v = map.VESSELS[map.routesOf(entry)[0]], at = map.pointAt(v, v.length * 0.45);
   planSpot = layBeside(popover, vp.toScreen(at.x, at.y), playCircles(vp.to, organRing(), map.routesOf(entry)), planSpot);
@@ -1376,7 +1408,7 @@ const watchSig = () => { const w = watching!; return JSON.stringify(['watch', w.
 function renderWatchPanel() {
   const w = watching!;
   // (at its end the panel is empty, and goes: the end card has every way on)
-  morph(panel, playbackOver(w.p) ? '' : watchPanelHtml({ title: w.p.r.title, result: resultOf(w.p.r), at: (w.p.s.ticks ?? 0) - w.t0, len: (w.p.r.end?.ticks ?? 0) - w.t0, t0: w.t0, marks: w.hl, old: !sameRules(w.p.r) }));
+  panelFor('replay'); morph(panel, playbackOver(w.p) ? '' : watchPanelHtml({ title: w.p.r.title, result: resultOf(w.p.r), at: (w.p.s.ticks ?? 0) - w.t0, len: (w.p.r.end?.ticks ?? 0) - w.t0, t0: w.t0, marks: w.hl, old: !sameRules(w.p.r) }));
 }
 function renderWatchOverlay() {
   const w = watching!;
@@ -1447,7 +1479,7 @@ function startDaily(confirmed = false, date = today(), v2 = true) {
   if (!confirmed && endsRun()) { openMenu({ page: 'switch', level: 0, daily: true }); return; }
   leaveDuel(); closeEndlessRun();
   const d = dailyOfSave(date, v2), sp = s.speed;
-  s = newGame(d.level, dailyPerks(standardPerks(), d)); applyDaily(s, d); if (!v2) delete s.dailyV; s.speed = sp;
+  s = newGame(d.level, dailyPerks(standardPerks(), d), undefined, 0, d.vary); applyDaily(s, d); if (!v2) delete s.dailyV; s.speed = sp;
   prepareOrgan(d.level);
   putOnScreen(); tut = null;
   toast(`${DAILY_MODS[d.mod].name}: the ${organWord(d.level)}. ${DAILY_MODS[d.mod].rule}`);
@@ -1847,6 +1879,7 @@ function gameMenu(): Parameters<typeof gameMenuHtml>[0] {
     kind: practice ? 'practice' : inAttack() ? 'attack' : inDefend() ? 'duel' : 'run', organ: LEVELS[s.level].title, kicker,
     retry: canRetry() && s.phase === 'combat', restart: live && !planning(), triesLeft: triesCount() ? Math.max(0, TRIES - triesUsed(career, s.level)) : null, endless: !!s.endless,
     gold: career.gold, canResearch: canBuy(), met: `${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met`, keeps: practice ? practice.gameShown : own && live,
+    ...(layout === 'compact' ? { phone: { sound: !isMuted(), full: canFill ? !!document.fullscreenElement : null } } : {}),
   };
 }
 function renderMenu(again = false) {
@@ -2130,19 +2163,19 @@ function startTarget(kind: 'abx' | Unit, byKey = false) {
   if (why) toast(why);
   view.target = kind; closeInspect(); lastSig = '';
 }
-function cancelTarget() { view.target = null; lastSig = ''; }
+function cancelTarget() { emptyHand(); }
 function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
   if (kind !== 'abx') { if (sendWith(kind, v)) startHold(kind, v); }
   else {
     const chk = abxCheck(s, v);
-    if (!chk.ok) { toast(chk.reason); view.target = null; lastSig = ''; return; }
+    if (!chk.ok) { toast(chk.reason); emptyHand(); return; }
     const profile = progress.stewardship ? progress.abxProfile : 'standard', drug = view.abxDrug ?? 'vanco', cost = abxCost(s);
     act(s, 'abx', v, profile, drug); sfx.cancel();
     toast(`${CONFIG.antibiotic.drugs[drug].name} in the ${vesselName(v).toLowerCase()}: ${CONFIG.antibiotic[profile].duration} s (−${cost} energy).`);
   }
-  view.target = null; lastSig = '';
+  emptyHand();
 }
 /** What each cell does, in a line. */
 const UNIT_BLURB: Record<Unit, string> = {
@@ -2210,7 +2243,7 @@ function raiseFever() {
   if (!feverShown()) return; // (not yet opened on a first heart)
   const chk = feverCheck(s);
   if (!chk.ok) { toast(chk.reason); return; }
-  act(s, 'fever'); sfx.burst(); lastSig = '';
+  act(s, 'fever'); sfx.burst(); if (view.touch) cellHover = null; lastSig = '';
   toast(`Fever: for ${CONFIG.fever.dur} s every pathogen slows and burns (−${feverCost(s)} ${levelDef(s).organ.toLowerCase()} health).`);
 }
 
@@ -2307,6 +2340,8 @@ menuEl.addEventListener('click', (e) => {
   const a = el.dataset.menu;
   if (practice && a && !PRACTICE_KEEPS.has(a)) endPractice(false);
   if (a === 'endPractice') endPractice();
+  else if (a === 'sound') { toggleSound(); renderMenu(true); }
+  else if (a === 'fullScreen') fillScreen();
   else if (a === 'mainMenu') toTitle();
   else if (a === 'continue') { continueRun();
   } else if (a === 'new') { if (!careerStarted()) openMenu({ page: 'difficulty' }); } // (a career, once begun, is never wiped: organs are restarted instead)
@@ -2485,13 +2520,18 @@ function startCareer(mode: Difficulty = 'normal') {
   openMenu({ page: 'patient', level: 0 });
 }
 $('btnPause').addEventListener('click', togglePause);
-// switching away mid-wave (another tab, a phone call) pauses the game, so it waits rather than carrying on on return
-// (and there is no sound from a tab nobody is looking at: it comes back with the page)
+/** What nobody can see waits, rather than carry on: a wave or a replay, while another tab, a phone call or the notice to
+ *  turn the phone sideways is over it. */
+const waitUnseen = () => {
+  if (watching) watching.paused = true;
+  else if (!menuPage && s.phase === 'combat' && !s.paused) { s.paused = true; lastSig = ''; }
+};
+whenUpright(waitUnseen);
+// (there is no sound from a tab nobody is looking at: it comes back with the page)
 document.addEventListener('visibilitychange', () => {
   setAudioHidden(document.hidden);
   if (!document.hidden) return;
-  saveTelemetryNow();
-  if (!menuPage && s.phase === 'combat' && !s.paused) { s.paused = true; lastSig = ''; }
+  saveTelemetryNow(); waitUnseen();
 });
 // phones: zoom the map to twice its size inside its frame, and swipe to move around it (remembered)
 const mapScroll = $('mapScroll'), btnZoom = $('btnZoom');
@@ -2506,14 +2546,14 @@ btnZoom.addEventListener('click', () => setZoom(!mapScroll.classList.contains('z
 if (keptText('dth-zoom') === 'on' && matchMedia('(max-width: 760px)').matches) setZoom(true);
 $('btnSpeed').addEventListener('click', faster);
 setUpLandscape($<HTMLButtonElement>('btnLandscape'));
-fitToVisibleScreen();
+keepInPlace();
+const awake = stayAwake(navigator);
 const toggleSound = () => { unlockAudio(); setMuted(!isMuted()); toast(isMuted() ? 'Sound off.' : 'Sound on.'); };
 $('btnSound').addEventListener('click', toggleSound);
 // a top-bar button gives up the focus once clicked: left focused, Enter or Space would press it again (and Enter starts a wave)
 document.querySelector('.hud-buttons')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
 // browsers only allow sound after the player has touched the page
-window.addEventListener('pointerdown', unlockAudio, { capture: true });
-window.addEventListener('keydown', unlockAudio, { capture: true });
+soundOnTouch(window);
 /** Restart, from the menu: mid-way through an endless run it would throw the run away, so that asks first
  *  (and the run goes on the board). */
 function askRestart() { if (s.endless && playing(s) && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else { closeMenu(); restart(); } }
@@ -2631,7 +2671,7 @@ function lodgedHtml(): string {
 const organTag = document.createElement('div');
 organTag.id = 'organTag'; organTag.hidden = true; organTag.setAttribute('role', 'note');
 noticesEl.append(organTag);
-organTag.addEventListener('click', () => { organTag.hidden = true; organTagFor = `${s.level}:${s.stage}:shut`; });
+organTag.addEventListener('click', () => { const line = isLine(organTag); organTag.hidden = true; organTagFor = `${s.level}:${s.stage}:shut`; if (line) openOrgan(); });
 let organTagFor = '';
 function renderOrganTag() {
   const key = `${s.level}:${s.stage}`, L = levelDef(s);
@@ -2645,7 +2685,11 @@ function renderOrganTag() {
   setHidden(organTag, false);
 }
 
+/** What the side panel is about: once that is something else it is read from its top (launched from the foot of its plan, an attack began in the middle). */
+let panelIs = '';
+function panelFor(about: string) { if (about !== panelIs) { panelIs = about; panel.scrollTop = 0; } }
 function renderPanel() {
+  panelFor(planning() ? 'plan' : inAttack() ? 'attack' : 'organ');
   if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview, presetsOpen)); return; }
   if (inAttack()) { morph(panel, forTouch(attackPanelHtml(s, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : ''))); return; }
   const L = levelDef(s);
@@ -2761,6 +2805,15 @@ function placeNotices() {
   // (told to the style sheet as classes: a rule that asks what the page holds is asked again at every change on it)
   document.body.classList.toggle('card-open', !popover.hidden || !inspectEl.hidden || !bossCard.hidden); document.body.classList.toggle('boss-up', !bossEl.hidden);
   if (!inShell()) { if (noteSig) { lowerPlate(0); noteSig = ''; noteSpot = bossSpot = tipSpot = null; for (const el of [noticesEl, bossEl, tipEl]) el.style.left = el.style.top = ''; tipEl.style.bottom = ''; } return; }
+  if (layout === 'compact') {
+    // (the boss's bar at the top, in the middle of the map; the rest one by one)
+    if (noteSig) { noteSig = ''; noteSpot = tipSpot = null; noticesEl.style.left = noticesEl.style.top = tipEl.style.bottom = ''; }
+    const a = vp.safe(), bossH = bossEl.hidden ? 0 : bossEl.offsetHeight; lowerPlate(bossH);
+    if (bossH) { setStyle(bossEl, 'left', `${Math.round(Math.max(a.x + 4, a.x + (a.w - bossEl.offsetWidth) / 2))}px`); setStyle(bossEl, 'top', '4px'); }
+    placeOnPhone([coachEl].filter((el) => !el.hidden && el.offsetWidth > 0).map((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 + 6, ry: r.height / 2 + 6 }; }));
+    return;
+  }
+  phoneNotes.clear();
   const w = noticesEl.offsetWidth, h = Math.max(72, Math.ceil(noticesEl.offsetHeight / 24) * 24), bw = vp.bw, bh = vp.bh, ins = vp.insets;
   const bossW = bossEl.hidden ? 0 : bossEl.offsetWidth, bossH = bossEl.hidden ? 0 : bossEl.offsetHeight;
   // a tip floating over the map (not one moved into a result or pause card, or lying over the open panel's foot)
@@ -2791,13 +2844,50 @@ function placeNotices() {
   // the boss's bar: docked under the top bar, in the middle
   if (bossW) {
     // (under the top bar, in the room the view keeps for it: never over the map's play)
-    bossSpot = { left: Math.round(Math.max(x0, (x0 + x1 - bossW) / 2)), top: layout === 'compact' ? 4 : Math.round($('hud').getBoundingClientRect().bottom - c0.top + 4) };
+    bossSpot = { left: Math.round(Math.max(x0, (x0 + x1 - bossW) / 2)), top: Math.round($('hud').getBoundingClientRect().bottom - c0.top + 4) };
     bossEl.style.left = `${bossSpot.left}px`; bossEl.style.top = `${bossSpot.top}px`;
   }
   // the notes: down either side
   // (close under the boss's bar where there is one)
   noteSpot = pickSpot(edgeSpots(w, h, { x0, x1, y0: bossW ? Math.min(y0, bossSpot!.top + bossH + 4) : y0, y1 }, [0, 0.3, 0.6, 0.9]), w, h, keep, noteSpot);
   noticesEl.style.left = `${noteSpot.left}px`; noticesEl.style.top = `${noteSpot.top}px`;
+}
+/** On a phone each note has a place of its own, clear of the sites, the vessels' mouths and the tags, as one line where
+ *  there is no room for all of its words (src/phoneNotes.ts): what the line opens is in "The wave" (the advice), in the
+ *  organ's card (its label), or the note itself. In a wave, a tip and a wave's end are always a line at first. */
+const phoneNotes = createPhoneNotes([
+  { el: cellInfo, forms: (open) => (open ? ['', 'wide', 'narrow'] : ['', 'wide', 'narrow', 'brief']), must: true, offCourse: true },
+  { el: tipEl, forms: (open) => (open ? ['wide', '', 'narrow'] : s.phase === 'combat' ? ['brief', 'tiny'] : ['wide', '', 'narrow', 'brief', 'tiny']), must: true, overQuiet: true },
+  { el: $('waveSummary'), forms: (open) => (open ? ['', 'wide'] : ['brief']), must: true },
+  { el: $('discovery'), forms: () => ['', 'brief'] },
+  { el: $('waveBanner'), forms: () => [''] },
+  { el: $('waveHint'), forms: () => ['', 'narrow', 'brief'] },
+  { el: organTag, forms: () => ['', 'narrow', 'brief'] },
+  { el: toastEl, forms: () => ['', 'wide', 'narrow'], must: true },
+]);
+const isLine = (el: HTMLElement) => el.classList.contains('brief') || el.classList.contains('tiny');
+/** A press on a note that is a line for now: it gets all its words. False: it had them. */
+function openNote(el: HTMLElement): boolean {
+  if (layout !== 'compact' || !isLine(el)) return false;
+  phoneNotes.open(el); placeNotices(); return true;
+}
+cellInfo.addEventListener('click', () => { openNote(cellInfo); });
+$('waveHint').addEventListener('click', () => { if (isLine($('waveHint')) && !panelOpen()) $('btnPanel').click(); }, { capture: true });
+/** The wave whose advice the player has seen no more than a line of ("The wave" is marked until it is opened). */
+let adviceLeft = '';
+function placeOnPhone(others: Circle[]) {
+  const i = vp.insets, tags = [...bossTags(s), ...waveTags(s)].map((b) => mapBox(vp.to, b)), own = `${s.level}:${s.stage}:${s.wave}`;
+  const at = (bs: Circle[]) => bs.map((b) => [b.x, b.y, b.r, b.ry ?? 0].map(Math.round).join()).join(';');
+  phoneNotes.place(`${own}|${s.phase}|${map.VESSEL_IDS.length}|${vp.bw}|${vp.bh}|${i.top}|${i.right}|${i.left}|${settings.text}|${s.nodes.map((n) => n.site).join()}|${at(tags)}|${at(others)}`, () => {
+    const a = vp.safe(), area = { ...a, h: a.h - Math.max(0, windowEdge('bottom') - i.bottom) }, built = new Set(s.nodes.map((n) => n.site)), c = canvas.getBoundingClientRect();
+    // (which vessels stay quiet is told only where the coming wave is)
+    const busy = s.phase === 'prep' && !waveHidden(s) ? new Set(comingSpawns().map((x) => map.entryOf(x.vessel))) : null, live = (v: VesselId) => !busy?.size || busy.has(map.entryOf(v));
+    const spots = (on: boolean) => map.SITES.filter((x) => live(x.vessel) === on).map((x) => ({ ...frameToScreen(vp.to, x.x, x.y), r: built.has(x.id) ? 19 : 12 }));
+    return { area, x: c.left, y: c.top, soft: playCircles(vp.to, organRing()), course: courses(vp.to), quiet: spots(false), hard: [...spots(true), ...entrances(vp.to, area), ...tags, ...others.map((b) => ({ ...b, weight: 5 }))] };
+  });
+  if (!$('waveHint').hidden && phoneNotes.formOf($('waveHint')) !== '' && phoneNotes.formOf($('waveHint')) !== 'narrow') adviceLeft = own;
+  if (adviceLeft && (panelOpen() || adviceLeft !== own || s.phase !== 'prep')) adviceLeft = '';
+  $('btnPanel').classList.toggle('badge', !!adviceLeft);
 }
 /** Bring the page's layout in line with the window's size. */
 function applyLayout() {
@@ -2887,9 +2977,13 @@ const pauseHtml = (paused: boolean) => `${paused ? HUD_IC.play : HUD_IC.pause}<s
 /** The vitals in the top bar: the ECG strip, the beats a minute, and the organ's condition in a word, which flashes when
  *  critical. Entering the critical band in a wave also says so, once. */
 let criticalFor: object | null = null;
+/** The strip's size on the page, told by the browser when it changes (asked for in every frame, the page would be laid
+ *  out for it each time): nothing where the top bar has no room for it. */
+const ecgSize = { w: 0, h: 0 };
+new ResizeObserver(([e]) => { ecgSize.w = e.contentRect.width; ecgSize.h = e.contentRect.height; }).observe($('ecg'));
 function renderVitals() {
   const L = levelDef(s), cond = conditionOf(s.heartHp / L.hp), now = performance.now() / 1000;
-  drawEcg($('ecg') as HTMLCanvasElement, s, L.hp, failProgress(s, now));
+  drawEcg($('ecg') as HTMLCanvasElement, s, L.hp, failProgress(s, now), ecgSize);
   const bpm = ecgRate(s);
   setText($('bpm'), bpm ? `· ${bpm} a min` : '· flat');
   const band = $('hpBand'), word = cond.band === 'healthy' ? '' : BAND_NAMES[cond.band]; // (all well needs no saying)
@@ -2927,12 +3021,12 @@ function renderHud() {
   renderVitals(); renderWaveCard(); renderHudWave(); renderFieldStart();
   $('btnMenu').classList.toggle('badge', !s.attack && canBuy());
   { const left = s.phase === 'combat' ? s.pathogens.filter((p) => p.hp > 0).length + s.spawns.length : 0;
-    const wv = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)} · stage ${s.stage}` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? `<span class="waveLeft"> · ${left} left</span>` : ''); // (how many are left goes on a phone: the panel says it)
+    const wv = (s.endless ? `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}<span class="stageNo"> · stage ${s.stage}</span>` : `${Math.min(s.wave, totalWaves(s))}/${totalWaves(s)}`) + (left ? `<span class="waveLeft"> · ${left} left</span>` : ''); // (how many are left goes on a phone: the panel says it)
     setHtml($('wave'), wv); }
   if (!inAttack()) { // (an attack has its own figure there: attackerHud) a brief green or amber flash as energy comes in or is spent
     const el = $('energy'), was = Number(el.textContent);
     if (el.textContent !== String(s.energy)) {
-      setText(el, String(s.energy));
+      setText(el, String(s.energy)); el.classList.toggle('long', s.energy >= 1000); el.classList.toggle('longer', s.energy >= 10000);
       if (s.phase === 'combat' && !motion.reduced) { el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(s.energy > was ? 'up' : 'down'); }
     }
   }
@@ -3208,7 +3302,7 @@ function describeMap() {
 // ── One-time tips: each new rule explained once, the first time it matters ──
 /** Before wave n of the heart, in a campaign (not endless). */
 const heartWave = (n: number) => s.level === 0 && !s.endless && s.phase === 'prep' && s.wave === n;
-const tipEl = $('tip');
+const heartSays = (id: HeartTipId) => heartTip(id, s, comingSpawns(), map.entryOf, vesselName, keyLabel(settings.keys.pause));
 let tipShown: string | null = null;
 /** The moment (organ, wave, phase) the last tip was dismissed in: the next waits for another. */
 let tipDoneAt = '';
@@ -3223,14 +3317,11 @@ const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: stri
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: so send a white cell up the other (it costs energy: keep some back).' },
-  { id: 'heart3', when: () => heartWave(3), title: 'IgA, the binder',
-    body: `Fast viruses next. An IgA (${CONFIG.nodes.iga.cost} energy) is quick and light, and every hit slows what it strikes, so your other nodes can land theirs. Put one where the viruses come in.` },
-  { id: 'heart4', when: () => heartWave(4), title: 'Grow what you have',
-    body: () => `Two fronts this time. Sites are few, so make nodes stronger: click one and Evolve (a gold arrow marks the ones you can afford). Press Pause (or press ${keyLabel(settings.keys.pause)}) whenever you need to think.` },
-  { id: 'heart5', when: () => heartWave(5), title: 'Aim an IgG',
-    body: `Place an IgG (${CONFIG.nodes.igg.cost} energy), the sniper, and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` },
-  { id: 'heart6', when: () => heartWave(6), title: 'The neutrophil',
-    body: `A new cell beside the map: the neutrophil, the devourer (${CONFIG.cells.neutrophil.energy} energy). Sent up a vessel, it engulfs the first bacterium it meets. Where an IgA has just hit a bacterium, it casts an Immune Net that catches two more.` },
+  // (these four look at what stands on the map: src/advice.ts)
+  { id: 'heart3', when: () => heartWave(3), done: () => heartWave(3) && heartSays('heart3').done, title: 'IgA, the binder', body: () => heartSays('heart3').body },
+  { id: 'heart4', when: () => heartWave(4), done: () => heartWave(4) && heartSays('heart4').done, title: 'Grow what you have', body: () => heartSays('heart4').body },
+  { id: 'heart5', when: () => heartWave(5), done: () => heartWave(5) && heartSays('heart5').done, title: 'Aim an IgG', body: () => heartSays('heart5').body },
+  { id: 'heart6', when: () => heartWave(6), done: () => heartWave(6) && heartSays('heart6').done, title: 'The neutrophil', body: () => heartSays('heart6').body },
   { id: 'heart9', when: () => heartWave(9), title: 'Immune activation',
     body: 'The meter beside your energy climbs with every combination. Past its first line your defences hit harder; past the red line a cytokine storm hits harder still but hurts the heart. Let it fall before it gets there.' },
   { id: 'heart10', when: () => heartWave(10), title: 'The boss',
@@ -3279,9 +3370,9 @@ function tipKnown(id: string) {
 function tipGoes() { tipShown = null; tipEl.hidden = true; tipDoneAt = tipMoment(); }
 function tips(dt: number) {
   // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)
-  // (on a phone the panel, opened over the map, has no room beside it, and a cell in the hand is told about there: the tip waits)
+  // (on a phone the panel or a card, opened over the map, has no room beside it, and a cell in the hand is told about there: the tip waits)
   // (nor under a new boss's card)
-  if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || !bossCard.hidden || (layout === 'compact' && (panelOpen() || !!view.target))) { setHidden(tipEl, true); placeTip(); return; }
+  if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || !bossCard.hidden || (layout === 'compact' && (panelOpen() || !!view.target || !inspectEl.hidden || !popover.hidden))) { setHidden(tipEl, true); placeTip(); return; }
   // (a tip hidden while the menu was open comes back once it closes, and until it is dismissed no other is shown)
   // (what has been done needs no telling)
   for (const x of TIPS) if (x.done && !career.tips.includes(x.id) && x.done()) tipKnown(x.id);
@@ -3296,6 +3387,7 @@ function tips(dt: number) {
   tipShown = t.id; tipCame = tipMoment(); tipStood = 0;
   tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(typeof t.body === 'function' ? t.body() : t.body))}</p><button data-act="tipOk">Got it</button>`;
   tipEl.hidden = false;
+  if (t.id.startsWith('heart')) phoneNotes.open(tipEl); // (the heart's own lessons are read before they are put away, on a phone too)
   placeTip();
   noteSig = ''; placeNotices(); // (placed before it is first painted, so it never shows at one spot and then another)
 }
@@ -3314,7 +3406,7 @@ function placeTip() {
   if (pad !== tipPad) { tipPad = pad; panel.classList.toggle('tipped', !!pad); panel.style.setProperty('--tip-h', pad || '0px'); }
 }
 tipEl.addEventListener('click', (e) => {
-  if ((e.target as HTMLElement).closest('[data-act=tipOk]') && tipShown) tipKnown(tipShown);
+  if ((e.target as HTMLElement).closest('[data-act=tipOk]') && tipShown) tipKnown(tipShown); else openNote(tipEl);
 });
 
 /** What the game reports seeing and defeating goes into the permanent Field Guide. */
@@ -3382,7 +3474,7 @@ function recordCombos() {
   if (!motion.reduced) slowT = Math.max(slowT, SLOW.dur * 1.6);
   sfx.announce();
 }
-$('discovery').addEventListener('click', () => { $('discovery').hidden = true; discoveryT = 0; });
+$('discovery').addEventListener('click', () => { if (openNote($('discovery'))) { discoveryT = 12; return; } $('discovery').hidden = true; discoveryT = 0; });
 /** Entering a cytokine storm: the game slows for a moment and the map's edge pulses crimson (not with reduced motion). */
 let stormWas = false;
 function stormMoment() {
@@ -3397,26 +3489,23 @@ function stormMoment() {
 const watchSlow = { frames: 0, slow: 0, told: false };
 function watchDrawing(ms: number) {
   if (ms <= 0 || ms > 1000) return; // (a tab coming back from the background is not a slow frame)
+  // Automatic: it steps down by itself when drawing is slow, and back up once the fighting has been smooth for a minute
+  if (settings.graphics === 'auto') { if (autoStep(autoGraphics, ms, s.phase === 'combat')) { applySettings(settings); resize(); } return; }
   watchSlow.frames++; if (ms > SLOW_FRAME) watchSlow.slow++;
-  if (settings.graphics === 'auto') {
-    // Automatic: it steps down by itself when drawing is slow, and back up once it has been smooth for a minute
-    const next = autoStep(autoGraphics.now, watchSlow.frames, watchSlow.slow, autoGraphics.downs);
-    if (next) { if (watchSlow.slow / watchSlow.frames >= 0.25) autoGraphics.downs++; autoGraphics.now = next; applySettings(settings); resize(); }
-    if (next || watchSlow.frames >= 3600) watchSlow.frames = watchSlow.slow = 0;
-    return;
-  }
   const q = slowerQuality(settings.graphics, watchSlow.frames, watchSlow.slow);
   if (q) { watchSlow.told = true; toast(`The game is drawing slowly on this device. Settings → Graphics → ${QUALITY_NAME[q]} draws fewer effects at a lower resolution (Automatic chooses for you).`); }
   else if (watchSlow.frames >= 3600) watchSlow.told = true; // (smooth over a minute: no need to keep watching)
 }
 let slowT = 0, slowSeen: { s: State | null; n: number; big: number } = { s: null, n: 0, big: 0 };
 function frame(now: number) {
+  if (tooSoon(now - last)) { requestAnimationFrame(frame); return; }
   const realDt = Math.min(0.1, (now - last) / 1000);
   // how smoothly the game draws, while a game is on screen and running
   if (recording() && gameShown && !menuPage && !s.paused && !document.hidden) recordFrame(telemetry, now - last);
   if (gameShown && !menuPage && !s.paused && !document.hidden && (!watchSlow.told || settings.graphics === 'auto')) watchDrawing(now - last);
   if (recording() && !document.hidden) recordSeconds(telemetry, (now - last) / 1000);
   if (recording() && !watching && gameShown) firstsTick();
+  awake(gameShown && !menuPage && (watching ? !watching.paused : s.phase === 'combat' && !s.paused));
   last = now;
   if (slowSeen.s !== s) slowSeen = { s, n: s.fx.bossKills, big: s.fx.bigMoments ?? 0 };
   if (s.fx.bossKills > slowSeen.n) { slowSeen.n = s.fx.bossKills; if (!motion.reduced) slowT = SLOW.dur; }
@@ -3544,6 +3633,9 @@ if (import.meta.env.DEV) Object.assign(window, {
   __shownAt: (id: number) => { const q = s.pathogens.find((x) => x.id === id); if (!q) return null; const w = shownPos(q), r = canvas.getBoundingClientRect(), p = vp.toScreen(w.x, w.y); return { x: r.left + p.x, y: r.top + p.y }; },
   __at: (x: number, y: number) => { const r = canvas.getBoundingClientRect(), p = vp.toScreen(x, y); return { x: r.left + p.x, y: r.top + p.y }; },
   __map: () => map,
+  // the vessels in play and the tags drawn on the map (the coming wave's, a boss's), for checking what lies over what
+  __busy: () => [...new Set(comingSpawns().map((x) => map.entryOf(x.vessel)))],
+  __tags: () => { const r = canvas.getBoundingClientRect(); return [...bossTags(s), ...waveTags(s)].map((b) => { const c = mapBox(vp.to, b); return { l: r.left + c.x - c.r, r: r.left + c.x + c.r, t: r.top + c.y - c.ry, b: r.top + c.y + c.ry }; }); },
   // a crowd of any kind put straight onto the map, for looking at how each family moves, its formation, the crowd's
   // one health bar and dense swarms: `groups` of { type, n, gap (map units between them), vessel (index of a vessel:
   // on an organ whose entries fork, each branch is one), at (how far along the first is), hp (a share of full health,

@@ -80,21 +80,27 @@ export const NODE_ROOM = 50;
 
 /** Where a label `w` by `h` stands beside the point `a`: the nearest place, above it if it can be, that covers none of
  *  what must stay in view (`keep`: build sites and nodes, as circles), no label already set (`taken`) and as little as
- *  it can of the vessels (`lines`: points along them). It is always wholly inside `area`. */
+ *  it can of the vessels (`lines`: points along them). It is always wholly inside `area`. (Every place is held only
+ *  against what is near enough to matter, and given up once it costs more than the best: a run of kills gets its words in
+ *  the middle of a fight, on a slow phone too. tests/speed.test.ts) */
 export function labelSpot(a: Vec, w: number, h: number, area: Box, keep: readonly (Vec & { r: number })[], taken: readonly Box[] = [], lines: readonly Vec[] = []): Box {
   let best: Box = { x: a.x - w / 2, y: a.y - h, w, h }, least = Infinity;
+  // (the vessels' points, the nearest first: a label cannot touch one that is farther off than its own middle and half its size)
+  const pts = lines.map((q) => ({ x: q.x, y: q.y, d: Math.hypot(q.x - a.x, q.y - a.y) })).sort((p, q) => p.d - q.d), half = Math.hypot(w, h) / 2;
   for (const gap of [18, 40, 66, 96, 130, 170, 220, 280, 350, 430]) {
     for (let i = 0; i < 24; i++) {
       const t = -Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12), ux = Math.cos(t), uy = Math.sin(t);
       // (from a point the label's edge is `gap` away from, whichever side it stands on)
       const reach = Math.min(Math.abs(ux) > 1e-6 ? w / 2 / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? h / 2 / Math.abs(uy) : Infinity) + gap;
       const x = Math.max(area.x, Math.min(area.x + area.w - w, a.x + ux * reach - w / 2)), y = Math.max(area.y, Math.min(area.y + area.h - h, a.y + uy * reach - h / 2));
-      const off = (q: Vec) => Math.hypot(Math.max(x - q.x, 0, q.x - x - w), Math.max(y - q.y, 0, q.y - y - h));
-      let cost = Math.hypot(x + w / 2 - a.x, y + h / 2 - a.y) * 0.5 + (1 + uy) * 8;
+      const off = (q: Vec) => Math.hypot(Math.max(x - q.x, 0, q.x - x - w), Math.max(y - q.y, 0, q.y - y - h)), mid = Math.hypot(x + w / 2 - a.x, y + h / 2 - a.y);
+      let cost = mid * 0.5 + (1 + uy) * 8;
+      if (cost >= least) continue; // (all that follows only adds to it)
       if (off(a) < 12) cost += 900;
       for (const q of keep) { const d = off(q); if (d < q.r) cost += 300 + (q.r - d) * 6; }
       for (const b of taken) if (x < b.x + b.w + 6 && b.x < x + w + 6 && y < b.y + b.h + 6 && b.y < y + h + 6) cost += 1500;
-      for (const q of lines) if (off(q) < 16) cost += 40;
+      if (cost >= least) continue;
+      for (const q of pts) { if (q.d >= mid + half + 16 || cost >= least) break; if (off(q) < 16) cost += 40; }
       if (cost < least) { least = cost; best = { x, y, w, h }; }
     }
   }

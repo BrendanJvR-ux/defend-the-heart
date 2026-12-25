@@ -96,6 +96,9 @@ export class Viewport {
   safe(): Rect { const i = this.insets; return { x: i.left, y: i.top, w: Math.max(1, this.bw - i.left - i.right), h: Math.max(1, this.bh - i.top - i.bottom) }; }
 }
 
+/** The room a boss's bar of this height takes at the top of the map (to 4 px, so that a pixel never sets the view easing). */
+export const stripRoom = (h: number) => Math.ceil((h + 6) / 4) * 4;
+
 /** A world rectangle grown outward to a coarse grid, so a small change of window does not ask for a new picture. */
 export function roundOut(r: Rect, grid: number): Rect {
   const x0 = Math.floor(r.x / grid) * grid, y0 = Math.floor(r.y / grid) * grid;

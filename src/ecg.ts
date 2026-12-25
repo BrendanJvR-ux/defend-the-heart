@@ -9,11 +9,13 @@ import { conditionOf, ecgAt, ecgJolt, JOLT_LAST } from './vitals';
 const SPAN = 2.6;
 
 /** Draw the strip into `cv` for the game as it stands (its graph paper is printed on it by the style sheet). `fail`:
- *  how far the organ's failure has gone (0 to 1). */
-export function drawEcg(cv: HTMLCanvasElement, s: State, maxHp: number, fail: number) {
+ *  how far the organ's failure has gone (0 to 1). `size`: how large it stands on the page: where it does not show, as in
+ *  a phone's column, nothing is drawn (it used to be, sixty times a second). */
+export function drawEcg(cv: HTMLCanvasElement, s: State, maxHp: number, fail: number, { w, h }: { w: number; h: number }) {
+  if (w < 1 || h < 1) return;
   const ctx = cv.getContext('2d');
   if (!ctx) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || 120, h = cv.clientHeight || 28;
+  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);

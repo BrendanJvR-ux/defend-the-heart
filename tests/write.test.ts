@@ -71,7 +71,7 @@ describe('What stands still costs nothing', () => {
   it('the pulse strip draws its trace and nothing else: its squares are printed on it by the style sheet', () => {
     const calls: string[] = [], ctx = new Proxy({}, { get: (_, k) => (...a: unknown[]) => { calls.push(String(k)); return a; }, set: () => true });
     (globalThis as { window?: unknown }).window = { devicePixelRatio: 2 };
-    try { drawEcg({ getContext: () => ctx, clientWidth: 118, clientHeight: 28, width: 0, height: 0 } as unknown as HTMLCanvasElement, newGame(0), 20, 0); }
+    try { drawEcg({ getContext: () => ctx, width: 0, height: 0 } as unknown as HTMLCanvasElement, newGame(0), 20, 0, { w: 118, h: 28 }); }
     finally { delete (globalThis as { window?: unknown }).window; }
     expect(calls.filter((c) => c === 'stroke')).toHaveLength(1);
     expect(readFileSync('src/style.css', 'utf8')).toMatch(/#ecg \{[^}]*repeating-linear-gradient/);

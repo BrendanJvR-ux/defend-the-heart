@@ -214,7 +214,7 @@ Marks: [x] done and checked as stated · [~] partly done (what is missing is sai
   1920×1080, 2560×1440, 3440×1440 (ultrawide), 960×540 (an itch.io frame), 1024×768 (tablet), 844×390 and 667×375
   (phones on their side). Looked at by eye: 1280×720, 3440×1440, 960×540, 844×390.
 - Known: on screens 540 px high or less the panel's Mastery and Info buttons are 23 px high, and on phones the top
-  bar's figures are 21 px high: small for a finger. Not changed.
+  bar's figures are 21 px high: small for a finger. Not changed then; mended on 2026-12-25 (see "Smartphones").
 - Not checked: a real phone or tablet, portrait, Safari, Firefox.
 
 ## Phase 15: QA of 2026-12-23
@@ -263,9 +263,10 @@ worker change.
   never give way ran back to back in one worker for over a minute. It failed 4 runs of 4 on 2026-12-23; with a turn
   of the event loop after every test (tests/setup.ts) the next run was clean. One clean run: watch it. The deploy
   script runs the tests first, so this would have stopped a deploy.
-- Known, left: the Continue card shows the career's difficulty pill for a daily played on Hard; the free node of the
-  `extraNode` research is placed by the unshuffled first wave; tips for the heart's waves 3, 5 and 6 do not look
-  at what is built; `dth-storage-check`, a five-character key, is left in the browser's storage by the save check.
+- Known, left: `dth-storage-check`, a five-character key, is left in the browser's storage by the save check. (Known
+  then and mended on 2026-12-25: the Continue card's difficulty pill for a daily played on Hard; the free node of the
+  `extraNode` research, placed by the unshuffled first wave; the tips for the heart's waves 3, 5 and 6, which did not
+  look at what is built. See "Phase 7" and "Smartphones".)
 
 
 ## Test results
@@ -290,7 +291,7 @@ Not done from the brief:
 - Phase 8: no pacing change (measured, left).
 - Phase 10: no separate victory or defeat music.
 - Phase 12: no new performance setting (five existed); the frame rate was not measured again.
-- Phase 13: small touch targets on short screens.
+- Phase 13: small touch targets on short screens (mended on 2026-12-25, see "Smartphones").
 
 For the owner before publishing on itch.io: see "Phase 15" for what was never tested.
 
@@ -923,7 +924,7 @@ clicks, a node, a wave, a refresh, then with the network cut); the itch.io build
 Not checked: as after phase 6 (full screen on a display, sound by ear, Safari, Firefox, Edge, a real phone, itch.io
 itself, a person playing at the new pace, a screen reader, a person with colour blindness).
 Known and left: on a phone a placed node's card still hides most of the organ and, at one site in seven (in the map's
-middle), the node itself.
+middle), the node itself (mended later the same day, see "Smartphones").
 No rule changed: stamp `110g2cz` as before. Tests: 1144 pass, 8 skipped, exit 0; type check clean (`tests/mapWords.test.ts`
 is new, and `tests/fakePage.ts`, one page without a screen for every test that draws).
 
@@ -943,6 +944,112 @@ is new, and `tests/fakePage.ts`, one page without a screen for every test that d
 - Not seen: the new version coming by itself once the ten minutes are over (the cache was cleared instead of waiting).
 - Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: what the phases
   above list as not checked.
+
+## Smartphones, and the five known faults (2026-12-25; not pushed, not deployed)
+
+On the owner's word: "fix all 5 and made sure it fits and runs well in smartphone screens". No rule of the game changed
+(stamp `110g2cz` as before), no picture was replaced, nothing was taken out.
+
+### The five faults
+
+| Fault of the live version | Now |
+|---|---|
+| The free IgM of the research "Starting node" went by the first wave as it is listed, not by this game's own, whose vessels are shuffled: in 440 games it stood beside a vessel nothing comes up in 45%, on the busiest entrance in 23% | On the busiest entrance in all 440; a saved game and a Daily Outbreak place it by their own shuffle. On the organs as they are listed, which the balance was measured on, it stands where it did |
+| On a phone a placed node's card hid most of the organ and, at 49 of 335 sites, the node itself | A column at the side of the map away from the node: the node in sight at every site on every phone size, 1 to 26% of the organ hidden on average |
+| On a phone a note could lie over a vessel's entrance or a build site for seconds | Every note has a place of its own clear of the entrances, the tags and the sites beside the vessels in play; where there is no room for all its words it is one line, which a touch opens |
+| The "Fires at" buttons on a node's card were 25 px high | One line with two arrows of 42 by 38 px on a phone; 36 px on a tablet |
+| The heart's tips before waves 3, 5 and 6 asked for what was already built | They look at what stands on the map, name the vessels of the wave to come, and stay away once it is done |
+
+### It fits
+
+Sizes: iPhone SE, 13 mini, 14, 16 Pro and 16 Pro Max, a small Android, a Galaxy S and a Pixel 8, held sideways, in the
+browser with its bars and in full screen or from the home screen: thirteen windows from 640 by 280 to 956 by 390. Held
+upright the game asks to be turned, as before; now what runs waits meanwhile.
+
+- The column at the right: health, energy and wave known by their pictures, buttons 40 px high, the cells' squares
+  sharing the height that is left, all clear of a notch or a camera hole. Sound and full screen are in the game's menu there.
+- A card about one site stands at the side of the map away from it. Seven kinds of node that do not fit one above the
+  other become tiles, two to a row; no name breaks or leaves its tile. A boss's card fits the lowest window. An end card
+  stands beside the column, its ways on in one row at its foot.
+- The pages: 40 px for the way back and the one thing a page is for, 36 for the rest; two columns for the organs; the
+  laboratory's tree as rows where seven columns are too narrow for the longest name; larger text on a page only as far as
+  there is room for it.
+- Faults of the released game found on the way and mended: larger text put cards in the wrong place in every window; end
+  cards ran under the column; an attack's figures lay over each other, and a launched attack's panel opened in its middle;
+  the laboratory's panel hid the research on narrow phones and its names broke inside words; with the largest text the
+  settings' own buttons hung out of the screen; a cell's description lay over the vessels it is about to be sent up; on a
+  phone with a notch the panel lay over the column; the organ's card hid half the organ; a wave went on unseen under the
+  notice to turn the phone.
+
+### It runs
+
+Released and new in turn, in the last waves, on this Mac (M2) with its processor slowed; work is per frame:
+
+| Six times slower (Chrome, an iPhone 14's 844 by 340) | Frames a second | The page's work | The graphics' work |
+|---|---|---|---|
+| Bone marrow | 49, now 55 | -14% | -34% |
+| Liver | 57, now 58 | -15% | -31% |
+| Skin | 57, now 59 | -12% | -27% |
+| Knee | 58, now 59 | -20% | -32% |
+| Heart | 59, now 60 | -17% | -31% |
+| Kidney | 59, now 60 | -16% | -32% |
+
+- The jerk as a wave begins (four times slower): liver 342 ms, now 55; knee 124, now 56; heart 110, now 45. A boss's wave
+  began with a repaint of the whole map; its picture is made beforehand.
+- In Apple's own engine at full speed: 58 to 60 frames a second, now 60; the slowest frame as a wave begins 222 ms, now 47
+  at most (liver).
+- How: cells in the blood, health beads, stone walls, webs, stars and thorns are drawn as one shape a kind instead of one by
+  one (in the marrow's last wave 1,055 fills and 1,032 strokes a frame, now 356 and 449); outlines that never change are
+  kept; a label's place on the map is found at least four times quicker, and is the same place (tested). The pictures were
+  laid beside the released ones: no difference to the eye.
+- Graphics stands on Automatic for everyone who has not chosen: it begins at High and steps down where drawing is slow. In
+  the released game it was off by default, could not see a slow wave after smooth building, and repainted the map in
+  the middle of the fight as it stepped down. It stays at High down to twelve times slower; at twenty it goes to Medium after
+  5 s and Low after 10. The living tissue is drawn at every quality.
+- Also mended: vessel outlines kept without end (about 250 for each second of a fight); the hidden pulse strip drawn sixty
+  times a second on phones. Memory for pictures 28 MB on the title, 47 at most, level over many waves.
+
+### An iPhone's and an Android's own ways
+
+Guarded against by what the browsers document, not seen on a real phone:
+- Sound was asked for only as a finger lands, which an iPhone does not count as consent: now also as it lifts, and again
+  after a phone call.
+- The screen goes dark after half a minute without a touch, a wave runs for up to two minutes: it is kept on while a wave or
+  a replay runs, and only then (seen in Chrome: on, off when paused, on again, off at the end).
+- Safari makes a sideways page's words larger by itself, magnifies the page at a small text field, gives a list to choose
+  from 18 to 24 px of height (seen); a swipe down loads the page anew: all four are off or mended. The page is no longer
+  pulled back under the keyboard while a name or a code is typed.
+- iOS 15, where an iPhone 7 stays, lacks one drawing call the game uses (`roundRect`); with that call taken away the
+  released game does not start (seen in Chrome). There is a stand-in for it now.
+- Many newer Android phones show 90 or 120 pictures a second. At 120 the released game drew every one, twice the work of
+  60: a phone now draws every other one, 60 and evenly (counted against a clock of that rate: 119 a second, now 60; the
+  game's own pace is the same). At 60 and 90, and on computers, nothing changes. The title's heartbeat trace took a sample
+  a picture, so there it ran twice as fast: it keeps its pace now.
+- An Android browser set to darken light pages made the game's name pink on parchment and the cards black over a light map
+  (seen in Chrome): the page now says it has its own colours, and stays as it is drawn (seen).
+- The notice to turn the phone also says what to do if nothing turns: the phone's rotation lock. No page can undo that.
+
+### Checked
+
+- Type check clean; 1246 tests pass, 8 skipped, exit 0 (1144 before; tests/phonePages, phoneNotes, speed, sound, awake and
+  freeNode are new, tests/phones.ts holds the sizes). Each of the five faults has tests of its own, written first.
+- By real touch events in a headless Chrome, all thirteen sizes: a first visit with the tutorial; building; every cell and
+  its description; a wave; organs won and lost; an attack planned, launched and watched again; an outbreak held; Infect a
+  Friend; endless; the Daily Outbreak; all thirty pages of the menu; every boss's card; a node's card at each of the 335
+  sites. Building, a wave, an attack and the end cards with the largest text too; the pages with it on eight sizes. On
+  five sizes 248 touches on notes: each did what the note is for, none went through to the map. No console errors.
+- In Apple's own engine (the WebKit of macOS 26, a window of each of the seven sideways iPhone sizes): the pages, building,
+  the cells, the end cards and an attack on all seven, the other ways to play on two, the largest text on two.
+- The production build: no development hooks; a first visit played by touch in both engines; opened again with its server
+  gone. In computer windows (1024, 1440 and 1920 wide) every card in place at every text size, the planner as it was.
+
+**Not checked: a real phone, of either kind.** Chrome's phone sizes and Apple's engine on a Mac are not a phone: its heat,
+its battery saver, its fingers, its silent switch and its real speed remain to be tried. Nor Firefox or Samsung's browser,
+nor sound by ear.
+
+Known and left: the heart's own lessons are shown whole while the player builds, and before wave 3 one lies over a site
+in play on four of the thirteen sizes until "Got it"; on the lowest window (640 by 280) three boss cards scroll by 2 px;
+a cell's description is one line with its name where no clear place is found for all its words (33 of 132 cases).
 
 ## Files modified
 

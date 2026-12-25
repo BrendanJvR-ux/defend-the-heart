@@ -1,8 +1,9 @@
 // Overhaul phase 5: the defeat's recommendations come from what happened in the game (src/advice.ts).
 import { describe, it, expect } from 'vitest';
 import * as M from '../src/level';
-import { newGame, placeNode, nodeAt, type State } from '../src/sim';
-import { defeatTips } from '../src/advice';
+import { newGame, placeNode, nodeAt, levelUpNode, waveSpawns, type State } from '../src/sim';
+import type { BacteriumType } from '../src/config';
+import { defeatTips, heartTip } from '../src/advice';
 
 const name = (v: string) => M.entryDef(v as never).name;
 /** A heart lost with all its damage up the lower vessel, by staph, while three IgM guarded the left. */
@@ -60,4 +61,46 @@ describe('a slow device', () => {
     expect(slowerQuality('medium', 1000, 400)).toBe('low');
     expect(slowerQuality('low', 1000, 1000)).toBeNull();
   });
+});
+
+describe('The heart\'s tips look at what is built', () => {
+  /** The heart before wave `n`, its vessels shuffled by `vary`, with plenty to build with. */
+  const before = (n: number, vary = 0) => { const g = newGame(0, undefined, undefined, 0, vary); g.wave = n; g.energy = 999; return g; };
+  const coming = (g: State) => waveSpawns(g.wave, 0, 0, 'normal', g.vary);
+  const up = (g: State, virus: boolean) => [...new Set(coming(g).filter((x) => (x.type === 'virus') === virus).map((x) => M.entryOf(x.vessel)))];
+  const tip = (id: Parameters<typeof heartTip>[0], g: State) => heartTip(id, g, coming(g), M.entryOf, name);
+  const build = (g: State, t: 'iga' | 'igg' | 'igm', v: string, targets?: BacteriumType[]) => { const x = M.SITES.find((q) => M.entryOf(q.vessel) === v && !g.nodes.some((n) => n.site === q.id))!; expect(placeNode(g, x.id, t, targets), `${t} beside ${v}`).toBe(true); };
+
+  it('wave 3 asks for an IgA beside the vessel the viruses come up, and is done once one stands there', () => {
+    for (const vary of [0, 5, 77, 4242]) {
+      const g = before(3, vary), v = up(g, true)[0], other = M.ENTRY_IDS.find((x) => !up(g, true).includes(x))!;
+      expect(up(g, true), 'one vessel').toHaveLength(1);
+      expect(tip('heart3', g).done).toBe(false); expect(tip('heart3', g).body).toContain(name(v).toLowerCase());
+      build(g, 'iga', other); // (one somewhere else does not slow them)
+      expect(tip('heart3', g).done).toBe(false); expect(tip('heart3', g).body).toContain('Your IgA'); expect(tip('heart3', g).body).toContain(name(v).toLowerCase());
+      build(g, 'iga', v);
+      expect(tip('heart3', g).done).toBe(true);
+    }
+  });
+  it('wave 4 asks for a node to be evolved, and is done once one is', () => {
+    const g = before(4); expect(tip('heart4', g).done).toBe(false);
+    expect(levelUpNode(g, g.nodes[0].site)).toBeGreaterThan(0); expect(tip('heart4', g).done).toBe(true);
+  });
+  it('wave 5 asks for an IgG aimed at staph, and is done once one is', () => {
+    const g = before(5); expect(tip('heart5', g).done).toBe(false);
+    build(g, 'igm', 'left'); expect(tip('heart5', g).done).toBe(false);
+    build(g, 'igg', 'left', ['saureus']); expect(tip('heart5', g).done).toBe(true);
+    g.nodes.find((n) => n.type === 'igg')!.targets = ['ecoli']; // (aimed at another: it is told to aim it, not to build one)
+    expect(tip('heart5', g).done).toBe(false); expect(tip('heart5', g).body).toMatch(/^Your IgG/); expect(tip('heart5', g).body).not.toMatch(/Place an IgG/);
+  });
+  it('wave 6 says where the Immune Net can be cast with the nodes that stand, and is done once a neutrophil has been sent', () => {
+    for (const vary of [0, 5, 77]) {
+      const g = before(6, vary), staph = up(g, false);
+      expect(tip('heart6', g).done).toBe(false); expect(tip('heart6', g).body).toMatch(/With an IgA beside/); expect(tip('heart6', g).body).not.toMatch(/your IgA/i);
+      build(g, 'iga', staph[1]);
+      expect(tip('heart6', g).body).toMatch(new RegExp(`Up the ${name(staph[1]).toLowerCase()}, where your IgA stands`));
+      g.stats.sent = { neutrophil: 1 }; expect(tip('heart6', g).done).toBe(true);
+    }
+  });
+  it('and all of them can be read in a few seconds', () => { for (const [id, n] of [['heart3', 3], ['heart4', 4], ['heart5', 5], ['heart6', 6]] as const) expect(tip(id, before(n)).body.length, id).toBeLessThanOrEqual(265); });
 });

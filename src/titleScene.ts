@@ -4,7 +4,7 @@
 // beat; faint labels and diagrams around the heart. The heart leans a little towards the pointer and beats faster while
 // a dangerous choice is under it. Drawn only: it reads nothing of the game. With reduced motion it is drawn once, still.
 import { LEVELS, type PathogenType } from './config';
-import { organArt, motion, display, QUALITY } from './draw';
+import { organArt, motion, display, tooSoon, QUALITY } from './draw';
 import { paper, seeded } from './ink';
 import { icon, unitIcon } from './icons';
 
@@ -35,6 +35,15 @@ export function ecgAt(p: number): number {
   return g(0.9, 0.025, 0.12) - g(0.995, 0.006, 0.18) + g(0.01, 0.007, 1) - g(0.03, 0.008, 0.3) + g(0.26, 0.05, 0.26) + (p < 0.02 ? g(p + 1, 0.025, 0.12) : 0);
 }
 
+/** How many samples of the trace are due after another `dt` seconds: one every sixtieth of a second, however many
+ *  pictures the screen shows meanwhile (`over`: the part of one carried from picture to picture). */
+export function samplesDue(over: { owed: number }, dt: number): number {
+  over.owed += dt * 60;
+  const n = Math.max(0, Math.round(over.owed));
+  over.owed -= n;
+  return n;
+}
+
 interface Artery { pts: { x: number; y: number }[]; len: number; w: number }
 interface Raider { a: number; s: number; kind: PathogenType; img: HTMLImageElement; out?: number; pop?: number }
 
@@ -47,7 +56,7 @@ let nextRaider = 3;
 let mood = 0, moodTarget = 0, phase = 0, last = 0, t = 0;
 const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 const imgs = new Map<string, HTMLImageElement>();
-const ecgTrail: number[] = [];
+const ecgTrail: number[] = [], ecgOver = { owed: 0 };
 let onBeat: ((strong: boolean) => void) | null = null;
 
 const image = (src: string) => { let im = imgs.get(src); if (!im) { im = new Image(); im.src = src; imgs.set(src, im); } return im; };
@@ -238,7 +247,7 @@ function drawEcg() {
 function frame(now: number) {
   if (!running || !ctx || !canvas) return;
   // on Low graphics, about 30 frames a second
-  if (display.quality === 'low' && last && now - last < 30 && !motion.reduced) { raf = requestAnimationFrame(frame); return; }
+  if (last && !motion.reduced && (tooSoon(now - last) || (display.quality === 'low' && now - last < 30))) { raf = requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; t += dt;
   if (canvas.clientWidth !== W || canvas.clientHeight !== H || laidFor !== display.quality) layout();
   mood += (moodTarget - mood) * Math.min(1, dt * 2.5);
@@ -247,10 +256,9 @@ function frame(now: number) {
   if (phase < before) onBeat?.(true);
   if (before < 0.22 && phase >= 0.22) onBeat?.(false);
   const beat = motion.reduced ? 0 : beatCurve(phase);
-  // the ECG: one sample a frame, about three seconds across
-  // (a sample a sixtieth of a second, whatever the frame rate, so the trace keeps its width)
+  // the ECG: about three seconds across, whatever the frame rate
   const sample = ecgAt(phase) * (1 - mood * 0.15) + (mood > 0.5 ? Math.sin(t * 31) * 0.03 * mood : 0);
-  for (let k = Math.max(1, Math.round(dt * 60)); k > 0; k--) ecgTrail.push(sample);
+  for (let k = samplesDue(ecgOver, dt); k > 0; k--) ecgTrail.push(sample);
   while (ecgTrail.length > 180) ecgTrail.shift();
   lean.x += (lean.tx - lean.x) * Math.min(1, dt * 3); lean.y += (lean.ty - lean.y) * Math.min(1, dt * 3);
   const { cx, cy, size } = titleLayout(W, H);

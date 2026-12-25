@@ -103,6 +103,18 @@ describe('The card', () => {
     expect(h.match(/data-act="[^"]+"/g)).toEqual(['data-act="close"']); expect(text(h)).toContain('Volley'); expect(text(h)).toContain('between waves');
     expect(text(h)).toContain('Fires at: First');
   });
+  it('on a phone what it fires at is one line with two large arrows, which go through all there is and round again', () => {
+    for (const t of ['igm', 'igg'] as const) {
+      const s = game(), n = stand(s, t), list = PRIORITIES.filter((p) => p.id !== 'aimed' || t === 'igg');
+      for (const [i, p] of list.entries()) {
+        n.priority = p.id; const h = card(s, n, { narrow: true });
+        expect([...h.matchAll(/data-act="prio" data-prio="(\w+)"/g)].map((m) => m[1]), `${t} ${p.id}`).toEqual([list[(i + list.length - 1) % list.length].id, list[(i + 1) % list.length].id]);
+        expect(text(h)).toContain(`Fires at ${p.label} ${p.brief}`); expect(p.brief.length, p.brief).toBeLessThanOrEqual(24); // (a title is never seen by touch: it is said)
+      }
+      startWave(s); expect(card(s, n, { narrow: true }), 'in a wave it is only read').not.toContain('data-act="prio"');
+    }
+    const s = game(); expect(card(s, stand(s, 'ifn'), { narrow: true })).not.toContain('Fires at');
+  });
   it('a boosted node says by how much; one that is not says nothing of it', () => {
     const s = game(), n = stand(s, 'igm'); expect(text(card(s, n))).not.toContain('IgD'); stand(s, 'igd', 1, SITES0[2]); expect(text(card(s, n))).toContain('+20% from an IgD');
   });
@@ -127,7 +139,7 @@ describe('A pathogen\'s figures', () => {
 
 describe('A kind in one line, where it is chosen by touch', () => {
   it('fits one line of the narrow list, and says how long an IgE lasts with the research there is', () => {
-    const s = game(); for (const t of NODE_TYPES) { const l = kindLine(s, t); expect(l.length, `${t}: ${l}`).toBeLessThanOrEqual(42); expect(l).toMatch(/\.$/); }
+    const s = game(); for (const t of NODE_TYPES) { const l = kindLine(s, t); expect(l.length, `${t}: ${l}`).toBeLessThanOrEqual(36); expect(l).toMatch(/\.$/); }
     expect(kindLine(s, 'ige')).toContain('2 waves.'); s.perks = { ...s.perks, igeLife: 1 }; expect(kindLine(s, 'ige')).toContain('3 waves.'); s.perks = { ...s.perks, igeLife: -1 }; expect(kindLine(s, 'ige')).toContain('1 wave.');
   });
 });
