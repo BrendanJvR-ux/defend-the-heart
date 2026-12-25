@@ -1,8 +1,9 @@
 // A new player's first hour: the main menu opening up, help after a loss, and the feedback card.
 import { describe, it, expect } from 'vitest';
-import { menuModes, MODES, DEFEND_MODES, INFECT_MODES, hasNew, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
+import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
 import { readFileSync } from 'node:fs';
-import { freshCareer, saveCareer, loadCareer, type KV } from '../src/career';
+import { freshCareer, saveCareer, loadCareer, snapshot, onOrganEnd, perksOf, type Career, type KV } from '../src/career';
+import { newGame, startWave, step, STEP } from '../src/sim';
 import { freshTelemetry, saveTelemetry, loadTelemetry, telemetryText } from '../src/telemetry';
 
 const memory = (): KV => { const m = new Map<string, string>(); return { get: (k) => m.get(k) ?? null, set: (k, v) => { m.set(k, v); } }; };
@@ -44,6 +45,28 @@ describe('the main menu opens up as the career goes', () => {
     for (const k of ['infect', 'daily', 'duels'] as const) expect(cleared.show[k], k).toBe(true);
     // a save from before the waves were counted, with the heart cleared, keeps everything open
     expect(menuModes({ heartCleared: true, heartWaves: undefined, careerDone: false, started: true, seen: [] }).show.daily).toBe(true);
+  });
+});
+
+describe('the Atlas, the Field Guide and Stats & Replays open with the first game', () => {
+  const open = (c: Career, replays = 0) => menuModes({ heartCleared: !!c.cleared[0], heartWaves: c.heartWaves, careerDone: false, started: hasPlayed(c, replays), seen: [] }).show.collection;
+  it('and stay open for a new player who loses the heart in its very first wave: that game is over, but it was played', () => {
+    const c = freshCareer(), s = newGame(0, perksOf(c));
+    expect(open(c), 'nothing played yet').toBe(false);
+    c.run = snapshot(s); expect(open(c), 'during the first game').toBe(true);
+    startWave(s); for (let n = 0; s.phase === 'combat' && n < 60 * 300; n++) step(s, STEP);
+    expect(s.phase, 'the first wave, with no node added').toBe('defeat');
+    onOrganEnd(c, s); expect([c.run, c.cleared.some(Boolean), c.gold], 'what it leaves: no game, no organ, no gold').toEqual([null, false, 0]);
+    expect(open(c), 'after it').toBe(true);
+    const kv = memory(); saveCareer(kv, c); expect(open(loadCareer(kv)), 'and when the game is opened again').toBe(true);
+  });
+  it('a game that left nothing but its replay counts too: a friend\'s outbreak, or one from before the career was begun anew', () => {
+    expect(open(freshCareer(), 1)).toBe(true); expect(open(freshCareer(), 0)).toBe(false);
+  });
+  it('the menu asks for a game played, not for a career to keep, and all three pages go by it', () => {
+    const src = readFileSync('src/main.ts', 'utf8');
+    expect(src).toMatch(/\nconst modesNow = \(\) => menuModes\(\{[^\n]*started: hasPlayed\(career, replays\.length\)/);
+    expect(src).toContain('const coll = mm.show.collection'); for (const k of ['atlas', 'guide', 'stats']) expect(src).toMatch(new RegExp(`shelf\\('${k}', '${k}', '[^']+', coll`));
   });
 });
 

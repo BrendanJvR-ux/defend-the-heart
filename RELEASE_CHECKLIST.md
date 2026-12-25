@@ -1076,11 +1076,29 @@ a cell's description is one line with its name where no clear place is found for
   opens and a wave runs.
 - On a real phone: tried by the owner on the live site that evening, "It runs well". Which phone it was, and whether the
   sound at the first tap, the screen staying on through a wave and the phone's warmth were looked at, was not said.
-- Found on the way and left (it was so before this release): a new player who loses the heart in the very first wave, with
-  nothing cleared and no gold, finds the Atlas, the Field Guide and Stats & Replays still closed ("Play your first organ to
-  open it"), though that game was recorded (`careerStarted`, src/main.ts).
+- Found on the way (it was so before this release, and is in it): a new player who loses the heart in the very first wave,
+  with nothing cleared and no gold, finds the Atlas, the Field Guide and Stats & Replays still closed ("Play your first organ
+  to open it"), though that game was recorded. Mended since: next section.
 - Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: Firefox,
   Samsung's browser, sound by ear.
+
+## After the first game, whatever its end (2026-12-25; not pushed, not deployed)
+
+The Atlas, the Field Guide and Stats & Replays are open from the first game on, also for a new player who loses the heart in
+its very first wave. The title asked whether there was a career to keep (an organ cleared, a game under way, gold), and such a
+loss leaves none; it now asks whether anything has been played (`hasPlayed`, src/firstHour.ts): any of those, or a game that
+has ended, won or lost, or a replay kept. "Start playing" still goes by the career: it is offered after such a loss as before.
+No rule of the game, no save and no figure changes. One thing follows from it: a player whose only game so far was a friend's
+outbreak sees Infect a Friend marked "new" until its page is opened, as everyone else does.
+
+Tested: a heart really played and lost in its first wave, before, during, after and read back from the save; a replay with
+nothing else; that the title goes by it. Each was seen to fail with the old rule in place. 1249 tests pass, 8 skipped; type
+check clean.
+
+Seen in a headless Chrome on the production build, by touch in an iPhone 14's window and by mouse at 1440×900, beside the
+released build, with real input and no node placed: after the loss the released build has the three pages closed, this one has
+them open; each opens and comes back to the title, the lost game is in the replays, and they are open when the page is loaded
+again; no console errors.
 
 ## Files modified
 

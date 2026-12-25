@@ -1,6 +1,8 @@
 // A new player's first hour: what the main menu shows as the career opens up (and which modes are new), the help
 // offered after an organ is lost, and the short feedback card. Pure, so it is tested; main.ts shows it.
 
+import type { Career } from './career';
+
 /** The menu's modes that open up as the career goes. */
 export type Mode = 'daily' | 'endless' | 'duels' | 'infect' | 'collection';
 export const MODES: Mode[] = ['daily', 'endless', 'duels', 'infect', 'collection'];
@@ -34,6 +36,11 @@ export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: R
     : !m.careerDone ? 'Clear every organ to open Endless.' : '';
   return { show: open, fresh, next };
 }
+
+/** Has anything been played: a game under way, or one that has ended, won or lost? Then the Atlas, the Field Guide and
+ *  Stats & Replays have something in them. (Not what `careerStarted` in main.ts asks, which is whether there is a career
+ *  to keep: a heart lost in its very first wave leaves none, but it was played.) `replays`: the games kept to watch again. */
+export const hasPlayed = (c: Career, replays: number) => replays > 0 || !!c.run || c.cleared.some(Boolean) || c.gold > 0 || (!!c.totals && c.totals.wins + c.totals.losses > 0);
 
 /** The modes under each of the title's two choices (the collection is on its shelf). */
 export const DEFEND_MODES: Mode[] = ['daily', 'endless'], INFECT_MODES: Mode[] = ['duels', 'infect'];

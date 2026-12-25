@@ -62,7 +62,7 @@ import { clock, resultOf, watchPanelHtml } from './watchPanel';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, placeKindsHtml, type KindRow, waveEndHtml, guideLine } from './wavePanel';
-import { menuModes, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
+import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { RATING, KIND_WORDS, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
 import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, friendName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
@@ -1338,7 +1338,7 @@ function infectDone() {
   leaveDuel(); returnTo([...path, { page: { page: 'infect' }, scroll: 0, from: null }], wasPaused);
 }
 /** Which ways to play are open, and which of them are new. */
-const modesNow = () => menuModes({ heartCleared: !!career.cleared[0], heartWaves: career.heartWaves, careerDone: endlessOpen(career), started: careerStarted(), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 });
+const modesNow = () => menuModes({ heartCleared: !!career.cleared[0], heartWaves: career.heartWaves, careerDone: endlessOpen(career), started: hasPlayed(career, replays.length), seen: career.seenModes ?? [], usedDuels: duelRecords.length > 0, usedInfect: infectSave.log.length > 0 });
 const infectShown = () => modesNow().show.infect;
 const infectBtn = () => (infectShown() ? '<button data-act="infectPage">Infect a friend</button> ' : '');
 function useAbilityUi(a: Ability) {
@@ -1706,6 +1706,7 @@ function closeMenu() {
   menuPage = null; trail = []; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open', 'title'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
   syncReach(); syncTitle();
 }
+/** Is there a career to keep: a game under way, an organ cleared, gold? Without one, "Start playing" asks for a difficulty and begins anew. */
 const careerStarted = () => career.cleared.some(Boolean) || !!career.run || career.gold > 0;
 // ── The Immune Research Laboratory (labUi.ts draws it; lab.ts and career.ts hold its rules) ──
 /** Where the visitor stands in the laboratory, kept while its page is open. */
