@@ -1691,7 +1691,7 @@ src/draw.ts), the page's colours left alone by a browser that darkens pages (`co
 
 Pushed and deployed to the game's own site on 2026-12-25 (gh-pages c75e415, built from 7cca096), and played there by touch and
 by mouse with saves and a replay of the old version; 1246 tests pass. A browser that had the old page got the new one by
-itself after GitHub's ten minutes.
+itself after GitHub's ten minutes. The owner then tried it on a real phone: it runs well.
 
 Lessons: in Apple's engine a container's own units (`cqi`) are not divided by `zoom`, so the style sheet uses none (a test
 keeps it so); a finger's landing is no consent for sound there; speed measured with other game tabs left open is worthless.

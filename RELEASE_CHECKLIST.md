@@ -1047,7 +1047,7 @@ Guarded against by what the browsers document, not seen on a real phone:
 
 **Not checked: a real phone, of either kind.** Chrome's phone sizes and Apple's engine on a Mac are not a phone: its heat,
 its battery saver, its fingers, its silent switch and its real speed remain to be tried. Nor Firefox or Samsung's browser,
-nor sound by ear.
+nor sound by ear. (The owner tried it on a real phone after the release: see below.)
 
 Known and left: the heart's own lessons are shown whole while the player builds, and before wave 3 one lies over a site
 in play on four of the thirteen sizes until "Got it"; on the lowest window (640 by 280) three boss cards scroll by 2 px;
@@ -1074,8 +1074,13 @@ a cell's description is one line with its name where no clear place is found for
   engine: a node placed, wave 1 running, no console errors.
 - With the network cut (Chrome closed and started again on the same profile with the site's address unreachable) the game
   opens and a wave runs.
-- Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: what the section
-  above lists as not checked, a real phone first of all.
+- On a real phone: tried by the owner on the live site that evening, "It runs well". Which phone it was, and whether the
+  sound at the first tap, the screen staying on through a wave and the phone's warmth were looked at, was not said.
+- Found on the way and left (it was so before this release): a new player who loses the heart in the very first wave, with
+  nothing cleared and no gold, finds the Atlas, the Field Guide and Stats & Replays still closed ("Play your first organ to
+  open it"), though that game was recorded (`careerStarted`, src/main.ts).
+- Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: Firefox,
+  Samsung's browser, sound by ear.
 
 ## Files modified
 

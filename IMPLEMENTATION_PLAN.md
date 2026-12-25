@@ -444,5 +444,6 @@ Released to the game's own site on 2026-12-25 on the owner's say-so (gh-pages bd
 
 The five known faults of the live version are mended, and the game fits and runs on thirteen phone sizes, in Chrome and in
 Apple's own engine on this Mac; see RELEASE_CHECKLIST.md, "Smartphones". Released to the game's own site on 2026-12-25 on
-the owner's say-so (gh-pages c75e415, built from 7cca096). What remains is the owner's: try it on a real iPhone and a real
-Android phone (sound with the first tap, the screen staying on through a wave, how warm it gets).
+the owner's say-so (gh-pages c75e415, built from 7cca096). The owner tried it on a real phone that evening: it runs
+well. Open, if wanted: the other kind of phone, Firefox and Samsung's browser; and the three pages that stay closed to a new
+player who loses in the very first wave (RELEASE_CHECKLIST.md, the end of "Smartphones").
