@@ -2,7 +2,7 @@
 // Each reads by shape first (clusters, chains, bean pairs, rods), colour second; up close they show
 // a cell-wall rim, the nucleoid and ribosomes inside, capsules, pili and beating flagella.
 import type { BacteriumType } from './config';
-import { inkify, struck } from './ink';
+import { inked, struck } from './ink';
 
 const INK = '#2a1e18';
 
@@ -196,25 +196,11 @@ function drawBody(ctx: CanvasRenderingContext2D, type: BacteriumType) {
   ctx.restore();
 }
 
-/** Still bodies, drawn once per bacterium and size into an offscreen image and reused every frame; `hit`: the same,
- *  gone pale from a blow. */
-const SPRITES = new Map<string, HTMLCanvasElement>();
-const HALF_W = 26, HALF_H = 18, OVERSAMPLE = 2;
-function sprite(type: BacteriumType, px: number, hit: boolean): HTMLCanvasElement {
-  const key = `${type}:${px}${hit ? ':hit' : ''}`;
-  let c = SPRITES.get(key);
-  if (!c) {
-    if (SPRITES.size > 48) SPRITES.clear(); // sizes change with the window: keep the store small
-    c = document.createElement('canvas');
-    c.width = Math.ceil(HALF_W * 2 * px); c.height = Math.ceil(HALF_H * 2 * px);
-    const x = c.getContext('2d')!; x.scale(px, px); x.translate(HALF_W, HALF_H);
-    drawBody(x, type);
-    inkify(c, { px, gap: 1.9, lw: 0.32, wash: FOE_WASH });
-    if (hit) struck(c);
-    SPRITES.set(key, c);
-  }
-  return c;
-}
+/** A still body, inked once and reused every frame, at twice the sharpness it is shown at (its lines are fine); `hit`:
+ *  the same, gone pale from a blow. */
+const HALF_W = 26, HALF_H = 18, OVERSAMPLE = 2, MAX_PX = 6;
+const sprite = (type: BacteriumType, px: number, hit: boolean) =>
+  inked(`${type}${hit ? 'hit' : ''}`, Math.min(MAX_PX, px * OVERSAMPLE), HALF_W * 2, HALF_H * 2, (x) => drawBody(x, type), { gap: 1.9, lw: 0.32, wash: FOE_WASH }, hit ? struck : undefined);
 
 /** How far a chain's beads swing across it when it travels in step (map units at scale 1), and how many slices the
  *  sprite is cut into to bend it (fine enough that no bead shows a seam). */
@@ -235,9 +221,7 @@ export function drawBacterium(ctx: CanvasRenderingContext2D, type: BacteriumType
   else if (type === 'paeruginosa') whip(ctx, t, ROD_SHAPE.paeruginosa.len);
   if (typeof document === 'undefined') drawBody(ctx, type);
   else {
-    // pick a sprite resolution from the on-screen size (rounded, so only a few sizes are ever made)
-    const m = ctx.getTransform(), px = Math.max(1, Math.round(Math.hypot(m.a, m.b) * OVERSAMPLE * 2) / 2);
-    const img = sprite(type, px, hit > 0);
+    const m = ctx.getTransform(), img = sprite(type, Math.hypot(m.a, m.b), hit > 0);
     if (wave == null || !CHAINS[type]) ctx.drawImage(img, -HALF_W, -HALF_H, HALF_W * 2, HALF_H * 2);
     else {
       // the cached picture, cut into thin slices along the chain, each moved across by the wave (head first)

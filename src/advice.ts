@@ -32,7 +32,8 @@ export function defeatTips(s: State, entryOf: (v: VesselId) => VesselId, vesselN
   if (s.energy >= cheapest * 2) out.push({ id: 'energy', text: `You lost with ${Math.floor(s.energy)} energy unspent: ${Math.floor(s.energy / cheapest)} more nodes. Spend it between waves, or on cells during one.` });
   // cells still waiting
   const waiting = UNITS.filter((u) => s.stock[u] > 0);
-  if (waiting.length) out.push({ id: 'cells', text: `${waiting.map((u) => `${s.stock[u]} ${unitName(u).toLowerCase()}${s.stock[u] === 1 ? '' : 's'}`).join(' and ')} ${waiting.length === 1 && s.stock[waiting[0]] === 1 ? 'was' : 'were'} still waiting: send them up the vessel taking damage.` });
+  const lone = waiting.length === 1 && s.stock[waiting[0]] === 1;
+  if (waiting.length) out.push({ id: 'cells', text: `${waiting.map((u) => `${s.stock[u]} ${unitName(u).toLowerCase()}${s.stock[u] === 1 ? '' : 's'}`).join(' and ')} ${lone ? 'was' : 'were'} still waiting: send ${lone ? 'it' : 'them'} up the vessel taking damage.` });
   // a fever never raised
   if (feverOpen && !s.feverUsed && !s.attack) out.push({ id: 'fever', text: `Fever was never raised: once an organ, for ${feverCost(s)} health, every pathogen slows and burns for a few seconds. Save it for the wave that gets away from you.` });
   // the cytokine storm's cost

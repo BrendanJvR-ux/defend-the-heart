@@ -143,8 +143,12 @@ describe('The pause plate', () => {
 
 describe('What stands under the map in an upright window', () => {
   it('is the cells while a wave is fought, and nothing between waves: the panel already has their prices', () => {
-    expect(main).toMatch(/cellBar\.hidden = !bar \|\| !railShows\(s\.phase\)/);
+    expect(main).toMatch(/setHidden\(cellBar, !bar \|\| !railShows\(s\.phase\)/);
     expect(main).not.toContain('Cells are sent during a wave');
+  });
+  it('lifts the energy figure beside the others there only: in a wide window it stands in the middle of its own plate', () => {
+    const css = readFileSync('src/style.css', 'utf8');
+    expect(css).toContain('body:not(.shell) .stats-own { align-self: flex-start; }'); expect(css).not.toMatch(/(^|\n)\.stats-own \{/);
   });
   it('does not tell the energy a second time: the top bar always has it', () => {
     for (const text of [main, page, readFileSync('src/style.css', 'utf8')]) expect(text).not.toContain('cellEnergy');
@@ -156,7 +160,7 @@ describe('What stands under the map in an upright window', () => {
 describe('What changes while a wave runs is patched in place, never rebuilt', () => {
   const body = (name: string) => { const i = main.indexOf(`function ${name}(`); return main.slice(i, main.indexOf('\n}', i)); };
   it('has one way to do it, which keeps the elements that are there', () => {
-    expect(main).toMatch(/const setHtml = [^\n]*morph\(el, html\)/);
+    expect(read('write.ts')).toMatch(/const setHtml = [^\n]*morph\(el, html\)/); expect(main).not.toMatch(/const setHtml/);
   });
   it('the panel in a wave and in a replay, a pathogen\'s card, a node\'s card, the tutorial\'s slip', () => {
     for (const f of ['renderPanel', 'renderWatchPanel', 'updateInspect', 'showPeek', 'renderCoach']) {
@@ -201,6 +205,9 @@ describe('The screens of an attack', () => {
 });
 
 describe('Each thing written once in the sources', () => {
+  it('an organ inside a sentence is named in one way', () => {
+    for (const f of files) if (!f.endsWith('config.ts')) expect(read(f).match(/organTitle\([^\n]*?\)\.toLowerCase\(\)|\btitle\.toLowerCase\(\)/)?.[0], f).toBeUndefined();
+  });
   it('the browser\'s storage is reached in one place', () => {
     for (const f of files.filter((x) => x !== 'store.ts')) expect(read(f).split('\n').filter((l) => /localStorage\./.test(l) && !/raw \?\? localStorage/.test(l)), f).toEqual([]); // (the one left: a development hook)
   });
@@ -354,5 +361,41 @@ describe('A set of effects to discover', () => {
   it('How to play gives each combination\'s pair, and leaves what it does to be found (the Field Guide keeps it then)', () => {
     const text = howToPlayHtml();
     for (const id of COMBO_IDS) { expect(text).toContain(COMBOS[id].pair); expect(text).not.toContain(COMBOS[id].text); }
+  });
+});
+
+describe('What is empty or in the way is not drawn', () => {
+  const css = readFileSync('src/style.css', 'utf8'), html = readFileSync('index.html', 'utf8');
+  it('a card over the map stands in the middle of the map the player sees, clear of the panel and of a phone\'s column', () => {
+    const rule = css.match(/body\.shell #app :is\(#waveSummary, #discovery, #bossIntro\) \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/left: calc\(\(100% - var\(--dock-r, 0px\)\) \/ 2\)/); expect(rule).toMatch(/max-width: calc\(100% - var\(--dock-r, 0px\) - 16px\)/);
+  });
+  it('a note keeps off the wave\'s title while that shows (from where it comes to rest, not from where it slides in)', () => {
+    const place = main.slice(main.indexOf('function placeNotices()'), main.indexOf('function applyLayout()'));
+    expect(place).toMatch(/const title = \$\('waveBanner'\);\s*if \(!title\.hidden && title\.offsetWidth\) others\.push\(\{ x: title\.offsetLeft,/);
+  });
+  it('while a new boss\'s card stands, tips wait and the notes on the map step back', () => {
+    const tips = main.slice(main.indexOf('function tips(dt: number)'), main.indexOf('let tipPad'));
+    expect(tips.slice(0, tips.indexOf('setHidden(tipEl, true)'))).toMatch(/!bossCard\.hidden/); expect(main).toMatch(/toggle\('card-open', [^)]*!bossCard\.hidden\)/);
+    expect(css).toMatch(/body\.shell\.card-open #app #notices > :is\(#waveHint, #toast, #organTag\) \{ opacity: 0; \}/); // (gone, not a ghost over the card)
+  });
+  it('what a cell\'s square says lies over a standing tip, not under it', () => {
+    const z = (sel: RegExp) => +(css.match(sel)?.[1] ?? NaN);
+    expect(z(/body\.shell #app #cellBar \{[^}]*z-index: (\d+)/)).toBeGreaterThan(z(/\n#tip \{[^}]*z-index: (\d+)/));
+  });
+  it('the panel of a finished organ, which holds nothing, has no frame either', () => {
+    expect(css).toMatch(/#panel:empty \{ display: none !important; \}/); // (over the full window's own rule for it too)
+  });
+  it('on a phone a page lies over the top bar\'s column, which would cover its edge', () => {
+    const over = css.indexOf('body.shell:not(.title).menu-open #app #hud { z-index: 12; }'), under = css.indexOf('body.shell.compact.menu-open #app #hud { z-index: 10; }');
+    expect(over).toBeGreaterThan(0); expect(under).toBeGreaterThan(over); // (as weighty as the wide window's rule, so the later one holds)
+    expect(+css.match(/body\.shell:not\(\.title\) #app #menu \{ z-index: (\d+)/)![1]).toBeGreaterThan(10);
+  });
+  it('a wave\'s title stands aside for the plate over the map: paused, or the organ won or lost', () => {
+    expect(css).toMatch(/#overlay:not\(\[hidden\]\) ~ #waveBanner \{ visibility: hidden; \}/);
+    expect(html).toMatch(/<div id="overlay" hidden><\/div>\s*<div id="waveBanner"/); // (side by side, the plate first)
+  });
+  it('on a phone a tip waits while a cell is in the hand: what the cell does is told in the same corner', () => {
+    expect(main.match(/\nfunction tips\([^]*?\n\}/)![0]).toContain("(layout === 'compact' && (panelOpen() || !!view.target))");
   });
 });

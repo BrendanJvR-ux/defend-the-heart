@@ -129,6 +129,8 @@ npm run build      # type-check and build into dist/
 | `src/store.ts` | The one place that reads and writes the browser's storage. |
 | `src/main.ts` | The page: HUD, panel, menus, input. |
 | `src/morph.ts` | Redraws a part of the page in place, so that a button being pressed is still there when it is let go. |
+| `src/write.ts` | Writes to the page only where what it says has changed. |
+| `src/watchPanel.ts` | The panel beside a replay: where it is, how it ended, the highlights to jump to. |
 | `src/attack.ts`, `src/attackUi.ts` | Duels: budgets and plans, mutations, abilities, the AI on both sides, codes and links; and their panels. |
 | `src/net.ts` | Interfaces for live multiplayer (lockstep commands, an authority that checks them), for a future server. |
 | `src/replay.ts` | Replays: a starting state and every action by simulation step. |

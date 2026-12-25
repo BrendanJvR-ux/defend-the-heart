@@ -10,7 +10,7 @@ import { COMBOS, COMBO_IDS, type ComboId } from './synergy';
 import { esc } from './text';
 
 /** Who is coming: each kind, how many, and whether it is a boss, in the order they first arrive. */
-export interface Arrival { type: PathogenType; n: number; boss: boolean; /** Up which vessels, in words (the map's tags show it). */ up?: string }
+export interface Arrival { type: PathogenType; n: number; boss: boolean; /** Up which vessels, in words (the map's tags show it). */ up?: string; /** A set outbreak: up which vessel and when, in sight. */ when?: string }
 /** `settled`: in one fixed order instead, for a list that is read while the arrivals thin out. */
 export function roster(spawns: { type: PathogenType }[], settled = false): Arrival[] {
   const m = new Map<PathogenType, Arrival>();
@@ -80,7 +80,7 @@ export function weakTo(t: PathogenType, nodes: NodeType[]): string {
 }
 
 export function waveCardHtml(x: WaveCardIn): string {
-  if (!x.title && !x.comingCount && !x.combos.length) return '';
+  if (!(x.inWave ? '' : x.title) && !x.comingCount && !x.combos.length) return '';
   const many = `${x.comingCount} pathogen${x.comingCount === 1 ? '' : 's'}`;
   const weak = (t: PathogenType) => {
     const words = x.inWave || !x.nodes || !x.nodePic ? '' : weakTo(t, x.nodes);
@@ -90,10 +90,10 @@ export function waveCardHtml(x: WaveCardIn): string {
   };
   const row = (a: Arrival) => {
     const st = CONFIG.pathogens[a.type], note = a.boss && !x.inWave ? x.bossNote?.(a.type) ?? '' : '';
-    return `<li${a.boss ? ' class="boss"' : ''}>${x.pic(a.type, a.boss)}<span><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? st.name : st.plural)}${a.boss && a.n > 1 ? ` ×${a.n}` : ''}${a.up ? `<span class="vh"> up ${esc(a.up)}</span>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${weak(a.type)}</li>`;
+    return `<li${a.boss ? ' class="boss"' : ''}>${x.pic(a.type, a.boss)}<span><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? st.name : st.plural)}${a.boss && a.n > 1 ? ` ×${a.n}` : ''}${a.up && !a.when ? `<span class="vh"> up ${esc(a.up)}</span>` : ''}${a.when ? `<small class="when">${esc(a.when)}</small>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${weak(a.type)}</li>`;
   };
   const rows = x.coming ?? x.bosses ?? [], told = rows.some((a) => weak(a.type));
-  const list = `${told ? '<p class="weakHead" aria-hidden="true">weak to</p>' : ''}${rows.length ? `<ul class="roster">${rows.map(row).join('')}</ul>` : ''}${x.coming ? '' : '<p class="hint small">What this wave brings is hidden: only the vessels it comes up are marked. Build for anything.</p>'}`;
+  const list = `${told ? '<p class="weakHead" aria-hidden="true">weak to</p>' : ''}${rows.length ? `<ul class="roster">${rows.map(row).join('')}</ul>` : ''}${x.coming || x.inWave ? '' : '<p class="hint small">What this wave brings is hidden: only the vessels it comes up are marked. Build for anything.</p>'}`;
   let combos = '';
   if (x.combos.length) {
     const ready = x.combos.filter((c) => c.ready).length;
@@ -102,7 +102,7 @@ export function waveCardHtml(x: WaveCardIn): string {
       return `<li class="${c.ready ? 'ready' : ''}"><i style="background:${C.color}"></i><div><b>${esc(C.name)}</b> <span class="pair">${esc(C.pair)}</span><small>${where}${c.fired ? ` · set off ${c.fired}×` : ''}</small></div></li>`;
     }).join('')}</ul></details>`;
   }
-  return `<section class="card waveCard" aria-label="${x.inWave ? 'Still to come' : 'The next wave'}"><h3>${x.inWave ? 'Still to come' : esc(x.title)}${x.comingCount ? ` <span class="count">${many}</span>` : ''}</h3>${!x.inWave && x.coming && x.hint ? `<p class="advice">${esc(x.hint)}</p>` : ''}${x.comingCount ? list : ''}${combos}</section>`;
+  return `<section class="card waveCard" aria-label="${x.inWave ? 'Still to come' : 'The next wave'}">${(x.inWave ? '' : x.title) || x.comingCount ? `<h3>${x.inWave ? 'Still to come' : esc(x.title)}${x.comingCount ? ` <span class="count">${many}</span>` : ''}</h3>` : ''}${!x.inWave && x.coming && x.hint ? `<p class="advice">${esc(x.hint)}</p>` : ''}${x.comingCount ? list : ''}${combos}</section>`;
 }
 
 /** One kind of node to build: its `cost` as this organ and the research have it, and `why` it cannot be paid for now. */

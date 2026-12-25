@@ -2,7 +2,7 @@
 // is named as it is set.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { CONFIG, LEVELS } from '../src/config';
+import { CONFIG, LEVELS, organWord, organMany } from '../src/config';
 import { waveSpawns, unitAllowed, unitPrice, newGame, startWave, levelUpNode, levelUpCheck, UNITS } from '../src/sim';
 import { NO_PERKS, UPGRADES, type UpgradeId } from '../src/career';
 import { effectAt, effectMax } from '../src/lab';
@@ -78,5 +78,18 @@ describe('Keys', () => {
   it('on a touch screen a key is not spoken of, whatever it is called', () => {
     expect(forTouch('Click any pathogen (or press Z) to see it.', true)).toBe('Tap any pathogen to see it.');
     expect(forTouch('Press Pause (or press Space) whenever you need to think.', true)).toBe('Press Pause whenever you need to think.');
+  });
+});
+
+describe('An organ in a sentence', () => {
+  it('has the name its title gives it, and a verb that fits: the lungs are, the bone marrow is', () => {
+    expect(LEVELS.map((_, i) => organWord(i)).slice(0, 6)).toEqual(['heart', 'lungs', 'liver', 'kidney', 'spleen', 'bone marrow']);
+    expect(LEVELS.map((_, i) => i).filter(organMany).map(organWord)).toEqual(['lungs']);
+  });
+  it('is never "the lung" or "the marrow" there (those are for labels: "Lung health")', () => {
+    const main = readFileSync('src/main.ts', 'utf8'), ui = readFileSync('src/attackUi.ts', 'utf8');
+    for (const x of ['Leave the', 'Start the', 'Critical: the', 'Hold the', 'Lodged in the', 'Research on the']) expect(main + ui, x).not.toMatch(new RegExp(`${x} \\$\\{(esc\\()?(L|levelDef\\(s\\))\\.organ`));
+    expect(main + ui).not.toMatch(/\.organ\.toLowerCase\(\)\)?\} (has|is) (failed|fallen|failing)/);
+    expect(main).not.toMatch(/plural = s\.level === 1/); // (told by its name, in one place)
   });
 });

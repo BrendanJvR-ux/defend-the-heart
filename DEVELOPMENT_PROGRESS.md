@@ -1654,4 +1654,8 @@ apart from the campaign (`src/practice.ts`), Back and Escape go the way one came
 pathogen and reward measured and none found to do another's work (so no number changed, fifteen texts did; rules stamp
 `110g2cz`), storage reached in one place (`src/store.ts`), dead code and about a tenth of the style sheet gone, upright
 windows in one column, and what changes in a wave patched in place so that no press is lost; `tests/redundancy.test.ts`
-keeps it so.
+keeps it so. Phase 6 (speed and testing, 2026-12-25) is done: 60 frames a second in the last wave of all eleven organs
+at double density with about a fifth less work a frame than the released game (`src/write.ts`, pictures inked
+while the player builds), and every way through the game walked in a browser: eleven organs lost and won, every mode,
+window size, setting and kind of input, the released game's saves, replays and links, the production build with the
+network cut. About twenty faults were mended on the way, half of them in the released game. No rule changed.

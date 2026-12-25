@@ -435,5 +435,5 @@ Seven phases, each committed locally when its checks pass; results in RELEASE_CH
    balance measured before and after with the scripted players (done).
 4. Faults: the practice kept apart from the campaign, Back and Escape by the way one came, polish on every screen (done).
 5. Redundancy in menus, the top bar and panel, rules and code (done).
-6. Every mode and window size tested; speed before and after.
+6. Every mode and window size tested; speed before and after (done).
 7. Visual review, before and after.

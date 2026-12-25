@@ -8,7 +8,8 @@ import { conditionOf, ecgAt, ecgJolt, JOLT_LAST } from './vitals';
 /** How many beats the strip shows. */
 const SPAN = 2.6;
 
-/** Draw the strip into `cv` for the game as it stands. `fail`: how far the organ's failure has gone (0 to 1). */
+/** Draw the strip into `cv` for the game as it stands (its graph paper is printed on it by the style sheet). `fail`:
+ *  how far the organ's failure has gone (0 to 1). */
 export function drawEcg(cv: HTMLCanvasElement, s: State, maxHp: number, fail: number) {
   const ctx = cv.getContext('2d');
   if (!ctx) return;
@@ -17,10 +18,6 @@ export function drawEcg(cv: HTMLCanvasElement, s: State, maxHp: number, fail: nu
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const cond = conditionOf(s.heartHp / Math.max(1, maxHp)), dead = s.phase === 'defeat' && fail >= 1;
-  // the graph paper: faint squares, as on a printed strip
-  ctx.strokeStyle = 'rgba(150,60,50,0.16)'; ctx.lineWidth = 0.6;
-  for (let x = 0.5; x < w; x += 6) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-  for (let y = 0.5; y < h; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
   const now = s.fx.beats + s.fx.beat, mid = h * 0.62, amp = h * 0.5;
   // the hits the organ has just taken: each a jolt on the trace where it happened, and the line red while it is fresh
   const perSec = Math.max(0.2, heartRate(s) / 60), hits = s.phase === 'defeat' ? [] : s.fx.breaches.filter((b) => b.t < JOLT_LAST);

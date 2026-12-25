@@ -51,7 +51,7 @@ describe('every way to play sits under Defend or Infect', () => {
   const src = readFileSync('src/main.ts', 'utf8');
   const block = (from: string, to: string) => { const i = src.indexOf(from), j = src.indexOf(to, i); expect(i).toBeGreaterThan(0); expect(j).toBeGreaterThan(i); return src.slice(i, j); };
   const actions = (html: string) => [...html.matchAll(/data-menu="(\w+)"/g)].map((m) => m[1]);
-  const title = block('function titleScreenHtml(', '\nfunction renderMenu()');
+  const title = block('function titleScreenHtml(', '\nfunction renderMenu(');
   const play = block('<h2>Defend</h2>', '${backRow()}`;');
   const hub = block("<h2 class=\"infectHead\">Infect</h2>", '${backRow()}`;');
   it('the title screen: Continue, then Defend and Infect, then the shelf (atlas, research lab, guide, the Daily Outbreak, Infect a Friend, stats, settings, how to play)', () => {

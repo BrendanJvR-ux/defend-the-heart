@@ -33,6 +33,8 @@ export function bossMark(ctx: CanvasRenderingContext2D, x: number, y: number, t:
 
 /** A boss's animation repeats every LOOP seconds, so its inked frames (PHASES of them) are made once and reused. */
 const LOOP = Math.PI * 4, PHASES = 64;
+/** A moment in each of them. */
+export const BOSS_MOMENTS = Array.from({ length: PHASES }, (_, i) => ((i + 0.5) / PHASES) * LOOP);
 
 /** A boss, inked. The frame is chosen by where it is in its animation loop; the boss is turned to face its way and
  *  a hit flashes over it, so neither needs frames of its own. */

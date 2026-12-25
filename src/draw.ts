@@ -6,7 +6,7 @@ import { freshLook, stepLook, type VesselLook } from './vesselWear';
 import { envelope, pushLength, shouldPush, viewAt, unview } from './camera';
 import { ATTACK_COMBOS, type AttackComboId } from './attackCombos';
 import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type BossType, type NodeType, type PathogenType, type VesselId } from './config';
-import { drawBoss, bossMark, BOSS_RING } from './bosses';
+import { drawBoss, bossMark, BOSS_RING, BOSS_MOMENTS } from './bosses';
 import { attackOf } from './bossAi';
 import { EVENTS, eventOn } from './experiments';
 import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, alongOwn, gutCourses, type Vec, type Vessel } from './level';
@@ -15,7 +15,7 @@ import { hidden, wallLeft, nodeHp, broken, latchTarget, trampleNext, pathogenPos
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
 import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, nextBreath, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife, blazing, bleeding, type LymphNode } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
-import { inkify, inkSprite, hatchPattern, seeded, struck } from './ink';
+import { inkify, inkSprite, inkedSoFar, hatchPattern, seeded, struck } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { markingsOf, type Marking } from './evolution';
 import { personaOf, poseOf, poseOffset, omenOf, bossLore, entrancePose, ARMOUR, BLEB, CLOT, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
@@ -69,6 +69,9 @@ export interface View {
   ghost?: { site: string; type: NodeType } | null;
   /** A kind of node picked up in the panel, waiting for its place: every free one shows itself. */
   pick?: NodeType | null;
+  /** The coming wave's pathogens in the order they come, and the cells the player can send: their pictures are made
+   *  while the player builds. */
+  coming?: { types: PathogenType[]; units: Unit[] } | null;
 }
 
 export { NODE_COLORS, drawNodeIcon };
@@ -856,12 +859,59 @@ function conditionLayer(set: OrganSet, kind: 'grey' | 'bruise' | 'heal' | 'lesio
 export const organArt = (L: LevelDef, px = 2) => ({ img: organImages(px, L).img, half: ORGAN_HALF });
 
 let lastPx = 1;
-/** Ink an organ's drawing ahead of time (when the browser is idle), so opening it later doesn't pause for it. */
+/** In a moment when the browser has nothing to do, or `within` this many milliseconds if it never has one (Safari does
+ *  not say when it is idle: a little later). */
+const whenIdle = (f: (left?: IdleDeadline) => void, within?: number) => { if ('requestIdleCallback' in window) window.requestIdleCallback(f, within ? { timeout: within } : undefined); else setTimeout(f, within ? 60 : 200); };
+/** Ink an organ's drawing ahead of time, so opening it later doesn't pause for it. */
 export function prepareOrgan(index: number) {
   const L = LEVELS[index];
   if (!L || typeof document === 'undefined') return;
-  const idle = (f: () => void) => ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (f: () => void) => void }).requestIdleCallback(f) : setTimeout(f, 200));
-  idle(() => { organImages(lastPx, L); });
+  whenIdle(() => { organImages(lastPx, L); });
+}
+
+/** Every picture a wave will ask for, a job each: its pathogens as they are and struck (a boss moves through 64
+ *  drawings), then the player's cells. `scale`: device pixels to a map unit in the wave; `fig`: how much larger the
+ *  figures are drawn there. */
+export function waveArt(ctx: CanvasRenderingContext2D, types: PathogenType[], units: Unit[], scale: number, fig: number): (() => void)[] {
+  const jobs: (() => void)[] = [];
+  // (a little over: a boss breathes, the camera leans in)
+  const job = (z: number, f: () => void) => { const k = scale * fig * z * 1.06; jobs.push(() => { ctx.setTransform(k, 0, 0, k, 0, 0); f(); }); };
+  for (const type of types) {
+    const z = shownSize(type), k = artScale(type), at = (t: number, hit: number) => job(z, () => drawPathogen(ctx, type, 0, 0, 0, hit, k, t));
+    if (CONFIG.pathogens[type].boss) { for (const t of BOSS_MOMENTS) at(t, 0); continue; }
+    if (type === 'infected') for (let i = 0; i < 24; i++) { at((i * Math.PI) / 24, 0); at((i * Math.PI) / 24, 0.1); }
+    else { at(0, 0); at(0, 0.1); }
+    if (type === 'virus') for (const hit of [0, 0.1]) job(z, () => drawVirusCore(ctx, 0, 0, 0, hit, k));
+  }
+  for (const u of units) for (let i = 0; i < 12; i++) {
+    const t = i * CELL_STEP;
+    if (u === 'white') for (const hit of [0, 0.1]) job(CELL_SHOW, () => drawWhiteCell(ctx, 0, 0, hit, t, 1.6));
+    else if (u === 'neutrophil') job(CELL_SHOW, () => drawNeutrophil(ctx, 0, 0, 20, t));
+    else if (u === 'basophil') job(CELL_SHOW, () => drawBasophil(ctx, 0, 0, 19, t));
+    else if (u === 'lymphocyte') job(CELL_SHOW, () => drawLymphocyte(ctx, 0, 0, 18, t));
+    else job(CELL_SHOW, () => drawMastCell(ctx, 0, 0, 23, t));
+  }
+  return jobs;
+}
+/** The coming wave's pictures are inked while the player builds, one in each idle moment: inked as they are first
+ *  needed, a boss's alone would cost most of a frame five times a second through the first quarter of its wave. */
+let artFor = '', artLeft: (() => void)[] = [], artGoing = false;
+function artAhead(dens: number, coming: { types: PathogenType[]; units: Unit[] }) {
+  const to = vp.ahead ?? vp.to, sig = `${to.scale.toFixed(3)}:${dens.toFixed(2)}:${coming.types.join()}:${coming.units.join()}`;
+  if (sig === artFor) return;
+  artFor = sig;
+  const c = document.createElement('canvas'); c.width = c.height = 1;
+  artLeft = waveArt(c.getContext('2d')!, coming.types, coming.units, dens * to.scale, figureScale(to.scale));
+  if (!artGoing) { artGoing = true; whenIdle(nextArt, 400); }
+}
+function nextArt(left?: IdleDeadline) {
+  // (as many as there is time for, one at least; those that are there already cost nothing)
+  for (let cost = 0; artLeft.length && (!cost || (left?.timeRemaining() ?? 0) > cost * 1.5);) {
+    const n = inkedSoFar, t0 = performance.now();
+    artLeft.shift()!();
+    if (inkedSoFar !== n) cost = Math.max(cost, performance.now() - t0, 0.1);
+  }
+  if (artLeft.length) whenIdle(nextArt, 400); else artGoing = false;
 }
 
 /** The heart's beat as it is drawn: how far the ventricles have contracted (`c`), the atria's squeeze just before
@@ -1628,14 +1678,16 @@ function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
 }
 
 // The organ failing (Phase 1 of the brief): when the game is lost, the organ's last moments play out before the
-// defeat screen. Its start is kept here, by the game it belongs to, so a retry or a new game starts afresh.
-let failFor: State | null = null, failStart = 0;
+// defeat screen. Its start is kept here, by the game it belongs to, so a retry or a new game starts afresh, and a game
+// that comes back on screen (after its own replay) does not fail a second time.
+const failStarts = new WeakMap<State, number>();
 const failSpan = () => (motion.reduced ? CONFIG.vitals.failReduced : CONFIG.vitals.fail);
 /** How far the organ's failure has gone (0 to 1; 0 when the game is not lost). `now` in seconds. */
 export function failProgress(s: State, now: number): number {
-  if (s.phase !== 'defeat') { if (failFor === s) failFor = null; return 0; }
-  if (failFor !== s) { failFor = s; failStart = now; }
-  return Math.min(1, (now - failStart) / failSpan());
+  if (s.phase !== 'defeat') { failStarts.delete(s); return 0; }
+  let from = failStarts.get(s);
+  if (from === undefined) failStarts.set(s, from = now);
+  return Math.min(1, (now - from) / failSpan());
 }
 /** Whether the organ is still failing on screen (the defeat screen waits for it). */
 export const failing = (s: State, now: number) => s.phase === 'defeat' && failProgress(s, now) < 1;
@@ -1705,7 +1757,7 @@ function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
     // slow and fade
     const strength = beatStrength(s.fx.beats, cond.irregular);
     let ph = s.fx.beat, beat = still ? 0 : beatShape(ph) * strength, live = still ? 0 : strength;
-    if (fk > 0 && !still) { const ft = (t - failStart); ph = (ft * (1.4 - fk)) % 1; live = Math.pow(1 - fk, 1.5); beat = beatShape(ph) * live; }
+    if (fk > 0 && !still) { const ft = t - (failStarts.get(s) ?? t); ph = (ft * (1.4 - fk)) % 1; live = Math.pow(1 - fk, 1.5); beat = beatShape(ph) * live; }
     // the atria squeeze in the last sixth of the cycle, just before the ventricles; the great vessels swell with the
     // blood driven into them, a moment after the ventricles begin; below a fifth of its health it quivers
     const atrial = ph > 0.84 ? Math.sin(Math.PI * (ph - 0.84) / 0.16) * live : 0;
@@ -2160,6 +2212,8 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
 }
 
 const FOE_INK = { gap: 1.8, lw: 0.3, wash: FOE_WASH };
+/** How much larger than its own drawing a pathogen is on the map. */
+export const artScale = (type: PathogenType) => (CONFIG.pathogens[type].boss ? 1.35 : type === 'infected' ? 1.6 : type === 'jumper' ? 1.4 : 1.7);
 export function drawPathogen(ctx: CanvasRenderingContext2D, type: PathogenType, x: number, y: number, angle: number, hit: number, scale = 1, t = 0, wave?: number) {
   if (CONFIG.pathogens[type].boss) { drawBoss(ctx, type as BossType, x, y, angle, hit, scale, t); return; }
   if (CONFIG.pathogens[type].taxon) { drawBacterium(ctx, type as BacteriumType, x, y, angle, hit, scale, t, wave); return; }
@@ -2665,6 +2719,7 @@ export function setView(ctx: CanvasRenderingContext2D) {
   ctx.setTransform(d * f.scale, 0, 0, d * f.scale, d * f.ox, d * f.oy);
 }
 export function draw(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
+  if (view.coming) artAhead(density(ctx), view.coming);
   const [sx, sy] = shakeOffset(s, Math.max(0, Math.min(0.1, t - lastT)));
   const cam = cameraFor(s, t);
   camView = cam ?? { z: 1, cx: W / 2, cy: H / 2 };
@@ -2883,7 +2938,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     const tilt = ((p.id * 2654435761) >>> 0) / 4294967296 - 0.5;
     // (what it is about to do shows first: a split draws it out and its daughter buds behind it; before a leap it crouches)
     const omen = st.boss || hide || p.hp <= 0 || p.disguised ? null : omenOf(p, st.jumps ? alongOwn(p.vessel, st.jumps.at) - p.s : undefined);
-    let ang = q.angle, k = st.boss ? 1.35 : p.type === 'infected' ? 1.6 : p.type === 'jumper' ? 1.4 : 1.7, dx = 0, dy = 0, sx = 1, sy = 1;
+    let ang = q.angle, k = artScale(p.type), dx = 0, dy = 0, sx = 1, sy = 1;
     if (!st.boss && st.taxon?.shape !== 'rod' && !isVirus(p.type)) ang += tilt * 0.5;
     if (st.boss) {
       if (live) k *= 1 + Math.sin(t * 1.5 + p.id) * 0.025;

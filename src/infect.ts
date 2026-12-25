@@ -37,6 +37,8 @@ export function cleanName(name: unknown): string {
 const NAME_OK = /^[\p{L}\p{N} .'_-]*$/u;
 /** A name to show: "A friend" for one unsigned. */
 export const shownName = (name: string) => name || 'A friend';
+/** The same inside a sentence. */
+export const friendName = (name: string) => name || 'your friend';
 /** A new exchange's id: six base-36 characters (from the caller's random number in [0, 1)). */
 export const threadId = (r: number) => Math.floor(r * 36 ** 6).toString(36).padStart(6, '0').slice(-6);
 

@@ -1,5 +1,5 @@
 // The Organs page: the body with its organs, the doctrine worn, and every organ to play or replay, one to a row.
-import { CONFIG, LEVELS } from './config';
+import { CONFIG, LEVELS, organWord } from './config';
 import { CHALLENGE_GOLD, challengeModes, goldFor, organStars, type Career } from './career';
 import { bodyMapSvg } from './bodyMap';
 import { backRow, esc } from './text';
@@ -12,7 +12,7 @@ export function organsHtml(c: Career, unlocked: number, loadout: string): string
     const line = i >= unlocked ? 'locked' : done ? `cleared · best ${c.best[i]}/${L.hp}${fewest >= 0 ? ` · fewest leaks ${fewest}` : ''}` : esc(L.tagline);
     const again = !done ? '' : modes.map((d) => {
       const won = !!c.challenge?.[d]?.[i], gold = Math.round(goldFor(i, 0, true, 'normal') * (CHALLENGE_GOLD[d] ?? 1)), name = esc(CONFIG.difficulty[d].name);
-      return `<button data-menu="levelMode" data-level="${i}" data-mode="${d}" aria-label="Replay ${esc(L.title.toLowerCase())} on ${name}: ${won ? 'won' : `the first win pays ${gold} gold or more`}">On ${name}<small>${won ? 'won' : `${gold}+ gold`}</small></button>`;
+      return `<button data-menu="levelMode" data-level="${i}" data-mode="${d}" aria-label="Replay the ${esc(organWord(i))} on ${name}: ${won ? 'won' : `the first win pays ${gold} gold or more`}">On ${name}<small>${won ? 'won' : `${gold}+ gold`}</small></button>`;
     }).join('');
     return `<li class="organRow"><button data-menu="level" data-level="${i}"${i === next ? ' class="primary"' : ''}${i === Math.max(0, next) ? ' data-first' : ''}${i < unlocked ? '' : ' disabled'}><span>${i + 1}. ${esc(L.title.replace(/^The /, ''))}${done ? ` <span class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}</span><small>${line}</small></button>${again}</li>`;
   }).join('');

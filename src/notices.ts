@@ -35,7 +35,7 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
       const hp = Math.ceil(mine.reduce((a, p) => a + p.hp, 0) + coming * b.maxHp), max = mine.reduce((a, p) => a + p.maxHp, 0) + coming * b.maxHp;
       const others = [...new Set(bs.filter((p) => p.type !== b.type).map((p) => CONFIG.pathogens[p.type].name))];
       const lore = bossLore(b.type);
-      html = `<b>Boss</b> <i>${esc(st.name)}${n > 1 ? ` ×${n}` : ''}${lore ? ` <em class="bossTitle">${esc(lore.title)}</em>` : ''}</i>${others.length ? ` <small>and ${esc(others.join(', '))}</small>` : ''} <span>${hp} / ${max}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (hp / max) * 100))}%"></i></span>`;
+      html = `<b>Boss</b> <i>${esc(st.name)}${n > 1 ? ` ×${n}` : ''}${lore ? ` <em class="bossTitle">${esc(lore.title)}</em>` : ''}</i>${others.length ? ` <small>and ${esc(others.join(', '))}</small>` : ''} <span>${hp} / ${max}</span><span class="bar"><i style="--at:${Math.max(0, Math.min(1, hp / max)).toFixed(4)}"></i></span>`;
     }
     if (html !== bossSig) { bossSig = html; morph(bossBarEl, html); bossBarEl.hidden = !html; }
   }

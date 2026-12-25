@@ -1,6 +1,6 @@
 // The pages for permanent rewards: the Pathogen Field Guide, the Anatomy Atlas (organ mastery's home) and the laboratory's
 // honours. HTML only; main.ts shows them in the menu and acts on their buttons (data-menu).
-import { CONFIG, LEVELS, organTitle, type BacteriumType, type PathogenType } from './config';
+import { CONFIG, LEVELS, organTitle, organWord, type BacteriumType, type PathogenType } from './config';
 import { MASTERY_PERKS, STAR_REWARDS, contractText, masteredOrgan, starsOf, type Career } from './career';
 import { type Progress, methodsFor, METHOD_NAMES, secondDiscovery, discoveriesFor } from './progress';
 import { SEALS, STEWARDSHIP } from './mastery';
@@ -51,7 +51,7 @@ export function atlasOrganHtml(p: Progress, career: Career, i: number, unlocked:
     ${known ? `<p class="sub"><b>${esc(L.feature)}</b>. ${esc(L.twist)}</p><p class="sub needs">${esc(L.handicap.text)}</p>${i ? `<p class="sub">Pathogens here have ${Math.round(CONFIG.levelHpGrowth * i * 100)}% more health than on the heart.</p>` : ''}` : '<p class="sub">Clear the organs before it to reach it.</p>'}
     <h3>Seals · ${n} of 3</h3><ul class="sealList">${seals}</ul>
     <p class="sub perk${n === 3 ? ' got' : ''}"><b>${n === 3 ? 'Mastered' : 'All three together'}:</b> ${esc(MASTERY_PERKS[L.id])}</p>${stew}</div></div>
-    ${backRow(!now && i < unlocked ? `<button data-menu="level" data-level="${i}" class="primary">${career.cleared[i] ? `Replay ${esc(L.title.toLowerCase())}<small>any clear can earn seals; a quarter of the gold</small>` : `Defend ${esc(L.title.toLowerCase())}`}</button>` : '')}`;
+    ${backRow(!now && i < unlocked ? `<button data-menu="level" data-level="${i}" class="primary">${career.cleared[i] ? `Replay the ${esc(organWord(i))}<small>any clear can earn seals; a quarter of the gold</small>` : `Defend the ${esc(organWord(i))}`}</button>` : '')}`;
 }
 
 /** The laboratory's honours: what the stars unlock, the contracts on offer, and the perk each organ's seals bring (its

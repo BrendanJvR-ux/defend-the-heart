@@ -1,9 +1,10 @@
 // Duels' pages: the Duels page, the organ pickers, the attack planner (mutation cards, infection held back), the panel
 // while an attack plays out (pressure, infection, reinforcements, abilities), a defender's duel card, shared codes and
 // the results. HTML only; main.ts wires the buttons (data-menu in the menu, data-act on the panel and result screens).
-import { CONFIG, LEVELS, BACTERIA, describeBug, organTitle, type PathogenType } from './config';
+import { CONFIG, LEVELS, BACTERIA, describeBug, organTitle, organWord, organMany, type PathogenType } from './config';
 import { organBacteria } from './career';
 import { ABILITIES, ABILITY_IDS, DUEL_KINDS, LIVE_ROOM, MUTATIONS, PASSIVE_MUTATIONS, abilityCheck, abilityStats, nextMove, matchOffer, pressureOf, reinforceCheck, liveTypesFor, squadCost, squadOf, reserveCap, type DuelRecord, type DuelCode, type Outbreak, ATTACK, attackTypesFor, attackBudget, attackVessels, checkPlan, groupCost, isBoss, pathogenCost, perVessel, room, matchScore, matchWinner, matchRound, learntKinds, swarmOf, arrivalOf, nextCards, type AttackGroup, type AttackMatch } from './attack';
+import { shownName } from './infect';
 import { type State } from './sim';
 import { backRow, esc, destroyed } from './text';
 import { timeline } from './attackPreview';
@@ -59,7 +60,7 @@ export function duelsHtml(records: DuelRecord[], codeError = ''): string {
     <p class="sub">To draw up an outbreak for a friend to survive, use <b>Infect a Friend</b>: they can strike back.</p>
     <h3>Open a challenge code</h3>
     <p class="codeIn"><input id="duelCodeIn" type="text" placeholder="D1.… or O1.…" autocomplete="off" spellcheck="false" aria-label="Challenge code"><button data-menu="duelOpen">Open</button></p>
-    ${codeError ? `<p class="needs small">${esc(codeError)}</p>` : ''}
+    ${codeError ? `<p class="needs small" role="alert">${esc(codeError)}</p>` : ''}
     ${rows ? `<h3>Your duels</h3><table class="board"><tr><th>Date</th><th>Duel</th><th>Organ</th><th>Result</th><th></th></tr>${rows}</table>` : ''}
     ${backRow()}`;
 }
@@ -70,23 +71,34 @@ export function duelCodeHtml(c: DuelCode, vs: string): string {
     const d = c.defence, by: Record<string, number> = {};
     for (const n of d.nodes) by[n.type] = (by[n.type] ?? 0) + 1;
     return `<h2>Break this defence</h2><p class="kicker">A shared defence · ${esc(LEVELS[d.level].title)}</p>
-      <p class="sub">Someone built this defence with the ${esc(organTitle(d.level).toLowerCase())}'s standard energy and dares you to break it: a best of ${ATTACK.rounds} attacks, with their nodes on the map while you plan. Its white cell is played by the AI.</p>
+      <p class="sub">Someone built this defence with the ${esc(organWord(d.level))}'s standard energy and dares you to break it: a best of ${ATTACK.rounds} attacks, with their nodes on the map while you plan. Its white cell is played by the AI.</p>
       <p><b>${d.nodes.length} lymph nodes</b>: ${Object.entries(by).map(([t, n]) => `${n} ${esc(CONFIG.nodes[t as keyof typeof CONFIG.nodes].short)}`).join(', ')}</p>
       ${vs ? `<p class="vs">Their result to beat: <b>${esc(vs)}</b></p>` : ''}
       ${backRow('<button data-menu="duelCodeYes" class="primary">Plan the attack</button>', 'Not now')}`;
   }
   const o = c.outbreak, sent = o.plan.reduce((a, g) => a + g.count, 0);
   return `<h2>Survive this outbreak</h2><p class="kicker">A shared outbreak · ${esc(LEVELS[o.level].title)}</p>
-    <p class="sub">Someone drew up this outbreak within the ${esc(organTitle(o.level).toLowerCase())}'s budget. Build a defence with its standard energy (it is shown on the map as you build), then hold the organ through the wave.</p>
+    <p class="sub">Someone drew up this outbreak within the ${esc(organWord(o.level))}'s budget. Build a defence with its standard energy (it is shown on the map as you build), then hold the organ through the wave.</p>
     <p><b>${sent} pathogens</b> up ${new Set(o.plan.map((g) => g.vessel)).size} vessel${new Set(o.plan.map((g) => g.vessel)).size === 1 ? '' : 's'}${o.cards.length ? ` · mutation: ${esc(MUTATIONS[o.cards[0]].name)}` : ''}</p>
     ${outbreakList(o)}
     ${vs ? `<p class="vs">Their result to beat: <b>${esc(vs)}</b></p>` : ''}
     ${backRow('<button data-menu="duelCodeYes" class="primary">Defend</button>', 'Not now')}`;
 }
-/** An outbreak's groups, for its preview and for the defender's build phase. */
+/** An outbreak's groups, those that are the same but for their number as one. */
+function groupsOf(o: Outbreak): AttackGroup[] {
+  const by = new Map<string, AttackGroup>();
+  for (const g of o.plan) { const k = `${g.type}@${g.vessel}@${g.delay}`, had = by.get(k); by.set(k, had ? { ...had, count: had.count + g.count } : g); }
+  return [...by.values()];
+}
+const upFrom = (o: Outbreak, g: AttackGroup) => `up the ${(attackVessels(o.level).find((v) => v.id === g.vessel)?.name ?? g.vessel).toLowerCase()} from ${g.delay} s (there ≈ ${Math.round(arrivalOf(o.level, g))} s)`;
+/** The outbreak on its own page, before it is taken on. */
 export function outbreakList(o: Outbreak): string {
-  const vs = attackVessels(o.level), name = (id: string) => vs.find((v) => v.id === id)?.name ?? id;
-  return `<ul class="outbreakList">${o.plan.map((g) => `<li><b>${g.count} × ${esc(CONFIG.pathogens[g.type].taxon ? CONFIG.pathogens[g.type].plural : CONFIG.pathogens[g.type].name)}</b> up the ${esc(name(g.vessel).toLowerCase())} · from ${g.delay} s · arrives ≈ ${Math.round(arrivalOf(o.level, g))} s</li>`).join('')}</ul>`;
+  return `<ul class="outbreakList">${groupsOf(o).map((g) => `<li><b>${g.count} × ${esc(CONFIG.pathogens[g.type].taxon ? CONFIG.pathogens[g.type].plural : CONFIG.pathogens[g.type].name)}</b> ${esc(upFrom(o, g))}</li>`).join('')}</ul>`;
+}
+/** When one kind of a set outbreak comes, for its row on the wave's card (how many, where they come in parts). */
+export function outbreakWhen(o: Outbreak, type: PathogenType): string {
+  const mine = groupsOf(o).filter((g) => g.type === type);
+  return mine.map((g) => `${mine.length > 1 ? `${g.count} ` : ''}${upFrom(o, g)}`).join(', ');
 }
 
 /** The mutation cards to choose from before an attack, and those already in force. */
@@ -232,7 +244,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
     return `<li><button data-menu="planOpen" data-vessel="${esc(g.vessel)}" class="planGroup"><b>${g.count} × ${esc(CONFIG.pathogens[g.type].taxon ? CONFIG.pathogens[g.type].plural : CONFIG.pathogens[g.type].name)}</b>${sw ? ' <i class="swarmTag">swarm</i>' : ''}<small>${esc(name(g.vessel))} · after ${g.delay} s · arrives ≈ ${Math.round(arrivalOf(d.level, g))} s · ${groupCost(g)}</small></button><button data-menu="agRemove" data-i="${i}" class="x" aria-label="Remove group ${i + 1}">×</button></li>`;
   }).join('');
   const held = Math.min(Math.max(0, chk.budget - chk.cost), reserveCap(d.level)), offer = matchOffer(m), needPick = !build && offer.length > 0 && !m.pick;
-  if (build) return `<h2><small>Infect ${build.to ? esc(build.to) : 'a friend'}</small>An outbreak for the ${esc(organTitle(d.level).toLowerCase())}</h2>
+  if (build) return `<h2><small>Infect ${build.to ? esc(build.to) : 'a friend'}</small>An outbreak for the ${esc(organWord(d.level))}</h2>
     ${time}
     <section class="card"><p class="hint small"><b>Click a vessel on the map</b> to send pathogens up it. Whoever takes this on builds with the organ's ${L.startEnergy} energy, seeing what you send, and has ${L.cells} white cell${L.cells === 1 ? '' : 's'} and ${L.hp} health.</p>
     ${budgetBar(d)}
@@ -245,7 +257,7 @@ export function planPanelHtml(d: AttackDraft, m: AttackMatch, build?: { pick?: s
   // play out and the plan itself; the rules folded away below
   const launchLabel = matchWinner(m) ? 'Launch a new match' : `Launch attack ${matchRound(m)} of ${ATTACK.rounds}`;
   const why = !chk.ok ? chk.reason : needPick ? 'Choose a mutation first (above).' : '';
-  return `<h2>${m.defence ? '<small>Break this defence</small>' : ''}Attack the ${esc(organTitle(d.level).toLowerCase())}</h2>
+  return `<h2>${m.defence ? '<small>Break this defence</small>' : ''}Attack the ${esc(organWord(d.level))}</h2>
     ${matchLine(m)}
     ${needPick || m.cards.length ? `<section class="card mutStep">${mutationHtml(m)}</section>` : ''}
     <section class="card launchCard">${budgetBar(d)}
@@ -298,7 +310,7 @@ export function attackPanelHtml(s: State, m: AttackMatch, aim: string | null): s
   const abilities = du && combat ? ABILITY_IDS.map((a, i) => { const c = abilityCheck(s, a), cd = Math.ceil(du.cd[a] ?? 0); return `<button data-act="ability" data-ability="${a}" ${c.ok ? '' : 'disabled'} title="${esc(`${ABILITIES[a].text}${c.ok ? '' : ` ${c.reason}`}`)}"><b>${i + 1}. ${ABILITIES[a].name}</b><span class="abTxt">${esc(ABILITIES[a].brief)}</span><small>${cd ? `ready in ${cd} s` : c.ok ? `ready · every ${st![a].cooldown} s` : esc(c.reason)}</small></button>`; }).join('') : '';
   const nx = nextMove(s);
   const nudge = nx ? `<button ${'ability' in nx ? `data-act="ability" data-ability="${nx.ability}"` : `data-act="reinforce" data-type="${nx.squad}" data-vessel="${nx.vessel}"`} class="nextMove primary">${'ability' in nx ? '' : pic(nx.squad)}<span><b>Next move${'ability' in nx ? `: ${esc(ABILITIES[nx.ability].name)}` : ` <i>${squadCost(nx.squad)} infection</i>`}</b><small>${esc(nx.text)}</small></span></button>` : '';
-  return `<h2>${m.defence ? '<small>Break this defence</small>' : ''}Attacking the ${esc(organTitle(s.level).toLowerCase())}</h2>
+  return `<h2>${m.defence ? '<small>Break this defence</small>' : ''}Attacking the ${esc(organWord(s.level))}</h2>
     ${matchLine(m)}${nudge}
     ${du ? `<section class="card"><h3>Abilities</h3><div class="flist abilities">${abilities || '<small>Ready when the wave is on.</small>'}</div>
       ${du.cards.length ? `<p class="hint small">Mutations: ${du.cards.map((c) => esc(MUTATIONS[c].name)).join(', ')}</p>` : ''}</section>
@@ -313,15 +325,21 @@ export function attackPanelHtml(s: State, m: AttackMatch, aim: string | null): s
 
 /** A defending duel's card in the panel: what is coming (a shared outbreak's groups, or the AI's hidden plan), and
  *  during the wave the attacker's pressure. */
-export function defendCardHtml(s: State, o: Outbreak | null, building: boolean): string {
-  const du = s.duel!, L = LEVELS[s.level];
+/** A set outbreak on the wave's own card: whose it is, the mutation in force, and what holding it takes. */
+export function outbreakHead(o: Outbreak, from?: { friend: string; round: number }): { title: string; hint: string } {
+  const m = o.cards.length ? MUTATIONS[o.cards[0]] : null;
+  return { title: from ? `${shownName(from.friend)}'s outbreak${from.round > 1 ? ` · round ${from.round}` : ''}` : 'Survive this outbreak', hint: `${m ? `${m.name}: ${m.text} ` : ''}Hold the ${organWord(o.level)} through it to win.` };
+}
+export function defendCardHtml(s: State, o: Outbreak | null, building: boolean, from?: { friend: string; round: number }): string {
+  if (o && s.phase === 'prep') return ''; // (the wave's card says it all)
+  const du = s.duel!, hold = `Hold the ${esc(organWord(s.level))} through it to win.`;
   const pressure = s.phase === 'combat' ? `<p class="pressure"><i style="width:${Math.round(pressureOf(s) * 100)}%"></i></p><p class="hint small">Infection pressure ${Math.round(pressureOf(s) * 100)}%${du.ai && du.cards.length ? ` · the AI took ${esc(MUTATIONS[du.cards[0]].name)}` : ''}</p>` : '';
-  return `<section class="card duelCard"><h3>${building ? 'Break my defence' : o ? 'Survive this outbreak' : 'Hold against the AI'}</h3>
-    ${s.phase === 'prep' ? o ? `<p class="hint small">One wave, the outbreak you were sent${o.cards.length ? `, with ${esc(MUTATIONS[o.cards[0]].name)}: ${esc(MUTATIONS[o.cards[0]].text.toLowerCase())}` : ''}. Hold the ${esc(L.organ.toLowerCase())} through it to win.</p>${outbreakList(o)}`
-      : `<p class="hint small">One wave. The AI's outbreak is hidden: it sees your defence when the wave starts and strikes where it is thinnest, with a mutation, squads sent during the wave and abilities. Hold the ${esc(L.organ.toLowerCase())} through it to win.</p>` : ''}
+  const head = building ? 'Break my defence' : o ? esc(outbreakHead(o, from).title) : 'Hold against the AI';
+  return `<section class="card duelCard"><h3>${head}</h3>
+    ${s.phase === 'prep' ? `<p class="hint small">One wave. The AI's outbreak is hidden: it sees your defence when the wave starts and strikes where it is thinnest, with a mutation, squads sent during the wave and abilities. ${hold}</p>` : ''}
     ${pressure}
     ${building && s.phase === 'prep' ? `<p><button data-act="defenceShare" class="primary" ${s.nodes.length ? '' : 'disabled'}>Share this defence<small>a code and a link, for a friend to attack</small></button></p><p class="hint small">Or start the wave to test it against the AI.</p>` : ''}
-    <p><button data-act="duelsPage">Duels</button></p></section>`;
+    ${from ? '' : '<p><button data-act="duelsPage">Duels</button></p>'}</section>`;
 }
 
 /** One thing to try next, for what went wrong this time. */
@@ -340,12 +358,12 @@ function nextTry(s: State, d: AttackDraft, m: AttackMatch): string {
 
 /** The result: the organ fell, or held, and a word on why. */
 export function attackResultHtml(s: State, d: AttackDraft, won: boolean, m: AttackMatch, extra = ''): string {
-  const L = LEVELS[s.level], org = organTitle(s.level).toLowerCase(), cost = d.groups.reduce((a, g) => a + groupCost(g), 0);
+  const L = LEVELS[s.level], org = organWord(s.level), cost = d.groups.reduce((a, g) => a + groupCost(g), 0);
   const leaks = Object.entries(s.leaks.byVessel).sort((a, b) => b[1] - a[1]);
   const top = leaks[0] ? `Most damage came up the ${esc(attackVessels(s.level).find((v) => v.id === leaks[0][0])?.name.toLowerCase() ?? leaks[0][0])}.` : 'Nothing reached it.';
   const tip = (won ? '' : `<p class="tip"><b>Try:</b> ${esc(nextTry(s, d, m))}</p>`) + atkCombosLine(s);
   return `<div class="plate"><p class="kicker">${m.defence ? 'Break this defence' : 'Attack mode'} · ${cost} of ${attackBudget(s.level)} spent${s.duel?.sent ? ` · ${s.duel.sent} sent during the wave` : ''}</p>
-    <h2>${won ? `The ${esc(org)} has fallen` : `The ${esc(org)} held`}</h2>${matchLine(m)}
+    <h2>${won ? `The ${esc(org)} ${organMany(s.level) ? 'have' : 'has'} fallen` : `The ${esc(org)} held`}</h2>${matchLine(m)}
     <p>${won ? `Your attack brought its ${L.hp} health to 0 in ${Math.round(s.waveTime)} s.` : `It kept ${s.heartHp} of ${L.hp} health; ${s.killed} of your pathogens were destroyed.`} ${top}${s.infections ? ` ${s.infections} white cell${s.infections === 1 ? ' was' : 's were'} infected.` : ''}</p>${tip}
     ${matchWinner(m) ? '<button data-act="attackNewMatch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button>' : `<button data-act="attackReplan" class="primary">Plan attack ${matchRound(m)} of ${ATTACK.rounds}</button>`} <button data-act="attackOrgans">Another organ</button> <button data-act="duelsPage">Duels</button>${extra}</div>`;
 }
@@ -354,7 +372,7 @@ export function attackResultHtml(s: State, d: AttackDraft, won: boolean, m: Atta
 export function defendResultHtml(s: State, o: Outbreak | null, won: boolean, vs: string, extra = ''): string {
   const L = LEVELS[s.level];
   return `<div class="plate"><p class="kicker">${o ? 'Survive this outbreak' : 'Hold against the AI'}</p><div class="flourish${won ? '' : ' lost'}"></div>
-    <h2>${won ? `The ${esc(organTitle(s.level).toLowerCase())} held` : `The ${esc(L.organ.toLowerCase())} has fallen`}</h2>
+    <h2>${won ? `The ${esc(organWord(s.level))} held` : `The ${esc(organWord(s.level))} ${organMany(s.level) ? 'have' : 'has'} fallen`}</h2>
     <p>${won ? `${s.heartHp} of ${L.hp} health kept` : `It fell after ${Math.round(s.waveTime)} s`} · ${destroyed(s.killed)}${s.duel?.cards.length ? ` · the outbreak's mutation: ${esc(MUTATIONS[s.duel.cards[0]].name)}` : ''}</p>
     ${vs ? `<p class="vs">Your challenger: <b>${esc(vs)}</b></p>` : ''}
     <button data-act="duelRematch" class="primary">Rematch</button> <button data-act="duelShare">Share the result</button> <button data-act="duelsPage">Duels</button>${extra}</div>`;

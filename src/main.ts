@@ -2,7 +2,7 @@ import './style.css';
 import { defeatTips } from './advice';
 import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from './reveal';
 import { cardById, withResearch, CHALLENGES, CHALLENGE_IDS, challengeCheck, challengeGold, EVENTS, eventOn, type EventKind, type ChallengeId } from './experiments';
-import { CONFIG, LEVELS, NODE_TYPES, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId, organTitle } from './config';
+import { CONFIG, LEVELS, NODE_TYPES, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId, organTitle, organWord, organMany } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
@@ -28,7 +28,7 @@ import { nodeCardHtml } from './nodeCard';
 import { aimChoices, aimRow, aimListHtml } from './aim';
 import { cellsAgainst } from './guide';
 import { beginPractice, triesLine, type Kept } from './practice';
-import { goTo, goBack, selectorOf, type Stop } from './pageTrail';
+import { goTo, goBack, sameView, selectorOf, type Stop } from './pageTrail';
 import { bossLore } from './personality';
 import { sealsEarned, atlasRunNotes, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { honoursHtml, atlasHtml, atlasOrganHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
@@ -38,6 +38,7 @@ import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd,
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
 import { placeCallout, pickSpot, type Spot, type Circle } from './callout';
 import { morph } from './morph';
+import { setText, setAttr, setHidden, setStyle, setHtml, forgetHtml } from './write';
 import { unlockAudio, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience, setAudioHidden } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
@@ -56,22 +57,23 @@ import { conditionOf, BAND_NAMES } from './vitals';
 import { organShareText, retiredLink } from './social';
 import { nextInDirection, type Dir } from './menuNav';
 import { routesOf, upWords, ROUTE_KEYS } from './routes';
+import { clock, resultOf, watchPanelHtml } from './watchPanel';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, type KindRow, waveEndHtml } from './wavePanel';
 import { menuModes, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { RATING, KIND_WORDS, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
-import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
-import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, infectCardLine, strikeToSender } from './infectUi';
-import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
+import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, friendName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
+import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, strikeToSender } from './infectUi';
+import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, outbreakHead, outbreakWhen, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF } from './nodeArt';
 import { setUpLandscape, fitToVisibleScreen } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, pressesControl, assignable, bindKey, DEFAULT_KEYS, slowerQuality, autoStep, autoGraphics, QUALITY_NAME, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
 import { gameMenuHtml, pausedCardHtml } from './gameMenu';
-import { organSummaryHtml, careerStatsHtml } from './summary';
+import { organSummaryHtml, careerStatsHtml, spreadNoteHtml, damageShare } from './summary';
 import { organsHtml } from './organsPage';
 import { dailyFor, dailyOfSave, dailyPerks, applyDaily, today, untilNextText, featuredOf, dailyRating, DAILY_MODS, dailyGold, dailyStreak, hash as textHash } from './daily';
 import { createNotices } from './notices';
@@ -170,6 +172,8 @@ function showCellInfo() {
 }
 const hoverCell = (e: Event) => { const sq = (e.target as HTMLElement).closest('.cellSq') as HTMLElement | null; cellHover = sq?.dataset.u ?? null; showCellInfo(); };
 const overlay = $('overlay');
+/** A new boss's card, before the wave it comes in. */
+const bossCard = $('bossIntro');
 const toastEl = $('toast');
 const popover = $('popover');
 fadeWhenMore(popover); // a long list of nodes or targets scrolls: its foot fades while there is more below
@@ -311,8 +315,8 @@ function updateInspect() {
   inspectEl.style.left = `${at.left}px`; inspectEl.style.top = `${at.top}px`;
 }
 $('waveSummary').addEventListener('click', () => { $('waveSummary').hidden = true; });
-$('bossIntro').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act="bossIntroClose"]')) $('bossIntro').hidden = true; });
-$('bossIntro').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $('bossIntro').hidden = true; } });
+bossCard.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act="bossIntroClose"]')) bossCard.hidden = true; });
+bossCard.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); bossCard.hidden = true; } });
 inspectEl.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act=closeInspect]')) closeInspect(); });
 
 /** Is a map point on the organ's picture? */
@@ -820,7 +824,7 @@ function renderCoach() {
 /** A dashed leader from the callout's nearest edge to what it is about (a point on the map, or the map's edge
  *  nearest the panel control it highlights), so the eye goes from the words to the place. Hidden when they touch. */
 const coachLink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-coachLink.id = 'coachLink'; coachLink.setAttribute('aria-hidden', 'true');
+coachLink.id = 'coachLink'; coachLink.setAttribute('aria-hidden', 'true'); coachLink.style.display = 'none';
 coachLink.innerHTML = '<line/><circle r="5"/>';
 coachEl.after(coachLink);
 function drawCoachLink(at: { x: number; y: number } | null, box: Spot | null, w: number, h: number) {
@@ -897,7 +901,7 @@ function organShareTitle(): string {
 }
 function shareOrgan(image = false) {
   const won = s.phase === 'victory', of = LEVELS[s.level].hp;
-  if (image) { shareImage(organShareTitle(), [won ? `Safe, ${s.heartHp}/${of} health left` : 'Lost', `${destroyed(s.killed)}`], `defend-the-heart-${organTitle(s.level).toLowerCase().replace(/\s+/g, '-')}`); return; }
+  if (image) { shareImage(organShareTitle(), [won ? `Safe, ${s.heartHp}/${of} health left` : 'Lost', `${destroyed(s.killed)}`], `defend-the-heart-${organWord(s.level).replace(/\s+/g, '-')}`); return; }
   shareOut(organShareText({ title: organShareTitle(), won, hp: s.heartHp, of, killed: s.killed, extra: s.daily && lastDaily ? `Score ${lastDaily.score}` : undefined }, siteLink()));
 }
 
@@ -981,7 +985,6 @@ const inAttack = () => !!attack && s === attack.state;
 const planning = () => inAttack() && !!attack!.planning;
 const inDefend = () => !!defend && s === defend.state;
 const newSeed = () => 1 + Math.floor(Math.random() * 999_999_999);
-const organWord = (level: number) => organTitle(level).toLowerCase();
 function stopTutorialForDuel() { if (tut) { tut = null; hideCoach(); } }
 /** What a duel (or an infection) was begun over, the career's game and the pages: it comes back when the duel is left. */
 let aside: { s: State; gameShown: boolean; lastPhase: string; wasPaused: boolean; path: Stop<MenuPage>[] } | null = null;
@@ -1112,7 +1115,6 @@ function planChanged() {
 /** The planner's buttons: change groups, choose a mutation, launch, share an outbreak. */
 function attackMenu(a: string, el: HTMLElement) {
   const i = Number(el.dataset.i), g = adraft?.groups[i];
-  const keep = () => { if (planning()) { planChanged(); return; } const y = menuEl.querySelector('.plate')?.scrollTop ?? 0; renderMenu(); const p = menuEl.querySelector('.plate'); if (p) p.scrollTop = y; };
   if (a === 'attackLaunch') launch();
   else if (!adraft) return;
   else if (a === 'planOpen' && el.dataset.vessel) openPlanVessel(el.dataset.vessel);
@@ -1120,13 +1122,13 @@ function attackMenu(a: string, el: HTMLElement) {
   else if (a === 'planPresets') { presetsOpen = !presetsOpen; planChanged(); }
   else if (a === 'planPreset') {
     const p = presetPlans(adraft.level).find((x) => x.id === el.dataset.id);
-    if (p) { adraft.groups = p.groups.map((g) => ({ ...g })); presetsOpen = false; preview.at = 0; preview.playing = true; keep(); toast(`${p.name}: change any group by tapping its vessel.`); }
+    if (p) { adraft.groups = p.groups.map((g) => ({ ...g })); presetsOpen = false; preview.at = 0; preview.playing = true; planChanged(); toast(`${p.name}: change any group by tapping its vessel.`); }
   }
   else if (a === 'mutPick') {
     const id = el.dataset.id!;
     if (outbreakBuild) outbreakBuild.pick = outbreakBuild.pick === id ? undefined : id;
     else if (match && matchOffer(match).includes(id)) match.pick = id;
-    keep();
+    planChanged();
   }
   else if (a === 'infectSend') infectSend();
   else if (a === 'infectOrgans') openMenu({ page: 'infect' });
@@ -1140,16 +1142,16 @@ function attackMenu(a: string, el: HTMLElement) {
     const per = isBoss(want) ? 1 : CONFIG.pathogens[want].taxon ? 1 : 0.5;
     const count = isBoss(want) ? 1 : Math.max(1, Math.min(CONFIG.pathogens[want].taxon ? 6 : ATTACK.swarm.from, Math.floor(room / per), Math.floor(left / pathogenCost(want))));
     if (pathogenCost(want) > left || room < per) { toast('That does not fit: check the budget and the vessel\'s room.'); return; }
-    adraft.groups.push({ type: want, vessel, count, delay: 0 }); keep();
+    adraft.groups.push({ type: want, vessel, count, delay: 0 }); planChanged();
   }
-  else if (a === 'agType' && g && el.dataset.type) { g.type = el.dataset.type as PathogenType; g.count = Math.min(g.count, maxCount(adraft, i)); keep(); }
-  else if (a === 'agRemove' && g) { adraft.groups.splice(i, 1); keep(); }
-  else if (a === 'agMax' && g) { g.count = maxCount(adraft, i); keep(); }
+  else if (a === 'agType' && g && el.dataset.type) { g.type = el.dataset.type as PathogenType; g.count = Math.min(g.count, maxCount(adraft, i)); planChanged(); }
+  else if (a === 'agRemove' && g) { adraft.groups.splice(i, 1); planChanged(); }
+  else if (a === 'agMax' && g) { g.count = maxCount(adraft, i); planChanged(); }
   else if (a === 'agStep' && g) {
     const d = Number(el.dataset.d);
     if (el.dataset.f === 'count') g.count = Math.max(1, Math.min(maxCount(adraft, i), g.count + d));
     else g.delay = Math.max(0, Math.min(ATTACK.maxDelay, g.delay + d));
-    keep();
+    planChanged();
   }
 }
 /** Start a defending duel: against a shared outbreak, or the AI's (and, building, a defence to share). */
@@ -1328,13 +1330,11 @@ function duelAutosave() {
   const rp = finishRecording(s); if (rp) keepReplay(rp);
 }
 function replayTitle(): string {
-  const o = organTitle(s.level).toLowerCase();
+  const o = organWord(s.level);
   if (s.attack) return s.duel?.side === 'attack' ? `Attack on the ${o}` : `Duel: holding the ${o}`;
   const what = s.daily ? `Daily Outbreak: the ${o}` : s.endless ? `Endless stage ${s.stage}: the ${o}` : `The ${o}`;
   return `${what}${s.wave > 1 || s.phase === 'combat' ? `, from wave ${s.wave}` : ''}`;
 }
-const clock = (ticks: number) => { const sec = Math.max(0, Math.floor(ticks * STEP)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
-const resultOf = (r: Replay) => (!r.end ? 'unfinished' : r.title.startsWith('Attack on') ? (r.end.phase === 'defeat' ? 'the organ fell' : 'the organ held') : r.end.phase === 'victory' ? `won, ${r.end.heartHp} health left` : r.end.phase === 'defeat' ? 'lost' : 'left unfinished');
 function startWatching(r: Replay) {
   if (watching) stopWatching(false);
   if (!menuPage) openedWith = pressed;
@@ -1369,18 +1369,14 @@ function watchJump(tick: number) {
 function downloadReplay(r: Replay) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: 'application/json' }));
-  a.download = `defend-the-heart-replay-${r.date}-${organTitle(r.level).toLowerCase().replace(/\s+/g, '-')}.json`;
+  a.download = `defend-the-heart-replay-${r.date}-${organWord(r.level).replace(/\s+/g, '-')}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const watchSig = () => { const w = watching!; return JSON.stringify(['watch', w.paused, w.speed, Math.floor(((w.p.s.ticks ?? 0) - w.t0) / 60), w.p.s.phase, w.p.s.wave, playbackOver(w.p)]); };
 function renderWatchPanel() {
-  const w = watching!, t = (w.p.s.ticks ?? 0) - w.t0, len = (w.p.r.end?.ticks ?? 0) - w.t0;
-  morph(panel, `<h2><small>Replay</small>${esc(w.p.r.title)}</h2>
-    <p class="hint">${esc(w.p.r.date)} · wave ${w.p.s.wave} of ${totalWaves(w.p.s)} · ${clock(t)} of ${clock(len)} · ${resultOf(w.p.r)}</p>
-    ${sameRules(w.p.r) ? '' : '<p class="notice small">Recorded under an earlier version of the game\'s rules: the balance has changed since, so it may not play out exactly as it did.</p>'}
-    <div class="start"><button data-act="replayPause" ${playbackOver(w.p) ? 'disabled' : ''}>${w.paused ? 'Play' : 'Pause'}</button> <button data-act="replaySpeed">Speed ×${w.speed}</button> <button data-act="replayJump" data-tick="${w.t0}">From the start</button></div>
-    <section class="card"><h3>Highlights</h3>${w.hl.length ? `<ul class="replayHl">${w.hl.map((h) => `<li><button data-act="replayJump" data-tick="${h.tick}" class="${h.tick <= w.t0 + t ? 'past' : ''}"><small>${clock(h.tick - w.t0)}</small> ${esc(h.label)}</button></li>`).join('')}</ul>` : '<p class="hint">Nothing stands out yet.</p>'}</section>
-    <div class="start"><button data-act="replaySave">Save as a file</button> <button data-act="replayExit" class="primary">Back</button></div>`);
+  const w = watching!;
+  // (at its end the panel is empty, and goes: the end card has every way on)
+  morph(panel, playbackOver(w.p) ? '' : watchPanelHtml({ title: w.p.r.title, result: resultOf(w.p.r), at: (w.p.s.ticks ?? 0) - w.t0, len: (w.p.r.end?.ticks ?? 0) - w.t0, t0: w.t0, marks: w.hl, old: !sameRules(w.p.r) }));
 }
 function renderWatchOverlay() {
   const w = watching!;
@@ -1397,9 +1393,7 @@ function renderWatchOverlay() {
 function replayAct(e: MouseEvent) {
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null, a = el?.dataset.act, w = watching;
   if (!a || !w) return;
-  if (a === 'replayPause') togglePause();
-  else if (a === 'replaySpeed') { w.speed = nextSpeed(w.speed); lastSig = ''; }
-  else if (a === 'replayJump') watchJump(Number(el!.dataset.tick));
+  if (a === 'replayJump') watchJump(Number(el!.dataset.tick));
   else if (a === 'replaySave') downloadReplay(w.p.r);
   else if (a === 'replayExit') stopWatching();
 }
@@ -1411,7 +1405,7 @@ function playEndless(confirmed = false) {
   leaveDuel(); closeEndlessRun();
   const sp = s.speed; s = newGame(stageLevel(1), myPerks(undefined, false, { level: stageLevel(1) }), undefined, 1); s.speed = sp;
   putOnScreen();
-  notices.say(`Endless, stage 1: the ${organTitle(s.level).toLowerCase()}.`);
+  notices.say(`Endless, stage 1: the ${organWord(s.level)}.`);
 }
 /** Today's outbreak is won (its gold paid). */
 const dailyDone = () => !!career.daily && career.daily.won === today();
@@ -1430,7 +1424,7 @@ function dailyPageHtml(): string {
         <h3>${esc(M.name)}</h3>
         <p class="lead">${esc(M.text)}</p>
         <dl>
-          <dt>Organ</dt><dd>The ${esc(organTitle(d.level).toLowerCase())}</dd>
+          <dt>Organ</dt><dd>The ${esc(organWord(d.level))}</dd>
           <dt>Difficulty</dt><dd><span class="ratingPips" role="img" aria-label="${rating} of 5">${'●'.repeat(rating)}<i>${'●'.repeat(5 - rating)}</i></span></dd>
           <dt>Special rule</dt><dd>${esc(M.rule)}</dd>
           <dt>Reward</dt><dd>${done ? 'Paid today. Play again for a better score.' : `<b>${dailyGold(d.level, next)} gold</b> for a win, once today${next > 1 ? ` (a ${next}-day streak adds ${Math.min(5, next - 1) * 10}%)` : ''}`}</dd>
@@ -1443,7 +1437,7 @@ function dailyPageHtml(): string {
     </div>
     <p class="sub">Everyone plays it with the same standard research, so it can be won whatever you have unlocked; your own research and doctrine do not count here. A win is worth 1,000 points and up to 1,000 more for the health kept. Losing costs nothing, and nothing else in your career changes.</p>
     ${log.length ? `<p class="sub outbreakLog">Lately: ${log.map((x) => `<span class="${x.won ? 'won' : 'lost'}" title="${esc(x.date)}: ${x.won ? 'contained' : 'not contained'}, ${x.score} points">${x.won ? '●' : '○'}</span>`).join('')}</p>` : ''}
-    ${backRow(`<button data-menu="playDaily" class="primary">${played ? 'Play it again' : `Defend the ${esc(organTitle(d.level).toLowerCase())}`}</button>`)}`;
+    ${backRow(`<button data-menu="playDaily" class="primary">${played ? 'Play it again' : `Defend the ${esc(organWord(d.level))}`}</button>`)}`;
 }
 /** The Daily Outbreak opens once the heart's third wave is cleared (src/firstHour.ts). */
 const dailyOpen = () => !!career.cleared[0] || (career.heartWaves ?? 0) >= UNLOCK_WAVES.daily;
@@ -1456,7 +1450,7 @@ function startDaily(confirmed = false, date = today(), v2 = true) {
   s = newGame(d.level, dailyPerks(standardPerks(), d)); applyDaily(s, d); if (!v2) delete s.dailyV; s.speed = sp;
   prepareOrgan(d.level);
   putOnScreen(); tut = null;
-  toast(`${DAILY_MODS[d.mod].name}: the ${organTitle(d.level).toLowerCase()}. ${DAILY_MODS[d.mod].rule}`);
+  toast(`${DAILY_MODS[d.mod].name}: the ${organWord(d.level)}. ${DAILY_MODS[d.mod].rule}`);
 }
 /** Endless: on to the next stage, the next organ, its map grown. */
 function nextStage() {
@@ -1464,7 +1458,7 @@ function nextStage() {
   const k = s.stage + 1, sp = s.speed, learnt = adaptAfter(s);
   s = newGame(stageLevel(k), myPerks(undefined, false, { level: stageLevel(k) }), undefined, k); s.speed = sp; s.adapt = learnt;
   closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
-  toast(`Stage ${k}: the ${organTitle(s.level).toLowerCase()}. Longer vessels${map.SITES.length ? `, ${map.SITES.length} build sites` : ''}.`);
+  toast(`Stage ${k}: the ${organWord(s.level)}. Longer vessels${map.SITES.length ? `, ${map.SITES.length} build sites` : ''}.`);
 }
 
 /** Play an organ from its first wave, asking first where that costs something: a run it ends, the patient a new run is
@@ -1480,7 +1474,7 @@ function playLevel(i: number, confirmed = false, mode?: Difficulty) {
   leaveDuel(); closeEndlessRun();
   const sp = s.speed; s = newGame(i, myPerks(mode, true, { level: i })); s.speed = sp;
   applyAssist(); putOnScreen(); maybeTutorial();
-  notices.say(`Level ${i + 1}: defend the ${organTitle(i).toLowerCase()}.`);
+  notices.say(`Level ${i + 1}: defend the ${organWord(i)}.`);
 }
 
 // ── Saving: at the start of every build phase, and when an organ is won or lost ──
@@ -1523,7 +1517,7 @@ let summaryTimer: ReturnType<typeof setTimeout> | undefined;
 const bossesIntroduced = new Set<PathogenType>();
 /** Before a wave with a boss never met, a card introduces it: its picture, what it does and how to fight it. */
 function showBossIntro() {
-  const el = $('bossIntro');
+  const el = bossCard;
   const t = s.phase === 'prep' ? [...new Set(wave(s).groups.map((g) => g.type))].find((x) => CONFIG.pathogens[x].boss && !progress.seen.includes(x) && !bossesIntroduced.has(x)) : undefined;
   if (!t) { el.hidden = true; return; }
   bossesIntroduced.add(t);
@@ -1604,6 +1598,7 @@ let openedWith = pressed;
 /** The page on the screen, as it stands. */
 const thisStop = (): Stop<MenuPage> | null => (menuPage ? { page: menuPage, scroll: menuEl.querySelector('.plate')?.scrollTop || menuEl.scrollTop, from: pressed.sel } : null);
 function openMenu(p: MenuPage = { page: 'main' }) {
+  if (sameView(menuPage, p)) { menuPage = p; renderMenu(true); return; }
   if (!menuPage) openedWith = pressed;
   trail = goTo(trail, thisStop(), p);
   showPage(p);
@@ -1615,7 +1610,7 @@ function showPage(p: MenuPage, at: Stop<MenuPage> | null = null) {
   // (a mode's page opened: no longer new on the main menu)
   if ((MODES as string[]).includes(p.page) && !(career.seenModes ?? []).includes(p.page)) { career.seenModes = [...(career.seenModes ?? []), p.page]; saveNow(); }
   if (at) focusNext = at.from;
-  menuPage = p; closeSite(); document.body.classList.add('menu-open'); document.body.classList.toggle('title', !gameShown); renderMenu();
+  menuPage = p; closeSite(); document.body.classList.add('menu-open'); document.body.classList.toggle('title', !gameShown); syncReach(); renderMenu();
   const plate = menuEl.querySelector('.plate');
   if (at) { menuEl.scrollTop = at.scroll; if (plate) plate.scrollTop = at.scroll; }
   (plate ?? menuEl.querySelector('.titleScreen'))?.classList.add('enter'); // (only a page being opened comes in softly, not each redraw)
@@ -1640,6 +1635,14 @@ const stepBack = () => { if (menuPage?.page === 'shop') labBack(); else menuBack
 function returnTo(path: Stop<MenuPage>[], wasPaused: boolean) {
   const to = path[path.length - 1];
   trail = path.slice(0, -1); showPage(to.page, to); pausedBeforeMenu = wasPaused;
+}
+/** What a page covers is closed to the keyboard and to a screen reader, as it is to the pointer: the map with all that
+ *  lies on it and the panel; the top bar only where the page lies over it too (the title, a phone). */
+function syncReach() {
+  const open = !!menuPage;
+  for (const e of $('field').children) if (e !== menuEl) (e as HTMLElement).inert = open;
+  panel.inert = open;
+  for (const id of ['hud', 'foot']) $(id).inert = open && (!gameShown || layout === 'compact');
 }
 /** The title's living plate runs while the title's menu is up (no game on screen), and stops otherwise. */
 function syncTitle() {
@@ -1669,7 +1672,7 @@ function labBack() {
 function closeMenu() {
   if (!menuPage) return;
   menuPage = null; trail = []; s.paused = pausedBeforeMenu; document.body.classList.remove('menu-open', 'title'); menuEl.hidden = true; menuEl.innerHTML = ''; lastSig = ''; overlaySig = '';
-  syncTitle();
+  syncReach(); syncTitle();
 }
 const careerStarted = () => career.cleared.some(Boolean) || !!career.run || career.gold > 0;
 // ── The Immune Research Laboratory (labUi.ts draws it; lab.ts and career.ts hold its rules) ──
@@ -1707,6 +1710,7 @@ function renderLab(focus: string | null = null, top = false) {
   focusNext = focus;
   renderMenu();
   const room = menuEl.querySelector('.labRoom'); if (room) room.scrollTop = top ? 0 : y;
+  if (lab.ask) room?.querySelector('.asking, .insRow:has([data-menu="buyYes"]), .docAsk')?.scrollIntoView({ block: 'nearest' }); // (it can open below the fold)
 }
 /** Research one rank (asking first when it is dear), then show it: the gold leaving, the stamp, what changed. */
 function labBuy(id: UpgradeId, confirmed: boolean) {
@@ -1845,7 +1849,7 @@ function gameMenu(): Parameters<typeof gameMenuHtml>[0] {
     gold: career.gold, canResearch: canBuy(), met: `${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met`, keeps: practice ? practice.gameShown : own && live,
   };
 }
-function renderMenu() {
+function renderMenu(again = false) {
   if (!menuPage) return;
   const run = career.run, cleared = career.cleared.filter(Boolean).length;
   let h = '';
@@ -1869,7 +1873,7 @@ function renderMenu() {
         ${careerStarted() ? '' : `<button data-menu="new" ${lead === 'new' ? 'class="primary"' : ''}>Start playing<small>choose a difficulty</small></button>`}
         <button data-menu="organs">Organs<small>${unlocked} unlocked</small></button>
         ${mm.show.endless ? `<button data-menu="endless" class="${lead === 'endless' ? 'primary' : ''}">Endless${isNew('endless')}<small>organ after organ, ever bigger · your leaderboard</small></button>` : ''}
-        ${!mm.show.daily ? '' : (() => { const d = dailyFor(today()), done = dailyDone(); return `<button data-menu="daily" ${dailyOpen() ? '' : 'disabled'}>Daily Outbreak${isNew('daily')}<small>${!dailyOpen() ? `clear the heart's wave ${UNLOCK_WAVES.daily} first` : done ? `today's is contained · streak ${career.daily!.streak} · next in ${untilNextText()}` : `${esc(DAILY_MODS[d.mod].name)} · the ${esc(organTitle(d.level).toLowerCase())} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
+        ${!mm.show.daily ? '' : (() => { const d = dailyFor(today()), done = dailyDone(); return `<button data-menu="daily" ${dailyOpen() ? '' : 'disabled'}>Daily Outbreak${isNew('daily')}<small>${!dailyOpen() ? `clear the heart's wave ${UNLOCK_WAVES.daily} first` : done ? `today's is contained · streak ${career.daily!.streak} · next in ${untilNextText()}` : `${esc(DAILY_MODS[d.mod].name)} · the ${esc(organWord(d.level))} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
         <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
       </div>${mm.next ? `<p class="sub nextOpens">${esc(mm.next)}</p>` : ''}${backRow()}`;
     }
@@ -1897,7 +1901,7 @@ function renderMenu() {
       <div class="menuButtons patients">${offer.map((id) => { const P = PATIENTS[id]; return `<button data-menu="patientPick" data-id="${id}" ${id === 'adult' ? 'class="primary"' : ''}>${esc(P.name)}<small>${esc(P.text)} · gold ×${P.gold}</small></button>`; }).join('')}</div>
       ${backRow('', 'Not now')}`;
   } else if (menuPage.page === 'lastTry') {
-    h = `<h2>No tries left</h2><p>Your ${TRIES} tries at the ${esc(organTitle(menuPage.level).toLowerCase())} are used. Starting it again <b>ends your run</b>: back to the ${esc(organTitle(checkpointFor(menuPage.level)).toLowerCase())}, your checkpoint, which locks again with every organ after it, and the ${career.gold} gold you hold is lost. Your upgrades, stars and records are kept.</p>
+    h = `<h2>No tries left</h2><p>Your ${TRIES} tries at the ${esc(organWord(menuPage.level))} are used. Starting it again <b>ends your run</b>: back to the ${esc(organWord(checkpointFor(menuPage.level)))}, your checkpoint, which locks again with every organ after it, and the ${career.gold} gold you hold is lost. Your upgrades, stars and records are kept.</p>
       ${career.run && career.run.level === menuPage.level ? '<p class="sub">Your last try is saved: go on with it from Continue instead.</p>' : ''}
       <div class="menuButtons"><button data-menu="endRunYes" class="danger">End my run</button><button data-menu="back" class="primary" data-first>Not now</button></div>`;
   } else if (menuPage.page === 'share') {
@@ -1942,7 +1946,7 @@ function renderMenu() {
       <input type="file" id="importFile" accept=".txt,text/plain" hidden>${backRow()}`;
   } else if (menuPage.page === 'importConfirm') {
     const c = pendingImport ?? career, n = c.cleared.filter(Boolean).length;
-    h = `<h2>Replace your career?</h2><p>The code holds a career on <b>${esc(CONFIG.difficulty[c.difficulty].name)}</b>: ${n} of ${LEVELS.length} organs cleared, ${c.gold} gold${c.run ? `, a game in progress on the ${esc(organTitle(c.run.level).toLowerCase())}` : ''}.</p>
+    h = `<h2>Replace your career?</h2><p>The code holds a career on <b>${esc(CONFIG.difficulty[c.difficulty].name)}</b>: ${n} of ${LEVELS.length} organs cleared, ${c.gold} gold${c.run ? `, a game in progress on the ${esc(organWord(c.run.level))}` : ''}.</p>
       <p>This career (${cleared} cleared, ${career.gold} gold) will be replaced. Back it up first if you might want it again.</p>
       <div class="menuButtons"><button data-menu="importYes" class="primary danger">Replace it</button><button data-menu="back">Keep my career</button></div>`;
   } else if (menuPage.page === 'organs') {
@@ -1964,31 +1968,34 @@ function renderMenu() {
     refreshContracts(career);
     h = labHtml(labCtx(), lab);
   } else if (menuPage.page === 'abandon') {
-    h = `<h2>End this endless run?</h2><p>You are on stage ${s.stage}, the ${esc(organTitle(s.level).toLowerCase())}, with ${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared. Ending it puts it on your leaderboard and starts a new run from the heart.</p>
+    h = `<h2>End this endless run?</h2><p>You are on stage ${s.stage}, the ${esc(organWord(s.level))}, with ${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared. Ending it puts it on your leaderboard and starts a new run from the heart.</p>
       <div class="menuButtons"><button data-menu="abandonYes" class="primary danger">End it and start again</button><button data-menu="back">Carry on</button></div>`;
   } else if (menuPage.page === 'difficulty') {
     h = `<h2>Choose a difficulty</h2><p class="sub">It stays for the whole career, so choose with care. Once you have cleared an organ you can replay it on a harder difficulty from the Organs page, for extra gold.</p>
       <div class="menuButtons">${DIFFICULTIES.map((d) => `<button data-menu="newMode" data-mode="${d}" ${d === 'normal' ? 'class="primary" data-first' : ''}>${esc(CONFIG.difficulty[d].name)}<small>${esc(CONFIG.difficulty[d].blurb)}</small></button>`).join('')}</div>${backRow()}`;
   } else {
-    const g = ownGame(), L = levelDef(g), same = menuPage.level === g.level && !menuPage.endless && !g.endless, mode = menuPage.mode ? ` data-mode="${menuPage.mode}"` : '';
+    const g = ownGame(), same = menuPage.level === g.level && !menuPage.endless && !g.endless, mode = menuPage.mode ? ` data-mode="${menuPage.mode}"` : '';
     // what leaving ends: an endless run (it goes on the board), or this organ's game
-    const ends = !g.endless ? `This ends your ${esc(organTitle(g.level).toLowerCase())} run (wave ${g.wave}).`
+    const ends = !g.endless ? `This ends your ${esc(organWord(g.level))} run (wave ${g.wave}).`
       : g.phase === 'victory' ? `This ends your endless run after stage ${g.stage}; it goes on your leaderboard.`
       : `This ends your endless run on stage ${g.stage} (${g.stage - 1} cleared); it goes on your leaderboard.`;
-    if (menuPage.daily) h = `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
+    if (menuPage.daily) h = `<h2>Leave the ${esc(organWord(g.level))}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchDaily" class="primary">Play the Daily Outbreak</button><button data-menu="back">Stay</button></div>`;
-    else if (menuPage.endless) h = `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
+    else if (menuPage.endless) h = `<h2>Leave the ${esc(organWord(g.level))}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchEndless" class="primary">Start an endless run</button><button data-menu="back">Stay</button></div>`;
     else h = same
-      ? `<h2>Start the ${esc(L.organ.toLowerCase())} again?</h2><p>This ends your run at wave ${g.wave}.</p>
+      ? `<h2>Start the ${esc(organWord(g.level))} again?</h2><p>This ends your run at wave ${g.wave}.</p>
       <div class="menuButtons"><button data-menu="switchYes" data-level="${menuPage.level}"${mode}>Start again from wave 1</button><button data-menu="continue" class="primary" data-first>Carry on at wave ${g.wave}</button></div>`
-      : `<h2>Leave the ${esc(L.organ.toLowerCase())}?</h2><p>${ends}</p>
+      : `<h2>Leave the ${esc(organWord(g.level))}?</h2><p>${ends}</p>
       <div class="menuButtons"><button data-menu="switchYes" data-level="${menuPage.level}"${mode} class="primary">Play ${esc(LEVELS[menuPage.level].title)}</button><button data-menu="back">Stay</button></div>`;
   }
-  menuEl.innerHTML = !gameShown && menuPage.page === 'main' ? forTouch(h) : `<div class="plate">${forTouch(h)}</div>`;
+  const page = !gameShown && menuPage.page === 'main' ? forTouch(h) : `<div class="plate">${forTouch(h)}</div>`, fresh = !again || menuEl.hidden;
+  if (fresh) menuEl.innerHTML = page; else morph(menuEl, page);
   menuEl.hidden = false;
   const back = focusNext ? menuEl.querySelector<HTMLButtonElement>(focusNext) : null;
   focusNext = null;
+  if (!fresh) menuEl.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' }); // (what it could not read)
+  if (!fresh && !back && menuEl.contains(document.activeElement)) return;
   // (else the button the page is opened for, if it marks one; else its first)
   const first = menuEl.querySelector<HTMLButtonElement>('[data-first]');
   (back && !back.disabled ? back : first ?? menuEl.querySelector<HTMLButtonElement>('button:not([disabled])'))?.focus({ preventScroll: true });
@@ -2013,9 +2020,11 @@ function continueRun() {
     const sp = s.speed; s = resumeGame(r, runPerks(r)); s.speed = sp; lastPhase = ''; spentToasted = 0; maybeTutorial();
   }
   clearTheTable(); closeMenu(); gameShown = true; pausedBeforeMenu = false; s.paused = false;
-  if (!here) notices.say(`Back in the game: the ${organTitle(s.level).toLowerCase()}, wave ${s.wave}.`);
+  if (!here) notices.say(`Back in the game: the ${organWord(s.level)}, wave ${s.wave}.`);
 }
 /** Pause or resume the wave. Between waves nothing moves, so there is nothing to pause (the button is off then). */
+/** The next speed, for the game or for the replay on the screen. */
+function faster() { if (watching) { watching.speed = nextSpeed(watching.speed); lastSig = ''; } else s.speed = nextSpeed(s.speed); }
 function togglePause() {
   if (watching) { watching.paused = !watching.paused; lastSig = ''; return; }
   if (s.phase !== 'combat') { s.paused = false; return; }
@@ -2162,13 +2171,6 @@ function targetHtml(): string {
 function resistLine(): string {
   const bs = organBacteria(s.level).filter((b) => (s.perks.resistance?.[b] ?? 0) > 0);
   return bs.length ? `<p class="hint small resist"><b>Resistance:</b> ${bs.map((b) => `<i>${esc(CONFIG.pathogens[b].plural)}</i> ${Math.round(s.perks.resistance![b]! * 100)}%`).join(' · ')}: antibiotics do that much less to them.</p>` : '';
-}
-/** The end screen's note on infection the organ spread to its neighbours, or calmed. */
-function spreadNote(): string {
-  if (!lastSpread.length) return '';
-  const up = lastSpread.filter((x) => x.now > x.was), down = lastSpread.filter((x) => x.now < x.was);
-  const name = (o: string) => esc(LEVELS.find((L) => L.id === o)!.organ.toLowerCase());
-  return `<p class="spreadNote">${up.length ? `<b>Infection spread</b> to the ${up.map((x) => `${name(x.organ)} (+${Math.round(x.now * 100)}%)`).join(', ')}: their pathogens are tougher now. ` : ''}${down.length ? `<b>Calmed:</b> the ${down.map((x) => name(x.organ)).join(', ')}, by a flawless clear.` : ''}</p>`;
 }
 /** The end screen's note on resistance the organ bred or let fade. */
 function resistNote(): string {
@@ -2355,7 +2357,7 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'loadWear') {
     const id = (el.dataset.doc || null) as DoctrineId | null;
     if (wearDoctrine(career, id)) saveNow();
-    const y = menuEl.scrollTop, py = menuEl.querySelector('.plate')?.scrollTop ?? 0; focusNext = `[data-menu="loadWear"][data-doc="${id ?? ''}"]`; renderMenu(); menuEl.scrollTop = y; const pl = menuEl.querySelector('.plate'); if (pl) pl.scrollTop = py;
+    renderMenu(true);
   }
   else if (a === 'askCos') { lab = { room: 'collection', ask: { kind: 'cosmetic', id: el.dataset.cos as Cosmetic } }; renderLab('[data-menu="buyCos"]'); }
   else if (a === 'buyCos') {
@@ -2381,16 +2383,16 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'atlas') openMenu({ page: 'atlas' });
   else if (a === 'atlasOrgan') openMenu({ page: 'atlasOrgan', level: Number(el.dataset.level) });
   else if (a === 'settings') openMenu({ page: 'settings' });
-  else if (a === 'bindKey') { keyWaiting = el.dataset.action as KeyAction; renderMenu(); }
-  else if (a === 'resetKeys') { settings = { ...settings, keys: { ...DEFAULT_KEYS } }; saveSettings(settings); keyWaiting = null; renderMenu(); toast('Keys back to how they started.'); }
+  else if (a === 'bindKey') { keyWaiting = el.dataset.action as KeyAction; renderMenu(true); }
+  else if (a === 'resetKeys') { settings = { ...settings, keys: { ...DEFAULT_KEYS } }; saveSettings(settings); keyWaiting = null; renderMenu(true); toast('Keys back to how they started.'); }
   else if (a === 'set') {
     const k = el.dataset.key as keyof Settings, v = el.dataset.value!;
-    settings = { ...settings, [k]: v }; saveSettings(settings); applySettings(settings); renderMenu();
+    settings = { ...settings, [k]: v }; saveSettings(settings); applySettings(settings); renderMenu(true);
     if (k === 'graphics' || k === 'text') resize();
   }
   else if (a === 'eventKind') {
     const k = el.dataset.kind as EventKind, off = settings.eventsOff.includes(k);
-    settings = { ...settings, eventsOff: off ? settings.eventsOff.filter((x) => x !== k) : [...settings.eventsOff, k] }; saveSettings(settings); applySettings(settings); renderMenu();
+    settings = { ...settings, eventsOff: off ? settings.eventsOff.filter((x) => x !== k) : [...settings.eventsOff, k] }; saveSettings(settings); applySettings(settings); renderMenu(true);
   }
   else if (a === 'backup') openMenu({ page: 'backup' });
   else if (a === 'telemetry') { clearAsked = false; openMenu({ page: 'telemetry' }); }
@@ -2410,8 +2412,8 @@ menuEl.addEventListener('click', (e) => {
     navigator.clipboard?.writeText(t.value).then(() => toast('Play data copied.'), () => toast('Select the text and copy it.')) ?? toast('Select the text and copy it.');
   }
   else if (a === 'clearTelemetry') {
-    if (!clearAsked) { clearAsked = true; renderMenu(); }
-    else { clearAsked = false; telemetry = freshTelemetry(); saveTelemetry(store, telemetry); toast('Play data cleared.'); renderMenu(); }
+    if (!clearAsked) { clearAsked = true; renderMenu(true); }
+    else { clearAsked = false; telemetry = freshTelemetry(); saveTelemetry(store, telemetry); toast('Play data cleared.'); renderMenu(true); }
   }
   else if (a === 'copyCode') {
     const t = menuEl.querySelector<HTMLTextAreaElement>('#exportCode')!;
@@ -2462,7 +2464,7 @@ menuEl.addEventListener('click', (e) => {
     const level = menuPage.level;
     if (choosePatient(career, el.dataset.id as PatientId)) { saveNow(); playLevel(level, true); toast(`Your patient: ${PATIENTS[career.patient!].name.toLowerCase()}. ${PATIENTS[career.patient!].text}`); }
   }
-  else if (a === 'endRunYes') { const lost = endRun(career); unlocked = unlockedCount(career); saveNow(); playLevel(lastCheckpoint, true); toast(`Your run is over: back to the ${organTitle(lastCheckpoint).toLowerCase()}, your checkpoint${lost ? ` (−${lost} gold)` : ''}.`); }
+  else if (a === 'endRunYes') { const lost = endRun(career); unlocked = unlockedCount(career); saveNow(); playLevel(lastCheckpoint, true); toast(`Your run is over: back to the ${organWord(lastCheckpoint)}, your checkpoint${lost ? ` (−${lost} gold)` : ''}.`); }
   else if (a === 'switchDaily') startDaily(true);
   else if (a === 'daily') openMenu({ page: 'daily' });
   else if (a === 'playDaily') startDaily();
@@ -2502,7 +2504,7 @@ function setZoom(on: boolean) {
 }
 btnZoom.addEventListener('click', () => setZoom(!mapScroll.classList.contains('zoomed')));
 if (keptText('dth-zoom') === 'on' && matchMedia('(max-width: 760px)').matches) setZoom(true);
-$('btnSpeed').addEventListener('click', () => { if (watching) { watching.speed = nextSpeed(watching.speed); lastSig = ''; } else s.speed = nextSpeed(s.speed); });
+$('btnSpeed').addEventListener('click', faster);
 setUpLandscape($<HTMLButtonElement>('btnLandscape'));
 fitToVisibleScreen();
 const toggleSound = () => { unlockAudio(); setMuted(!isMuted()); toast(isMuted() ? 'Sound off.' : 'Sound on.'); };
@@ -2526,15 +2528,18 @@ window.addEventListener('keydown', (e) => {
     const words = tag === 'TEXTAREA' || (e.target as HTMLInputElement).type === 'text';
     if (e.key !== 'Escape' || words) { if (e.key === 'Escape') (e.target as HTMLElement).blur(); return; }
   }
-  if (watching && !menuPage) { if (e.key === 'Escape') stopWatching(); else if (e.key === ' ' || e.key === 'p') { e.preventDefault(); togglePause(); } return; }
   const k = keyName(e), K = settings.keys;
+  if (watching && !menuPage) { // (a replay: the game's own keys for pause, speed and sound; Escape leaves it)
+    if (e.key === 'Escape') stopWatching(); else if (k === K.pause) { e.preventDefault(); togglePause(); } else if (k === K.speed) faster(); else if (k === K.sound) toggleSound();
+    return;
+  }
   if (keyWaiting) {
     e.preventDefault();
     if (k !== 'escape') {
       if (!assignable(k)) { toast(`${keyLabel(k)} can't be assigned: the letter row, Q to ], is the vessels'.`); return; }
       settings = { ...settings, keys: bindKey(settings.keys, keyWaiting, k) }; saveSettings(settings);
     }
-    keyWaiting = null; renderMenu(); return;
+    keyWaiting = null; renderMenu(true); return;
   }
   const keyed = k.length === 1 && ROUTE_KEYS.includes(k) ? map.VESSEL_IDS[ROUTE_KEYS.indexOf(k)] : undefined;
   if (k === K.sound) { toggleSound(); return; }
@@ -2575,7 +2580,7 @@ window.addEventListener('keydown', (e) => {
   }
   else if (k === K.start && !pressesControl(k, tag) && s.phase === 'prep') { e.preventDefault(); startTheWave(); }
   else if (k === K.pause && !(s.phase === 'prep' && pressesControl(k, tag))) { e.preventDefault(); togglePause(); } // (between waves there is nothing to pause: Space works the button in focus)
-  else if (k === K.speed) { s.speed = nextSpeed(s.speed); }
+  else if (k === K.speed) faster();
   else if (k === K.fever && s.phase === 'combat') raiseFever();
 });
 
@@ -2592,7 +2597,7 @@ function signature() {
 /** An optional rule: the three research cards on offer after a cleared wave, and what has been chosen on this organ. */
 function researchHtml(): string {
   const chosen = s.research ?? [];
-  const list = chosen.length ? `<p class="hint small">Research on this ${esc(levelDef(s).organ.toLowerCase())}: ${chosen.map((id) => `<b title="${esc(cardById(id)?.text ?? '')}">${esc(cardById(id)?.name ?? id)}</b>`).join(', ')}.</p>` : '';
+  const list = chosen.length ? `<p class="hint small">Research on the ${esc(organWord(s.level))}: ${chosen.map((id) => `<b title="${esc(cardById(id)?.text ?? '')}">${esc(cardById(id)?.name ?? id)}</b>`).join(', ')}.</p>` : '';
   if (!s.offer?.length) return list ? `<section class="card research">${list}</section>` : '';
   return `<section class="card research"><h3>Research · choose one</h3><p class="hint small">Lasts for the rest of this organ. Choose before the next wave starts, or it is gone.</p>
     <div class="cards">${s.offer.map((id) => { const c = cardById(id)!; return `<button data-act="card" data-card="${id}" class="${c.rare ? 'rare' : ''}"><b>${esc(c.name)}</b>${c.rare ? '<em>rare</em>' : ''}<small>${esc(c.text)}</small></button>`; }).join('')}</div>
@@ -2619,7 +2624,7 @@ function eventHtml(): string {
 function lodgedHtml(): string {
   const rows = (Object.entries(s.lodged) as [PathogenType, number][]).filter(([, n]) => n > 0);
   if (!rows.length) return '';
-  return `<p class="notice">Lodged in the ${esc(levelDef(s).organ.toLowerCase())}: ${rows.map(([t, n]) => `${n} <i>${esc(CONFIG.pathogens[t].plural)}</i>`).join(', ')}. They cost <b>${lodgeCost(s)}</b> health at the end of every wave until the organ ends.</p>`;
+  return `<p class="notice">Lodged in the ${esc(organWord(s.level))}: ${rows.map(([t, n]) => `${n} <i>${esc(CONFIG.pathogens[t].plural)}</i>`).join(', ')}. They cost <b>${lodgeCost(s)}</b> health at the end of every wave until the organ ends.</p>`;
 }
 
 // ── The organ's label: its unique feature and its slight disadvantage, at its start ──
@@ -2632,26 +2637,28 @@ function renderOrganTag() {
   const key = `${s.level}:${s.stage}`, L = levelDef(s);
   // shown through the first build and the first seconds of wave 1; a click puts it away
   const want = gameShown && !menuPage && !tut && s.wave === 1 && (s.phase === 'prep' || (s.phase === 'combat' && s.waveTime < 8)) && organTagFor !== `${key}:shut`;
-  if (!want) { organTag.hidden = true; return; }
+  if (!want) { setHidden(organTag, true); return; }
   if (organTagFor !== key) {
     organTagFor = key;
-    organTag.innerHTML = `<b>${esc(L.title)}</b>${s.endless ? ` <small>· stage ${s.stage}</small>` : ''}<span>${esc(L.feature)}</span><small class="needs">${esc(L.handicap.text)}</small>`;
+    setHtml(organTag, `<b>${esc(L.title)}</b>${s.endless ? ` <small>· stage ${s.stage}</small>` : ''}<span>${esc(L.feature)}</span><small class="needs">${esc(L.handicap.text)}</small>`);
   }
-  organTag.hidden = false;
+  setHidden(organTag, false);
 }
 
 function renderPanel() {
   if (planning()) { panel.innerHTML = forTouch(planPanelHtml(adraft!, match && match.level === adraft!.level ? match : freshMatch(adraft!.level), outbreakBuild ?? undefined, preview, presetsOpen)); return; }
   if (inAttack()) { morph(panel, forTouch(attackPanelHtml(s, match!, aim) + (duelVs ? `<p class="vs small">Your challenger's result: <b>${esc(duelVs)}</b></p>` : ''))); return; }
   const L = levelDef(s);
+  const duel = inDefend() ? defendCardHtml(s, defend!.outbreak, defend!.building, inInfectDefence() ? infectDefence!.thread : undefined) : '', first = inDefend() && defend!.building; // (a defence built to be shared: sharing it comes first)
   let h = '';
   if (s.phase === 'prep') {
     const c = canStartWave(s);
     const empties = map.SITES.filter((x) => !nodeAt(s, x.id));
     // Start wave first, where it is seen without scrolling; then what comes, what stands in its way, and what to build
     // (the wave's number is in the top bar and on the button, its name on its own card: here only what those don't say)
-    const more = [s.endless ? `Stage ${s.stage}` : '', s.attack ? 'the duel\'s one wave' : '', triesCount() ? `<b>${triesText()}</b>` : '', assisted() ? '<b class="assistTag">with help</b>' : ''].filter(Boolean).join(' · ');
-    h = `<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : `disabled title="${esc(c.reason)}"`}>Start wave ${s.wave}</button>${more ? `<span class="hint small">${more}</span>` : ''}</div>
+    const more = [s.endless ? `Stage ${s.stage}` : '', triesCount() ? `<b>${triesText()}</b>` : '', assisted() ? '<b class="assistTag">with help</b>' : ''].filter(Boolean).join(' · ');
+    h = `${first ? duel : ''}<div class="start top"><button data-act="start" class="primary" ${c.ok ? '' : `disabled title="${esc(c.reason)}"`}>Start wave ${s.wave}</button>${more ? `<span class="hint small">${more}</span>` : ''}</div>
+      ${first ? '' : duel}
       <div id="waveCard">${waveCard()}</div>
       ${lodgedHtml()}
       ${s.attack ? '' : challengesHtml()}
@@ -2667,16 +2674,15 @@ function renderPanel() {
       ${abxHtml()}
       ${lastWaveHtml(s.waveLog, { entries: map.ENTRY_IDS, vessel: (v) => map.entryDef(v).name, kind: (k, n) => (n === 1 ? CONFIG.pathogens[k].name : CONFIG.pathogens[k].plural), hidden: s.wave > 1 && waveHidden(s, s.wave - 1) })}`;
   } else if (s.phase === 'combat') {
-    h = `${targetHtml()}<div id="waveCard">${waveCard()}</div>${lodgedHtml()}
+    h = `${duel}${targetHtml()}<div id="waveCard">${waveCard()}</div>${lodgedHtml()}
       ${eventHtml()}
       ${resistLine()}`;
   } // (at the end the panel is empty, and goes: the end card has the result and every way on)
   // the foot: the organ's own page, with its feature, its seals and how this game stands on them
   const foot = s.phase === 'prep' ? `<button data-act="atlasPage" class="organBtn">${esc(L.title)}${s.endless || s.attack ? '' : `<small>${sealCount(progress, s.level)} of 3 seals</small>`}</button>` : '';
-  if (inDefend() && h) h = (inInfectDefence() ? infectCardLine(infectDefence!.thread.friend, infectDefence!.thread.round) : '') + defendCardHtml(s, defend!.outbreak, defend!.building) + h;
   morph(panel, forTouch(h + foot));
-  { const card = document.getElementById('waveCard'); if (card) lastHtml.delete(card); } // (written here as well as by renderWaveCard)
-  const bar = cellBarHtml(); setHtml(cellSqs, bar); cellBar.hidden = !bar || !railShows(s.phase); showCellInfo();
+  { const card = document.getElementById('waveCard'); if (card) forgetHtml(card); } // (written here as well as by renderWaveCard)
+  const bar = cellBarHtml(); setHtml(cellSqs, bar); setHidden(cellBar, !bar || !railShows(s.phase)); showCellInfo();
 }
 
 /** The kinds of node to build from, each at the price the ring asks for it. */
@@ -2712,7 +2718,7 @@ let panelMode: PanelMode = 'auto';
 let panelPeek = false, panelPhase = '';
 /** Whether the panel must show whatever the player chose: an attack's plan and Launch, a replay's controls, and (where
  *  there is room beside the map) the buttons the tutorial points at live in it. */
-const panelForced = () => !!watching || (document.body.classList.contains('attacking') && s.phase !== 'victory' && s.phase !== 'defeat') || (!!tut && layout === 'shell' && s.phase === 'prep');
+const panelForced = () => (!!watching && !playbackOver(watching.p)) || (document.body.classList.contains('attacking') && s.phase !== 'victory' && s.phase !== 'defeat') || (!!tut && layout === 'shell' && s.phase === 'prep');
 const panelOpen = () => panelShows({ layout, phase: s.phase, mode: panelMode, peek: panelPeek, forced: panelForced() });
 let panelSig = '';
 /** Bring the page's classes and the panel's buttons in line with the panel's state (every frame: the state follows
@@ -2762,6 +2768,8 @@ let noteSig = '', noteSpot: Spot | null = null, bossSpot: Spot | null = null, ti
 const lowerPlate = (h: number) => document.body.style.setProperty('--boss-room', `${h ? h + 6 : 0}px`);
 function placeNotices() {
   const bossEl = $('bossBar');
+  // (told to the style sheet as classes: a rule that asks what the page holds is asked again at every change on it)
+  document.body.classList.toggle('card-open', !popover.hidden || !inspectEl.hidden || !bossCard.hidden); document.body.classList.toggle('boss-up', !bossEl.hidden);
   if (!inShell()) { if (noteSig) { lowerPlate(0); noteSig = ''; noteSpot = bossSpot = tipSpot = null; for (const el of [noticesEl, bossEl, tipEl]) el.style.left = el.style.top = ''; tipEl.style.bottom = ''; } return; }
   const w = noticesEl.offsetWidth, h = Math.max(72, Math.ceil(noticesEl.offsetHeight / 24) * 24), bw = vp.bw, bh = vp.bh, ins = vp.insets;
   const bossW = bossEl.hidden ? 0 : bossEl.offsetWidth, bossH = bossEl.hidden ? 0 : bossEl.offsetHeight;
@@ -2770,6 +2778,8 @@ function placeNotices() {
   // (the other things that lie over the map: Start wave, the panel's tab and pin, the tutorial's callout)
   const c0 = canvas.getBoundingClientRect();
   const others = [$('fieldStart'), $('btnPanel'), $('btnPin'), coachEl].filter((el) => el && el.isConnected && !el.hidden && el.offsetWidth > 0).map((el) => { const r = el.getBoundingClientRect(); return { x: r.left - c0.left + r.width / 2, y: r.top - c0.top + r.height / 2, r: r.width / 2 + 8, ry: r.height / 2 + 8 }; });
+  // (the wave's title, where it comes to rest: it slides in, and is centred on its left edge)
+  const title = $('waveBanner'); if (!title.hidden && title.offsetWidth) others.push({ x: title.offsetLeft, y: title.offsetTop + title.offsetHeight / 2, r: title.offsetWidth / 2 + 8, ry: title.offsetHeight / 2 + 8 });
   const sig = `${s.level}|${map.VESSEL_IDS.length}|${bw}|${bh}|${ins.top}|${ins.bottom}|${ins.right}|${w}|${h}|${bossW}|${bossH}|${tipW}|${tipH}|${others.map((b) => `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.r)},${Math.round(b.ry)}`).join(';')}`;
   if (sig === noteSig) return;
   noteSig = sig; lowerPlate(bossH);
@@ -2803,8 +2813,9 @@ function placeNotices() {
 /** Bring the page's layout in line with the window's size. */
 function applyLayout() {
   layout = layoutFor(window.innerWidth, window.innerHeight);
-  document.body.classList.toggle('shell', inShell()); document.body.classList.toggle('compact', layout === 'compact');
-  fitHud(); applyPanel();
+  for (const el of [document.documentElement, document.body]) el.classList.toggle('shell', inShell());
+  document.body.classList.toggle('compact', layout === 'compact');
+  fitHud(); applyPanel(); syncReach();
 }
 window.addEventListener('resize', () => { if (layout !== layoutFor(window.innerWidth, window.innerHeight)) applyLayout(); });
 applyLayout();
@@ -2813,14 +2824,14 @@ $('fieldStart').addEventListener('click', startTheWave);
 function renderFieldStart() {
   const b = $('fieldStart') as HTMLButtonElement;
   const on = gameShown && !watching && !inAttack() && !planning() && s.phase === 'prep' && (layout === 'compact' || !panelOpen());
-  b.hidden = !on;
-  if (on) { const c = canStartWave(s), t = `Start wave ${s.wave}`; if (b.textContent !== t) b.textContent = t; b.disabled = !c.ok; b.title = c.reason; }
+  setHidden(b, !on);
+  if (on) { const c = canStartWave(s); setText(b, `Start wave ${s.wave}`); setAttr(b, 'title', c.reason); b.disabled = !c.ok; }
 }
 function renderHudWave() {
   if (hudOrganLevel !== s.level) { hudOrganLevel = s.level; $('hudOrgan').style.backgroundImage = `url(${organPic(s.level)})`; }
   const total = totalWaves(s), done = Math.min(total, s.wave - 1 + (s.phase === 'combat' ? 0.5 : 0) + (s.phase === 'victory' ? 1 : 0));
-  $('waveFill').style.width = `${Math.max(0, Math.min(100, (done / total) * 100))}%`;
-  $('bossMark').hidden = !!s.endless || !!s.attack;
+  setStyle($('waveFill'), 'width', `${Math.max(0, Math.min(100, (done / total) * 100))}%`);
+  setHidden($('bossMark'), !!s.endless || !!s.attack);
   setHtml($('threats'), comingOnBar({ phase: s.phase, layout, panel: panelOpen() }) && !waveHidden(s) && !s.attack && !watching ? threatIcons(4, 20) : '');
 }
 /** The coming wave's pathogens as icons, a boss first, then the most numerous. */
@@ -2832,12 +2843,13 @@ function threatIcons(max: number, size: number): string {
 }
 function waveCard(): string {
   if (inAttack() || planning() || (s.phase !== 'prep' && s.phase !== 'combat')) return '';
-  const spawns = comingSpawns(), hide = waveHidden(s) || !!s.attack, up = new Map(routesOf(spawns).map((r) => [r.type, upWords(r, s.level)])), def = wave(s);
-  const all = roster(spawns, s.phase === 'combat').map((a) => ({ ...a, up: up.get(a.type) }));
+  const spawns = comingSpawns(), hide = waveHidden(s), up = new Map(routesOf(spawns).map((r) => [r.type, upWords(r, s.level)])), def = wave(s);
+  const set = s.phase === 'prep' && inDefend() ? defend!.outbreak : null, head = set && outbreakHead(set, inInfectDefence() ? infectDefence!.thread : undefined); // (an outbreak somebody drew up says whose it is, and when each of its groups comes)
+  const all = roster(spawns, s.phase === 'combat').map((a) => ({ ...a, up: up.get(a.type), ...(set ? { when: outbreakWhen(set, a.type) } : {}) }));
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
   const nodes = s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) }));
   return waveCardHtml({
-    title: s.attack ? 'The duel\'s wave' : def.title.replace(/^Stage \d+: /, ''), hint: s.attack || tut ? '' : forTouch(def.hint ?? ''), inWave: s.phase === 'combat',
+    title: s.attack ? head?.title ?? '' : def.title.replace(/^Stage \d+: /, ''), hint: head?.hint ?? (s.attack || tut ? '' : forTouch(def.hint ?? '')), inWave: s.phase === 'combat',
     coming: hide ? null : all, bosses: s.attack ? [] : all.filter((a) => a.boss), comingCount: spawns.length,
     combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}), combosOpen, vesselName, nodes: known.nodes,
     pic: (t, boss) => icon(t, boss ? 34 : 26), bossNote, borrow: (b) => (hasTarget(s, b as BacteriumType) ? 0 : CONFIG.borrowTargetEnergy), nodePic: (n) => `<img alt="" src="${nodeIcon(n)}" width="27" height="21">`,
@@ -2863,23 +2875,16 @@ panel.addEventListener('toggle', (e) => {
 function attackerHud() {
   const on = inAttack();
   if (document.body.classList.contains('attacking') !== on) { document.body.classList.toggle('attacking', on); applyPanel(); }
-  const setText = (id: string, t: string) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };
-  if (!on) { setText('energyLabel', 'Energy'); return; }
-  cellBar.hidden = true;
+  if (!on) { setText($('energyLabel'), 'Energy'); return; }
+  setHidden(cellBar, true);
   if (planning() && adraft) {
     const c = checkPlanCost(adraft.level, adraft.groups);
-    setText('energyLabel', 'Budget'); setText('energy', `${c.cost} of ${c.budget}`);
+    setText($('energyLabel'), 'Budget'); setText($('energy'), `${c.cost} of ${c.budget}`);
     return;
   }
   const du = s.duel;
-  setText('energyLabel', 'Infection'); setText('energy', du ? `${Math.floor(du.infection)} of ${reserveCapOf(s.level)}` : '–');
+  setText($('energyLabel'), 'Infection'); setText($('energy'), du ? `${Math.floor(du.infection)} of ${reserveCapOf(s.level)}` : '–');
 }
-/** Set an element's contents only when they change: compared with what was last written here, never with what the
- *  browser reads back (it writes a picture's markup back differently, so that never matches, and a button rebuilt on
- *  every frame loses the click of anyone who presses it: the part pressed is gone before the release), and patched in
- *  place for the same reason (src/morph.ts). */
-const lastHtml = new WeakMap<HTMLElement, string>();
-const setHtml = (el: HTMLElement, html: string) => { if (lastHtml.get(el) !== html) { lastHtml.set(el, html); morph(el, html); } };
 /** The top bar's buttons' pictures (20 × 20, in the page's ink): shown in the full-window layout, where the words go. */
 const hudIc = (d: string) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`;
 const HUD_IC = {
@@ -2897,38 +2902,37 @@ function renderVitals() {
   const L = levelDef(s), cond = conditionOf(s.heartHp / L.hp), now = performance.now() / 1000;
   drawEcg($('ecg') as HTMLCanvasElement, s, L.hp, failProgress(s, now));
   const bpm = ecgRate(s);
-  $('bpm').textContent = bpm ? `· ${bpm} a min` : '· flat';
+  setText($('bpm'), bpm ? `· ${bpm} a min` : '· flat');
   const band = $('hpBand'), word = cond.band === 'healthy' ? '' : BAND_NAMES[cond.band]; // (all well needs no saying)
-  if (band.textContent !== word) band.textContent = word;
-  band.className = `band band-${cond.band}`;
+  setText(band, word); setAttr(band, 'class', `band band-${cond.band}`);
   if (cond.critical && s.phase === 'combat' && criticalFor !== s) {
     criticalFor = s;
-    notices.toast(`Critical: the ${L.organ.toLowerCase()} is failing. Every pathogen that reaches it now could end the game.`);
+    notices.toast(`Critical: the ${organWord(s.level)} ${organMany(s.level) ? 'are' : 'is'} failing. Every pathogen that reaches it now could end the game.`);
   }
   if (!cond.critical) criticalFor = null;
 }
 function renderHud() {
   const L = levelDef(s);
-  setHtml($('title'), `<span class="pre">Defend the </span>${esc(organTitle(s.level))}`);
-  if (watching) $('levelName').textContent = `Replay · ${watching.p.r.date}`;
-  else if (inAttack()) { setHtml($('title'), `<span class="pre">Attack the </span>${esc(organTitle(s.level))}`); $('levelName').textContent = planning() ? (outbreakBuild ? 'Infect a Friend · drawing up an outbreak to send' : 'Duel · planning the attack') : 'Duel · you are the infection'; }
-  else if (inInfectDefence()) $('levelName').textContent = `Infected by ${shownName(infectDefence!.thread.friend)} · standard conditions`;
-  else if (inDefend()) $('levelName').textContent = `Duel · ${defend!.building ? 'a defence to share' : defend!.outbreak ? 'a shared outbreak' : 'against the AI'} · standard conditions`;
-  else if (s.daily) $('levelName').textContent = `Daily Outbreak · ${DAILY_MODS[dailyOfSave(s.daily, s.dailyV === 2).mod].name}`;
-  else if (practice) $('levelName').textContent = 'A practice wave';
-  else $('levelName').textContent = `Level ${s.level + 1} of ${LEVELS.length} · ${CONFIG.difficulty[s.perks.mode ?? career.difficulty].name}${s.perks.mode && s.perks.mode !== career.difficulty ? ' replay' : ''}`;
-  $('hpLabel').textContent = `${L.organ} health`;
-  document.title = `Defend the ${organTitle(s.level)}`;
-  $('hp').textContent = `${s.heartHp}/${levelDef(s).hp}`;
-  $('hpbar').style.width = `${(s.heartHp / levelDef(s).hp) * 100}%`;
-  $('hpbar').parentElement!.classList.toggle('low', s.heartHp / levelDef(s).hp <= 0.35);
+  setHtml($('title'), `<span class="pre">${inAttack() && !watching ? 'Attack' : 'Defend'} the </span>${esc(organTitle(s.level))}`);
+  setText($('levelName'), watching ? `Replay · ${watching.p.r.date}`
+    : inAttack() ? (planning() ? (outbreakBuild ? 'Infect a Friend · drawing up an outbreak to send' : 'Duel · planning the attack') : 'Duel · you are the infection')
+    : inInfectDefence() ? `Infected by ${friendName(infectDefence!.thread.friend)} · standard conditions`
+    : inDefend() ? `Duel · ${defend!.building ? 'a defence to share' : defend!.outbreak ? 'a shared outbreak' : 'against the AI'} · standard conditions`
+    : s.daily ? `Daily Outbreak · ${DAILY_MODS[dailyOfSave(s.daily, s.dailyV === 2).mod].name}`
+    : practice ? 'A practice wave'
+    : `Level ${s.level + 1} of ${LEVELS.length} · ${CONFIG.difficulty[s.perks.mode ?? career.difficulty].name}${s.perks.mode && s.perks.mode !== career.difficulty ? ' replay' : ''}`);
+  setText($('hpLabel'), `${L.organ} health`);
+  if (document.title !== `Defend the ${organTitle(s.level)}`) document.title = `Defend the ${organTitle(s.level)}`;
+  setText($('hp'), `${s.heartHp}/${L.hp}`);
+  setStyle($('hpbar'), 'width', `${(s.heartHp / L.hp) * 100}%`);
+  $('hpbar').parentElement!.classList.toggle('low', s.heartHp / L.hp <= 0.35);
   { // the organ's aid from the laboratory, beside its health: what is left of the reserve, and a second chance held
     const res = s.aid?.reserve ?? 0, sec = s.aid?.second ?? 0, el = $('aid'), key = `${res}:${sec}`;
     if (el.dataset.k !== key) {
-      el.dataset.k = key; el.hidden = !res && !sec;
-      el.innerHTML = (res ? `<b class="res">+${res}</b>` : '') + (sec ? `<b class="sec">${sec > 1 ? `${sec} ` : ''}↺</b>` : '');
-      el.title = [res ? `Reserve: the next ${res} health a breach would take ${res === 1 ? 'is' : 'are'} absorbed.` : '', sec ? `Second chance${sec > 1 ? ` (${sec})` : ''}: the breach that would end the organ leaves it at 1 health.` : ''].filter(Boolean).join(' ');
-      el.setAttribute('aria-label', el.title);
+      setAttr(el, 'data-k', key); setHidden(el, !res && !sec);
+      setHtml(el, (res ? `<b class="res">+${res}</b>` : '') + (sec ? `<b class="sec">${sec > 1 ? `${sec} ` : ''}↺</b>` : ''));
+      const says = [res ? `Reserve: the next ${res} health a breach would take ${res === 1 ? 'is' : 'are'} absorbed.` : '', sec ? `Second chance${sec > 1 ? ` (${sec})` : ''}: the breach that would end the organ leaves it at 1 health.` : ''].filter(Boolean).join(' ');
+      setAttr(el, 'title', says); setAttr(el, 'aria-label', says);
     }
   }
   renderVitals(); renderWaveCard(); renderHudWave(); renderFieldStart();
@@ -2939,22 +2943,21 @@ function renderHud() {
   if (!inAttack()) { // (an attack has its own figure there: attackerHud) a brief green or amber flash as energy comes in or is spent
     const el = $('energy'), was = Number(el.textContent);
     if (el.textContent !== String(s.energy)) {
-      el.textContent = String(s.energy);
+      setText(el, String(s.energy));
       if (s.phase === 'combat' && !motion.reduced) { el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(s.energy > was ? 'up' : 'down'); }
     }
   }
   { // immune activation, beside the energy during a wave: a meter with its two lines, and what it does now
     const el = $('immune'), act = s.immune?.act ?? 0, lv = activationLevel(s), A = activationOf(s); // (as the upgrades and cards change it)
-    el.hidden = s.phase !== 'combat' || !meterShown();
+    setHidden(el, s.phase !== 'combat' || !meterShown());
     if (!el.hidden) {
-      $('immuneFill').style.width = `${act}%`;
+      setStyle($('immuneFill'), 'width', `${act}%`);
       // its colour climbs with it: blue, turquoise, gold once heightened, orange past the warning, crimson in a storm
       const tone = lv === 'storm' ? '#a3202a' : act >= A.warn ? '#c8641e' : lv === 'heightened' ? '#b8902a' : act >= A.heightened / 2 ? '#2a8a8a' : '#2f6fa0';
-      $('immuneFill').style.setProperty('--tone', tone);
-      (el.querySelector('.m1') as HTMLElement).style.left = `${A.heightened}%`; (el.querySelector('.m2') as HTMLElement).style.left = `${A.storm}%`;
+      setStyle($('immuneFill'), '--tone', tone);
+      setStyle(el.querySelector('.m1') as HTMLElement, 'left', `${A.heightened}%`); setStyle(el.querySelector('.m2') as HTMLElement, 'left', `${A.storm}%`);
       const word = lv === 'storm' ? `storm! +${Math.round((A.stormDamage - 1) * 100)}%` : lv === 'heightened' ? `+${Math.round((A.heightenedDamage - 1) * 100)}%` : act >= A.warn ? 'high' : 'calm';
-      if ($('immuneWord').textContent !== word) $('immuneWord').textContent = word;
-      el.className = `act-${lv}`;
+      setText($('immuneWord'), word); setAttr(el, 'class', `act-${lv}`);
     }
   }
   attackerHud();
@@ -2965,37 +2968,35 @@ function renderHud() {
     toast(s.spent.length === 1 ? `IgE spent: the site beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their sites are free again.`);
   }
   setHtml($('btnPause'), pauseHtml(watching ? watching.paused : s.paused));
-  $('btnPause').setAttribute('aria-label', (watching ? watching.paused : s.paused) ? 'Resume' : 'Pause');
-  document.body.classList.toggle('practice', !!practice);
+  setAttr($('btnPause'), 'aria-label', (watching ? watching.paused : s.paused) ? 'Resume' : 'Pause');
   ($('btnPause') as HTMLButtonElement).disabled = watching ? playbackOver(watching.p) : s.phase !== 'combat';
-  $('btnPause').title = s.phase === 'combat' ? `Pause (${keyLabel(settings.keys.pause)})` : 'Nothing moves between waves: pause during a wave';
+  setAttr($('btnPause'), 'title', s.phase === 'combat' ? `Pause (${keyLabel(settings.keys.pause)})` : 'Nothing moves between waves: pause during a wave');
   // on a phone the words in .wide go and the note in .narrow shows, so the four buttons fit one row
   setHtml($('btnSpeed'), `${HUD_IC.speed}<span class="wide">Speed </span><b>×${watching ? watching.speed : s.speed}</b>`); // (a replay plays at its own speed)
-  $('btnSpeed').setAttribute('aria-label', `Game speed: ×${watching ? watching.speed : s.speed}`);
+  setAttr($('btnSpeed'), 'aria-label', `Game speed: ×${watching ? watching.speed : s.speed}`);
   setHtml($('btnSound'), `${isMuted() ? HUD_IC.mute : HUD_IC.sound}<span class="lbl"><span class="wide">Sound: </span><span class="narrow" aria-hidden="true">${isMuted() ? '🔇' : '🔊'}</span> ${isMuted() ? 'off' : 'on'}</span>`);
-  $('btnSound').setAttribute('aria-label', `Sound: ${isMuted() ? 'off' : 'on'}`);
-  $('btnSound').setAttribute('aria-pressed', String(!isMuted()));
-  document.body.dataset.phase = s.phase;
+  setAttr($('btnSound'), 'aria-label', `Sound: ${isMuted() ? 'off' : 'on'}`); setAttr($('btnSound'), 'aria-pressed', String(!isMuted()));
+  setAttr(document.body, 'data-phase', s.phase);
 }
 
 let spentToasted = 0;
 let overlaySig = '';
 /** The defeat screen's explanation: where the damage came from, and what would have helped. */
 function defeatAdvice(): string {
-  const sum = leakSummary(s), organ = esc(levelDef(s).organ.toLowerCase());
+  const sum = leakSummary(s), organ = esc(organWord(s.level));
   // what to try next, from what happened here (src/advice.ts): where it came in, how it was guarded, what went unused
   const tips = defeatTips(s, map.entryOf, vesselName, feverShown() && !s.attack && !tut);
   const list = tips.length ? `<div class="tip tips"><b>Try next time</b><ol>${tips.map((t) => `<li data-tip="${t.id}">${esc(t.text)}</li>`).join('')}</ol></div>` : '';
   if (!sum) return `<p>Too many pathogens reached the ${organ}.</p>${list}`;
-  if (sum.kind === 'remake') return `<p>${Math.round(sum.share * 100)}% of the damage was the ${organ} remaking lost white cells.</p>${list}`;
+  if (sum.kind === 'remake') return `<p>${damageShare(sum.share)} was the ${organ} remaking lost white cells.</p>${list}`;
   const st = CONFIG.pathogens[sum.type], who = st.boss ? `the ${esc(st.name.toLowerCase())}` : st.taxon ? `<i>${esc(st.plural)}</i>` : esc(st.plural.toLowerCase());
-  const where = `${Math.round(sum.share * 100)}% of the damage came up the ${esc(map.entryDef(sum.vessel).name.toLowerCase())}`;
+  const where = `${damageShare(sum.share)} came up the ${esc(map.entryDef(sum.vessel).name.toLowerCase())}`;
   return `<p>${where}, and ${who} did the most harm.</p>${list}`;
 }
 /** The defeat card's offer of help (src/firstHour.ts): after a loss on the next organ to clear, with tries left. */
 function assistHtml(triesLeftNow: number): string {
   if (triesLeftNow <= 0 || !countsTries(career, s) || s.attack || !assistOffered(s.level, frontier(career), triesUsed(career, s.level))) return '';
-  const n = assistEnergy(levelDef(s).startEnergy), organ = esc(organTitle(s.level).toLowerCase());
+  const n = assistEnergy(levelDef(s).startEnergy), organ = esc(organWord(s.level));
   if (career.assist === s.level) return `<p class="assistOn">Help is on for the ${organ}: each try starts with ${n} more energy and ${ASSIST.white} more white cell, until you clear it.</p>`;
   return `<div class="assistOffer"><p><b>Struggling?</b> Take help for the next tries: ${n} more energy and ${ASSIST.white} more white cell at the start of each, until you clear the ${organ}.</p><button data-act="assistRestart">Restart with help</button></div>`;
 }
@@ -3009,12 +3010,12 @@ function feedbackAskHtml(): string {
     if (!shouldAskFeedback(cleared, !!career.feedbackAsked) || s.endless || s.attack) return '';
     feedbackOfferFor = s; career.feedbackAsked = true; saveNow();
   }
-  return `<div class="feedbackAsk"><p>Three organs cleared. <b>How is the game going?</b> A quick word helps.</p><button data-act="feedback">Tell us</button></div>`;
+  return `<div class="feedbackAsk"><p><b>How is the game going?</b> A quick word helps.</p><button data-act="feedback">Tell us</button></div>`;
 }
 /** The heart cleared for the first time: what opens now, the kinds it held back and the modes. */
 function heartOpensHtml(): string {
   if (s.level !== 0 || !lastFirstClear || s.attack || s.endless || s.daily) return '';
-  const later = (['ifn', 'cmp', 'igd'] as const).map((t) => `${CONFIG.nodes[t].short} from ${LEVELS[CONFIG.nodes[t].from ?? 0]?.title.toLowerCase() ?? 'later organs'}`);
+  const later = (['ifn', 'cmp', 'igd'] as const).map((t) => `${CONFIG.nodes[t].short} from the ${organWord(CONFIG.nodes[t].from ?? 0)}`);
   return `<div class="opens"><b>Now open</b><p>IgE (the heavy hitter), lymphocytes, mast cells and basophils (the amplifiers) join your defences; then ${esc(later.join(', '))}.</p><p>The Daily Outbreak is on the title page: a new one every day.</p></div>`;
 }
 /** Share and Picture, for an end screen's "More" (the invitation to infect a friend is a primary action there). */
@@ -3055,6 +3056,7 @@ function debriefHtml(earned: string, o: { own?: boolean; gold?: boolean } = {}):
         ${d.damage ? `<div><dt>Highest damage</dt><dd><b>${esc(d.damage.name)}</b> on the ${esc(vesselName(d.damage.vessel).toLowerCase())} · ${d.damage.dealt.toLocaleString('en')} dealt</dd></div>` : ''}
         ${d.combo >= 2 ? `<div><dt>Largest combo</dt><dd><b>${d.combo}</b> kills in a chain</dd></div>` : ''}
       </dl>
+      ${organSummaryHtml(s, vesselName)}
       ${(guideNews.get(s) ?? []).length ? `<p class="labNews guideNews"><b>New in the Field Guide:</b> ${guideNews.get(s)!.map(esc).join(' · ')}.</p>` : ''}
       ${news.length ? `<p class="labNews"><b>New in the laboratory:</b> ${news.join(' · ')}.</p>` : ''}${advice}
       <p class="sub when">${when}</p>
@@ -3087,16 +3089,15 @@ function renderOverlay() {
     overlay.innerHTML = inInfectDefence() ? res.replace('<button data-act="duelRematch" class="primary">', `${infectResultButtons(infectDefence!.thread.friend)} <button data-act="duelRematch">`) : res;
     return;
   }
-  const L = levelDef(s), org = organTitle(s.level).toLowerCase(), plural = s.level === 1 ? 'are' : 'is';
+  const L = levelDef(s), org = organWord(s.level), many = organMany(s.level), plural = many ? 'are' : 'is', failed = `${esc(org)} ${many ? 'have' : 'has'} failed`;
   if (s.daily && (s.phase === 'victory' || s.phase === 'defeat')) {
     const won = s.phase === 'victory', d = dailyOfSave(s.daily, s.dailyV === 2), M = DAILY_MODS[d.mod], D = lastDaily;
     overlay.hidden = false; overlay.className = won ? 'victory' : 'defeat';
     const scoreLine = D ? `<p class="outbreakScore">Score <b>${D.score}</b>${D.better ? (D.best === D.score && D.score > 0 ? ' · your best today' : '') : ` · your best today is ${D.best}`}</p>` : '';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Daily Outbreak · ${esc(s.daily)} · ${esc(M.name)}</p><div class="flourish${won ? '' : ' lost'}"></div><h2>${won ? `The ${esc(org)} ${plural} safe` : `The ${esc(L.organ.toLowerCase())} has failed`}</h2>
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Daily Outbreak · ${esc(s.daily)} · ${esc(M.name)}</p><div class="flourish${won ? '' : ' lost'}"></div><h2>${won ? `The ${esc(org)} ${plural} safe` : `The ${failed}`}</h2>
       ${won ? `<p class="certLine">${sealHtml(true)} Outbreak contained</p>` : ''}${scoreLine}${ratingLine(s, "The ranking took today's first result.")}
-      ${won ? (D && !D.again ? `<p class="gold">+${D.paid} gold${D.streak > 1 ? ` · a ${D.streak}-day streak` : ''} · ${career.gold} in all</p><p class="sub">The next outbreak comes in ${esc(untilNextText())}. Play this one again to better your score.</p>` : `<p class="sub">Today's gold is already paid: this one was for the score.</p>`) : `${defeatAdvice()}<p class="sub">Losing the Daily Outbreak costs nothing: try it again.</p>`}
-      ${organSummaryHtml(s, vesselName)}
-      ${debriefHtml(won && lastDaily && !lastDaily.again ? `<b>+${lastDaily.paid}</b>` : '<b>0</b>', { own: false }).html}
+      ${won ? (D && !D.again ? `<p class="sub">The next outbreak comes in ${esc(untilNextText())}. Play this one again to better your score.</p>` : `<p class="sub">Today's gold is already paid: this one was for the score.</p>`) : `${defeatAdvice()}<p class="sub">Losing the Daily Outbreak costs nothing: try it again.</p>`}
+      ${debriefHtml(won && D && !D.again ? `<b>+${D.paid}</b>${D.streak > 1 ? ` <small>with a ${D.streak}-day streak</small>` : ''}` : '<b>0</b>', { own: false }).html}
       ${endActions(!won && canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button>` : `<button data-act="restart" class="primary">${won ? 'Play it again' : 'Start it again'}</button>`, `${!won && canRetry() ? '<button data-act="restart">Start it again</button> ' : ''}${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`)}</div>`;
   } else if (s.phase === 'victory' && !s.endless) {
     lastSig = '';
@@ -3104,15 +3105,16 @@ function renderOverlay() {
     overlay.hidden = false; overlay.className = 'victory';
     const sealNames = lastSeals.map((id) => (id === 'stewardship' ? STEWARDSHIP.title : SEALS[L.id].find((x) => x.id === id)?.title ?? id));
     const st = organStars(career, s.level), db = debriefHtml(`<b>+${lastPaid}</b>${lastExtras.length ? ` <small>with ${esc(lastExtras.join(', '))}</small>` : ''}`);
+    const ahead = `<p class="ahead">${next >= 0 ? `${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}` : endlessOpen(career) ? `<b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}` : `Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.`}</p>`;
     const more = `<button data-act="restart">Play again</button> <button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`;
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastStarsGained ? `<p class="newBest"><b>+${lastStarsGained} ★</b> · ${starsOf(career)} in all</p>` : ''}${lastBests.length ? `<p class="newBest"><span class="bossTag">New best</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${destroyed(s.killed)}</p>${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}${heartOpensHtml()}${db.html}${feedbackAskHtml()}${next >= 0 ? `<p>${lastFirstClear ? 'Unlocked' : 'Next'}: <b>${esc(LEVELS[next].title)}</b>. ${esc(LEVELS[next].tagline)}</p>${endActions(`<button data-act="level" data-level="${next}" class="primary">Next organ</button>`, more, db.labAt)}` : endlessOpen(career) ? `<p><b>Every organ is safe.</b> The whole body has been defended.${lastFirstClear ? ' <b>Endless is open</b>: organ after organ, each bigger than the last.' : ''}</p>${endActions('<button data-act="endlessStart" class="primary">Start endless</button>', more, db.labAt)}` : `<p>Clear every organ to complete the career and open Endless: ${career.cleared.filter(Boolean).length} of ${LEVELS.length} cleared.</p>${endActions('<button data-act="restart" class="primary">Play again</button>', `<button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt)}`}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastStarsGained ? `<p class="newBest"><b>+${lastStarsGained} ★</b> · ${starsOf(career)} in all</p>` : ''}${lastBests.length ? `<p class="newBest"><span class="bossTag">New best</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${destroyed(s.killed)}</p>${ahead}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}${heartOpensHtml()}${db.html}${resistNote()}${spreadNoteHtml(lastSpread)}${feedbackAskHtml()}${next >= 0 ? endActions(`<button data-act="level" data-level="${next}" class="primary">Next organ</button>`, more, db.labAt) : endlessOpen(career) ? endActions('<button data-act="endlessStart" class="primary">Start endless</button>', more, db.labAt) : endActions('<button data-act="restart" class="primary">Play again</button>', `<button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt)}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
     // an endless run ends here: how far it got, and where that puts it on the board
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
     overlay.hidden = false; overlay.className = 'defeat';
     overlay.innerHTML = `<div class="plate"><p class="kicker">Endless · fell on stage ${s.stage}, the ${esc(org)}</p><h2>${stages} stage${stages === 1 ? '' : 's'} cleared</h2>
       <p>${lastPlace === 1 ? '<b>A new best!</b>' : lastPlace ? `<b>#${lastPlace}</b> on your ${esc(CONFIG.difficulty[career.difficulty].name.toLowerCase())} board (best: ${best} stages).` : `Not in your top ${CONFIG.endless.boardSize} (best: ${best} stages).`}</p>${ratingLine(s)}
-      ${defeatAdvice()}${organSummaryHtml(s, vesselName)}
+      ${defeatAdvice()}
       ${(() => { const db = debriefHtml(`<b>+${lastPaid}</b> <small>for the waves survived</small>`); return db.html + endActions('<button data-act="restart" class="primary">Again</button>', `<button data-act="endlessBoard">Leaderboard</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt); })()}</div>`;
   } else if (s.phase === 'victory' && s.endless) {
     lastSig = '';
@@ -3123,11 +3125,11 @@ function renderOverlay() {
       <button data-act="nextStage" class="primary">Stage ${k}</button></div>`;
   } else if (s.phase === 'defeat' && lastRunEnded) {
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave} · try ${TRIES} of ${TRIES}</p><div class="flourish lost"></div><h2>Your run is over</h2><p>The ${esc(L.organ.toLowerCase())} has failed for the third time. Back to your checkpoint, the ${esc(organTitle(lastCheckpoint).toLowerCase())}: it locks again, with every organ after it.</p>${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${(() => { const db = debriefHtml(lastGoldLost ? `<b>−${lastGoldLost}</b> <small>all you held</small>` : '<b>0</b> <small>no gold to lose</small>'); return `${db.html}<p class="sub">Your research, stars, records and the Atlas are kept.</p>${endActions(`<button data-act="level" data-level="${lastCheckpoint}" class="primary">Back to the ${esc(organTitle(lastCheckpoint).toLowerCase())}</button>`, `${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt)}`; })()}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave} · try ${TRIES} of ${TRIES}</p><div class="flourish lost"></div><h2>Your run is over</h2><p>The ${failed} for the third time. Back to your checkpoint, the ${esc(organWord(lastCheckpoint))}: it locks again, with every organ after it.</p>${(() => { const db = debriefHtml(lastGoldLost ? `<b>−${lastGoldLost}</b> <small>all you held</small>` : '<b>0</b> <small>no gold to lose</small>'); return `${db.html}${resistNote()}${spreadNoteHtml(lastSpread)}<p class="sub">Your research, stars, records and the Atlas are kept.</p>${endActions(`<button data-act="level" data-level="${lastCheckpoint}" class="primary">Back to the ${esc(organWord(lastCheckpoint))}</button>`, `${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt)}`; })()}</div>`;
   } else if (s.phase === 'defeat') {
     const tl = triesCount() ? TRIES - triesUsed(career, s.level) : -1;
     overlay.hidden = false; overlay.className = 'defeat';
-    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}${tl >= 0 ? ` · ${triesText()}` : ''}</p>${tl >= 0 ? `<p class="triesLeft"><b>${tl} ${tl === 1 ? 'try' : 'tries'} left.</b> ${tl === 1 ? `If the next fails too, your run ends: back to your checkpoint, the ${esc(organTitle(checkpointFor(s.level)).toLowerCase())}, and your gold is lost.` : 'Retry or restart to use the next.'}</p>` : ''}<div class="flourish lost"></div><h2>The ${esc(L.organ.toLowerCase())} has failed</h2>${defeatAdvice()}${assistHtml(tl)}${organSummaryHtml(s, vesselName)}${resistNote()}${spreadNote()}${(() => { const db = debriefHtml(`<b>+${lastPaid}</b> <small>for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''}</small>`); return db.html + endActions(canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button>` : '<button data-act="restart" class="primary">Restart the organ</button>', `${canRetry() ? '<button data-act="restart">Restart the organ</button> ' : ''}<button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt); })()}</div>`;
+    overlay.innerHTML = `<div class="plate"><p class="kicker">Wave ${s.wave}${tl >= 0 ? ` · ${triesText()}` : ''}</p><div class="flourish lost"></div><h2>The ${failed}</h2>${tl >= 0 ? `<p class="triesLeft"><b>${tl} ${tl === 1 ? 'try' : 'tries'} left.</b> ${tl === 1 ? `If the next fails too, your run ends: back to your checkpoint, the ${esc(organWord(checkpointFor(s.level)))}, and your gold is lost.` : 'Retry or restart to use the next.'}</p>` : ''}${defeatAdvice()}${assistHtml(tl)}${(() => { const db = debriefHtml(`<b>+${lastPaid}</b> <small>for ${s.wave - 1} wave${s.wave === 2 ? '' : 's'} cleared${lastGoldLost ? `, −${lastGoldLost} for the failed organ` : ''}</small>`); return db.html + resistNote() + spreadNoteHtml(lastSpread) + endActions(canRetry() ? `<button data-act="retry" class="primary">Retry wave ${s.wave}</button>` : '<button data-act="restart" class="primary">Restart the organ</button>', `${canRetry() ? '<button data-act="restart">Restart the organ</button> ' : ''}<button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt); })()}</div>`;
   } else if (paused) holdStill();
   else { overlay.hidden = true; overlay.innerHTML = ''; }
 }
@@ -3185,6 +3187,7 @@ function refresh(now: number) {
   }
   const nk = nudge ? (now - nudge.at) / 1200 : 1;
   if (nudge && nk < 1) { const k = Math.sin(Math.PI * nk) * 16; ctx.save(); ctx.translate(-nudge.dx * k, -nudge.dy * k); } // (map units: the canvas is already scaled to the map)
+  view.coming = s.phase === 'prep' && gameShown ? { types: [...new Set((planning() && adraft ? adraft.groups : comingSpawns()).map((x) => x.type))], units: UNITS.filter((u) => unitAllowed(s, u)) } : null;
   draw(ctx, s, view, now / 1000);
   if (nudge && nk < 1) ctx.restore(); else nudge = null;
 }
@@ -3278,14 +3281,15 @@ function tipKnown(id: string) {
 function tipGoes() { tipShown = null; tipEl.hidden = true; tipDoneAt = tipMoment(); }
 function tips(dt: number) {
   // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)
-  // (on a phone the panel, opened over the map, has no room beside it: the tip waits)
-  if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || (layout === 'compact' && panelOpen())) { tipEl.hidden = true; placeTip(); return; }
+  // (on a phone the panel, opened over the map, has no room beside it, and a cell in the hand is told about there: the tip waits)
+  // (nor under a new boss's card)
+  if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || !bossCard.hidden || (layout === 'compact' && (panelOpen() || !!view.target))) { setHidden(tipEl, true); placeTip(); return; }
   // (a tip hidden while the menu was open comes back once it closes, and until it is dismissed no other is shown)
   // (what has been done needs no telling)
   for (const x of TIPS) if (x.done && !career.tips.includes(x.id) && x.done()) tipKnown(x.id);
   // (one leaves with the build phase or the wave it came in: it comes again another time if it had no time to be read)
   if (tipShown && tipMoment() !== tipCame) { const id = tipShown; if (tipStood >= TIP_READ) tipKnown(id); else tipGoes(); tipDoneAt = ''; }
-  if (tipShown) { tipStood += dt; tipEl.hidden = false; placeTip(); return; }
+  if (tipShown) { tipStood += dt; setHidden(tipEl, false); placeTip(); return; }
   placeTip();
   // one new tip a build phase or wave at most, so a new player is not handed a stack of them at once
   if (tipDoneAt === tipMoment()) return;
@@ -3430,8 +3434,8 @@ function frame(now: number) {
   slowT = Math.max(0, slowT - realDt);
   // time played, for the career's Stats (a game on screen and running)
   if (gameShown && !watching && !s.attack && !menuPage && !s.paused && (s.phase === 'prep' || s.phase === 'combat')) (career.totals ??= freshTotals()).play += realDt;
-  if (attack && s !== attack.state && !practice) attack = null; // the player has left the duel for another game (a practice comes back to it)
-  if (defend && s !== defend.state && !practice) defend = null;
+  if (attack && s !== attack.state && !practice && !watching) attack = null; // the player has left the duel for another game (a practice and a replay come back to it)
+  if (defend && s !== defend.state && !practice && !watching) defend = null;
   // a game on screen is recorded from the first moment it is shown (not the tutorial's or a practice, not a replay's)
   if (gameShown && !watching && !tut && !practice && !planning() && recordedFor !== s && (s.phase === 'prep' || s.phase === 'combat')) { recordedFor = s; beginRecording(s, replayTitle(), today()); }
   holdTick(now);

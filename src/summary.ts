@@ -1,6 +1,6 @@
 // What an organ came to, for its win and loss screens, and the career's totals, for the Stats page. Plain HTML from the
 // state and the career; no DOM here.
-import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type VesselId } from './config';
+import { CONFIG, LEVELS, NODE_TYPES, organWord, organMany, type NodeType, type VesselId } from './config';
 import { UNITS, unitName, type State } from './sim';
 import { favouriteNode, freshTotals, organStars, type Career } from './career';
 import { backRow, esc, plural } from './text';
@@ -66,3 +66,12 @@ export function careerStatsHtml(c: Career, kept = 0): string {
     <p class="sub">Totals count from when an organ (or an endless stage) ends, won or lost; a restarted organ adds only what was finished.</p>
     ${backRow()}`;
 }
+/** The end screen's note on infection an organ spread to its neighbours, and on what a flawless clear calmed. */
+export function spreadNoteHtml(rows: readonly { organ: string; was: number; now: number }[]): string {
+  const at = (o: string) => LEVELS.findIndex((L) => L.id === o), name = (o: string) => esc(organWord(at(o)));
+  const up = rows.filter((x) => x.now > x.was), down = rows.filter((x) => x.now < x.was), whose = up.length > 1 || (up[0] && organMany(at(up[0].organ))) ? 'their' : 'its';
+  return (up.length ? `<p class="spreadNote"><b>Infection spread</b> to the ${up.map((x) => `${name(x.organ)} (+${Math.round(x.now * 100)}%)`).join(', ')}: ${whose} pathogens are tougher now.</p>` : '')
+    + (down.length ? `<p class="spreadNote calm"><b>Calmed:</b> the ${down.map((x) => name(x.organ)).join(', ')}, by a flawless clear.</p>` : '');
+}
+/** A share of the damage in words. */
+export const damageShare = (share: number) => (share >= 0.995 ? 'All the damage' : `${Math.round(share * 100)}% of the damage`);

@@ -22,6 +22,14 @@ export function goTo<P extends { page: string }>(trail: readonly Stop<P>[], from
 export const goBack = <P>(trail: readonly Stop<P>[]): { to: Stop<P>; trail: Stop<P>[] } | null =>
   (trail.length ? { to: trail[trail.length - 1], trail: trail.slice(0, -1) } : null);
 
+/** Whether `to` is the page on the screen, drawn again after a choice made on it (a rating, a code it could not read):
+ *  it then keeps its place. Its next entry (another organ, another pathogen) is read from its top; so is the main page,
+ *  which is the game's menu or the title. */
+export function sameView<P extends { page: string }>(on: P | null, to: P): boolean {
+  const about = (p: object) => JSON.stringify({ ...p, rating: undefined });
+  return !!on && to.page !== 'main' && about(on) === about(to);
+}
+
 /** What finds a button again when its page is drawn anew: what it does, and what it is about. (An organ pressed on the
  *  body map finds its button in the list: a drawing cannot take the focus.) */
 export function selectorOf(data: Record<string, string | undefined>): string | null {

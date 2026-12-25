@@ -113,29 +113,39 @@ export function inkify(c: HTMLCanvasElement, o: InkOpts) {
   g.putImageData(im, 0, 0);
 }
 
-/** Inked sprites, kept and reused: a drawing made once per key and on-screen size. */
+/** Inked pictures, kept and reused. */
 const SPRITES = new Map<string, HTMLCanvasElement>();
 const MAX_SPRITES = 360; // a boss's 64 animation frames fit alongside everything else
+
+/** The picture of a drawing (`key`, `w` by `h` units, drawn about its middle) for showing at `px` pixels to its unit:
+ *  one from the store that is sharp enough, up to twice as sharp, or it is inked now and kept. A pathogen swells up out
+ *  of a vessel's mouth, a struck one is squashed, the camera leans in: one picture serves all of that. */
+export function inked(key: string, px: number, w: number, h: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> = {}, post?: (c: HTMLCanvasElement, px: number) => void): HTMLCanvasElement {
+  const at = Math.max(1, Math.ceil((px / 1.125) * 2) / 2); // (sizes go in halves; an eighth less sharp cannot be seen)
+  for (let q = at; q <= Math.max(at, px * 2); q += 0.5) {
+    const k = `${key}@${q}`, have = SPRITES.get(k);
+    if (have) { SPRITES.delete(k); SPRITES.set(k, have); return have; } // most recently used last
+  }
+  if (SPRITES.size >= MAX_SPRITES) SPRITES.delete(SPRITES.keys().next().value!);
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w * at); c.height = Math.ceil(h * at);
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.scale(at, at); x.translate(w / 2, h / 2); draw(x);
+  inkify(c, { px: at, ...o });
+  post?.(c, at);
+  SPRITES.set(`${key}@${at}`, c);
+  inkedSoFar++;
+  return c;
+}
+/** How many pictures have been inked. */
+export let inkedSoFar = 0;
 
 /** Draw `draw` (centred on the origin, `half` units each way) inked, at the current transform's origin.
  *  Without a document (tests) it draws directly. */
 export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> = {}, maxPx = 6, post?: (c: HTMLCanvasElement, px: number) => void) {
   if (typeof document === 'undefined') { draw(ctx); return; }
-  const m = ctx.getTransform(), px = Math.min(maxPx, Math.max(1, Math.round(Math.hypot(m.a, m.b) * 2) / 2));
-  const k = `${key}@${px}`;
-  let c = SPRITES.get(k);
-  if (c) { SPRITES.delete(k); SPRITES.set(k, c); } // most recently used last
-  else {
-    if (SPRITES.size >= MAX_SPRITES) SPRITES.delete(SPRITES.keys().next().value!);
-    c = document.createElement('canvas');
-    c.width = c.height = Math.ceil(half * 2 * px);
-    const x = c.getContext('2d', { willReadFrequently: true })!;
-    x.scale(px, px); x.translate(half, half); draw(x);
-    inkify(c, { px, ...o });
-    post?.(c, px);
-    SPRITES.set(k, c);
-  }
-  ctx.drawImage(c, -half, -half, half * 2, half * 2);
+  const m = ctx.getTransform();
+  ctx.drawImage(inked(key, Math.min(maxPx, Math.hypot(m.a, m.b)), half * 2, half * 2, draw, o, post), -half, -half, half * 2, half * 2);
 }
 
 /** Give an inked sprite body: light from the upper left over it (a glow there, deepening to the lower right, and a

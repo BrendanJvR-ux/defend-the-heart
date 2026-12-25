@@ -1261,3 +1261,7 @@ export function igaHold(form: number, perks: { igaSlow?: number; slowTime?: numb
 }
 /** An organ's name without its article: "Heart", "Bone Marrow". */
 export const organTitle = (i: number) => LEVELS[i].title.replace(/^The /, '');
+/** The same in a sentence: "the bone marrow". (LEVELS' `organ`, "Marrow", is for labels: "Marrow health".) */
+export const organWord = (i: number) => organTitle(i).toLowerCase();
+/** Does its verb go in the plural ("the lungs are safe")? */
+export const organMany = (i: number) => organTitle(i).endsWith('s');

@@ -1,8 +1,8 @@
 // Back, Escape and the shade round a menu page all lead the same way: to where the page was opened from.
 import { describe, it, expect } from 'vitest';
-import { goTo, goBack, selectorOf, type Stop } from '../src/pageTrail';
+import { goTo, goBack, sameView, selectorOf, type Stop } from '../src/pageTrail';
 
-type P = { page: string; level?: number };
+type P = { page: string; level?: number; rating?: string; type?: string };
 /** Walks through pages as a player does (each opened from the one before; `null`: from the game, no menu open), and
  *  gives the page on the screen and the trail behind it. */
 function walk(...pages: (string | P | null)[]) {
@@ -51,6 +51,16 @@ describe('Back returns to where a page was opened from', () => {
     expect(back(walk('main', 'organs', 'switch'))).toEqual(['organs', 'main']);
   });
   it('the main menu is where every way begins', () => { expect(walk('main', 'play', 'organs', 'main').behind).toEqual([]); });
+});
+
+describe('A choice made on a page', () => {
+  it('leaves the same page on the screen, so it keeps its place; its next entry, or another page, is read from its top', () => {
+    expect(sameView<P>({ page: 'feedback' }, { page: 'feedback', rating: 'good' })).toBe(true); expect(sameView<P>({ page: 'feedback', rating: 'good' }, { page: 'feedback', rating: 'hard' })).toBe(true);
+    expect(sameView<P>({ page: 'duels' }, { page: 'duels' })).toBe(true); // (a code that could not be read: the page says so)
+    expect(sameView<P>({ page: 'atlasOrgan', level: 3 }, { page: 'atlasOrgan', level: 4 })).toBe(false); expect(sameView<P>({ page: 'guideEntry', type: 'staph' }, { page: 'guideEntry', type: 'ecoli' })).toBe(false);
+    expect(sameView<P>({ page: 'settings' }, { page: 'telemetry' })).toBe(false); expect(sameView<P>(null, { page: 'settings' })).toBe(false);
+    expect(sameView<P>({ page: 'main' }, { page: 'main' })).toBe(false); // (the game's menu and the title are both the main page: from one to the other everything changes)
+  });
 });
 
 describe('The button that opened a page is found again when the page is drawn anew', () => {

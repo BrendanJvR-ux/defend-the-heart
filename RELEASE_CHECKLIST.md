@@ -762,6 +762,97 @@ Tests: 1015 pass, 8 skipped, exit 0; type check clean (`tests/redundancy.test.ts
 `tests/store.test.ts` are new).
 Not checked: a person new to the game reading its texts; a screen reader; a real phone.
 
+### Phase 6: speed, and every way through the game
+
+**Speed.** Measured in a windowless Chrome on an Apple M2 with its power connected and nothing else running, the released
+build (420fbcc) and this one in turn. Every organ's last wave in full swing, 1440×900 at double density, 4 s each: **60
+frames a second in all eleven, in both builds** (95% of the frames within 16.8 ms). What changed is the work behind each
+frame, and with it what a slower machine has left:
+
+| Work of the main thread a frame, ms | Released | Now |
+|---|---|---|
+| Eleven organs' last waves, 1440×900 ×2 | 4.0 to 5.4 | 3.2 to 4.3 |
+| of that, styles and layout | 0.60 to 0.76 | 0.10 to 0.21 |
+| Stomach, 1920×1080 ×2 | 4.98 | 3.90 |
+| Knee, 1920×1080 ×2 | 5.29 | 4.36 |
+| Stomach, 1920×1080 ×1 | 4.51 | 4.21 |
+| Stomach, 1366×768 ×1 | 5.34 | 4.01 |
+| Stomach, 844×390 ×3 | 4.29 | 4.04 |
+| Title page, 1440×900 ×2 | 2.78 and 2.74 | 2.38 and 2.39 |
+
+With the processor slowed four times, about a third more frames than the released build in the same crowded waves
+(stomach at double density 3.3 and 4.0 against 4.2 and 5.4 a second; at single density 5.3 against 7.0; liver 8.6
+against 11.3). The lower figures in phase 2 above were read with the Mac busy or on battery.
+
+- The page is written to only where what it says has changed (`src/write.ts`, new). The released game wrote 18 things to
+  it on every frame, this pass 16 until now; it is none while building or held still and about one every fourth frame
+  in a wave.
+- A wave's pathogens are inked in idle moments while the player builds, not in the wave's first seconds: on the liver
+  158 pictures (334 ms) used to be made during the wave, now none. One store for all inked pictures instead of two, and
+  a bacterium is kept in two sizes instead of about ten; close up they are as sharp as before.
+- A dashed line that nobody saw was animated for ever in every game; style rules that made the browser look through the
+  whole page at every change are plain classes on the body.
+- Memory: five rounds of four waves, six pages and the title each: script memory 19 to 22 MB and level from the second
+  round, the page's elements and listeners the same (5,700 and 570). Pictures 113 to 177 MB over seven organs in turn.
+  One sound output, one drawing loop in the game, two timers, however often one goes in and out.
+
+**Replays** say in the panel what they show: how far it is, how it ended, the highlights to jump to, and, for older
+rules, that it may not play out the same (`src/watchPanel.ts`, new). Pause, speed and sound work with the player's own
+keys. **Defending an outbreak** (a duel, a friend's): Start wave first, then one card with whose outbreak it is, what
+comes up which vessel and when. **An organ's end**: the result and what comes next stand first, the numbers after, “How
+it went” folded; the ways on are always in view. **A choice made on a page** (Settings, the Organs page, a code that
+cannot be read) changes that page where it stands: scroll, typed text and the keyboard's focus stay.
+
+**Faults of the released game found by these walks and mended.**
+- After leaving the replay of a duel's attack or defence, the duel's own end card was replaced by the campaign's.
+- After its own replay a lost organ failed a second time, and its card was missing for 2.2 s.
+- In Settings every choice threw the page back to its top and the focus to its first button (816 px in the case seen).
+- A code or link that could not be read was wiped from its box.
+- With the title or a page open, Tab walked on into the game behind it, and Enter there could start a wave unseen; what a
+  page covers is now closed to the keyboard and to a screen reader as it was to the pointer.
+- In a replay the speed and sound keys did nothing and a pause key of the player's own was ignored; its list of
+  highlights had lost its style.
+- The laboratory's question before handing research back opened below the fold of its room; for one rank it read “all
+  1 rank … they”.
+- The campaign's last sentence, “Every organ is safe”, stood below the fold of the last card; the end plates' inner
+  rule was broken along the foot.
+- Wording: “The lung has failed”, “Calmed: … the node”, “Infected by A friend”, “1 white cell was still waiting: send
+  them”, “Three organs cleared” whatever the number, “their pathogens” of one organ, “100% of the damage”; good news in
+  the colour of harm; the Daily Outbreak's gold told twice on its card. (An organ inside a sentence is named by one
+  function now, instead of in three ways.)
+
+Faults of this pass's own phases found and mended here: a new boss's card under a small window's column; notes over the
+wave's title; a tip half hidden under a boss's card; the wave's title over the pause plate; an empty strip under the map
+at an organ's end in upright windows; on a phone, pages opened during a game covered by the column, a replay without its
+Back, the reason a code was refused hidden under the page's foot.
+
+**Checked in the running game** (the windowless Chrome, real mouse, key and touch events, no console errors):
+
+| | How |
+|---|---|
+| Eleven organs | a campaign through all eleven at 1366×768: each lost once, tried again from its card, won, and gone on from by the card's own button; gold, tries, health and progress right each time; five of them again at 1366×768, 844×390 and 768×1024 after the cards changed |
+| One organ by hand (build, evolve, sell, refund, aim, send cells, pause, speeds, keys) | 34 steps, all right, at 1920×1080, 1440×900, 1366×768, 1280×720, 1024×768, 844×390, 768×1024 and 1000×1000 |
+| Touch alone | 23 steps, all right, at 844×390 and 1024×768; ten of ten moving pathogens answered a tap |
+| 390×844 | the notice to turn the phone; nothing wider than the screen; turned, the game is there |
+| Tutorial, new game, continue, refresh, save and load | the whole tutorial at 1366×768; the campaign the same after every excursion and refresh |
+| Daily Outbreak | won at 1366×768 and 844×390, lost at 1440×900; gold once a day, ranking once, the campaign's tries untouched |
+| Infect a Friend | the round trip between two players' storages at two sizes: plan, link, defence, revenge, the result home, counted once |
+| Duels | an attack from planner to end card and its replay; a defence lost and gone back to from its replay |
+| Endless | a stage won, the next begun, the run lost, the ranking |
+| Third try lost | the run ends at the checkpoint, the gold goes, the research stays |
+| Laboratory | research bought and kept over a refresh, felt in the next organ, a doctrine learnt, a department handed back |
+| Settings | sixteen, every choice pressed; kept, shown and applied; four volumes; a key changed and reset |
+| Replays | a game built by hand and lost plays back the same to the last value, from its card, from the list and after a refresh |
+| The released game's own data | its save (nodes, forms, gold, research, settings, ranking) opens unchanged and plays on; its replay plays, marked as recorded under earlier rules; 343 of its links and codes on all eleven organs read the same |
+| The production build | no development hooks in it; a new game by real clicks, a node, a wave, a refresh; with the network cut it opens and goes on |
+| Every menu page | eighteen at 1366×768 and 844×390: nothing cut, overlapping or off the screen |
+
+Not checked: full screen on a display (the windowless browser refuses it; only the button's logic was seen), sound by
+ear, Safari, Firefox, Edge, a real phone, itch.io itself, a person playing at the new pace, a screen reader. A replay
+with cells sent and the fever raised is covered by the tests only. No rule changed: stamp `110g2cz` as before.
+Tests: 1088 pass, 8 skipped, exit 0; type check clean (`tests/write.test.ts`, `tests/inkAhead.test.ts`,
+`tests/watchPanel.test.ts`, `tests/duelPanel.test.ts` and `tests/endCard.test.ts` are new).
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)

@@ -106,7 +106,9 @@ describe('The laboratory\'s page: every room, for every career', () => {
     let h = labHtml(ctx(c), { room: 'antibody' });
     expect(h).toContain('data-menu="labReset" data-dept="antibody"'); expect(h).toContain('Returns 37 gold: 75% of what its 2 ranks cost today.');
     h = labHtml(ctx(c), { room: 'antibody', ask: { kind: 'reset', dept: 'antibody' } });
-    expect(h).toContain('data-menu="labResetYes" data-dept="antibody"'); expect(h).toMatch(/Hand back all 2 ranks of Antibody Engineering for <b>37<\/b> gold\?/);
+    expect(h).toContain('data-menu="labResetYes" data-dept="antibody"'); expect(h).toMatch(/Hand back all 2 ranks of Antibody Engineering for <b>37<\/b> gold\?/); expect(h).toContain('Hand them back');
+    const lone = labHtml(ctx({ ...rich(), bought: { startEnergy: 1 } } as Career), { room: 'metabolic', ask: { kind: 'reset', dept: 'metabolic' } });
+    expect(lone).toMatch(/Hand back the one rank of Metabolic Research for <b>75<\/b> gold\? That is 75% of what it costs today/); expect(lone).toContain('Hand it back');
     expect(labHtml(ctx(rich()), { room: 'antibody' })).toMatch(/data-menu="labReset" data-dept="antibody" disabled/);
   });
   it('doctrines: every one with its gain and its cost, learnt and worn told apart, and the rule about when they begin', () => {
@@ -204,6 +206,15 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     // the page's five ways back into a saved game (the page loading, Retry wave, Continue, a One Body organ, a save imported) all take those perks
     expect(count(src, 'resumeGame(')).toBe(4); expect([...src.matchAll(/resumeGame\(([\w.]+), runPerks\(\1\)\)/g)]).toHaveLength(4); // (five before One Body, One Life's own resume went with the mode)
   });
+  it('what is asked before gold is spent or handed back is brought into view: it opened below the fold of its room', () => {
+    const draw = src.match(/\nfunction renderLab\([^]*?\n\}/)![0];
+    expect(draw).toMatch(/if \(lab\.ask\) room\?\.querySelector\('\.asking, \.insRow:has\(\[data-menu="buyYes"\]\), \.docAsk'\)\?\.scrollIntoView\(\{ block: 'nearest' \}\)/);
+    // (one of the three is what each kind of question is written in)
+    const c = rich(); buy(c, 'affinity');
+    expect(labHtml(ctx(c), { room: 'antibody', ask: { kind: 'reset', dept: 'antibody' } })).toContain('class="labReset asking"');
+    expect(labHtml(ctx(c), { room: 'antibody', pick: 'affinity', ask: { kind: 'buy', id: 'affinity' } })).toMatch(/class="insRow"><button type="button" class="primary" data-menu="buyYes"/);
+    expect(labHtml(ctx(c), { room: 'doctrine', ask: { kind: 'doctrine', id: 'citadel' } })).toContain('class="docAsk"');
+  });
   it('the end screens have the debrief, three actions first and the rest under More; none says Shop', () => {
     expect(src).not.toMatch(/data-act="shop">Shop</);
     expect(count(src, 'endActions(')).toBeGreaterThanOrEqual(8);
@@ -212,7 +223,7 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     // the actions and "More" share one foot, kept in sight at the bottom of a long plate; the plate keeps clear of the top bar
     expect(fn).toMatch(/<div class="endFoot"><div class="endActions">[^]*<details class="more">[^]*<\/details><\/div>`/);
     const css = readFileSync('src/style.css', 'utf8');
-    expect(css).toMatch(/\.endFoot \{ position: sticky; bottom: 0;/);
+    expect(css).toMatch(/\.endFoot \{ position: sticky; bottom: calc\(-1 \* var\(--py\)\);/); // (down to the plate's edge, over its padding)
     expect(css).toMatch(/body\.shell #app #overlay \{ padding-top: calc\(var\(--hud-h, 58px\) \+ 8px\); \}/);
     const deb = src.slice(src.indexOf('function debriefHtml('), src.indexOf('function renderOverlay()'));
     for (const word of ['Gold earned', 'Gold in all', 'Most effective', 'Most dangerous', 'New in the laboratory', 'Recommended research']) expect(deb, word).toContain(word);
