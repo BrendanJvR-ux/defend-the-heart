@@ -418,11 +418,11 @@ State on 2026-12-23: every phase has been worked through and recorded there, wit
 try Safari and Firefox, then say whether to push, deploy and upload. `npm run itch` makes the ZIP again at any time.
 
 The harder game (2026-12-23, the owner's eleven points after rc.1) is built and recorded in RELEASE_CHECKLIST.md
-under "The harder game". Committed locally only: to push and deploy it needs the owner's word. The route line's vessel
-names on forked organs are fixed too. Next, if wanted: a playtest at the new pace before it goes live.
+under "The harder game", and was released that day (gh-pages 1f51e60). The route line's vessel names on forked organs are
+fixed too. Next, if wanted: a playtest at the new pace.
 
-The ranking (2026-12-24) is built and committed locally; see RELEASE_CHECKLIST.md, "The ranking". Next, if wanted:
-play a duel, a Daily and an endless run to their end screens, then tune the numbers from real play.
+The ranking (2026-12-24) is built, and released that day (gh-pages 0cbb9e4); see RELEASE_CHECKLIST.md, "The ranking". Next,
+if wanted: tune the numbers from real play.
 
 ## The final refinement (2026-12-24)
 
@@ -443,6 +443,6 @@ Released to the game's own site on 2026-12-25 on the owner's say-so (gh-pages bd
 ## Smartphones, and the five known faults (2026-12-25)
 
 The five known faults of the live version are mended, and the game fits and runs on thirteen phone sizes, in Chrome and in
-Apple's own engine on this Mac; see RELEASE_CHECKLIST.md, "Smartphones". Committed locally; not pushed, not deployed.
-What remains is the owner's: try it on a real iPhone and a real Android phone (sound with the first tap, the screen staying
-on through a wave, how warm it gets), and say whether to ship it.
+Apple's own engine on this Mac; see RELEASE_CHECKLIST.md, "Smartphones". Released to the game's own site on 2026-12-25 on
+the owner's say-so (gh-pages c75e415, built from 7cca096). What remains is the owner's: try it on a real iPhone and a real
+Android phone (sound with the first tap, the screen staying on through a wave, how warm it gets).

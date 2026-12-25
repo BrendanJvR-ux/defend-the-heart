@@ -945,7 +945,7 @@ is new, and `tests/fakePage.ts`, one page without a screen for every test that d
 - Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: what the phases
   above list as not checked.
 
-## Smartphones, and the five known faults (2026-12-25; not pushed, not deployed)
+## Smartphones, and the five known faults (2026-12-25; released that day, see its end)
 
 On the owner's word: "fix all 5 and made sure it fits and runs well in smartphone screens". No rule of the game changed
 (stamp `110g2cz` as before), no picture was replaced, nothing was taken out.
@@ -1002,10 +1002,12 @@ Released and new in turn, in the last waves, on this Mac (M2) with its processor
   one (in the marrow's last wave 1,055 fills and 1,032 strokes a frame, now 356 and 449); outlines that never change are
   kept; a label's place on the map is found at least four times quicker, and is the same place (tested). The pictures were
   laid beside the released ones: no difference to the eye.
-- Graphics stands on Automatic for everyone who has not chosen: it begins at High and steps down where drawing is slow. In
-  the released game it was off by default, could not see a slow wave after smooth building, and repainted the map in
-  the middle of the fight as it stepped down. It stays at High down to twelve times slower; at twenty it goes to Medium after
-  5 s and Low after 10. The living tissue is drawn at every quality.
+- Graphics stands on Automatic for new players and for all who never changed a setting: it begins at High and steps down
+  where drawing is slow. In the released game it was off by default, could not see a slow wave after smooth building, and
+  repainted the map in the middle of the fight as it stepped down. It stays at High down to twelve times slower; at twenty
+  it goes to Medium after 5 s and Low after 10. The living tissue is drawn at every quality. (The released game kept all
+  settings together: whoever changed any of them there has High kept with it, chosen or not, and stays on High until they
+  choose another in Settings.)
 - Also mended: vessel outlines kept without end (about 250 for each second of a fight); the hidden pulse strip drawn sixty
   times a second on phones. Memory for pictures 28 MB on the title, 47 at most, level over many waves.
 
@@ -1050,6 +1052,30 @@ nor sound by ear.
 Known and left: the heart's own lessons are shown whole while the player builds, and before wave 3 one lies over a site
 in play on four of the thirteen sizes until "Got it"; on the lowest window (640 by 280) three boss cards scroll by 2 px;
 a cell's description is one line with its name where no clear place is found for all its words (33 of 132 cases).
+
+### Released to the game's own site (2026-12-25, late in the evening)
+
+- On the owner's "Ship it": the two commits pushed to main one at a time (2bfe8d3 to 7cca096), then `npm run deploy`. Its
+  own test run passed (1246 tests, 8 skipped, exit 0); gh-pages is c75e415, built from 7cca096. All 13 live files are byte
+  for byte the local build's, and hold no development hooks.
+- Before that the suite was run twice. The first run, on a Mac with 5% battery and other work beside it, had seven failures,
+  every one a test out of time; the second, by itself, passed whole (1246, 102 s).
+- Players coming back, seen on the live site in a headless Chrome: one with a phone's window (844×340) by touch, one with a
+  computer's (1440×900) by mouse; each had begun a heart on the old version and played wave 1 there. For the ten minutes
+  GitHub Pages lets a browser keep the page they were given the old version; after that the new one came by itself, nothing
+  cleared (not seen at the last release). Both saves opened as they were (wave 2, health 14 of 20, energy 245, six nodes
+  with their kills). By touch: a node's card beside the node, the two arrows of "Fires at", an IgM placed, wave 2 won. By
+  mouse: wave 2 lost, its new node set on a vessel that did not need it.
+- That loss was looked into: both saves fought on in the old and the new version's own code, once for every free site and
+  once without a new node: 28 fights, each with the same end, health, energy, kills and number of steps in both versions,
+  and the two seen on the live site among them.
+- A replay recorded on the old version plays to the same end in the new one (health 0, energy 242).
+- First visits by touch: an iPhone 14's and a Galaxy S's window in Chrome, an iPhone 14's and an iPhone SE's in Apple's own
+  engine: a node placed, wave 1 running, no console errors.
+- With the network cut (Chrome closed and started again on the same profile with the site's address unreachable) the game
+  opens and a wave runs.
+- Not done: nothing uploaded to itch.io; the old package of 2026-12-23 is still in `release/`. Not checked: what the section
+  above lists as not checked, a real phone first of all.
 
 ## Files modified
 
