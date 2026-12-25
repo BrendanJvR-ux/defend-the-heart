@@ -329,7 +329,7 @@ describe('The gameplay rework', () => {
     const s = newGame(0); s.wave = LEVELS[0].waves.length; startWave(s);
     const at = s.spawns.find((x) => CONFIG.pathogens[x.type].boss)!.at;
     tick(s, Math.max(0, at - CONFIG.bossWarning) + 0.2);
-    expect(s.warnings.length).toBeGreaterThan(0); expect(s.notices.some((n) => /Boss incoming/.test(n))).toBe(true);
+    expect(s.warnings.length).toBeGreaterThan(0); expect(s.asides?.some((n) => /Boss incoming/.test(n))).toBe(true);
   });
   it('every wave cleared pays gold, won or lost; a win adds its bonus', async () => {
     const { onOrganEnd, goldFor, flawlessGold } = await import('../src/career');

@@ -113,6 +113,11 @@ export function kindsHtml(rows: KindRow[], picked: NodeType | null, pic: (t: Nod
   const list = rows.map((x) => `<li><button data-act="pickKind" data-type="${x.type}" class="kind${picked === x.type ? ' on' : ''}${x.why ? ' dear' : ''}" aria-pressed="${picked === x.type}" ${x.why ? 'aria-disabled="true"' : ''} title="${esc(x.why || x.blurb)}"><img alt="" src="${pic(x.type)}" width="34" height="26"><span><b>${esc(x.name)}</b> <i>${esc(x.title)}</i>${x.fresh ? ' <em class="newTag">new</em>' : ''}</span><span class="cost">${x.cost}</span></button></li>`).join('');
   return `<h3>Lymph nodes${picked ? ' <span class="count">now click a +</span>' : ''}</h3><ul class="kinds">${list}</ul>`;
 }
+/** The same kinds on a touch screen, where none can be pointed at first: each with a line on what it does, or on what
+ *  stands in its way (that it costs more than the `energy` in hand, its price says). */
+export function placeKindsHtml(rows: KindRow[], energy: number, pic: (t: NodeType) => string): string {
+  return `<div class="types">${rows.map((x) => { const dear = x.cost > energy; return `<button data-act="build" data-type="${x.type}"${x.why ? ' disabled' : ''}><img alt="" src="${pic(x.type)}" width="44" height="34"><span><span class="cost${dear ? ' dear' : ''}">${x.cost}<span class="vh"> energy</span></span><b>${esc(x.name)}</b> <i>${esc(x.title)}</i>${x.fresh ? ' <em class="newTag">new</em>' : ''}<small>${esc(x.why && !dear ? x.why : x.blurb)}</small></span></button>`; }).join('')}</div>`;
+}
 
 /** What the last wave brought and took, by vessel: only where something got through, unless the wave was hidden (then
  *  nobody was told what came, and every vessel is listed). */
@@ -128,13 +133,15 @@ export function lastWaveHtml(log: { came: { entry: VesselId; type: PathogenType;
 
 /** The card as a wave ends: how it went in two words, what it took and gave, and what was remarkable about it. A wave
  *  that let nothing through says so there, and not again below. `share`: the organ's health left; `still`: the figures
- *  stand as they are (reduced motion) instead of counting up. */
-export function waveEndHtml(w: WaveSummary, o: { share: number; beating: boolean; still: boolean }): string {
+ *  stand as they are (reduced motion) instead of counting up; `news`: what the wave added to the Field Guide. */
+export function waveEndHtml(w: WaveSummary, o: { share: number; beating: boolean; still: boolean; news?: string }): string {
   const perfect = w.loss === 0, close = !perfect && o.share < CONFIG.vitals.bands[3];
   const n = (x: number, sign = '') => `<b data-count="${x}" data-sign="${sign}">${sign}${o.still ? x : 0}</b>`, row = (name: string, x: string) => `<li>${name}</li><li>${x}</li>`;
   const tags = w.distinctions.filter((d) => !(perfect && d.id === 'flawless'));
   return `<div class="verdict${perfect ? ' perfect' : close ? ' close' : ''}">${perfect ? 'Perfect defence' : close ? (o.beating ? 'Still beating' : 'Still holding') : 'Infection contained'}</div><h4>Wave ${w.wave} cleared</h4>
     <ul>${row('Destroyed', n(w.kills))}${perfect ? '' : row('Organ damage', n(w.loss))}${w.mvp ? row('Most valuable', `<b>${esc(w.mvp)}</b>`) : ''}
     ${row('Energy', `${n(w.energy, '+')}${w.bonus ? ` and <b>+${w.bonus}</b> for distinctions` : ''}`)}${w.regrown ? row('Health regrown', n(w.regrown, '+')) : ''}</ul>
-    ${tags.length ? `<div class="tags">${tags.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}`;
+    ${tags.length ? `<div class="tags">${tags.map((d) => `<span title="${esc(d.why)}">${esc(d.name)}</span>`).join('')}</div>` : ''}<p class="news"${o.news ? '' : ' hidden'}>${guideLine(o.news)}</p>`;
 }
+/** What is new in the Field Guide, on the card of the wave or of the organ that brought it. */
+export const guideLine = (news?: string) => (news ? `<b>New in the Field Guide:</b> ${esc(news)}.` : '');

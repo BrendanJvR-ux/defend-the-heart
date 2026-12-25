@@ -979,7 +979,7 @@ describe('Defend the Heart: the new rules', () => {
     const j = mk(s, 'jumper', M.VESSEL_IDS[0], 10);
     expect(inspectHtml(s, j)).toContain('leaps once to another vessel');
     const h = mk(s, 'hpylori', M.VESSEL_IDS[0], 10), card = inspectHtml(s, h);
-    expect(card).toMatch(/lodges/i); expect(card).toContain(`Organ damage</b> ${2 * CONFIG.pathogens.hpylori.heartDamage}`);
+    expect(card).toMatch(/lodges/i); expect(card).toMatch(new RegExp(`<b>${2 * CONFIG.pathogens.hpylori.heartDamage}</b>(<[^>]*>)?organ damage, ×2 here`));
     const t = mk(s, 'mtb', M.VESSEL_IDS[0], 10); expect(inspectHtml(s, t)).toContain('Lodges');
     const inf = mk(s, 'infected', s.nodes[0].vessel, 10); inf.goalSite = s.nodes[0].site;
     expect(inspectHtml(s, inf)).toContain('Going for the lymph node');

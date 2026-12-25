@@ -76,3 +76,21 @@ describe('An organ\'s last moments, before its card', () => {
     game.phase = 'defeat'; expect(failing(game, end + 2)).toBe(true); // (tried again, and lost again)
   });
 });
+
+describe('The end card\'s boxes', () => {
+  it('what the gold now reaches in the laboratory is said in one form for one and for many', () => {
+    expect(main).toMatch(/\$\{fresh\.length\} more to research with your gold \(/); expect(main).not.toMatch(/more research within your gold/);
+  });
+  it('what was paid on top is a part of the sum, and says so', () => {
+    expect(main).toMatch(/<small>including \$\{esc\(lastExtras\.join\(', '\)\)\}<\/small>/); // (it read “+201 with nothing got through +25”)
+  });
+  it('a number is not parted from its word at the end of a line', () => {
+    const facts = card('function debriefHtml', 'const guideNews');
+    for (const word of ['kill', 'health', 'dealt']) expect(facts, word).toMatch(new RegExp(`\\}\\\\u00a0${word}`));
+  });
+  it('are as wide as each other, and a last fact with none beside it takes the row', () => {
+    const css = readFileSync('src/style.css', 'utf8');
+    expect(css).toMatch(/\.debrief \.facts > :last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
+    expect(css.match(/\n\.spreadNote \{[^}]*\}/)![0]).not.toMatch(/max-width/);
+  });
+});

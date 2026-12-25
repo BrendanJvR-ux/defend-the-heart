@@ -69,6 +69,43 @@ export const CELL_SHOW = 1.12;
  *  larger again, so they can still be told apart. `scale`: how large the view draws the map. */
 export const figureScale = (scale: number) => Math.max(1, Math.min(1.15, 1 + (0.56 - scale) * 1.25));
 
+// ── Labels ──
+export interface Box { x: number; y: number; w: number; h: number }
+/** How much larger the map's labels and words are drawn on a small view: they are made for a map at about three fifths
+ *  of its size, and figures 20 units high then show 12 pixels high at least (11 on a phone: larger, and a label could
+ *  no longer stand clear of the build sites). */
+export const labelScale = (scale: number) => Math.max(1, Math.min(1.8, 0.62 / scale));
+/** How far round a build site the labels leave free: what a node standing there takes, with the marks at its corners. */
+export const NODE_ROOM = 50;
+
+/** Where a label `w` by `h` stands beside the point `a`: the nearest place, above it if it can be, that covers none of
+ *  what must stay in view (`keep`: build sites and nodes, as circles), no label already set (`taken`) and as little as
+ *  it can of the vessels (`lines`: points along them). It is always wholly inside `area`. */
+export function labelSpot(a: Vec, w: number, h: number, area: Box, keep: readonly (Vec & { r: number })[], taken: readonly Box[] = [], lines: readonly Vec[] = []): Box {
+  let best: Box = { x: a.x - w / 2, y: a.y - h, w, h }, least = Infinity;
+  for (const gap of [18, 40, 66, 96, 130, 170, 220, 280, 350, 430]) {
+    for (let i = 0; i < 24; i++) {
+      const t = -Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12), ux = Math.cos(t), uy = Math.sin(t);
+      // (from a point the label's edge is `gap` away from, whichever side it stands on)
+      const reach = Math.min(Math.abs(ux) > 1e-6 ? w / 2 / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? h / 2 / Math.abs(uy) : Infinity) + gap;
+      const x = Math.max(area.x, Math.min(area.x + area.w - w, a.x + ux * reach - w / 2)), y = Math.max(area.y, Math.min(area.y + area.h - h, a.y + uy * reach - h / 2));
+      const off = (q: Vec) => Math.hypot(Math.max(x - q.x, 0, q.x - x - w), Math.max(y - q.y, 0, q.y - y - h));
+      let cost = Math.hypot(x + w / 2 - a.x, y + h / 2 - a.y) * 0.5 + (1 + uy) * 8;
+      if (off(a) < 12) cost += 900;
+      for (const q of keep) { const d = off(q); if (d < q.r) cost += 300 + (q.r - d) * 6; }
+      for (const b of taken) if (x < b.x + b.w + 6 && b.x < x + w + 6 && y < b.y + b.h + 6 && b.y < y + h + 6) cost += 1500;
+      for (const q of lines) if (off(q) < 16) cost += 40;
+      if (cost < least) { least = cost; best = { x, y, w, h }; }
+    }
+  }
+  return best;
+}
+
+/** A note about something the organ is drawn with, written on the organ itself to the left of it, line under line: there
+ *  it covers no vessel, build site or pathogen. Where each line ends and stands, at `size` on a full view. */
+export const noteBeside = (at: Vec, words: readonly string[], label: number, size = 19): { text: string; x: number; y: number; size: number }[] =>
+  words.map((text, i) => ({ text, x: at.x - 44, y: at.y + 8 - (words.length - 1 - i) * size * label * 1.12, size: size * label }));
+
 /** One of each cluster of points: those, in the order given, with none already kept within `reach` of them. A word that
  *  stands beside a group is written once, not once for every body in it. */
 export function onePerGroup<T extends Vec>(list: readonly T[], reach: number): T[] {
@@ -96,4 +133,10 @@ export function shownPos(p: Pathogen): Vec & { angle: number } {
 export function drawOrder<T extends { type: PathogenType; id: number }>(list: readonly T[], progress: (p: T) => number): T[] {
   const rank = (p: T) => (classOf(p.type) === 'boss' ? 2 : CONFIG.pathogens[p.type].taxon || p.type === 'infected' ? 1 : 0);
   return [...list].sort((a, b) => rank(a) - rank(b) || progress(a) - progress(b) || a.id - b.id);
+}
+/** Something worked out again only when its key changes: the labels' places, so that no frame pays for looking and none
+ *  of them jumps while the others come and go. */
+export function once<T>(): (key: string, make: () => T) => T {
+  let had: string | null = null, got: T;
+  return (key, make) => { if (key !== had) { got = make(); had = key; } return got; };
 }

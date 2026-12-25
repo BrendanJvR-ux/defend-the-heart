@@ -63,6 +63,16 @@ const TRAIT: Record<NodeType, { name: string; text: string }> = {
   cmp: { name: 'Marks', text: `Each hit marks its target, up to ${CMP.max} times. A mark makes all damage to it higher: in full if it is thin-walled, ${share(CMP.thick / CMP.thin)} if thick-walled, ${share(CMP.virus / CMP.thin)} for a virus.` },
   igd: { name: 'Booster', text: `Fires nothing: it lifts every other node in its reach, on any vessel. Several add up, to +${pc(CONFIG.evolve.igd.cap)}.` },
 };
+/** A kind in one line, where it is chosen by touch: a narrow list, so that the site stays in sight beside it. */
+export function kindLine(s: State, t: NodeType): string {
+  const waves = igeLife(s);
+  const lines: Record<NodeType, string> = {
+    igm: TRAIT.igm.text, igg: 'Double on its target, little on the rest.', iga: 'Slows what it strikes, which splits later.',
+    ige: `Hits hardest and furthest; lasts ${waves} wave${waves === 1 ? '' : 's'}.`, ifn: 'Slows and burns every virus in its reach.',
+    cmp: 'Marks its target: other hits hurt it more.', igd: 'Lifts every other node in its reach.',
+  };
+  return lines[t];
+}
 
 /** What an IgG is aimed at: the pathogen's picture, its name, its shape and stain, and (`button`) the way to change it. */
 function aimHtml(targets: readonly BacteriumType[], bug: NonNullable<CardView['bug']>, button: string): string {

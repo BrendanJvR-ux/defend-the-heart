@@ -190,9 +190,10 @@ function groupRow(d: AttackDraft, i: number): string {
       ${vs.length > 1 ? `<label class="agMove"><small>Send up another vessel:</small><select data-ag="vessel" data-i="${i}" aria-label="Vessel for group ${i + 1}">${vs.map((v) => `<option value="${v.id}" ${v.id === g.vessel ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}</li>`;
 }
 
+/** What the plan leaves to spend (what it has spent, and of how much, is in the top bar). */
 const budgetBar = (d: AttackDraft) => {
-  const chk = checkPlan(d.level, d.groups), pct = Math.min(100, (chk.cost / chk.budget) * 100);
-  return `<p class="budget ${chk.cost > chk.budget ? 'over' : ''}"><span><b>${chk.cost}</b> of ${chk.budget} spent</span><span class="bar"><i style="width:${pct}%"></i></span></p>`;
+  const chk = checkPlan(d.level, d.groups), left = chk.budget - chk.cost, pct = left < 0 ? 100 : (left / chk.budget) * 100;
+  return `<p class="budget ${left < 0 ? 'over' : ''}"><span>${left < 0 ? `<b>${-left}</b> over budget` : `<b>${left}</b> left to spend`}</span><span class="bar"><i style="width:${pct}%"></i></span></p>`;
 };
 
 /** The pop-up beside a vessel tapped while planning: what is going up it, and what more can be sent. */

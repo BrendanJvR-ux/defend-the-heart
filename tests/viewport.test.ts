@@ -3,8 +3,10 @@
 // map is eased, a change of window is taken at once; and a card laid over the map takes the place that covers least.
 import { describe, it, expect } from 'vitest';
 import { fitFrame, frameToScreen, frameToWorld, frameVisible, Viewport, VIEW_EASE, roundOut, covers, canvasDensity, autoScale, NO_INSETS, type Insets } from '../src/viewport';
-import { pickSpot, type Circle } from '../src/callout';
-import { W, H } from '../src/level';
+import { edgeSpots, pickSpot, playCircles, type Circle } from '../src/callout';
+import { W, H, HEART, loadLevel } from '../src/level';
+import { beadRing } from '../src/stage';
+import { LEVELS } from '../src/config';
 
 /** The window sizes the layout is checked at. */
 const SIZES: [number, number][] = [[2560, 1440], [1920, 1080], [1728, 1117], [1440, 900], [1366, 768], [1363, 936], [1280, 800], [1280, 720], [1024, 768], [960, 600], [960, 540], [800, 600]];
@@ -137,6 +139,20 @@ describe('a card laid over the map', () => {
     expect(pickSpot(spots, 290, 120, vessel, spots[2])).toEqual(spots[2]); // as clear as the best
     expect(pickSpot(spots, 290, 120, vessel, spots[1])).toEqual(spots[0]); // over the vessel: it moves
     expect(pickSpot(spots, 290, 120, vessel, { left: 2000, top: 2000 })).toEqual(spots[0]); // (a place from another window)
+  });
+  it('counts what matters more by its weight', () => {
+    const organ: Circle = { x: 150, y: 460, r: 40 }, two = [{ left: 8, top: 400 }, { left: 800, top: 200 }];
+    expect(pickSpot(two, 290, 120, [...vessel, organ])).toEqual(two[0]);
+    expect(pickSpot(two, 290, 120, [...vessel, { ...organ, weight: 9 }])).toEqual(two[1]);
+  });
+  it('a tip leaves the organ in sight, on a phone too: an eighth of it hidden at most, where a third or more was', () => {
+    for (let i = 0; i < LEVELS.length; i++) for (const [bw, bh, ins, w, h] of [[844, 390, { top: 40, right: 142, bottom: 4, left: 0 }, 330, 132], [1440, 900, { top: 62, right: 66, bottom: 8, left: 0 }, 360, 130], [1024, 768, { top: 62, right: 66, bottom: 8, left: 0 }, 360, 130]] as const) {
+      loadLevel(i);
+      const f = fitFrame(W, H, bw, bh, ins), ring = beadRing(LEVELS[i], 1.2), play = playCircles(f, ring), o = frameToScreen(f, HEART.x, HEART.y), rx = ring.rx * f.scale, ry = ring.ry * f.scale;
+      const s = pickSpot(edgeSpots(w, h, { x0: 10, x1: bw - ins.right - 10, y0: ins.top + 2, y1: bh - ins.bottom - 10 }, [1, 0.55, 0.12]), w, h, play);
+      const over = Math.max(0, Math.min(s.left + w, o.x + rx) - Math.max(s.left, o.x - rx)) * Math.max(0, Math.min(s.top + h, o.y + ry) - Math.max(s.top, o.y - ry));
+      expect(over / (4 * rx * ry), `${LEVELS[i].organ} at ${bw}x${bh}`).toBeLessThan(0.13);
+    }
   });
   it('counts a box to keep clear by its own width and height', () => {
     const tip: Circle = { x: 190, y: 700, r: 182, ry: 60 };

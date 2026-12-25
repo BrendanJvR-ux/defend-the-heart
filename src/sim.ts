@@ -444,6 +444,7 @@ export interface State {
   floaters: Floater[];
   /** Messages for the player (shown beside the map, not on it); the page takes them as it shows them. */
   notices: string[];
+  /** What the map shows by itself, in words: for a screen reader, not written over the play as well. */ asides?: string[];
   spawns: Spawn[];
   waveTime: number;
   time: number;
@@ -1471,7 +1472,7 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   if (dm && p.hp > 0 && p.hp <= p.maxHp / 2 && !(p.dormantT ?? 0) && (p.dormantUsed ?? 0) < dm.times) {
     p.dormantT = dm.for; p.dormantUsed = (p.dormantUsed ?? 0) + 1;
     const q = pathogenPos(p);
-    s.floaters.push({ x: q.x, y: q.y - 60, text: 'Dormant!', t: 0, color: '#5a2878' });
+    s.floaters.push({ x: q.x, y: q.y - 82, text: 'Dormant!', t: 0, color: '#5a2878' });
   }
   const ph = CONFIG.pathogens[p.type].phase2;
   if (ph && !p.phased && p.hp > 0 && p.hp <= p.maxHp * CONFIG.bossPhase.at) enterPhase(s, p);
@@ -1542,7 +1543,7 @@ function enterPhase(s: State, p: Pathogen) {
   p.phased = true;
   if (ph.spill) spill(s, p, ph.spill.type, ph.spill.count, ph.spill.hpFactor);
   s.rings.push({ x: q.x, y: q.y, r: 64, t: 0, dur: 1.1, kind: 'phase', ptype: p.type });
-  s.floaters.push({ x: q.x, y: q.y - 64, text: 'Second phase!', t: 0, color: '#9a2a1e', size: 26 });
+  s.floaters.push({ x: q.x, y: q.y - 82, text: 'Second phase!', t: 0, color: '#9a2a1e', size: 26 });
   // told once: the boss wave sends one up every vessel, and the rest turn the same way
   if (!s.pathogens.some((o) => o !== p && o.type === p.type && o.phased)) s.notices.push(`The ${bossName(p.type)} turns at half health: ${ph.text}.`);
 }
@@ -1673,10 +1674,12 @@ function loseCell(s: State, c: WhiteCell) {
   s.notices.push(`The spleen will remake it in ${r.after} s`);
 }
 
-/** Liver: where the gallbladder sits, just outside the bead of health at which it bursts. */
+/** Liver: where the gallbladder hangs, out from under the right lobe (as shares of the organ's half-widths). Its
+ *  drawing, the note about it and the bile it sprays all go by this one place; no rule does. */
+export const GALLBLADDER = { x: 175 / 300, y: 62 / 150 };
 export function gallbladderAt(level: number): Vec {
-  const L = LEVELS[level], gb = L.gallbladder!, n = L.hp, at = Math.floor(n * gb.at), a = -Math.PI / 2 + ((at - 0.5) / n) * Math.PI * 2;
-  return { x: HEART.x + Math.cos(a) * (L.map.rx + 82), y: HEART.y + 4 + Math.sin(a) * (L.map.ry + 82) };
+  const { center: c, rx, ry } = LEVELS[level].map;
+  return { x: c.x + GALLBLADDER.x * rx, y: c.y + GALLBLADDER.y * ry };
 }
 /** Liver: the first time its health falls to the threshold, the gallbladder bursts and bile destroys lymph nodes
  *  at random (chosen with the game's seeded random source), leaving green stains where they stood. */
@@ -1869,7 +1872,7 @@ export function step(s: State, dtRaw: number) {
     if (sp.warned || !CONFIG.pathogens[sp.type].boss || sp.at - s.waveTime > CONFIG.bossWarning) continue;
     sp.warned = true;
     s.warnings.push({ vessel: sp.vessel, at: sp.at });
-    if (s.warnings.filter((w) => w.at > s.waveTime).length === 1) s.notices.push(`Boss incoming: the ${bossName(sp.type)}, up the ${(entryDef(entryOf(sp.vessel))?.name ?? 'vessel').toLowerCase()} in ${Math.max(1, Math.round(sp.at - s.waveTime))} s!`);
+    if (s.warnings.filter((w) => w.at > s.waveTime).length === 1) (s.asides ??= []).push(`Boss incoming: the ${bossName(sp.type)}, up the ${(entryDef(entryOf(sp.vessel))?.name ?? 'vessel').toLowerCase()} in ${Math.max(1, Math.round(sp.at - s.waveTime))} s!`);
   }
   s.warnings = s.warnings.filter((w) => w.at > s.waveTime - 1.5);
   tickEvent(s);
@@ -2337,6 +2340,7 @@ function jump(s: State, p: Pathogen) {
   s.floaters.push({ x: to.x, y: to.y - 26, text: 'Jumped!', t: 0, color: '#8a2ab8', size: 16 });
 }
 
+const ACROSS = 'Burrowed across!';
 /** A burrowing boss surfaces in a neighbouring vessel (the next one round, as they enter the map), as far along it. */
 function burrowAcross(s: State, p: Pathogen) {
   const e = entryOf(p.vessel), i = ENTRY_IDS.indexOf(e);
@@ -2346,7 +2350,8 @@ function burrowAcross(s: State, p: Pathogen) {
   p.vessel = r; p.s = Math.max(0, alongOwn(r, share)); p.committed = p.s >= forkAt(r);
   const to = pathogenPos(p);
   s.rings.push({ x: from.x, y: from.y, r: 30, t: 0, dur: 0.5, kind: 'cancel' }, { x: to.x, y: to.y, r: 40, t: 0, dur: 0.6, kind: 'jump' });
-  s.floaters.push({ x: to.x, y: to.y - 40, text: 'Burrowed across!', t: 0, color: '#6a2a1a', size: 18 });
+  // (a swarm goes down as one: said once; over a boss clear of its ring)
+  if (!s.floaters.some((f) => f.text === ACROSS && f.t < 1)) s.floaters.push({ x: to.x, y: to.y - (CONFIG.pathogens[p.type].boss ? 78 : 40), text: ACROSS, t: 0, color: '#6a2a1a', size: 20 });
 }
 
 /** An undecided pathogen reaches its vessel's fork: the vessel's pathogens take its branches in turn, first branch

@@ -8,14 +8,19 @@ import { organArt, motion, display, QUALITY } from './draw';
 import { paper, seeded } from './ink';
 import { icon, unitIcon } from './icons';
 
+/** How tall the title's choices are in an upright window, from the game's name to the foot (CSS pixels), and where they
+ *  begin there: a little below the middle, or higher if they would not fit (the style sheet's .titleScreen has the same). */
+export const TITLE_ROOM = 545;
+export const titleTop = (H: number) => Math.max(H * 0.2, Math.min(H * 0.52, H - TITLE_ROOM));
+/** A phone held sideways: the choices take more of the width, so the heart moves left. */
+const short = (H: number) => H <= 540;
+/** Where the choices begin in a wide window, beside the heart (the style sheet's .titleScreen has the same). */
+export const titleChoices = (W: number, H: number) => W - (short(H) ? 10 + W * 0.56 : W * 0.03 + Math.min(W * 0.46, 560));
 /** Where the heart sits and how big, from the screen's size (CSS pixels). */
 export function titleLayout(W: number, H: number): { cx: number; cy: number; size: number } {
-  const wide = W / H > 1.15;
-  // wide screens: the heart on the left, the choices on the right; tall ones: the heart high, the choices under it
-  // (a short screen, a phone held sideways: the choices take more of the width, so the heart moves left)
-  const short = H < 540;
-  const size = wide ? Math.min(H * 0.62, W * (short ? 0.32 : 0.4)) : Math.min(W * 0.62, H * 0.32);
-  return wide ? { cx: W * (short ? 0.22 : 0.32), cy: H * 0.5, size } : { cx: W * 0.5, cy: H * 0.25, size };
+  // wide screens: the heart on the left, the choices on the right; tall ones: the heart in the room above the choices
+  if (W / H <= 1.15) { const top = titleTop(H); return { cx: W * 0.5, cy: top * 0.47, size: Math.min(W * 0.62, top * 0.6) }; }
+  return { cx: W * (short(H) ? 0.22 : 0.32), cy: H * 0.5, size: Math.min(H * 0.62, W * (short(H) ? 0.32 : 0.4)) };
 }
 
 /** The heart's beat: two bumps a cycle (the lub, the dub), 0 at rest and 1 at the strongest contraction. */
@@ -36,7 +41,7 @@ interface Raider { a: number; s: number; kind: PathogenType; img: HTMLImageEleme
 let canvas: HTMLCanvasElement | null = null, ctx: CanvasRenderingContext2D | null = null;
 let raf = 0, running = false, W = 0, H = 0, dpr = 1, laidFor = '';
 let bg: HTMLCanvasElement | null = null, heartImg: { img: HTMLCanvasElement; px: number; half: number } | null = null;
-let arteries: Artery[] = [];
+let arteries: Artery[] = [], labels: PageLabel[] | null = null;
 let raiders: Raider[] = [];
 let nextRaider = 3;
 let mood = 0, moodTarget = 0, phase = 0, last = 0, t = 0;
@@ -59,6 +64,54 @@ function along(a: Artery, s: number) {
   return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, ang: Math.atan2(q.y - p.y, q.x - p.x) };
 }
 
+/** The arteries, from the heart's top and sides out past the page's edges. None lies behind the game's name: in a wide
+ *  window the one towards the choices sinks at once and runs on behind the buttons; in an upright one, where the name
+ *  stands below the heart, the lower ones leave by the sides. */
+export function titleArteries(W: number, H: number): Artery[] {
+  const { cx, cy, size } = titleLayout(W, H), wide = W / H > 1.15, R = seeded(5);
+  // (upright: how low one ends that has passed the name's end by the height the name begins at)
+  const past = (k: number) => (cy + (titleTop(H) - cy) * k) / H;
+  const ends = [[-0.15, -0.2], [-0.2, 0.55], ...(wide ? [[0.08, 1.15], [0.62, 1.2], [1.2, 0.86], [1.18, 0.47]] : [[-0.15, past(2.6)], [1.2, 0.5], [1.25, past(2.9)], [1.18, 0.12]]), [0.55, -0.2]];
+  return ends.map(([ex, ey], i) => {
+    const a = { x: cx + (ex - 0.5) * size * 0.25, y: cy - size * 0.18 + ((i === 5 ? 0.12 : ey) - 0.5) * size * 0.2 };
+    const b = { x: ex * W, y: ey * H }, c = { x: (a.x + b.x) / 2 + (R() - 0.5) * W * 0.25, y: (a.y + b.y) / 2 + (R() - 0.5) * H * 0.25 };
+    if (i === 5 && wide) { c.x = titleChoices(W, H); c.y = H * 0.53; }
+    return { ...curve(a, c, b), w: Math.max(9, size * (0.05 - i * 0.002)) };
+  });
+}
+
+/** The trace across the foot of the page: its height at rest and the tallest it beats. */
+// (in a low window it runs lower and beats less, so that the caption stands on clean paper between it and the heart's shadow)
+export const titleTrace = (W: number, H: number) => { const { cy, size } = titleLayout(W, H); return short(H) ? { y: H - 26, amp: 10 } : { y: Math.min(H - 34, cy + size * 0.78), amp: Math.max(14, size * 0.07) }; };
+/** The heart's shadow on the page. */
+export const titleShadow = (W: number, H: number) => { const { cx, cy, size } = titleLayout(W, H); return { x: cx + size * 0.06, y: cy + size * 0.5, rx: size * 0.36, ry: size * 0.07 }; };
+const labelEm = (size: number) => Math.max(11, size * 0.034);
+interface PageLabel { text: string; /** Its left edge and its baseline. */ x: number; y: number; w: number; /** The part of the heart it names, and where the line from there ends. */ line?: [number, number, number, number] }
+/** The page's words: the heart's parts, each with a line to it, and the plate's caption. Each stands clear of the
+ *  arteries, the heart's shadow and the others, above the trace and beside the choices, a little higher or lower than its own place if
+ *  need be, and is left out where nothing is free. `width`: how wide a text is. */
+export function titleLabels(W: number, H: number, width: (text: string) => number): PageLabel[] {
+  const { cx, cy, size } = titleLayout(W, H), wide = W / H > 1.15, em = labelEm(size), room = wide ? titleChoices(W, H) - em * 1.5 : W - 28, arteries = titleArteries(W, H), trace = titleTrace(W, H), dark = titleShadow(W, H);
+  const out: PageLabel[] = [], near = [0, -0.05, 0.05, -0.1, 0.1, -0.16, 0.16, -0.22, 0.22];
+  const shaded = (x: number, y: number, w: number) => ((Math.max(x, Math.min(x + w, dark.x)) - dark.x) / dark.rx) ** 2 + ((Math.max(y - em * 0.75, Math.min(y, dark.y)) - dark.y) / dark.ry) ** 2 < 1.02;
+  const free = (x: number, y: number, w: number) => x >= 28 && x + w <= room && y - em > 28 && y < trace.y - trace.amp && !shaded(x, y, w)
+    && out.every((l) => x >= l.x + l.w + em * 1.5 || l.x >= x + w + em * 1.5 || Math.abs(y - l.y) >= em * 1.8)
+    && arteries.every((a) => a.pts.every((p) => Math.hypot(Math.max(x - p.x, 0, p.x - x - w), Math.max(y - em * 0.8 - p.y, 0, p.y - y)) > a.w / 2 + 3));
+  const parts: [string, number, number, number, number][] = [
+    ['Aorta', 0.1, -0.52, 0.42, -0.62], ['Vena cava superior', -0.17, -0.48, -0.62, wide ? -0.58 : -0.3], ['Ventriculus sinister', 0.22, 0.14, 0.6, 0.3],
+    ['Atrium dextrum', -0.25, -0.05, -0.66, wide ? 0.05 : -0.04], ['Apex cordis', 0.22, 0.32, wide ? 0.38 : 0.57, 0.55],
+  ];
+  // the plate's caption first, under the heart; then each label where there is room for it, clear of the caption too
+  const caption = 'Fig. 1 · Cor humanum, a fronte', cw = width(caption), y = Math.min(cy + size * 0.66, trace.y - trace.amp - 4), at = cx - cw / 2;
+  const shift = near.concat(0.3, -0.3, 0.4, -0.4).find((o) => free(at + o * size, y, cw));
+  if (shift !== undefined) out.push({ text: caption, x: at + shift * size, y, w: cw });
+  for (const [text, ax, ay, lx, ly] of parts) {
+    const w = width(text), end = cx + lx * size, x = lx < 0 ? end - 4 - w : end + 4, off = near.find((o) => free(x, cy + (ly + o) * size + 4, w));
+    if (off !== undefined) out.push({ text, x, y: cy + (ly + off) * size + 4, w, line: [cx + ax * size, cy + ay * size, end, cy + (ly + off) * size] });
+  }
+  return out;
+}
+
 /** Lay the page out for the screen's size: the paper, the arteries, the heart's picture at a size that stays sharp. */
 function layout() {
   if (!canvas) return;
@@ -68,19 +121,11 @@ function layout() {
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   bg = document.createElement('canvas'); bg.width = canvas.width; bg.height = canvas.height;
   const b = bg.getContext('2d')!; b.scale(dpr, dpr); paper(b, W, H, 11);
-  const { cx, cy, size } = titleLayout(W, H);
+  const { size } = titleLayout(W, H);
   // the heart's picture: its drawing is about 330 map units tall, so this many pixels a unit
   const px = Math.max(0.3, Math.round(((size / 330) * dpr) * 4) / 4);
   if (!heartImg || heartImg.px !== px) { const a = organArt(LEVELS[0], px); heartImg = { img: a.img, px, half: a.half }; }
-  // arteries from the heart's top and sides out past the page's edges
-  const ends = [[-0.15, -0.2], [-0.2, 0.55], [0.08, 1.15], [0.62, 1.2], [1.2, 0.86], [1.18, 0.12], [0.55, -0.2]];
-  const R = seeded(5);
-  arteries = ends.map(([ex, ey], i) => {
-    const a = { x: cx + (ex - 0.5) * size * 0.25, y: cy - size * 0.18 + (ey - 0.5) * size * 0.2 };
-    const b = { x: ex * W, y: ey * H }, c = { x: (a.x + b.x) / 2 + (R() - 0.5) * W * 0.25, y: (a.y + b.y) / 2 + (R() - 0.5) * H * 0.25 };
-    const k = curve(a, c, b);
-    return { ...k, w: Math.max(9, size * (0.05 - i * 0.002)) };
-  });
+  arteries = titleArteries(W, H); labels = null;
 }
 
 function drawArteries(beat: number) {
@@ -104,30 +149,22 @@ function drawArteries(beat: number) {
   g.restore();
 }
 
-/** Faint labels with leader lines to the heart, a ruled frame and a small diagram: the page of the book. */
-function drawPage(cx: number, cy: number, size: number) {
+/** The page of the book round the heart: a ruled frame, faint labels with leader lines, the plate's caption. */
+function drawPage(size: number) {
   const g = ctx!;
   g.save();
   g.strokeStyle = 'rgba(35,26,20,0.35)'; g.lineWidth = 1;
   g.strokeRect(14.5, 14.5, W - 29, H - 29); g.strokeRect(19.5, 19.5, W - 39, H - 39);
-  g.font = `italic ${Math.max(11, size * 0.034)}px Palatino, 'Palatino Linotype', Georgia, serif`;
-  g.fillStyle = 'rgba(35,26,20,0.5)';
-  const labels: [string, number, number, number, number][] = [
-    ['Aorta', 0.1, -0.52, 0.42, -0.62], ['Vena cava superior', -0.17, -0.48, -0.62, -0.58], ['Ventriculus sinister', 0.22, 0.14, 0.6, 0.3],
-    ['Atrium dextrum', -0.25, -0.05, -0.66, 0.05], ['Apex cordis', 0.22, 0.32, 0.38, 0.55],
-  ];
-  // (on a wide screen the choices stand to the heart's right, so the labels that side are left out)
-  const wide = W / H > 1.15, room = wide ? W * 0.5 : W - 28;
-  for (const [txt, ax, ay, lx, ly] of labels) {
-    const A = { x: cx + ax * size + lean.x * 0.5, y: cy + ay * size + lean.y * 0.5 }, L = { x: cx + lx * size, y: cy + ly * size };
-    const tw = g.measureText(txt).width;
-    if (lx < 0 ? L.x - 4 - tw < 28 : L.x + 4 + tw > room) continue;
-    g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(L.x, L.y); g.setLineDash([2, 3]); g.stroke(); g.setLineDash([]);
-    g.beginPath(); g.arc(A.x, A.y, 1.8, 0, Math.PI * 2); g.fill();
-    g.textAlign = lx < 0 ? 'right' : 'left'; g.fillText(txt, L.x + (lx < 0 ? -4 : 4), L.y + 4);
+  g.font = `italic ${labelEm(size)}px Palatino, 'Palatino Linotype', Georgia, serif`; g.fillStyle = 'rgba(35,26,20,0.52)'; g.textAlign = 'left';
+  for (const l of (labels ??= titleLabels(W, H, (x) => g.measureText(x).width))) {
+    if (l.line) {
+      const [ax, ay, lx, ly] = l.line, x = ax + lean.x * 0.5, y = ay + lean.y * 0.5;
+      g.strokeStyle = 'rgba(35,26,20,0.35)'; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, y); g.lineTo(lx, ly); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(x, y, 1.8, 0, Math.PI * 2); g.fill();
+    }
+    // (the paper shows round the letters, so no line of the page runs through a word)
+    g.strokeStyle = 'rgba(240,229,203,0.8)'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText(l.text, l.x, l.y); g.fillText(l.text, l.x, l.y);
   }
-  g.textAlign = 'center'; g.fillStyle = 'rgba(35,26,20,0.55)';
-  g.fillText('Fig. 1 · Cor humanum, a fronte', cx, cy + size * 0.66);
   g.restore();
 }
 
@@ -139,7 +176,8 @@ function drawHeart(cx: number, cy: number, size: number, beat: number) {
   const x = cx + lean.x, y = cy + lean.y + size * 0.08;
   // its shadow on the page, tightening as it contracts
   g.save(); g.fillStyle = `rgba(70,40,30,${0.16 + beat * 0.05})`;
-  g.beginPath(); g.ellipse(x + size * 0.06, y + size * 0.42, size * (0.36 - beat * 0.02), size * 0.07, 0, 0, Math.PI * 2); g.fill(); g.restore();
+  const dark = titleShadow(W, H);
+  g.beginPath(); g.ellipse(dark.x + lean.x, dark.y + lean.y, dark.rx - size * beat * 0.02, dark.ry, 0, 0, Math.PI * 2); g.fill(); g.restore();
   g.drawImage(h.img, x - side / 2, y - side / 2 - size * 0.12, side, side);
   // a faint warm glow on the beat
   if (beat > 0.05) {
@@ -183,8 +221,8 @@ function drawRaiders(dt: number) {
 }
 
 /** The ECG across the foot of the page, the newest of it at the right, in time with the beat. */
-function drawEcg(cy: number, size: number) {
-  const g = ctx!, y0 = Math.min(H - 34, cy + size * 0.78), amp = Math.max(14, size * 0.07);
+function drawEcg() {
+  const g = ctx!, { y: y0, amp } = titleTrace(W, H);
   const x0 = W * 0.06, x1 = W * 0.94, n = ecgTrail.length;
   if (n < 2) return;
   g.save(); g.lineJoin = 'round';
@@ -219,10 +257,10 @@ function frame(now: number) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.drawImage(bg!, 0, 0, W, H);
   drawArteries(beat);
-  drawPage(cx, cy, size);
+  drawPage(size);
   drawRaiders(dt);
   drawHeart(cx, cy, size, beat);
-  drawEcg(cy, size);
+  drawEcg();
   if (!motion.reduced) raf = requestAnimationFrame(frame);
 }
 

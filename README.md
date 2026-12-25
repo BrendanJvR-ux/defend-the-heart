@@ -139,7 +139,7 @@ npm run build      # type-check and build into dist/
 | `src/telemetry.ts` | The local-only play data. |
 | `src/sound.ts` | Sound and music, made on the fly with Web Audio. |
 | `public/` | The web app manifest, icons and the offline service worker. |
-| `tests/` | Rule tests, scripted players and the balance lab (`tests/balance/`: also the duel lab, `comboProbe.ts` for the immune combinations, `perf.ts` timing the simulation under a swarm and `leakProbe.ts` for state that keeps growing). `tests/fixtures/saves/` holds saves made by earlier versions, which must still load. |
+| `tests/` | Rule tests, scripted players (`players.ts`), a page without a screen to test the drawing on (`fakePage.ts`) and the balance lab (`tests/balance/`: also the duel lab, `comboProbe.ts` for the immune combinations, `perf.ts` timing the simulation under a swarm and `leakProbe.ts` for state that keeps growing). `tests/fixtures/saves/` holds saves made by earlier versions, which must still load. |
 
 `IMPLEMENTATION_PLAN.md` tracks the current polish work. `docs/README-history.md` is the old README: the design and balance history.
 

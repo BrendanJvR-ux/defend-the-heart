@@ -60,9 +60,15 @@ describe('What a page covers is out of reach', () => {
   it('the map with all that lies on it, and the panel, whenever a page is open; the top bar where the page lies over it', () => {
     const f = part('syncReach');
     expect(f).toMatch(/for \(const e of \$\('field'\)\.children\) if \(e !== menuEl\) \(e as HTMLElement\)\.inert = open;/); expect(f).toContain('panel.inert = open;');
-    expect(f).toMatch(/\['hud', 'foot'\]\) \$\(id\)\.inert = open && \(!gameShown \|\| layout === 'compact'\)/);
+    expect(f).toMatch(/\['hud', 'foot'\]\) \$\(id\)\.inert = open && \(!gameShown \|\| layout !== 'shell'\)/);
   });
   it('from the moment it opens until it closes, and when the window changes its shape meanwhile', () => {
     for (const f of ['showPage', 'closeMenu', 'applyLayout']) expect(part(f), f).toContain('syncReach();');
   });
+});
+
+describe('A touch does one thing', () => {
+  // (a browser makes a click of a touch, on whatever lies there when the finger is lifted: a list or a card opened by
+  //  the touch, if it lay under the finger, was answered by it at once, and a node was bought that nobody chose)
+  it('no click follows a touch on the map', () => expect(main).toMatch(/\ncanvas\.addEventListener\('touchend', \(e\) => \{ if \(e\.cancelable\) e\.preventDefault\(\); \}\);/));
 });

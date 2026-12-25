@@ -5,7 +5,8 @@ import { CONFIG, NODE_TYPES, igaHold, type BacteriumType, type NodeType } from '
 import * as M from '../src/level';
 import { newGame, startWave, step, levelUpPrice, nodeRange, PRIORITIES, type LymphNode, type State } from '../src/sim';
 import { EVOLVED, EVOLUTION, nodeTitle } from '../src/evolution';
-import { figuresOf, gainsOf, nodeCardHtml, type CardView } from '../src/nodeCard';
+import { figuresOf, gainsOf, kindLine, nodeCardHtml, type CardView } from '../src/nodeCard';
+import { inspectHtml } from '../src/inspect';
 import { mk, quiet } from './players';
 
 const V0 = M.VESSEL_IDS[0], SITES0 = M.SITES.filter((x) => x.vessel === V0 && x.index >= 0);
@@ -104,5 +105,29 @@ describe('The card', () => {
   });
   it('a boosted node says by how much; one that is not says nothing of it', () => {
     const s = game(), n = stand(s, 'igm'); expect(text(card(s, n))).not.toContain('IgD'); stand(s, 'igd', 1, SITES0[2]); expect(text(card(s, n))).toContain('+20% from an IgD');
+  });
+});
+
+describe('A pathogen\'s figures', () => {
+  const figs = (h: string) => [...h.matchAll(/<li[^>]*><b>([^<]+)<\/b><small>([^<]+)<\/small>/g)].map((m) => `${m[1]} ${m[2]}`);
+  it('stand in the same small table as a node\'s, each under its number, and nowhere else on the card', () => {
+    const s = game(); startWave(s); s.spawns = []; s.pathogens = [];
+    const p = mk(s, 'saureus', V0, 200), st = CONFIG.pathogens.saureus, h = inspectHtml(s, p), got = figs(h);
+    expect(got.map((x) => x.replace(/^\S+ /, ''))).toEqual(['speed', 'organ damage', 'to a white cell', 'energy a kill']);
+    expect(got[1]).toBe(`${st.heartDamage} organ damage`); expect(got[2]).toBe(`${st.contactDps}/s to a white cell`); expect(got[3]).toMatch(/^\+\d+ energy a kill$/);
+    expect(h.match(/organ damage/gi)).toHaveLength(1); expect(h).toContain('<ul class="ncFigs">');
+  });
+  it('one that does nothing to a white cell has three; one that is slowed says to how much', () => {
+    const s = game(); startWave(s); s.spawns = []; s.pathogens = [];
+    const calm = (Object.keys(CONFIG.pathogens) as (keyof typeof CONFIG.pathogens)[]).find((k) => !CONFIG.pathogens[k].contactDps && !CONFIG.pathogens[k].boss)!;
+    expect(figs(inspectHtml(s, mk(s, calm, V0, 200)))).toHaveLength(3);
+    const p = mk(s, 'saureus', V0, 200); p.slowT = 1; p.slow = 0.6; expect(figs(inspectHtml(s, p))[0]).toContain('speed, slowed to 60%');
+  });
+});
+
+describe('A kind in one line, where it is chosen by touch', () => {
+  it('fits one line of the narrow list, and says how long an IgE lasts with the research there is', () => {
+    const s = game(); for (const t of NODE_TYPES) { const l = kindLine(s, t); expect(l.length, `${t}: ${l}`).toBeLessThanOrEqual(42); expect(l).toMatch(/\.$/); }
+    expect(kindLine(s, 'ige')).toContain('2 waves.'); s.perks = { ...s.perks, igeLife: 1 }; expect(kindLine(s, 'ige')).toContain('3 waves.'); s.perks = { ...s.perks, igeLife: -1 }; expect(kindLine(s, 'ige')).toContain('1 wave.');
   });
 });

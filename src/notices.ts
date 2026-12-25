@@ -68,6 +68,7 @@ export function createNotices(strip: HTMLElement, toastEl: HTMLElement, bossBarE
     if (over && !wasOver) toastT = 0.01;
     wasOver = over;
     if (s.notices.length) { if (!over) toast(s.notices.join(' ')); s.notices = []; }
+    if (s.asides?.length) { say(s.asides.join(' ')); s.asides = []; }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.hidden = true; }
     bossBar(s);
     waveHint(s, dt, hint);

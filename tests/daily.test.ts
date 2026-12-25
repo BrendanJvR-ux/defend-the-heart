@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
 import { newGame, unguarded, placeNode, nodeAt, resumeGame, startWave, waveSpawns, waveHidden, HIDDEN_SHARE } from '../src/sim';
 import { NO_PERKS } from '../src/career';
 import { freshCareer, onOrganEnd, snapshot, lastBests, lastDaily, dayBefore, exportCareer, importCareer, loadCareer, saveCareer, standardPerks, dailyStreakNow, SAVE_KEY, BEFORE_KEY, type KV } from '../src/career';
-import { dailyFor, legacyDailyFor, dailyOfSave, validDaily, SAFE_DAILY, DAILY_BARRED, featuredOf, dailyRating, dailyScore, untilNext, untilNextText, dailyPerks, applyDaily, today, dailyGold, DAILY_MODS, type Daily, type DailyMod } from '../src/daily';
+import { dailyBestText, dailyFor, legacyDailyFor, dailyOfSave, validDaily, SAFE_DAILY, DAILY_BARRED, featuredOf, dailyRating, dailyScore, untilNext, untilNextText, dailyPerks, applyDaily, today, dailyGold, DAILY_MODS, type Daily, type DailyMod } from '../src/daily';
 
 describe('The danger warning before a wave', () => {
   it('names a vessel the next wave comes up with no node in reach, and drops it once one is built', () => {
@@ -48,6 +49,11 @@ describe('A new best', () => {
     expect(win(10, 5)).toEqual([]);
     expect(win(8, 6)).toEqual([]);
     expect(win(14, 2)).toEqual([{ kind: 'health', was: 10, now: 14 }, { kind: 'leaks', was: 5, now: 2 }]);
+  });
+  it('an organ cleared before its record was kept has none to beat: never “was 0”', () => {
+    const c = freshCareer(); c.cleared[0] = true; c.best[0] = 0;
+    const s = newGame(0); s.heartHp = 12; s.phase = 'victory'; onOrganEnd(c, s);
+    expect(lastBests).toEqual([]); expect(c.best[0]).toBe(12);
   });
 });
 
@@ -241,7 +247,29 @@ describe('Saves from before version 1.0: the retired modes', () => {
   });
 });
 
+describe('The Daily Outbreak\'s page', () => {
+  it('says once how today stands: with the best score, not in a line of its own', () => {
+    expect(dailyBestText({ best: null, done: false })).toBe('not played yet');
+    expect(dailyBestText({ best: 340, done: false })).toBe('<b>340</b> points, not yet contained');
+    expect(dailyBestText({ best: 1850, done: true })).toBe('<b>1850</b> points, contained');
+    const page = readFileSync('src/main.ts', 'utf8');
+    expect(page).toMatch(/dailyBestText\(/); expect(page).not.toMatch(/outbreakStatus|Awaiting you/);
+    // (its words stand in the wide column, beside the picture: no place of their own in the grid)
+    expect(readFileSync('src/style.css', 'utf8')).not.toMatch(/\.outbreakText \{[^}]*grid-/);
+  });
+});
+
 import { storageState, loadState } from '../src/career';
+describe('The Daily Outbreak\'s page on a phone', () => {
+  it('its standing words fit: two lines under the card, one for the streak (they were cut in mid-sentence by the page\'s foot)', () => {
+    const src = readFileSync('src/main.ts', 'utf8'), page = src.slice(src.indexOf('function dailyPageHtml'), src.indexOf('const dailyOpen'));
+    const under = page.match(/<p class="sub">(Everyone[^<]+)<\/p>/)![1], streak = page.match(/'(none yet[^']+)'/)![1];
+    expect(under.length, under).toBeLessThanOrEqual(180); expect(streak.length, streak).toBeLessThanOrEqual(44);
+    for (const w of ['same standard research', 'do not count', '1,000 points', 'Losing costs nothing']) expect(under).toContain(w);
+    expect(streak).toContain(`${5 * 10}% more`);
+  });
+});
+
 describe('Saves: the player is told when something is wrong', () => {
   it('storage that refuses to write, or forgets what was written, is found out at once', () => {
     expect(storageState(memory())).toBe('ok');

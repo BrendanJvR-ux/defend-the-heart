@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, NODE_TYPES, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, placeNode, nodeAt, setPriority, prioritiesFor, resumeGame, distinctionsOf, freshTally, type State } from '../src/sim';
+import { newGame, startWave, step, placeNode, nodeAt, buildCheck, iggBuildCheck, setPriority, prioritiesFor, resumeGame, distinctionsOf, freshTally, type State } from '../src/sim';
 import { snapshot } from '../src/career';
 import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from '../src/reveal';
 import { quiet, mk, finishWave } from './players';
@@ -85,6 +85,18 @@ describe('The heart opens a little at a time, a first time only', () => {
     expect(revealed(true, 10).nodes).not.toContain('ige');
     expect(revealed(true, 10).units).not.toContain('basophil');
     expect(revealed(false, 1).nodes).toEqual(NODE_TYPES);
+  });
+});
+
+describe('The kinds of node an organ offers', () => {
+  it('are those that can be placed on it, on every organ: none is listed that a site then refuses', () => {
+    // (the panel and the ring offered complement and IgD on the lungs, and a replayed heart interferon; a press said “unlocks on the liver”)
+    for (let i = 0; i < LEVELS.length; i++) {
+      const s = newGame(i); s.energy = 9999;
+      expect(revealed(false, 1, i).nodes, LEVELS[i].organ).toEqual(NODE_TYPES.filter((t) => (t === 'igg' ? iggBuildCheck(s, M.SITES[0].id) : buildCheck(s, M.SITES[0].id, t)).ok));
+    }
+    expect(revealed(false, 1, 0).nodes).toEqual(['igm', 'igg', 'iga', 'ige']); expect(revealed(false, 1, 1).nodes).toContain('ifn'); expect(revealed(false, 1, 3).nodes).toEqual(NODE_TYPES);
+    expect(revealed(true, 10, 0).nodes).toEqual(['igm', 'igg', 'iga']); // (a first time on the heart: as its waves bring them)
   });
 });
 

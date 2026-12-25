@@ -450,7 +450,7 @@ and endless runs, with effectiveness measured by damage done.
   exit 0); gh-pages is ba8c403, built from e86b1ed. All 13 live files are byte for byte the local build's.
 - Not done: the live site opened in a browser after this deploy.
 
-## The final refinement (2026-12-24; not pushed, not deployed)
+## The final refinement (2026-12-24 and 25; not pushed, not deployed)
 
 The owner's brief in seven phases: battlefield and screen, combat readability, tower evolution, faults (the tutorial's
 state, navigation, polish), redundancy, testing, a visual review. Each phase is committed locally as it is done.
@@ -852,6 +852,80 @@ ear, Safari, Firefox, Edge, a real phone, itch.io itself, a person playing at th
 with cells sent and the fever raised is covered by the tests only. No rule changed: stamp `110g2cz` as before.
 Tests: 1088 pass, 8 skipped, exit 0; type check clean (`tests/write.test.ts`, `tests/inkAhead.test.ts`,
 `tests/watchPanel.test.ts`, `tests/duelPanel.test.ts` and `tests/endCard.test.ts` are new).
+
+### Phase 7: the pictures, before and after
+
+The released build (420fbcc) and this one were photographed in the same sixteen scenes at 1440×900 and at 844×390, the
+phone by touch: title, building, choosing a kind, a placed node, a node's three forms, a wave, a crowded late wave, a
+boss, an organ won, an organ lost, the Daily Outbreak, Infect, planning an attack, attacking. Every pair was looked at,
+and what was still weak was mended, each with a test first.
+
+**Cards over the map stand beside what they are about.** A node's card, the list of kinds, the planner's pop-up, the
+organ's card and the tutorial's callout were placed by four pieces of code of their own; they go by one now
+(`placeCallout`, `layBeside`), measured over every site of all eleven organs:
+
+| Hidden by the card | Before | Now |
+|---|---|---|
+| The organ, by a node's card (average), 1440×900 | 34% | 2% |
+| The organ, by a node's card (average), 1024×768 | 64% | 7% |
+| The node itself, by its own card, on a phone (all 335 sites) | at 255 | at 49 |
+| The vessel being planned, by the planner's pop-up | 38 to 53% | 0 to 16% |
+| The organ, by the planner's pop-up | 20 to 96% | none on a desktop |
+
+By touch the list of kinds is one narrow column beside its site, with the reach it would have in sight; all seven kinds
+show at once on tablets and on phones 340 px high or more.
+
+**What is written on the map.** What a wave sends, an attack's plan and the bosses' tags are drawn in one pattern, their
+figures at least 12 px high (11 on a phone), never over a site, a node or each other, and off the vessels (of 62 labels
+at each of nine window sizes 3 to 26 lay on one, now none, 5 at the largest size on a phone). The words for a run of
+kills stand beside it and never on a node (with every site filled 56% lay on a vessel, now 9%); the combo's count keeps
+one free place through a wave; a boss's countdown goes under the pathogens, and the notes know where it is; an event's
+tag stands beside its vessel; the count of those who got through fades with the trace of them. Nodes are drawn from the
+top of the map down, what a node wears over all of them.
+
+**Quieter waves.** What is new in the Field Guide is one line on the wave's card and on the organ's, the very last
+blow's too, instead of four kinds of notes over the fight; the next wave's advice waits until the wave's card has gone;
+a boss's coming is shown by its tag and its bar, and said in words only to a screen reader; “Burrowed across!” is said
+once instead of five times. A tip on a phone hides an eighth of the organ at most (41% of the liver and 44% of the bone
+marrow before).
+
+**Panel and ring** offer only the kinds the organ allows (all seven were listed on the heart, where three can never be
+built), and what cannot be paid is pale with its price in red; a planner's panel says what is left, the top bar what is
+spent; a pathogen's card has a node's three figures.
+
+**Ends and pages.** An end card's facts and boxes have its full width, no “was 0”, what the gold includes in plain words
+and numbers kept with their words; the Daily Outbreak says once how today stands and fits a phone, 340 px of height
+too; the gallbladder's count is one note on the liver.
+
+**The title.** No artery runs behind the game's name in any window (it did in upright ones); the labels and the caption
+stand clear of arteries, shadow, trace, buttons and each other at every size (on the smallest phones the caption is left
+out: there is no clean paper for it); the NEW tag can be read on the Infect card.
+
+Faults of the released game mended here: the title's last row was cut in upright windows (by 53 px at 768×1024, 66 at
+1000×1000, 105 at 900×900); the Daily page's last paragraph and its buttons lay below the fold on a phone; the title's
+Continue card named the career's difficulty for a game under way on another (a Daily Outbreak or an organ played again
+on Hard said "Normal"). Of this pass's own earlier phases: on a phone a touch on a site could go on as a click into the
+list that had just opened under the finger (8 of 29), and that list covered the site it was for on four of five; now
+every one of 29 opens and stays.
+
+**Speed**, measured as in phase 6, both builds in turn, twice, before this phase's last corrections: 60 frames a second
+in both, 95% of the frames within 16.8 ms. The main thread's work a frame in the last waves of the liver, the stomach
+and the knee: released 4.9 to 5.7 ms, now 3.9 to 4.7; building on the liver 4.4 to 4.7, now 3.8 to 3.9; on the title
+2.9 to 3.1, now 2.4. The finished source was measured at the end of the night, when macOS held every program back (the
+display asleep, Spotlight at work; a plain counting loop took several times as long as it should): in the same waves 41
+to 47 frames a second released, 45 to 56 now. That run compares the two builds; it says nothing of a player's own.
+
+Checked in the running game (no console errors): the scenes above; the tutorial start to finish by mouse at 1440×900 and
+768×1024 and by touch at 844×390; every site of an organ touched; the cards at 1440×900, 1024×768 and 844×390; the title
+at a dozen sizes; all eighteen menu pages at 1440×900, 844×390 and 844×340; the production build (a new game by real
+clicks, a node, a wave, a refresh, then with the network cut); the itch.io build made and checked outside the project
+(every path relative, no development hooks, no prototype page).
+Not checked: as after phase 6 (full screen on a display, sound by ear, Safari, Firefox, Edge, a real phone, itch.io
+itself, a person playing at the new pace, a screen reader, a person with colour blindness).
+Known and left: on a phone a placed node's card still hides most of the organ and, at one site in seven (in the map's
+middle), the node itself.
+No rule changed: stamp `110g2cz` as before. Tests: 1144 pass, 8 skipped, exit 0; type check clean (`tests/mapWords.test.ts`
+is new, and `tests/fakePage.ts`, one page without a screen for every test that draws).
 
 ## Files modified
 

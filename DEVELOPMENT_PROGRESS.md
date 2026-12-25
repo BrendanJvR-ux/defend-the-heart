@@ -1658,4 +1658,10 @@ keeps it so. Phase 6 (speed and testing, 2026-12-25) is done: 60 frames a second
 at double density with about a fifth less work a frame than the released game (`src/write.ts`, pictures inked
 while the player builds), and every way through the game walked in a browser: eleven organs lost and won, every mode,
 window size, setting and kind of input, the released game's saves, replays and links, the production build with the
-network cut. About twenty faults were mended on the way, half of them in the released game. No rule changed.
+network cut. About twenty faults were mended on the way, half of them in the released game. No rule changed. Phase 7
+(visual review, 2026-12-25) is done: sixteen scenes at two sizes photographed in the released build and this one, every
+pair looked at. Cards over the map stand beside what they are about, by one function (`src/callout.ts`); the map's labels
+and words share one pattern and keep off nodes, vessels and each other (`src/stage.ts`); a wave is interrupted by fewer
+notes; the panel and the ring offer what the organ allows; the title, the end cards and the Daily page fit every window,
+a phone's of 340 px too. No rule changed; 1144 tests pass. All seven phases are committed locally; nothing is pushed or
+deployed.

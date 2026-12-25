@@ -122,10 +122,10 @@ describe('Shop: stars, mastery, contracts, challenges, flawless wins', () => {
   it('what the win paid on top is told in words, contracts met together as one', () => {
     const c = freshCareer(); c.cleared[0] = true; c.contracts = { next: 9, list: [{ organ: 0, kind: 'noMast', n: 0, gold: 60 }, { organ: 0, kind: 'health', n: 3, gold: 30 }] };
     const s = newGame(0); s.phase = 'victory'; s.heartHp = 5; onOrganEnd(c, s);
-    expect(lastExtras).toEqual(['2 contracts met +90']);
+    expect(lastExtras).toEqual(['+90 for 2 contracts met']);
     const one = freshCareer(); one.cleared[0] = true; one.contracts = { next: 9, list: [{ organ: 0, kind: 'noMast', n: 0, gold: 60 }] };
     const t = newGame(0); t.phase = 'victory'; onOrganEnd(one, t);
-    expect(lastExtras).toEqual([`nothing got through +${flawlessGold(0)}`, 'a contract met +60']);
+    expect(lastExtras).toEqual([`+${flawlessGold(0)} for letting nothing through`, '+60 for a contract met']);
   });
   it('a challenge replay on Hard pays the full first-clear gold ×1.25 once, then a replay\'s', () => {
     const c = freshCareer(); c.cleared[0] = true; c.contracts = { next: 1, list: [] };

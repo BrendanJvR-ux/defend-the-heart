@@ -37,7 +37,8 @@ export function inspectHtml(s: State, q: Pathogen, nodes: readonly NodeType[] = 
   const L = levelDef(s), mul = L.damageMul?.[q.type] ?? 1, speed = Math.round(st.speed * (hc(s).speed ?? 1) * (q.frenzy ?? 1) * (q.swarm?.speed ?? 1) * (s.duel?.mut.speed ?? 1) * 10) / 10;
   // a boss-wave boss does its share of the boss's harm; a duel's lone boss does its full harm (q.harm)
   const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * (q.harm ?? 1) * (s.duel?.mut.harm ?? 1) * mul);
-  rows.push(`<p><b>Speed</b> ${speed}${q.slowT > 0 ? ` <i>(slowed to ${Math.round(q.slow * 100)}%)</i>` : ''} · <b>Organ damage</b> ${harm}${mul > 1 ? ` <i>(×${mul} in the ${esc(L.organ.toLowerCase())})</i>` : ''}${st.contactDps ? ` · <b>Hurts a white cell</b> ${Math.round(st.contactDps * mul * 10) / 10} a second` : ''} · <b>Energy for a kill</b> ${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}</p>`);
+  const fig = (value: string | number, label: string) => `<li><b>${value}</b><small>${esc(label)}</small></li>`;
+  rows.push(`<ul class="ncFigs">${fig(speed, `speed${q.slowT > 0 ? `, slowed to ${Math.round(q.slow * 100)}%` : ''}`)}${fig(harm, `organ damage${mul > 1 ? `, ×${mul} here` : ''}`)}${st.contactDps ? fig(`${Math.round(st.contactDps * mul * 10) / 10}/s`, 'to a white cell') : ''}${fig(`+${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}`, 'energy a kill')}</ul>`);
   const traits: string[] = [];
   // its own trick first, in a sentence
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);

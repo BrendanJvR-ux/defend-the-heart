@@ -134,7 +134,7 @@ export function tutorialText(t: Tutorial, s: State, opening = false): { title: s
         ? { title: 'The second front', body: `Staph are on their way up the ${v}. Click it to send a white cell (${price}). (Time waits for you.)`, button: 'Not now' }
         : { title: 'A second front', body: `More staph will come up the ${v} too. Click it to send a white cell there as well (${price}).`, button: 'Not now' };
     }
-    case 'cells': if (opening) return { title: 'Cells to send', body: 'Your cells stand beside the map: pick one (or press its number), then click a vessel. Every cell is paid for with energy as it goes, and new kinds join you as the waves go on.', button: 'Got it' };
+    case 'cells': if (opening) return { title: 'Cells to send', body: 'Your cells stand by the map: pick one (or press its number), then click a vessel. Every cell is paid for with energy as it goes, and new kinds join you as the waves go on.', button: 'Got it' };
       return { title: 'Cells to send', body: `Pick a cell from those beside the map (or press its number), then click a vessel. A neutrophil (${CONFIG.cells.neutrophil.energy}) eats a bacterium; a basophil (${CONFIG.cells.basophil.energy}) makes a boss take double damage; a lymphocyte (${CONFIG.cells.lymphocyte.energy}) kills viruses; a mast cell (${CONFIG.mastCell.energy}) bursts in a crowd.`, button: 'Got it' };
     case 'done': return { title: 'You have the basics', body: 'Clear the wave. Before each new wave a short note explains what is new, and the tags where the vessels enter the map show what is coming up each one. Click any pathogen to see what it is.', button: 'Close' };
     default: return null;

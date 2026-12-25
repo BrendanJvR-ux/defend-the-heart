@@ -98,6 +98,18 @@ export function recordKill(p: Progress, t: PathogenType, m: KillMethod): 'new' |
   list.push(m);
   return list.length === discoveriesFor(t) ? 'second' : 'new';
 }
+/** Something a game added to the Field Guide: a pathogen met for the first time, a feat, or a pathogen's second note;
+ *  and in which wave. */
+export interface GuideNews { kind: 'entry' | 'feat' | 'note'; name: string; wave: number }
+/** The news in one sentence: what was met and done by name, then whose second notes; `most` names, and how many more. */
+export function guideNewsText(news: readonly GuideNews[], most = 5): string {
+  const named = news.filter((x) => x.kind !== 'note').map((x) => x.name), notes = news.filter((x) => x.kind === 'note' && !named.includes(x.name)).map((x) => x.name);
+  const all = [...named, ...notes], shown = all.slice(0, most), list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+  const parts = shown.slice(0, named.length), noted = shown.slice(named.length);
+  if (noted.length) parts.push(`a second note on ${list(noted)}`);
+  if (all.length > most) parts.push(`${all.length - most} more`);
+  return list(parts);
+}
 export const secondDiscovery = (p: Progress, t: PathogenType) => (p.methods[t]?.length ?? 0) >= discoveriesFor(t);
 
 // ── Backup: the career and the permanent progress together ──

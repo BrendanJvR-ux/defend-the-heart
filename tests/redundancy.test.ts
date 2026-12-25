@@ -3,15 +3,15 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { gameMenuHtml, pausedCardHtml, type GameMenuIn } from '../src/gameMenu';
 import { comingOnBar } from '../src/panelState';
-import { lastWaveHtml, kindsHtml, waveCardHtml, waveEndHtml, weakTo, type KindRow } from '../src/wavePanel';
+import { lastWaveHtml, kindsHtml, placeKindsHtml, waveCardHtml, waveEndHtml, weakTo, type KindRow } from '../src/wavePanel';
 import { howToPlayHtml } from '../src/howto';
 import { atlasRunNotes } from '../src/mastery';
-import { freshProgress } from '../src/progress';
+import { freshProgress, guideNewsText, type GuideNews } from '../src/progress';
 import { CONFIG, LEVELS, NODE_TYPES, type PathogenType } from '../src/config';
 import * as M from '../src/level';
 import { inspectHtml } from '../src/inspect';
 import { nodeFit, cellsAgainst } from '../src/guide';
-import { mk } from './players';
+import { mk, tick } from './players';
 import { defendersHtml } from '../src/evolutionUi';
 import { SEALS } from '../src/mastery';
 import { pressesControl } from '../src/settings';
@@ -22,11 +22,13 @@ import { honoursHtml } from '../src/rewards';
 import { freshCareer } from '../src/career';
 import { iggLookName } from '../src/nodeArt';
 import { duelsHtml, attackPanelHtml, planPanelHtml, vesselPopHtml, freshDraft } from '../src/attackUi';
-import { freshMatch, launchAttack } from '../src/attack';
+import { attackBudget, freshMatch, launchAttack, planCost } from '../src/attack';
 import { forTouch } from '../src/text';
 
 const files = readdirSync('src').filter((f) => f.endsWith('.ts')), read = (f: string) => readFileSync(`src/${f}`, 'utf8');
 const all = files.map(read).join('\n'), main = read('main.ts'), page = readFileSync('index.html', 'utf8');
+/** One of main.ts's functions, as it is written. */
+const part = (name: string) => main.match(new RegExp(`\\nfunction ${name}\\([^]*?\\n\\}`))![0];
 /** The wave just started, over: nothing left to come, nothing left alive. */
 const endWave = (s: State) => { startWave(s); s.spawns = []; s.pathogens = []; for (let i = 0; i < 600 && s.phase === 'combat'; i++) advance(s, STEP); };
 const acts = (html: string, kind = 'menu') => [...html.matchAll(new RegExp(`data-${kind}="(\\w+)"`, 'g'))].map((m) => m[1]);
@@ -64,6 +66,13 @@ describe('The list of nodes in the panel', () => {
     expect(h).toContain('aria-disabled="true"'); expect(h).toContain('Costs 30 energy: you have 10.'); expect(h).not.toMatch(/<button[^>]* disabled/);
   });
   it('and its price is the ring\'s own: one place works it out', () => expect(main).not.toMatch(/CONFIG\.nodes\[t\]\.cost \+ \(L\.handicap/));
+  it('by touch, where nothing can be pointed at first, a kind is written the same way, with its line under it', () => {
+    const h = placeKindsHtml([row({ blurb: 'Hits all.' }), row({ type: 'iga', name: 'IgA', title: 'Binder', cost: 39, blurb: 'Slows.', why: 'Costs 39 energy: you have 30.' }), row({ type: 'igg', name: 'IgG', title: 'Hunter', blurb: 'Aimed.', why: 'Every target is taken.' })], 30, pic);
+    expect([...h.matchAll(/<button data-act="build" data-type="(\w+)"( disabled)?/g)].map((m) => m[1] + (m[2] ?? ''))).toEqual(['igm', 'iga disabled', 'igg disabled']);
+    expect(h).toMatch(/<b>IgM<\/b> <i>Guardian<\/i>/); expect(h).toContain('<small>Hits all.</small>');
+    expect(h, 'the price says it is too dear: the line still says what it is').toContain('<small>Slows.</small>'); expect(h).toMatch(/class="cost dear">39/);
+    expect(h, 'anything else in the way is said').toContain('<small>Every target is taken.</small>');
+  });
 });
 
 describe('Keys and buttons', () => {
@@ -135,6 +144,48 @@ describe('The card as a wave ends', () => {
   });
 });
 
+describe('What a wave adds to the Field Guide', () => {
+  const N = (kind: GuideNews['kind'], name: string, wave = 2): GuideNews => ({ kind, name, wave });
+  it('is told in one sentence: what was met and done by name, then whose second notes', () => {
+    expect(guideNewsText([])).toBe('');
+    expect(guideNewsText([N('entry', 'Staph')])).toBe('Staph');
+    expect(guideNewsText([N('entry', 'Staph'), N('feat', 'Bound & broken')])).toBe('Staph and Bound & broken');
+    expect(guideNewsText([N('note', 'E. coli'), N('entry', 'Staph'), N('feat', 'Total clearance')])).toBe('Staph, Total clearance and a second note on E. coli');
+    expect(guideNewsText([N('note', 'E. coli'), N('note', 'Virus')])).toBe('a second note on E. coli and Virus');
+  });
+  it('a kind met and noted twice in one wave is told once, and a long list is cut short', () => {
+    expect(guideNewsText([N('entry', 'Staph'), N('note', 'Staph')])).toBe('Staph');
+    expect(guideNewsText(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((x) => N('entry', x)))).toBe('A, B, C, D, E and 2 more');
+  });
+  it('waits for the wave\'s end: no note about it lies over the fight', () => {
+    expect(main).not.toMatch(/toast\(`Field Guide/);
+    expect(part('recordDiscoveries')).not.toMatch(/toast\(/);
+  });
+  it('and then stands on the wave\'s card, or on the organ\'s after the last', () => {
+    const w = { wave: 2, kills: 5, loss: 0, mvp: null, energy: 10, bonus: 0, distinctions: [] }, how = { share: 1, beating: false, still: true };
+    expect(waveEndHtml(w, { ...how, news: 'Staph' })).toMatch(/New in the Field Guide:<\/b> Staph\./); expect(waveEndHtml(w, how)).not.toMatch(/Field Guide/);
+    expect(part('debriefHtml')).toMatch(/guideNewsText\(/);
+  });
+  it('what the very last blow brought is added to the card that is open by then: the wave\'s, or the organ\'s', () => {
+    // (a feat is found as the frame is drawn, after the card was written)
+    expect(part('debriefHtml')).toMatch(/<p class="labNews news"/);
+    expect(part('tellGuide')).toMatch(/s\.phase === 'prep' \? \$\('waveSummary'\) : overlay/);
+  });
+  it('a form reached is said by the slip over its node, not a second time by a note', () => { expect(main).not.toMatch(/a new form/); });
+  it('the advice on the next wave waits until that card is gone, not laid over it', () => {
+    expect(main).toMatch(/notices\.tick\([^\n]*\$\('waveSummary'\)\.hidden/);
+  });
+});
+
+describe('A boss about to come', () => {
+  it('is told on the map, at the vessel it comes by: the same in a note over the fight is for a screen reader only', () => {
+    const s = newGame(2); M.loadLevel(2); s.wave = LEVELS[2].waves.length; startWave(s);
+    const at = s.spawns.find((x) => CONFIG.pathogens[x.type].boss)!.at; tick(s, Math.max(0, at - CONFIG.bossWarning) + 0.2);
+    expect(s.warnings.length).toBeGreaterThan(0); expect(s.notices.some((n) => /Boss incoming/.test(n))).toBe(false); expect(s.asides?.some((n) => /^Boss incoming: the .+, up the .+ in \d+ s!$/.test(n))).toBe(true);
+    expect(read('notices.ts')).toMatch(/s\.asides\?\.length\) \{ [^\n]*say\(s\.asides\.join/);
+  });
+});
+
 describe('The pause plate', () => {
   it('stands below a boss\'s bar, not under it', () => {
     expect(readFileSync('src/style.css', 'utf8')).toMatch(/#overlay\.paused \{[^}]*var\(--boss-room/); expect(main).toContain("'--boss-room'");
@@ -190,6 +241,13 @@ describe('The screens of an attack', () => {
     expect(html).not.toContain(`${Math.floor(s.duel!.infection)} of `); expect(html).toMatch(/<h3>Squads <span class="count">\d+ of \d+ places left<\/span><\/h3>/);
     expect(html).not.toContain('Attack mode'); expect(plan).not.toContain('Attack mode'); // (the title and the top bar say so)
     expect(page).not.toContain('id="cells"'); expect(main).not.toMatch(/'Your (?:plan|pathogens)'/); // (the wave says how many are left, the organ's health what they did)
+  });
+  it('while planning, the top bar has what is spent and of how much, and the panel what is left to spend', () => {
+    const plan = planPanelHtml(d, m), left = attackBudget(0) - planCost(d.groups);
+    expect(main).toMatch(/setText\(\$\('energy'\), `\$\{c\.cost\} of \$\{c\.budget\}`\)/);
+    expect(plan).toContain(`<b>${left}</b> left to spend`); expect(plan).not.toMatch(/ of \d+ spent/);
+    const dear = { ...d, groups: d.groups.map((g) => ({ ...g, count: 99 })) };
+    expect(planPanelHtml(dear, m)).toContain(`<b>${planCost(dear.groups) - attackBudget(0)}</b> over budget`);
   });
   it('a squad\'s button gives the name a line of its own, then how many for how much', () => {
     const html = attackPanelHtml(launch(), m, null);
@@ -366,6 +424,17 @@ describe('A set of effects to discover', () => {
 
 describe('What is empty or in the way is not drawn', () => {
   const css = readFileSync('src/style.css', 'utf8'), html = readFileSync('index.html', 'utf8');
+  it('the panel, the ring and what a pathogen is weak to go by the kinds this organ allows; the Field Guide by all the player has', () => {
+    expect(main).toMatch(/const shown = \(\) => revealed\(firstHeart\(\), s\.wave, s\.endless \? undefined : s\.level\);/);
+    expect(main).toMatch(/guideHtml\(progress, defendersHtml\(progress\.forms, revealed\(firstHeart\(\), s\.wave\)\.nodes\)/);
+    expect(main).not.toMatch(/shown\(\)\.nodes\.length < NODE_TYPES\.length/); // (“more kinds open” is said of the first heart only)
+  });
+  it('a kind that cannot be placed looks it in the ring round a site, as in the panel: its picture pale, its price red', () => {
+    // (the ring marks it data-off, so that it can still be pointed at and say why; the style was written for `disabled`)
+    expect(main).toMatch(/class="rbtn[^\n]*data-off="1"/);
+    expect(css).toMatch(/#popover\.radial \.rbtn\[data-off\] img \{[^}]*opacity: 0\.\d+/); expect(css).toMatch(/#popover\.radial \.rbtn\[data-off\] \.rc \{ color: #/);
+    expect(css).not.toMatch(/\.rbtn(:[\w-]+)*(:not\()?\[disabled\]/);
+  });
   it('a card over the map stands in the middle of the map the player sees, clear of the panel and of a phone\'s column', () => {
     const rule = css.match(/body\.shell #app :is\(#waveSummary, #discovery, #bossIntro\) \{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/left: calc\(\(100% - var\(--dock-r, 0px\)\) \/ 2\)/); expect(rule).toMatch(/max-width: calc\(100% - var\(--dock-r, 0px\) - 16px\)/);
@@ -373,6 +442,7 @@ describe('What is empty or in the way is not drawn', () => {
   it('a note keeps off the wave\'s title while that shows (from where it comes to rest, not from where it slides in)', () => {
     const place = main.slice(main.indexOf('function placeNotices()'), main.indexOf('function applyLayout()'));
     expect(place).toMatch(/const title = \$\('waveBanner'\);\s*if \(!title\.hidden && title\.offsetWidth\) others\.push\(\{ x: title\.offsetLeft,/);
+    expect(place).toMatch(/\$\('waveSummary'\), \$\('discovery'\)/); // (nor over a wave's card, or a combination's)
   });
   it('while a new boss\'s card stands, tips wait and the notes on the map step back', () => {
     const tips = main.slice(main.indexOf('function tips(dt: number)'), main.indexOf('let tipPad'));

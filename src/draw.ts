@@ -21,7 +21,7 @@ import { markingsOf, type Marking } from './evolution';
 import { personaOf, poseOf, poseOffset, omenOf, bossLore, entrancePose, ARMOUR, BLEB, CLOT, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
 import { impactOf, IMPACT_LOOK, windup, moodOf, moodShape, MEAL_FOR } from './combatFeel';
 import { conditionOf, beatStrength, type Condition } from './vitals';
-import { organShow, beadRing, shownPos, shownSize, drawnSize, drawOrder, figureScale, onePerGroup, CELL_SHOW } from './stage';
+import { organShow, beadRing, shownPos, shownSize, drawnSize, drawOrder, figureScale, labelScale, labelSpot, noteBeside, NODE_ROOM, once, onePerGroup, CELL_SHOW, type Box } from './stage';
 import { noteRing, streakOf, stepStreak, CALLOUT, CAUSE_INK, type Cause } from './spectacle';
 import { drawOrganImpacts, drawBossArrivals, drawWaveTide, drawWaveCleared } from './battleFx';
 import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } from './cellArt';
@@ -264,10 +264,63 @@ function inkBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
 }
 
 /** Floating words in ink, with a paper edge so they read over anything. */
-function inkText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, col: string, size = 24) {
-  ctx.save(); ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`; ctx.textAlign = 'center';
+function inkText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, col: string, size = 24, align: CanvasTextAlign = 'center') {
+  ctx.save(); ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`; ctx.textAlign = align;
   ctx.lineJoin = 'round'; ctx.strokeStyle = PAPERC; ctx.lineWidth = 5; ctx.strokeText(text, x, y);
   ctx.fillStyle = col; ctx.fillText(text, x, y); ctx.restore();
+}
+/** A word standing by itself on the map: as inkText, but never too small to be read, on a small window drawn larger.
+ *  It grows upwards from its line; one that hangs `under` something grows downwards. */
+function mapWord(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, col: string, size: number, under = false) {
+  const own = Math.max(16, size) * label;
+  inkText(ctx, text, x, under ? y + (own - size) * 0.72 : y, col, own);
+}
+/** Where the map's labels may stand: inside the map, a little in from its edge. */
+const LABEL_AREA: Box = { x: 14, y: 14, w: W - 28, h: H - 28 };
+/** The vessels as points along them, for a label to keep off (made again for each map; the maps are numbered). */
+let courseOf: object | null = null, coursePts: { x: number; y: number }[] = [], mapNo = 0;
+function vesselPoints() {
+  if (courseOf !== VESSELS) { mapNo++; courseOf = VESSELS; coursePts = VESSEL_IDS.flatMap((v) => { const ves = VESSELS[v], out = []; for (let d = 0; d < ves.length; d += 24) out.push(pointAt(ves, d)); return out; }); }
+  return coursePts;
+}
+/** Where a lot of labels stands, each beside what it speaks of, off the `keep` circles, the vessels, each other and
+ *  whatever is `there` already. `k`: how large they are drawn. */
+function layLabels(wants: readonly { at: { x: number; y: number }; w: number; h: number }[], keep: readonly { x: number; y: number; r: number }[], there: readonly Box[] = [], k = label): Box[] {
+  const boxes = [...there];
+  for (const l of wants) boxes.push(labelSpot(l.at, l.w * k, l.h * k, LABEL_AREA, keep, boxes, vesselPoints()));
+  return boxes.slice(there.length);
+}
+/** What every lot's places depend on: the map, and how large its labels are drawn; in a wave also where the nodes
+ *  stand, which its labels keep off. */
+const labelKey = () => { vesselPoints(); return `${mapNo}:${label.toFixed(2)}:`; };
+const waveKey = (s: State) => `${labelKey()}${s.nodes.map((n) => n.site).join()}:`;
+const nodeRooms = (s: State) => s.nodes.map((n) => { const x = siteById(n.site); return { x: x.x, y: x.y, r: NODE_ROOM }; });
+/** The short inked pointer from a label to what it speaks of. */
+function pointer(ctx: CanvasRenderingContext2D, b: Box, to: { x: number; y: number }) {
+  const x = Math.max(b.x, Math.min(b.x + b.w, to.x)), y = Math.max(b.y, Math.min(b.y + b.h, to.y)), d = Math.hypot(to.x - x, to.y - y);
+  if (d < 6) return;
+  ctx.save(); ctx.strokeStyle = 'rgba(35,26,20,0.65)'; ctx.fillStyle = 'rgba(35,26,20,0.75)'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(to.x, to.y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+/** Pathogens on a label: a picture of each kind and how many (a boss's is a red "!"). The label of a coming wave at a
+ *  vessel's mouth and that of an attack's plan are written alike: this is how wide the row is, and where each stands. */
+const LABEL = { h: 52, pic: 40, figure: 21 };
+type LabelKind = { type: PathogenType; n: number; swarm?: boolean };
+interface LabelRow { w: number; at: { k: LabelKind; pic: number; fig: number; text: string }[] }
+function layKinds(ctx: CanvasRenderingContext2D, kinds: readonly LabelKind[]): LabelRow {
+  ctx.save(); ctx.font = `italic 700 ${LABEL.figure}px Palatino, Georgia, serif`;
+  let x = 9;
+  const at = kinds.map((k) => { const text = CONFIG.pathogens[k.type].boss ? '!' : `×${k.n}`, tw = ctx.measureText(text).width, r = { k, pic: x + LABEL.pic / 2, fig: x + LABEL.pic + 4 + tw / 2, text }; x += LABEL.pic + 4 + tw + 11; return r; });
+  ctx.restore();
+  return { w: x - 1, at };
+}
+function drawKinds(ctx: CanvasRenderingContext2D, row: LabelRow, t: number) {
+  for (const { k, pic, fig, text } of row.at) {
+    const boss = !!CONFIG.pathogens[k.type].boss;
+    drawPathogen(ctx, k.type, pic, LABEL.h / 2, 0, 0, boss ? 0.42 : 1, t);
+    inkText(ctx, text, fig, LABEL.h / 2 + 8, boss ? INK_RED : k.swarm ? '#4a2470' : INKC, boss ? 30 : LABEL.figure);
+  }
 }
 
 /** A vessel's body: its outline, wash, hatched walls and lumen, at width w (and the hover glow, if hovered). */
@@ -993,8 +1046,8 @@ function drawFxUnder(ctx: CanvasRenderingContext2D, s: State) {
         along(tail, head); ctx.strokeStyle = `rgba(110,20,25,${0.8 * (1 - k * 0.6)})`; ctx.lineWidth = 2.5; ctx.stroke();
       }
     }
-    // several leaks combined on this route: how many, at the stretch's outer end
-    if (b.n > 1) { const q = pointAt(v, from); inkText(ctx, `×${b.n}`, q.x, q.y - 22, INK_RED, 18); }
+    // several leaks combined on this route: how many, at the stretch's outer end, for as long as the trace is seen
+    if (b.n > 1) { const q = pointAt(v, from); ctx.globalAlpha = Math.pow(fade, 0.6); mapWord(ctx, `×${b.n}`, q.x, q.y - 22, INK_RED, 20); }
     ctx.restore();
   }
   for (const x of capped(s.fx.tethers, cap().fx)) {
@@ -1115,56 +1168,57 @@ function drawRoutes(ctx: CanvasRenderingContext2D, t: number) {
   }
   ctx.restore();
 }
-function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  if (!previewing(s)) return;
-  const key = previewKey;
-  drawRoutes(ctx, t);
+/** The labels of the wave to come, laid out once for each wave, view and change of what guards the vessels. */
+interface WaveLabel { box: Box; mouth: { x: number; y: number }; row: LabelRow; w: number; danger: boolean; fresh: boolean }
+const waveLot = once<WaveLabel[]>();
+function layWaveLabels(ctx: CanvasRenderingContext2D, s: State): WaveLabel[] {
   const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
   for (const sp of previewSpawns) {
     if (!VESSELS[sp.vessel]) continue;
-    const at = Math.round((sp.pos ?? 0) / 60), k = `${entryOf(sp.vessel)}:${at}`;
-    const g = groups.get(k) ?? { vessel: sp.vessel, pos: sp.pos ?? 0, kinds: new Map() };
+    const k = `${entryOf(sp.vessel)}:${Math.round((sp.pos ?? 0) / 60)}`, g = groups.get(k) ?? { vessel: sp.vessel, pos: sp.pos ?? 0, kinds: new Map() };
     g.kinds.set(sp.type, (g.kinds.get(sp.type) ?? 0) + 1); groups.set(k, g);
   }
-  const bob = motion.reduced ? 0 : Math.sin(t * 2) * 2;
-  const bk = `${key}:${s.nodes.map((n) => `${n.site}${n.type}${n.level ?? 1}`).join()}`;
-  if (bk !== bareKey) { bareKey = bk; bare = unguarded(s, previewSpawns); }
   // some waves (more on harder difficulties) keep what is coming hidden: only the vessels are marked
-  const hide = waveHidden(s);
-  for (const g of groups.values()) {
-    const danger = bare.includes(entryOf(g.vessel));
-    const ves = VESSELS[g.vessel], q = pointAt(ves, Math.min(ves.length - 40, Math.max(70, g.pos + 70)));
-    const kinds = hide ? [] : [...g.kinds].slice(0, 3), w = (hide ? 40 : 18 + kinds.length * 46) + (danger ? 30 : 0), x = Math.max(30 + w / 2, Math.min(W - 30 - w / 2, q.x)), y = Math.max(46, Math.min(H - 46, q.y - 44 + bob));
-    ctx.save(); ctx.globalAlpha = 0.92;
-    inkTag(ctx, x - w / 2, y - 20, w, 40, danger ? 'rgba(220,110,100,0.9)' : 'rgba(242,233,212,0.95)', 7);
-    // a vessel that was quiet last wave: a small red flag on its tag
-    if (previewNew.includes(entryOf(g.vessel))) {
-      ctx.save(); ctx.fillStyle = INK_RED; ctx.beginPath(); ctx.roundRect(x - w / 2 - 6, y - 31, 34, 15, 4); ctx.fill();
-      ctx.fillStyle = '#fbf3e2'; ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', x - w / 2 + 11, y - 23); ctx.restore();
+  const hide = waveHidden(s), labels = [...groups.values()].map((g) => {
+    const danger = bare.includes(entryOf(g.vessel)), ves = VESSELS[g.vessel], mouth = pointAt(ves, Math.min(ves.length - 40, Math.max(70, g.pos + 70)));
+    const row = layKinds(ctx, hide ? [] : [...g.kinds].slice(0, 3).map(([type, n]) => ({ type, n }))), w = (hide ? 52 : row.w) + (danger ? 24 : 0);
+    return { mouth, row, w, danger, fresh: previewNew.includes(entryOf(g.vessel)) };
+  });
+  const boxes = layLabels(labels.map((l) => ({ at: l.mouth, w: l.w, h: LABEL.h })), SITES.map((x) => ({ x: x.x, y: x.y, r: NODE_ROOM })));
+  return labels.map((l, i) => ({ ...l, box: boxes[i] }));
+}
+function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
+  if (!previewing(s)) return;
+  drawRoutes(ctx, t);
+  const bk = `${previewKey}:${s.nodes.map((n) => `${n.site}${n.type}${n.level ?? 1}`).join()}`;
+  if (bk !== bareKey) { bareKey = bk; bare = unguarded(s, previewSpawns); }
+  const bob = motion.reduced ? 0 : Math.sin(t * 2) * 2;
+  for (const l of waveLot(`${labelKey()}${previewKey}:${waveHidden(s)}:${bare.join()}`, () => layWaveLabels(ctx, s))) {
+    const { box, w } = l, h = LABEL.h;
+    pointer(ctx, { ...box, y: box.y + bob }, l.mouth);
+    ctx.save(); ctx.translate(box.x, box.y + bob); ctx.scale(label, label);
+    inkTag(ctx, 0, 0, w, h, l.danger ? 'rgba(220,110,100,0.9)' : 'rgba(242,233,212,0.95)', 8);
+    // a vessel that was quiet last wave: a small red flag on its label
+    if (l.fresh) {
+      ctx.fillStyle = INK_RED; ctx.beginPath(); ctx.roundRect(-7, -13, 44, 19, 5); ctx.fill();
+      ctx.save(); ctx.fillStyle = '#fbf3e2'; ctx.font = 'bold 13px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', 15, -3); ctx.restore();
     }
-    if (danger) {
+    if (l.danger) {
       // nothing guards this vessel: a red ring that pulses (steady with reduced motion) and a warning mark
-      const pulse = motion.reduced ? 1 : 0.55 + 0.45 * Math.sin(t * 6);
-      ctx.save(); ctx.strokeStyle = INK_RED; ctx.lineWidth = 2.6; ctx.globalAlpha = pulse;
-      ctx.beginPath(); ctx.roundRect(x - w / 2 - 4, y - 24, w + 8, 48, 9); ctx.stroke(); ctx.restore();
-      inkText(ctx, '!', x + w / 2 - 15, y + 8, INK_RED, 24);
+      ctx.save(); ctx.strokeStyle = INK_RED; ctx.lineWidth = 3; ctx.globalAlpha = motion.reduced ? 1 : 0.55 + 0.45 * Math.sin(t * 6);
+      ctx.beginPath(); ctx.roundRect(-4, -4, w + 8, h + 8, 10); ctx.stroke(); ctx.restore();
+      inkText(ctx, '!', w - 14, h / 2 + 10, INK_RED, 32);
     }
-    if (hide) {
-      // the mark: three specks in a dashed ring, a question for what they are
-      const mx = x - w / 2 + 20;
+    if (l.row.at.length) drawKinds(ctx, l.row, t);
+    else {
+      // hidden: three specks in a dashed ring, a question for what they are
+      ctx.save(); ctx.translate(26, h / 2); ctx.scale(1.45, 1.45);
       ctx.strokeStyle = INKC; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2.5]);
-      ctx.beginPath(); ctx.arc(mx, y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = danger ? INK_RED : INKC;
-      for (const [dx, dy, r] of [[-3.5, -2.5, 2.4], [3.2, -1.5, 2], [0, 3.8, 2.2]] as const) { ctx.beginPath(); ctx.arc(mx + dx, y + dy, r, 0, Math.PI * 2); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = l.danger ? INK_RED : INKC;
+      for (const [dx, dy, r] of [[-3.5, -2.5, 2.4], [3.2, -1.5, 2], [0, 3.8, 2.2]] as const) { ctx.beginPath(); ctx.arc(dx, dy, r, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
     }
-    kinds.forEach(([type, n], i) => {
-      const cx = x - w / 2 + 25 + i * 46, boss = !!CONFIG.pathogens[type].boss;
-      drawPathogen(ctx, type, cx - 6, y, 0, 0, boss ? 0.32 : 0.75, t);
-      inkText(ctx, boss ? '!' : `×${n}`, cx + 15, y + 6, boss ? INK_RED : INKC, 13);
-    });
-    // a small inked pointer down to the vessel's mouth
-    ctx.strokeStyle = 'rgba(35,26,20,0.6)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(q.x, y + 20); ctx.lineTo(q.x, q.y - 8); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
   }
 }
@@ -1339,9 +1393,11 @@ function drawStains(ctx: CanvasRenderingContext2D, s: State) {
   }
   ctx.restore();
 }
-/** The words for a run of kills (spectacle.ts), stamped where the run happened: engraved capitals between two short
- *  rules, the count beside them, larger and redder the greater the run. */
-const CASCADE_INK = ['#5a3a16', '#7a3416', '#8a2420', '#a3202a'], CASCADE_SIZE = [30, 36, 44, 54];
+/** The words for a run of kills (spectacle.ts), stamped beside where the run happened, off the vessels and the nodes, so
+ *  they hide nothing that is still coming: engraved capitals between two short rules, the count under them, larger and
+ *  redder the greater the run. */
+const wordsLot = once<Box>();
+const CASCADE_INK = ['#5a3a16', '#7a3416', '#8a2420', '#a3202a'], CASCADE_SIZE = [30, 34, 38, 42], WORDS_MOST = 640;
 function drawCascade(ctx: CanvasRenderingContext2D, s: State) {
   const st = streakOf(s);
   stepStreak(st, s.time);
@@ -1352,9 +1408,9 @@ function drawCascade(ctx: CanvasRenderingContext2D, s: State) {
   const size = CASCADE_SIZE[c.tier] ?? 30, text = c.text.toUpperCase(), count = c.tag ?? `×${c.n}`;
   ctx.save(); ctx.globalAlpha = alpha; ctx.textAlign = 'center';
   ctx.font = `900 ${size}px Palatino, Georgia, serif`;
-  const w = ctx.measureText(text).width, half = w / 2 + 40;
-  const x = Math.max(half + 30, Math.min(W - half - 30, c.x)), y = Math.max(170, Math.min(H - 70, c.y - 78 - (still ? 0 : 16 * k)));
-  ctx.translate(x, y); ctx.scale(stamp, stamp);
+  const w = ctx.measureText(text).width, half = w / 2 + 28, big = Math.min(label, 1.4, WORDS_MOST / (2 * half));
+  const box = wordsLot(`${waveKey(s)}${text}${count}${c.t0}`, () => layLabels([{ at: c, w: half * 2, h: size * (count ? 2.22 : 1.44) + 10 }], nodeRooms(s), [comboPlace(s)], big)[0]);
+  ctx.translate(box.x + box.w / 2, box.y + (size * 0.98 + 5) * big - (still ? 0 : 12 * k)); ctx.scale(stamp * big, stamp * big);
   // a paper wash behind, two short rules and their ticks
   ctx.fillStyle = 'rgba(244,234,216,0.8)'; ctx.fillRect(-half, -size * 0.92, half * 2, size * 1.32);
   ctx.strokeStyle = INKC; ctx.lineWidth = 1.4;
@@ -1668,13 +1724,13 @@ function drawHealthBeads(ctx: CanvasRenderingContext2D, s: State) {
       ctx.strokeStyle = INKC; ctx.lineWidth = 1.6; ctx.stroke();
     } else { ctx.strokeStyle = 'rgba(35,26,20,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]); }
   }
-  // the liver's gallbladder: no picture of it, only a note in ink by the bead of health at which it bursts
+  // the liver's gallbladder: a note beside it of the health at which it bursts, redder and larger as that comes near
   const gb = LEVEL.gallbladder;
   if (gb && !s.bile.length) {
-    const at = Math.floor(n * gb.at), { x, y } = gallbladderAt(s.level), left = s.heartHp - at, near = left <= 3;
-    inkText(ctx, left <= 0 ? 'gallbladder' : near ? `gallbladder: bursts in ${left} hit${left === 1 ? '' : 's'}!` : `gallbladder (bursts at ${at})`, x, y + 20, near ? '#6e2622' : INKC, near ? 24 : 18);
+    const at = Math.floor(n * gb.at), left = s.heartHp - at, near = left > 0 && left <= 3, k = organScale(), g = gallbladderAt(s.level);
+    const words = ['gallbladder', ...(left <= 0 ? [] : [near ? `bursts in ${left} hit${left === 1 ? '' : 's'}!` : `bursts at ${at}`])];
+    for (const l of noteBeside({ x: HEART.x + (g.x - HEART.x) * k, y: HEART.y + (g.y - HEART.y) * k }, words, label, near ? 22 : 19)) inkText(ctx, l.text, l.x, l.y, near ? '#8a1c14' : INKC, l.size, 'right');
   }
-
 }
 
 // The organ failing (Phase 1 of the brief): when the game is lost, the organ's last moments play out before the
@@ -1776,7 +1832,7 @@ function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
       ctx.fillStyle = '#1e6a8a'; ctx.fillText('INHALE', m.center.x, m.center.y - 362); ctx.restore();
     } else if (s.phase === 'combat' && s.pathogens.length) {
       const next = Math.ceil(nextBreath(s)); // (the two seconds before a breath, in ink where it will be written)
-      if (next <= 2) inkText(ctx, `breath in ${next}`, m.center.x, m.center.y - 364, '#1e6a8a', 24);
+      if (next <= 2) mapWord(ctx, `breath in ${next}`, m.center.x, m.center.y - 364, '#1e6a8a', 24);
     }
   } else {
     // a slow perfused swell with the pulse, stronger and less even as it weakens
@@ -1795,7 +1851,7 @@ function drawOrgan(ctx: CanvasRenderingContext2D, s: State, t: number) {
   ctx.restore();
   if (heal > 0) {
     const c = m.center, up = (1 - heal) * 40;
-    inkText(ctx, `+${healN} recovered`, c.x, c.y - beadRing(LEVEL, K).ry - 34 - up, '#2f6a2a', 24);
+    mapWord(ctx, `+${healN} recovered`, c.x, c.y - beadRing(LEVEL, K).ry - 34 - up, '#2f6a2a', 24);
   }
   drawHealthBeads(ctx, s);
 }
@@ -1925,14 +1981,17 @@ function drawWindup(ctx: CanvasRenderingContext2D, p: Pathogen, q: Vec, t: numbe
   ctx.restore();
 }
 
-/** The kill combo in a wave: "×N" in ink at the top of the map from five kills close together, larger as it grows. */
+/** The kill combo in a wave: "×N" in ink from five kills close together, larger as it grows. It keeps one place through
+ *  the wave: the nearest to the middle of the map's top edge that is off the vessels and the nodes. */
+const comboLot = once<Box>();
+const comboPlace = (s: State) => comboLot(waveKey(s), () => layLabels([{ at: { x: W / 2, y: -10 }, w: 104, h: 80 }], nodeRooms(s))[0]);
 function drawCombo(ctx: CanvasRenderingContext2D, s: State) {
   const im = s.immune;
   if (!im || s.phase !== 'combat' || im.combo < 5 || im.comboT <= 0) return;
-  const size = Math.min(54, 26 + im.combo * 0.8), fade = Math.min(1, im.comboT / 0.4);
-  ctx.save(); ctx.globalAlpha = fade;
-  inkText(ctx, `×${im.combo}`, W / 2, 70, im.combo >= 30 ? '#a3202a' : im.combo >= 15 ? '#8a4416' : INKC, Math.round(size));
-  inkText(ctx, 'combo', W / 2, 70 + 26, '#5a4a3a', 18);
+  const size = Math.min(54, 26 + im.combo * 0.8), fade = Math.min(1, im.comboT / 0.4), box = comboPlace(s);
+  ctx.save(); ctx.globalAlpha = fade; ctx.translate(box.x + box.w / 2, box.y); ctx.scale(label, label);
+  inkText(ctx, `×${im.combo}`, 0, 46, im.combo >= 30 ? '#a3202a' : im.combo >= 15 ? '#8a4416' : INKC, Math.round(size));
+  inkText(ctx, 'combo', 0, 72, '#5a4a3a', 18);
   ctx.restore();
 }
 
@@ -1997,7 +2056,7 @@ function drawLodged(ctx: CanvasRenderingContext2D, s: State) {
     ctx.fillStyle = 'rgba(214,176,90,0.95)'; ctx.beginPath(); ctx.arc(1, -1, 6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  if (tb > 0) { const p = spot(1); inkText(ctx, `TB ×${tb}`, p.x, p.y + 34, '#5a4a2a', 16); }
+  if (tb > 0) { const p = spot(1); mapWord(ctx, `TB ×${tb}`, p.x, p.y + 34, '#5a4a2a', 16, true); }
   const hp = s.lodged.hpylori ?? 0;
   if (hp > 0) {
     // one growth: each H. pylori lodged adds a lobe, up to eight. In the stomach it grows in the antrum, where such
@@ -2013,7 +2072,7 @@ function drawLodged(ctx: CanvasRenderingContext2D, s: State) {
     ctx.fillStyle = 'rgba(230,190,210,0.8)';
     for (let i = 0; i < lobes * 2; i++) { ctx.beginPath(); ctx.arc((R() - 0.5) * 24, (R() - 0.5) * 24, 1.6, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
-    inkText(ctx, 'cancer', c.x, c.y + 40 + lobes * 1.5, '#5a2846', 17);
+    mapWord(ctx, 'cancer', c.x, c.y + 40 + lobes * 1.5, '#5a2846', 17, true);
   }
 }
 
@@ -2114,20 +2173,64 @@ function closingRing(ctx: CanvasRenderingContext2D, x: number, y: number, k: num
   ctx.globalAlpha = Math.min(1, 0.3 + k); ctx.strokeStyle = 'rgba(253,246,228,0.85)'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1;
 }
 
+/** What a node wears: the marks it has earned, an IgD's gold tag, the arrow of one that can evolve, its health once hurt,
+ *  and why it is silent. Written once every node is drawn, so that none is hidden by the node below it. */
+function drawNodeWear(ctx: CanvasRenderingContext2D, s: State, view: View, node: LymphNode, site: { x: number; y: number }, t: number) {
+  // (the marks it has earned sit at its lower right, clear of its health bar and of an IgD's tag)
+  if (!node.off) drawMarkings(ctx, markingsOf(node), site.x + 40, site.y + 24);
+  if (node.type === 'ige') igeWear(ctx, s, node, site.x, site.y, t);
+  // a node an IgD strengthens wears a gold tag with how much (the IgD's threads run to it)
+  const boost = node.off ? 0 : boostOf(s, node);
+  if (boost > 0) boostTag(ctx, site.x - 38, site.y + 30, boost);
+  // between waves, a gold arrow on each node the player has the gold to level up
+  if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
+  // a node that can still be cancelled wears a small dashed ring
+  if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  // its health, once a pathogen has done it real damage (for good, until repaired): a bar below it, green to red
+  if (worn(node)) {
+    const k = Math.max(0, nodeHp(node) / CONFIG.nodeHealth.max), col = k > 0.6 ? '#4a8a3a' : k > 0.3 ? '#c8902a' : '#b8321e';
+    const w = 54, h = 8, bx = site.x - w / 2, by = site.y + 27;
+    ctx.save();
+    ctx.fillStyle = 'rgba(42,30,24,0.55)'; ctx.fillRect(bx - 1.5, by - 1.5, w + 3, h + 3);
+    ctx.fillStyle = 'rgba(240,230,210,0.9)'; ctx.fillRect(bx, by, w, h);
+    if (k > 0) { ctx.fillStyle = col; ctx.fillRect(bx, by, w * k, h); }
+    ctx.restore();
+  }
+  const seizer = node.heldBy != null ? s.pathogens.find((p) => p.id === node.heldBy && p.hp > 0) : undefined;
+  if (seizer) {
+    // seized by HIV: a violet thread from it to the node
+    const q = shownPos(seizer);
+    ctx.save(); ctx.strokeStyle = 'rgba(90,40,120,0.7)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 30;
+    ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(site.x, site.y); ctx.stroke(); ctx.restore();
+  }
+  if (node.off) {
+    // silent: struck through, in red ink if broken, else violet
+    const brk = broken(node), ink = brk ? '#8a2a1a' : '#5a2878';
+    ctx.save(); ctx.strokeStyle = brk ? 'rgba(138,42,26,0.9)' : 'rgba(90,40,120,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
+    mapWord(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + (worn(node) ? 53 : 42), ink, 16, true);
+  } else if ((node.power ?? 1) < 1) mapWord(ctx, `${Math.round((node.power ?? 1) * 100)}%`, site.x, site.y + 42, INK_RED, 16, true);
+}
+/** The build sites from the top of the map down: where nodes stand close, the lower one is drawn over the upper, as in
+ *  any picture. (Sorted once for each map.) */
+let sitesOf: object | null = null, sitesDown: typeof SITES = [];
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
+  if (sitesOf !== SITES) { sitesOf = SITES; sitesDown = [...SITES].sort((a, b) => a.y - b.y); }
   drawNodeAuras(ctx, s, view, t);
   const dread = drawNodeThreats(ctx, s, t);
-  for (const site of SITES) {
-    const node = nodeAt(s, site.id);
-    // tether to the section of vessel it guards
+  // under all of them: the tether of each to the stretch of vessel it guards, and how far a node reaches
+  for (const site of sitesDown) {
+    const node = nodeAt(s, site.id), hot = view.hoverSite === site.id || view.selectedSite === site.id;
     ctx.strokeStyle = node ? 'rgba(42,30,24,0.55)' : 'rgba(42,30,24,0.22)'; ctx.lineWidth = 2.4; ctx.setLineDash(node ? [] : [4, 5]);
     ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); ctx.stroke(); ctx.setLineDash([]);
-    const hot = view.hoverSite === site.id || view.selectedSite === site.id;
+    if (node && (hot || s.phase === 'prep')) {
+      ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
+      ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  for (const site of sitesDown) {
+    const node = nodeAt(s, site.id), hot = view.hoverSite === site.id || view.selectedSite === site.id;
     if (node) {
-      if (hot || s.phase === 'prep') {
-        ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
-        ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      }
       if (node.off) ctx.globalAlpha = 0.4;
       // it kicks back from the way it fired, and settles (still with reduced motion)
       // (and it trembles as a blow comes near)
@@ -2156,40 +2259,6 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         ctx.strokeStyle = '#c9a03f'; ctx.lineWidth = 3.2; ctx.stroke();
         ctx.restore();
       }
-      // (the marks it has earned sit at its lower right, clear of its health bar and of an IgD's tag)
-      if (!node.off) drawMarkings(ctx, markingsOf(node), site.x + 40, site.y + 24);
-      if (node.type === 'ige') igeWear(ctx, s, node, site.x, site.y, t);
-      // a node an IgD strengthens wears a gold tag with how much (the IgD's threads run to it)
-      const boost = node.off ? 0 : boostOf(s, node);
-      if (boost > 0) boostTag(ctx, site.x - 38, site.y + 30, boost);
-      // between waves, a gold arrow on each node the player has the gold to level up
-      if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
-      // a node that can still be cancelled wears a small dashed ring
-      if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-      // its health, once a pathogen has done it real damage (for good, until repaired): a bar below it, green to red
-      if (worn(node)) {
-        const k = Math.max(0, nodeHp(node) / CONFIG.nodeHealth.max), col = k > 0.6 ? '#4a8a3a' : k > 0.3 ? '#c8902a' : '#b8321e';
-        const w = 54, h = 8, bx = site.x - w / 2, by = site.y + 27;
-        ctx.save();
-        ctx.fillStyle = 'rgba(42,30,24,0.55)'; ctx.fillRect(bx - 1.5, by - 1.5, w + 3, h + 3);
-        ctx.fillStyle = 'rgba(240,230,210,0.9)'; ctx.fillRect(bx, by, w, h);
-        if (k > 0) { ctx.fillStyle = col; ctx.fillRect(bx, by, w * k, h); }
-        ctx.restore();
-      }
-      const seizer = node.heldBy != null ? s.pathogens.find((p) => p.id === node.heldBy && p.hp > 0) : undefined;
-      if (seizer) {
-        // seized by HIV: a violet thread from it to the node
-        const q = shownPos(seizer);
-        ctx.save(); ctx.strokeStyle = 'rgba(90,40,120,0.7)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 30;
-        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(site.x, site.y); ctx.stroke(); ctx.restore();
-      }
-      if (node.off) {
-        // silent: struck through, in red ink if broken, else violet
-        const brk = broken(node), ink = brk ? '#8a2a1a' : '#5a2878';
-        ctx.save(); ctx.strokeStyle = brk ? 'rgba(138,42,26,0.9)' : 'rgba(90,40,120,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
-        inkText(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + (worn(node) ? 53 : 42), ink, 15);
-      } else if ((node.power ?? 1) < 1) inkText(ctx, `${Math.round((node.power ?? 1) * 100)}%`, site.x, site.y + 42, INK_RED, 15);
     } else if (s.phase === 'prep' && view.ghost?.site === site.id) {
       // a preview of the node about to be placed: its reach, dashed, and the node itself, faint
       const g = view.ghost, reach = CONFIG.nodes[g.type].range;
@@ -2209,6 +2278,7 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       ctx.beginPath(); ctx.arc(site.x, site.y, 18, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  for (const site of sitesDown) { const node = nodeAt(s, site.id); if (node) drawNodeWear(ctx, s, view, node, site, t); }
 }
 
 const FOE_INK = { gap: 1.8, lw: 0.3, wash: FOE_WASH };
@@ -2466,9 +2536,10 @@ function igeWear(ctx: CanvasRenderingContext2D, s: State, n: LymphNode, x: numbe
   if (left === 1) {
     const on = s.phase !== 'combat' || motion.reduced || Math.sin(t * 6) > -0.3;
     if (on) {
-      ctx.save(); ctx.font = '800 14px Palatino, Georgia, serif'; const w = ctx.measureText('last wave').width + 14; ctx.restore();
-      inkTag(ctx, x - w / 2, y - 62, w, 20, WASH.red, 4);
-      inkText(ctx, 'last wave', x, y - 47, INK_RED, 14);
+      ctx.save(); ctx.translate(x, y - 40); ctx.scale(label, label);
+      ctx.font = 'italic 700 16px Palatino, Georgia, serif'; const w = ctx.measureText('last wave').width + 16;
+      inkTag(ctx, -w / 2, -23, w, 23, WASH.red, 5);
+      inkText(ctx, 'last wave', 0, -6, INK_RED, 16); ctx.restore();
     }
   }
 }
@@ -2529,8 +2600,11 @@ export function findCrowds(s: State): Crowds {
 /** Each crowd's count, with one bar for the health of all of it. */
 function stackCounts(ctx: CanvasRenderingContext2D, _s: State) {
   for (const g of lastCrowd.groups) {
-    inkTag(ctx, g.x - 24, g.y - 15, 48, g.hp < g.max ? 32 : 24, WASH.red, 5); inkText(ctx, `×${g.n}`, g.x, g.y + 3, INK_RED, 17);
-    if (g.hp < g.max) inkBar(ctx, g.x - 19, g.y + 8, 38, 4.5, g.hp / g.max, WASH.red);
+    const hurt = g.hp < g.max, h = hurt ? 32 : 24;
+    ctx.save(); ctx.translate(g.x, g.y + 17); ctx.scale(label, label);
+    inkTag(ctx, -25, -h, 50, h, WASH.red, 5); inkText(ctx, `×${g.n}`, 0, hurt ? -13 : -6, INK_RED, 18);
+    if (hurt) inkBar(ctx, -20, -9, 40, 4.5, g.hp / g.max, WASH.red);
+    ctx.restore();
   }
 }
 /** A death close by, for the one at `q`: the way straight away from the nearest fresh one, and how fresh it is. */
@@ -2601,23 +2675,39 @@ function drawVesselTip(ctx: CanvasRenderingContext2D, s: State, v: VesselId) {
   ctx.restore();
 }
 
-/** A boss about to come onto the map: a red tag pulsing where it will enter, counting down. */
+/** A boss about to come onto the map: a red label beside the mouth it will enter by, counting down (drawn before the
+ *  pathogens, so it never hides one that is there already). */
+const bossLot = once<{ mouth: { x: number; y: number }; box: Box }[]>();
+const BOSS_TAG = { w: 158, h: 46 };
+const bossesTold = (s: State) => s.phase === 'combat' ? s.warnings.filter((b) => VESSELS[b.vessel]) : [];
+// (all of the wave's at once, so none moves as another goes)
+const bossSpots = (s: State, told: State['warnings']) => bossLot(`${waveKey(s)}${told.map((b) => b.vessel).join()}`, () => {
+  const mouths = told.map((b) => { const at = pointAt(VESSELS[b.vessel], 90); return { x: Math.max(24, Math.min(W - 24, at.x)), y: Math.max(24, Math.min(H - 24, at.y)) }; });
+  const boxes = layLabels(mouths.map((at) => ({ at, ...BOSS_TAG })), nodeRooms(s));
+  return mouths.map((mouth, i) => ({ mouth, box: boxes[i] }));
+});
+/** Where on the map the tags of the bosses about to come are, for the notes laid over it to keep clear of. */
+export const bossTags = (s: State): Box[] => { const told = bossesTold(s); return told.length ? bossSpots(s, told).map((x) => x.box) : []; };
 function drawBossWarnings(ctx: CanvasRenderingContext2D, s: State, t: number) {
-  if (s.phase !== 'combat') return;
-  for (const w of s.warnings) {
-    const left = w.at - s.waveTime;
-    if (left <= -1 || !VESSELS[w.vessel]) continue;
-    const q = pointAt(VESSELS[w.vessel], 90), x = Math.max(90, Math.min(W - 90, q.x)), y = Math.max(40, Math.min(H - 40, q.y));
-    const k = motion.reduced ? 1 : 1 + 0.08 * Math.sin(t * 8);
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    inkTag(ctx, -78, -24, 156, 44, WASH.red, 8);
-    ctx.font = '900 22px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK_RED;
-    ctx.fillText(left > 0 ? `BOSS · ${Math.ceil(left)} s` : 'BOSS!', 0, 6);
+  const told = bossesTold(s);
+  if (!told.length) return;
+  const { w, h } = BOSS_TAG, spots = bossSpots(s, told);
+  for (const [i, b] of told.entries()) {
+    const left = b.at - s.waveTime;
+    if (left <= -1) continue;
+    const { mouth, box } = spots[i], k = motion.reduced ? 1 : 1 + 0.05 * Math.sin(t * 8);
+    pointer(ctx, box, mouth);
+    ctx.save(); ctx.translate(box.x + box.w / 2, box.y + box.h / 2); ctx.scale(k * label, k * label);
+    inkTag(ctx, -w / 2, -h / 2, w, h, WASH.red, 8);
+    ctx.strokeStyle = INK_RED; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 5); ctx.stroke();
+    ctx.font = '900 24px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.fillStyle = INK_RED;
+    ctx.fillText(left > 0 ? `BOSS · ${Math.ceil(left)} s` : 'BOSS!', 0, 8);
     ctx.restore();
   }
 }
-/** An optional rule: the wave's event, once announced, on the vessel it falls on: a tag counting down to it, then the
- *  vessel washed green (it helps) or red (it hinders) while it lasts. */
+/** An optional rule: the wave's event, once announced, on the vessel it falls on: a tag beside it counting down, then
+ *  the vessel washed green (it helps) or red (it hinders) while it lasts. */
+const eventLot = once<{ at: { x: number; y: number }; box: Box }>();
 function drawEvent(ctx: CanvasRenderingContext2D, s: State, t: number) {
   const ev = s.event;
   if (s.phase !== 'combat' || !ev?.told || !ev.vessel) return;
@@ -2631,12 +2721,15 @@ function drawEvent(ctx: CanvasRenderingContext2D, s: State, t: number) {
     ctx.setLineDash([22, 14]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 30;
     ctx.beginPath(); for (let d = 0; d <= V.length; d += 12) { const q = pointAt(V, d); d ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); ctx.restore();
   }
-  const q = pointAt(V, 150), x = Math.max(110, Math.min(W - 110, q.x)), y = Math.max(40, Math.min(H - 40, q.y));
-  const left = Math.ceil((ev.begun ? ev.at + E.dur : ev.at) - s.waveTime), label = `${E.name.toUpperCase()} · ${left} s`;
+  const left = Math.ceil((ev.begun ? ev.at + E.dur : ev.at) - s.waveTime), name = `${E.name.toUpperCase()} · `;
   ctx.save(); ctx.font = '900 19px Palatino, Georgia, serif'; ctx.textAlign = 'center';
-  const w = ctx.measureText(label).width + 28;
-  ctx.translate(x, y); inkTag(ctx, -w / 2, -22, w, 38, E.good ? WASH.green : WASH.red, 8);
-  ctx.fillStyle = col; ctx.fillText(label, 0, 5); ctx.restore();
+  const { at, box } = eventLot(`${waveKey(s)}${route}:${name}`, () => {
+    const q = pointAt(V, 150), at = { x: Math.max(24, Math.min(W - 24, q.x)), y: Math.max(24, Math.min(H - 24, q.y)) };
+    return { at, box: layLabels([{ at, w: ctx.measureText(`${name}88 s`).width + 28, h: 38 }], nodeRooms(s))[0] };
+  });
+  pointer(ctx, box, at);
+  ctx.translate(box.x + box.w / 2, box.y + box.h / 2); ctx.scale(label, label); inkTag(ctx, -box.w / label / 2, -19, box.w / label, 38, E.good ? WASH.green : WASH.red, 8);
+  ctx.fillStyle = col; ctx.fillText(`${name}${left} s`, 0, 7); ctx.restore();
 }
 /** A neutrophil: pale and finely granular, its nucleus in four lobes on threads. */
 export function drawNeutrophil(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number) { inkedCell(ctx, 'neut', neutrophilArt, x, y, r, t); }
@@ -2691,6 +2784,7 @@ const pushed = new WeakSet<object>();
 let push: { x: number; y: number; at: number } | null = null, lastPush = -1e9;
 /** Where the planner's vessel tags were drawn (map units), so a tap on one opens its vessel. */
 let planTagHits: { vessel: VesselId; x: number; y: number; w: number; h: number }[] = [];
+const planLot = once<{ at: { x: number; y: number }; row: LabelRow; more: number; w: number; h: number; box: Box }[]>();
 export function planTagAt(x: number, y: number): VesselId | null {
   const pad = 6;
   return planTagHits.find((r) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad)?.vessel ?? null;
@@ -2741,7 +2835,7 @@ function drawCell(ctx: CanvasRenderingContext2D, s: State, c: State['cells'][num
   const feel = motion.reduced ? null : cellMood(s, q, c.maxHp > 0 ? c.hp / c.maxHp : 1, shownNow), sh = feel?.shape, to = feel && feel.mood.mood !== 'crawl' && feel.mood.mood !== 'spent' ? feel.toward : way;
   if (c.kind === 'neutrophil') { amoeboid(ctx, q.x, q.y, way, 20, ct * (sh?.pace ?? 1), 3, () => drawNeutrophil(ctx, q.x, q.y, 20, t + c.id), sh, to); return; }
   if (c.kind === 'basophil') { amoeboid(ctx, q.x, q.y, way, 19, ct, 0, () => drawBasophil(ctx, q.x, q.y, 19, t + c.id)); return; }
-  if (c.kind === 'lymphocyte') { amoeboid(ctx, q.x, q.y, way, 18, ct, 0, () => drawLymphocyte(ctx, q.x, q.y, 18, t + c.id)); if ((c.left ?? 0) > 1) inkText(ctx, String(c.left), q.x + 19, q.y - 17, '#1e3a6e', 14); return; }
+  if (c.kind === 'lymphocyte') { amoeboid(ctx, q.x, q.y, way, 18, ct, 0, () => drawLymphocyte(ctx, q.x, q.y, 18, t + c.id)); if ((c.left ?? 0) > 1) mapWord(ctx, String(c.left), q.x + 20, q.y - 16, '#1e3a6e', 16); return; }
   // a macrophage: the largest, its lobes the longest; worn down, it pales and labours
   const worn = c.maxHp > 0 && c.hp / c.maxHp < 0.35;
   if (worn) ctx.globalAlpha = 0.78;
@@ -2751,10 +2845,10 @@ function drawCell(ctx: CanvasRenderingContext2D, s: State, c: State['cells'][num
   ctx.globalAlpha = 1;
   bar(ctx, q.x, q.y - 42, 40, c.hp / c.maxHp, WASH.blue);
 }
-/** How much larger the figures are drawn on this window (stage.ts). */
-let figure = 1;
+/** How much larger the figures, and the labels and words, are drawn on this window (stage.ts). */
+let figure = 1, label = 1;
 function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
-  figure = figureScale(vp.scale);
+  figure = figureScale(vp.scale); label = labelScale(vp.scale);
   const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
   // the blood moves in pulses, surging with each beat and easing between (steady with reduced motion); it stops
   // when the organ has failed
@@ -2781,7 +2875,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.strokeStyle = INKC; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(q.x - nx * 28 - tx * 6, q.y - ny * 28 - ty * 6); ctx.lineTo(q.x + nx * 28 + tx * 6, q.y + ny * 28 + ty * 6); ctx.stroke();
     ctx.strokeStyle = '#8a1e24'; ctx.lineWidth = 4; ctx.stroke();
-    inkText(ctx, 'wound', q.x + nx * 48, q.y + ny * 48, '#6e2622', 20);
+    mapWord(ctx, 'wound', q.x + nx * 48, q.y + ny * 48, '#6e2622', 20);
     ctx.restore();
   }
   // bile from the burst gallbladder: green stains where its lymph nodes were destroyed
@@ -2805,8 +2899,8 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   drawOrganImpacts(ctx, s, motion.reduced, IMPACT_DETAIL[display.quality] ?? 1);
   drawWaveCleared(ctx, s, t, motion.reduced);
   if (LEVEL.intoOrgan) for (const v of VESSEL_IDS) drawVesselTip(ctx, s, v);
-  drawBossWarnings(ctx, s, t);
   drawEvent(ctx, s, t);
+  drawBossWarnings(ctx, s, t);
 
   // planning an attack: the plan's pathogens as faint ghosts where they would be now, and a red flash at the organ's
   // end of a vessel where one has just arrived
@@ -2831,33 +2925,32 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   // planning an attack: beside every vessel a small tag of what is planned up it (each group's pathogen and how many,
   // violet for a swarm, red for a boss), or a dashed + where nothing is yet. A tap on a tag opens its vessel.
   planTagHits = [];
-  for (const tag of view.planTags ?? []) {
-    const ves = VESSELS[routesOf(tag.vessel)[0]], at = pointAt(ves, ves.length * 0.22), kinds = tag.kinds ?? [];
-    const shown = kinds.slice(0, 3), more = kinds.length - shown.length;
-    const w = shown.length ? 20 + shown.length * 84 + (more > 0 ? 44 : 0) : 60, h = 64;
-    const x = Math.max(8, Math.min(W - 8 - w, at.x - w / 2)), y = Math.max(8, at.y - 92);
-    ctx.save();
-    if (!shown.length) {
+  const tags = view.planTags ?? [], h = LABEL.h;
+  const planned = !tags.length ? [] : planLot(`${labelKey()}${tags.map((g) => `${g.vessel}${(g.kinds ?? []).map((k) => `${k.type}${k.n}${k.swarm ? 's' : ''}`).join('+')}`).join()}`, () => {
+    const rows = tags.map((tag) => {
+      const ves = VESSELS[routesOf(tag.vessel)[0]], kinds = tag.kinds ?? [], more = kinds.length - 3, row = layKinds(ctx, kinds.slice(0, 3));
+      return { at: pointAt(ves, ves.length * 0.22), row, more, w: kinds.length ? row.w + (more > 0 ? 34 : 0) : 60, h };
+    }), boxes = layLabels(rows, []);
+    return rows.map((r, i) => ({ ...r, box: boxes[i] }));
+  });
+  for (const [i, tag] of tags.entries()) {
+    const { at, row, more, w, box } = planned[i], kinds = tag.kinds ?? [];
+    pointer(ctx, box, at);
+    ctx.save(); ctx.translate(box.x, box.y); ctx.scale(label, label);
+    if (!kinds.length) {
       // nothing yet: a dashed tag with a +, fainter unless its vessel is open
-      ctx.globalAlpha = tag.open ? 0.95 : 0.6;
+      ctx.globalAlpha = tag.open ? 0.95 : 0.7;
       ctx.fillStyle = 'rgba(242,233,212,0.85)'; ctx.strokeStyle = INKC; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      inkText(ctx, '+', x + w / 2, y + 46, INKC, 42);
+      ctx.beginPath(); ctx.roundRect(0, 0, w, h, 10); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      inkText(ctx, '+', w / 2, h / 2 + 13, INKC, 42);
     } else {
-      inkTag(ctx, x, y, w, h, tag.open ? 'rgba(250,240,220,0.98)' : tag.swarm ? 'rgba(220,200,236,0.95)' : 'rgba(242,233,212,0.95)', 10);
-      if (tag.open) { ctx.strokeStyle = INK_RED; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, h + 6, 10); ctx.stroke(); }
-      shown.forEach((k, i) => {
-        const cx = x + 34 + i * 84, boss = !!CONFIG.pathogens[k.type].boss;
-        drawPathogen(ctx, k.type, cx, y + h / 2, 0, 0, boss ? 0.5 : 1.15, t);
-        inkText(ctx, boss ? '!' : `×${k.n}`, cx + 38, y + h / 2 + 9, boss ? INK_RED : k.swarm ? '#4a2470' : INKC, 22);
-      });
-      if (more > 0) inkText(ctx, `+${more}`, x + w - 26, y + h / 2 + 9, INKC, 22);
+      inkTag(ctx, 0, 0, w, h, tag.open ? 'rgba(250,240,220,0.98)' : tag.swarm ? 'rgba(220,200,236,0.95)' : 'rgba(242,233,212,0.95)', 10);
+      if (tag.open) { ctx.strokeStyle = INK_RED; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.roundRect(-3, -3, w + 6, h + 6, 10); ctx.stroke(); }
+      drawKinds(ctx, row, t);
+      if (more > 0) inkText(ctx, `+${more}`, w - 20, h / 2 + 8, INKC, LABEL.figure);
     }
-    // a short inked pointer down to the vessel
-    ctx.globalAlpha = 0.6; ctx.strokeStyle = INKC; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(at.x, y + h); ctx.lineTo(at.x, at.y - 10); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
-    planTagHits.push({ vessel: tag.vessel, x, y, w, h });
+    planTagHits.push({ vessel: tag.vessel, ...box });
   }
 
   // a swarm holds together: faint violet threads between its viruses that are close, shimmering as they go
@@ -3036,7 +3129,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         ctx.restore();
       }
       ctx.restore();
-      if (big) inkText(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18);
+      if (big) mapWord(ctx, `wall ${wl}`, q.x, q.y + 86, INK_RED, 18, true);
     }
     if (CONFIG.pathogens[p.type].boss && !p.disguised) { bar(ctx, q.x, q.y - BOSS_RING, 80, p.hp / p.maxHp, WASH.red); if (p.tele) drawWindup(ctx, p, q, t); }
     // (in a crowd one bar stands for all of it, under its count: its own bar shows only for the one being looked at,
@@ -3045,7 +3138,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.restore();
   }
   flushCores();
-  for (const h of onePerGroup(unseen, 110)) inkText(ctx, h.word, h.x, h.y, HIDDEN_INK, h.size);
+  for (const h of onePerGroup(unseen, 110)) mapWord(ctx, h.word, h.x, h.y, HIDDEN_INK, h.size, true);
 
   // bacteria grown resistant to antibiotics over the career: a small inked shield with an R on their shoulder
   if (s.perks.antibiotic) for (const p of s.pathogens) {
@@ -3063,7 +3156,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.save(); ctx.fillStyle = 'rgba(200,180,230,0.16)'; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     markRing(ctx, q.x, q.y, r, p.id, p.markPulse ?? 0, t);
     drawBasophil(ctx, q.x + off, q.y - off, boss ? 13 : 10, t + p.id);
-    inkText(ctx, `×${CONFIG.cells.basophil.factor}`, q.x - off - (boss ? 6 : 2), q.y - off + 2, '#3a2a8a', boss ? 20 : 15);
+    mapWord(ctx, `×${CONFIG.cells.basophil.factor}`, q.x - off - (boss ? 6 : 2), q.y - off + 2, '#3a2a8a', boss ? 20 : 16);
   }
 
   drawShards(ctx, t);
@@ -3248,7 +3341,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         const q = Math.min(1, (k - 1 / 2.2) * 3);
         ctx.strokeStyle = 'rgba(62,106,30,0.9)'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.3 + 0.7 * q), 0, Math.PI * 2); ctx.stroke();
-        inkText(ctx, 'dissolved', r.x, r.y - 44, '#3e6a1e', 16);
+        mapWord(ctx, 'dissolved', r.x, r.y - 44, '#3e6a1e', 16);
       }
     } else if (r.kind === 'levelUp') {
       // a node evolves: a bloom of light over it as its form changes, two gold rings spreading, gold sparks; its top
@@ -3417,18 +3510,18 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   for (const f of capped(s.floaters, cap().floaters)) {
     if (f.dmg && !display.damageNumbers) continue;
     if (f.slip) { drawSlip(ctx, f, W); continue; }
-    const size = Math.round((f.size ?? 24) * 0.8);
+    const size = Math.round(Math.max(16, (f.size ?? 24) * 0.8) * label);
     ctx.font = `italic 700 ${size}px Palatino, Georgia, serif`;
     const tw = ctx.measureText(f.text).width, x = Math.max(tw / 2 + 24, Math.min(W - tw / 2 - 24, f.x));
     // (what the organ has lost stands clear of its drawing, over its topmost part)
     let y = (f.organ ? f.y - organImages(lastPx).top * organScale() - 14 : f.y) - f.t * 30;
     for (let tries = 0; tries < 8; tries++) {
-      const hit = avoid.find((b) => x + tw / 2 > b.x && x - tw / 2 < b.x + b.w && y > b.y && y - 24 < b.y + b.h);
+      const hit = avoid.find((b) => x + tw / 2 > b.x && x - tw / 2 < b.x + b.w && y > b.y && y - size < b.y + b.h);
       if (!hit) break;
       y = hit.y - 4;
     }
     y = Math.max(size + 8, y);
-    avoid.push({ x: x - tw / 2, y: y - 24, w: tw, h: 30 });
+    avoid.push({ x: x - tw / 2, y: y - size, w: tw, h: size * 1.25 });
     ctx.globalAlpha = Math.max(0, 1 - f.t / (f.life ?? 1.4));
     inkText(ctx, f.text, x, y, f.color, size);
     ctx.globalAlpha = 1;
@@ -3461,8 +3554,8 @@ function drawSlip(ctx: CanvasRenderingContext2D, f: Floater, W: number) {
   const tw = ctx.measureText(f.text).width; if (top) ctx.letterSpacing = '0px';
   ctx.font = `600 ${small}px Palatino, Georgia, serif`; const sw = f.sub ? ctx.measureText(f.sub).width : 0;
   const w = Math.max(tw, sw) + (top ? 78 : 34), h = f.sub ? (top ? 70 : 60) : 40;
-  const x = Math.max(w / 2 + 14, Math.min(W - w / 2 - 14, f.x)), y = Math.max(h + 14, f.y - (motion.reduced ? 0 : 12 * Math.min(1, f.t / 0.6)));
-  ctx.translate(x, y - h / 2); ctx.scale(sc, sc); ctx.globalAlpha = a;
+  const x = Math.max((w / 2) * label + 14, Math.min(W - (w / 2) * label - 14, f.x)), y = Math.max(h * label + 14, f.y - (motion.reduced ? 0 : 12 * Math.min(1, f.t / 0.6)));
+  ctx.translate(x, y - (h / 2) * label); ctx.scale(sc * label, sc * label); ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(35,26,20,0.25)'; ctx.beginPath(); ctx.roundRect(-w / 2 + 3, -h / 2 + 4, w, h, 8); ctx.fill();
   ctx.fillStyle = top ? '#fbf1d2' : '#f6edd6'; ctx.strokeStyle = INKC; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 8); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = top ? '#c8922a' : 'rgba(35,26,20,0.45)'; ctx.lineWidth = top ? 2 : 1; ctx.beginPath(); ctx.roundRect(-w / 2 + 4.5, -h / 2 + 4.5, w - 9, h - 9, 5); ctx.stroke();
@@ -3506,12 +3599,13 @@ function boostTag(ctx: CanvasRenderingContext2D, x: number, y: number, boost: nu
   const txt = `+${Math.round(boost * 100)}%`;
   ctx.save(); ctx.font = '800 17px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(txt).width + 14;
-  inkTag(ctx, x - w / 2, y - 12, w, 24, WASH.gold, 7);
-  ctx.fillStyle = '#6a4a10'; ctx.fillText(txt, x, y + 1); ctx.restore();
+  ctx.translate(x, y); ctx.scale(label, label);
+  inkTag(ctx, -w / 2, -12, w, 24, WASH.gold, 7);
+  ctx.fillStyle = '#6a4a10'; ctx.fillText(txt, 0, 1); ctx.restore();
 }
 function levelArrow(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
   const b = Math.sin(t * 3) * 2;
-  ctx.save(); ctx.translate(x, y + b); ctx.scale(1.5, 1.5);
+  ctx.save(); ctx.translate(x, y + b); ctx.scale(1.5 * Math.sqrt(label), 1.5 * Math.sqrt(label));
   ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fillStyle = '#fff6dc'; ctx.fill(); ctx.strokeStyle = '#2a1e18'; ctx.lineWidth = 1.8; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.lineTo(5.5, 0); ctx.lineTo(2.2, 0); ctx.lineTo(2.2, 6); ctx.lineTo(-2.2, 6); ctx.lineTo(-2.2, 0); ctx.lineTo(-5.5, 0); ctx.closePath();
   ctx.fillStyle = '#d8a030'; ctx.fill(); ctx.strokeStyle = '#2a1e18'; ctx.lineWidth = 1.2; ctx.stroke();

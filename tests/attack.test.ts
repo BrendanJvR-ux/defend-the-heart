@@ -245,9 +245,9 @@ describe('attack mode: what the player is shown', () => {
     while (s.pathogens.length < 2) step(s, 1 / 30);
     const sw = s.pathogens.find((p) => p.type === 'virus')!, boss = s.pathogens.find((p) => p.type === 'colony')!;
     expect(inspectHtml(s, sw)).toMatch(/Swarm<\/b>: 15% faster, and shrugs off 20%/);
-    expect(inspectHtml(s, boss)).toContain(`Organ damage</b> ${CONFIG.pathogens.colony.heartDamage}`);
+    expect(inspectHtml(s, boss)).toContain(`<b>${CONFIG.pathogens.colony.heartDamage}</b><small>organ damage</small>`);
     expect(inspectHtml(s, boss)).toContain('full harm');
     const camp = newGame(0); const b = mk(camp, 'colony', 'left', 10);
-    expect(inspectHtml(camp, b)).toContain(`Organ damage</b> ${Math.round(CONFIG.pathogens.colony.heartDamage * CONFIG.bossEveryVessel.hpShare)}`);
+    expect(inspectHtml(camp, b)).toContain(`<b>${Math.round(CONFIG.pathogens.colony.heartDamage * CONFIG.bossEveryVessel.hpShare)}</b><small>organ damage</small>`);
   });
 });

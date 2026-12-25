@@ -88,6 +88,9 @@ export function featuredOf(d: Daily): PathogenType {
 }
 /** How hard the day is, 1 (gentle) to 5: the outbreak's own rating, one more on the career's later organs. */
 export const dailyRating = (d: Daily) => Math.max(1, Math.min(5, DAILY_MODS[d.mod].rating + (d.level >= 7 ? 1 : 0)));
+/** How today's Daily Outbreak stands, on its page: the best score so far, and whether that contained it. */
+export const dailyBestText = (o: { best: number | null; done: boolean }) => (o.best === null ? 'not played yet' : `<b>${o.best}</b> points, ${o.done ? 'contained' : 'not yet contained'}`);
+
 /** An attempt's score: a win is worth 1,000 and up to 1,000 more for the health kept; a loss, up to 900 for the waves
  *  cleared. So any win beats any loss, and a cleaner win beats a narrow one. */
 export function dailyScore(s: State): number {

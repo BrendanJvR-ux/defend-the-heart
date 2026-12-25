@@ -37,3 +37,25 @@ describe('The stomach\'s gold', () => {
     expect(goldFor(st + 1, 20, true)).toBe(88 * (st + 2) + 80);
   });
 });
+
+import { newGame, step, STEP, pathogenPos } from '../src/sim';
+import { loadLevel, SITES } from '../src/level';
+import { act } from '../src/replay';
+describe('The burrowing swarm', () => {
+  it('surfaces up several vessels at once, and says so once, above the boss and clear of its ring', () => {
+    const at = LEVELS.findIndex((l) => l.id === 'stomach'); loadLevel(at);
+    const s = newGame(at); s.vary = 7; s.wave = LEVELS[at].waves.length; s.energy = 5000;
+    for (const x of SITES.slice(0, 6)) act(s, 'place', x.id, 'iga');
+    act(s, 'start');
+    let most = 0, words = 0, together = 0;
+    for (let t = 0; t < 45 && s.phase === 'combat'; t += STEP) {
+      s.heartHp = 28; step(s, STEP);
+      const said = s.floaters.filter((f) => f.text === 'Burrowed across!'), up = s.rings.filter((r) => r.kind === 'jump' && r.t < 0.5);
+      most = Math.max(most, said.filter((f) => f.t < 0.9).length); together = Math.max(together, up.length);
+      for (const f of said.filter((x) => x.t <= STEP * 1.5)) { words++; expect(Math.min(...s.pathogens.filter((p) => p.type === 'burrower').map((p) => { const q = pathogenPos(p); return Math.hypot(q.x - f.x, q.y - 78 - f.y); }))).toBeLessThan(12); }
+    }
+    expect(together, 'several come up together').toBeGreaterThan(1);
+    expect(words, 'and it is said').toBeGreaterThan(0);
+    expect(most, 'once').toBe(1);
+  });
+});
