@@ -9,8 +9,8 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 ## How it plays
 
 - **Build between waves.** Tap a **+** site beside a vessel and choose a lymph node. A node fires at pathogens on its own vessel. Nodes cost **energy**, and kills and cleared waves earn more. A node placed since the last wave can be cancelled for a full refund; an older one can be sold for half. Before most waves, a tag on each vessel shows what is coming up it.
-- **Send cells during a wave.** Click a vessel (or press its key) to send a white cell up it. One comes free every wave, and more cost energy. Pick another kind of cell from the bar above the map first to send that instead.
-- **Grow your best nodes.** Each vessel has only a few sites. Level a node up with energy (to level 2 for 35, level 3 for 85 more), aim IgG at the right bacterium, and set each node's targeting priority.
+- **Send cells during a wave.** Click a vessel (or press its key) to send a white cell up it. Every cell costs energy. Pick another kind first, from the squares beside the map, to send that instead.
+- **Grow your best nodes.** Each vessel has only a few sites. Evolve a node with energy into its second and third form (an IgM for 35, then 85), each with an ability of its own; aim IgG at the right bacterium; and set which pathogen each node fires at first.
 - **Fever**, once an organ: for 6 s every pathogen slows and burns, at the cost of a tenth of the organ's health.
 - **Repair what is damaged.** Some pathogens damage nodes for good: *Pseudomonas*' toxin wears down nodes near it, HIV seizes them one at a time, the flesh-eating strep tramples them, and every virus drains a little from the nodes it passes. A damaged node shows a health bar below it, and can be repaired between waves for energy.
 
@@ -19,7 +19,7 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 | Node | Role | Energy | What it does |
 |---|---|---|---|
 | **IgM** | all-rounder | 70 | Hits every pathogen the same. |
-| **IgG** | sniper | 45 | Aimed at one bacterium; hits it three times as hard, and others of its shape or Gram stain harder too. |
+| **IgG** | sniper | 45 | Aimed at one bacterium: hits it twice as hard, every other bacterium half as hard, and barely touches viruses. |
 | **IgA** | slower | 40 | Slows what it hits. |
 | **IgE** | heavy hitter | 80 | Hits hard and far, but burns out after a few waves. |
 | **Interferon** | antiviral | 55 | A field that slows and burns viruses, keeps white cells from being hijacked, and shields the nodes in it from viruses draining them. Opens on the lungs. |
@@ -30,8 +30,8 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 
 | Cell | Energy | What it does |
 |---|---|---|
-| **White cell** | 38 (one free a wave) | Walks out from the organ and fights everything it touches. |
-| **Neutrophil** | 23 | Engulfs the first bacterium it meets, and dies doing it. |
+| **White cell** | 25 | Walks out from the organ and fights everything it touches. |
+| **Neutrophil** | 30 | Engulfs the first bacterium it meets, and dies doing it. |
 | **Basophil** | 30 | Clings to a pathogen; everything then does it extra damage. Best on a boss. |
 | **Lymphocyte** | 30 | Kills the first few viruses it meets. |
 | **Mast cell** | 30 | Bursts at the first pathogen it meets, hurting everything close by. |
@@ -70,12 +70,13 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 - **Sharing**: every end screen shares its result as text or a picture. All made on the device: nothing is sent anywhere.
 - **Replays**: every organ played is recorded (where it began and each action, by simulation step); the last five can be watched again, with highlights, or saved as a file.
 - **Endless** (once the career is complete): organ after organ, each bigger, with bosses at random and an infection that adapts to whatever kills it most. Seven bosses are met only here (the MRSA superbug, the trojan virus, the biofilm colony, the blood fluke, the mimic strep, the plague bacillus and the cytokine storm), and every fifth stage ends with the final boss, The Pandemic. Your best runs go on a leaderboard kept on your device.
-- **Duels**: either side of the fight under standard conditions (no upgrades or bonuses), never touching the career. **Attack an organ** against the AI's defence in a best of three, with a budget, mutation cards, infection spent live on squads and four abilities (surge, cloak, divide, provoke) and a pressure meter; **Hold an organ** against the AI's hidden outbreak; **Break my defence** and **Survive my outbreak** share a defence or an outbreak as a code and a link, checked when opened; a history of duels with rematches. Live play against other people needs a server: the interfaces and plan are in `docs/MULTIPLAYER.md`.
+- **Infect a Friend** (once the heart's second wave is cleared): build an outbreak and send it as a link; your friend defends an organ against it, and can answer with one of their own.
+- **Duels**: either side of the fight under standard conditions (no upgrades or bonuses), never touching the career. **Attack an organ** against the AI's defence in a best of three, with a budget, mutation cards, infection spent live on squads and four abilities (surge, cloak, divide, provoke) and a pressure meter; **Hold an organ** against the AI's hidden outbreak; **Break my defence** shares a defence as a code and a link, checked when opened; a history of duels with rematches. Live play against other people needs a server: the interfaces and plan are in `docs/MULTIPLAYER.md`.
 - **Pathogen Field Guide, Anatomy Atlas and Stats** record what you have met and done.
 
 ## Settings and accessibility
 
-- Text size, reduced motion, music, sound effects, heartbeat and alarm volumes, damage numbers, screen shake, screen effects (the red edge and greying at low health), and graphics quality (High, Medium, Low; the game plays the same at every level).
+- Text size, reduced motion, music, sound effects, heartbeat and alarm volumes, damage numbers, screen shake, screen effects (the red edge and greying at low health), and graphics quality (Automatic unless you choose: it starts at High and draws less where that is slow; or Ultra, High, Medium, Low; the game plays the same at every level).
 - Every key can be rebound.
 - Colour is never the only clue: every node carries its letter and every pathogen its own shape.
 - Speeds of ×1 to ×3, pause, and retrying a wave from its build phase.
@@ -130,6 +131,7 @@ npm run build      # type-check and build into dist/
 | `src/main.ts` | The page: HUD, panel, menus, input. |
 | `src/morph.ts` | Redraws a part of the page in place, so that a button being pressed is still there when it is let go. |
 | `src/write.ts` | Writes to the page only where what it says has changed. |
+| `src/callout.ts`, `src/phoneNotes.ts` | Where a card or a note stands over the map, clear of what the player needs to see; on a phone as one line where there is no room for more. |
 | `src/watchPanel.ts` | The panel beside a replay: where it is, how it ended, the highlights to jump to. |
 | `src/attack.ts`, `src/attackUi.ts` | Duels: budgets and plans, mutations, abilities, the AI on both sides, codes and links; and their panels. |
 | `src/net.ts` | Interfaces for live multiplayer (lockstep commands, an authority that checks them), for a future server. |
@@ -139,7 +141,7 @@ npm run build      # type-check and build into dist/
 | `src/telemetry.ts` | The local-only play data. |
 | `src/sound.ts` | Sound and music, made on the fly with Web Audio. |
 | `public/` | The web app manifest, icons and the offline service worker. |
-| `tests/` | Rule tests, scripted players (`players.ts`), a page without a screen to test the drawing on (`fakePage.ts`) and the balance lab (`tests/balance/`: also the duel lab, `comboProbe.ts` for the immune combinations, `perf.ts` timing the simulation under a swarm and `leakProbe.ts` for state that keeps growing). `tests/fixtures/saves/` holds saves made by earlier versions, which must still load. |
+| `tests/` | Rule tests, scripted players (`players.ts`), a page without a screen to test the drawing on (`fakePage.ts`), the phone windows the layout is held to (`phones.ts`) and the balance lab (`tests/balance/`: also the duel lab, `comboProbe.ts` for the immune combinations, `perf.ts` timing the simulation under a swarm and `leakProbe.ts` for state that keeps growing). `tests/fixtures/saves/` holds saves made by earlier versions, which must still load. |
 
 `IMPLEMENTATION_PLAN.md` tracks the current polish work. `docs/README-history.md` is the old README: the design and balance history.
 
