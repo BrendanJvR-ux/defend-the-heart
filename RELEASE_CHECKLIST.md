@@ -1165,10 +1165,10 @@ package.json, .gitignore.
 - [x] Looked at in Chrome (one computer window, three phone sizes): the capsule, the map's label, the wave's card, the heart's tip; no errors. The same walk in Apple's engine on one phone size ran without errors (pictures not looked at).
 - [ ] Played by a person; the speed on a phone with many capsules on the map.
 - [x] Committed on 2026-12-26.
-- [ ] Released, and the itch.io ZIP made anew (the present one has the old rules).
+- [x] Released on 2026-12-26 (main f1f58dc, gh-pages 8952d0b): all 27 live files the same as the build; a first game played on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew, unpacked and played the same way in Chrome (nothing uploaded).
 
 ## An IgG looks made for its bacterium (2026-12-26)
 
 - [x] Built, tested and looked at in Chrome and Apple's engine: DEVELOPMENT_PROGRESS.md, same heading.
 - [x] Committed: the first, quieter look, then the bolder one the owner asked for.
-- [ ] Released, together with the harder early game.
+- [x] Released on 2026-12-26, together with the harder early game.

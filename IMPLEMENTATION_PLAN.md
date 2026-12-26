@@ -461,9 +461,8 @@ DEVELOPMENT_PROGRESS.md and RELEASE_CHECKLIST.md, "The painted pictures". The it
 
 ## The harder early game (2026-12-26)
 
-Built, tested and committed on 2026-12-26, not pushed, released or packaged: see DEVELOPMENT_PROGRESS.md, "The harder early game". Next, on the owner's word:
-release, make the itch.io ZIP anew (the present one has the old rules).
+Built and tested, released to the game's own site on 2026-12-26 (gh-pages 8952d0b) and packed in the itch.io ZIP: see DEVELOPMENT_PROGRESS.md, "The harder early game".
 
 ## An IgG looks made for its bacterium (2026-12-26)
 
-Built, tested and committed on 2026-12-26 (the bolder look asked for afterwards too), not released: see DEVELOPMENT_PROGRESS.md under the same heading. No picture file was added.
+Built, tested and committed on 2026-12-26 (the bolder look asked for afterwards too), released the same day with the harder early game: see DEVELOPMENT_PROGRESS.md under the same heading. No picture file was added.
