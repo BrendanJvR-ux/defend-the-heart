@@ -1154,4 +1154,7 @@ package.json, .gitignore.
   Chrome, no errors; opened in a 1280x720 frame on a page of another address.
 - [x] Released to the game's own site (gh-pages 6c75e8c, built from aa1a326; 1260 tests passed in the deploy). All 27 live
   files are the build's; a first visit played there by touch at iPhone 14 size in Chrome and in Apple's engine, no errors.
+- [x] The liver's green gallbladder painted out, released the same day (gh-pages 174e221, built from 6aca2fe; 1260 tests
+  passed in the deploy). All 27 live files are the build's; a first visit played there in Apple's engine at iPhone 14 size,
+  and in the itch.io ZIP, rebuilt with the new liver, in Chrome.
 - [ ] Not tried: a real phone, Firefox, the other phone sizes, the ZIP on itch.io itself.
