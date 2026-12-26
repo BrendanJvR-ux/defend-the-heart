@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f2e9d4" />
+    <meta name="color-scheme" content="only light" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Defend the Heart" />
+    <title>Defend the Heart</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29 C4 20 2 12 6 7 C10 3 15 5 16 9 C17 5 22 3 26 7 C30 12 28 20 16 29Z' fill='%23c8554e' stroke='%232a1e18' stroke-width='1.6'/%3E%3C/svg%3E" />
+    <style>
+      #loading { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #f2e9d4; color: #6e2622; font: italic 17px Georgia, 'Times New Roman', serif; text-align: center; padding: 20px; }
+      #loading b { font: 700 30px Georgia, 'Times New Roman', serif; letter-spacing: 0.04em; font-variant: small-caps; }
+      #loading svg { width: 250px; max-width: 70vw; height: auto; overflow: visible; }
+      #loading .lh { transform-origin: 50px 34px; animation: ldBeat 1.1s ease-in-out infinite; }
+      #loading .le { stroke-dasharray: 420; stroke-dashoffset: 420; animation: ldTrace 1.6s linear infinite; }
+      #loading small { font-size: 13px; color: #5b4636; max-width: 30em; }
+      @keyframes ldBeat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.09); } 24% { transform: scale(1); } 36% { transform: scale(1.05); } 48% { transform: scale(1); } }
+      @keyframes ldTrace { to { stroke-dashoffset: 0; } }
+      @media (prefers-reduced-motion: reduce) { #loading .lh { animation: none; } #loading .le { animation: none; stroke-dashoffset: 0; } }
+    </style>
+    <script type="module" crossorigin src="./assets/main-CWSoqMyZ.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/draw-BwHdHejE.js">
+    <link rel="stylesheet" crossorigin href="./assets/draw-CT2Cgo2A.css">
+  </head>
+  <body>
+    <div id="loading" role="status" aria-live="polite">
+      <svg viewBox="0 0 250 68" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path class="lh" d="M50 58 C28 42 22 28 30 19 C38 11 48 15 50 23 C52 15 62 11 70 19 C78 28 72 42 50 58Z" fill="#c8554e" stroke="#2a1e18" stroke-width="2.2"/>
+        <path class="le" d="M86 36 H128 L135 28 L142 36 H152 L158 10 L166 58 L172 36 H186 L193 30 L200 36 H244" stroke="#8a2a2a" stroke-width="2.2"/>
+      </svg>
+      <b>Defend the Heart</b>
+      <span id="loadingMsg">Preparing the plates…</span>
+    </div>
+    <noscript><main class="unsupported"><h1>Defend the Heart</h1><p>The game needs JavaScript: turn it on for this page to play.</p></main></noscript>
+    <canvas id="titleScene" hidden aria-hidden="true"></canvas>
+    <div id="app">
+      <header id="hud" aria-label="Status">
+        <div class="hud-id"><span id="hudOrgan" aria-hidden="true"></span><div class="brand"><h1 id="title">Defend the Heart</h1><span id="levelName">Level 1</span></div></div>
+        <dl class="stats stats-vital">
+          <div class="stat stat-hp"><dt id="hpLabel">Heart health</dt><dd><span id="hp"></span><span class="bar"><i id="hpbar"></i></span><span id="aid" hidden></span></dd></div>
+          <div class="stat stat-vitals" title="The patient's ECG: it races, falters and turns irregular as the organ weakens"><dt>Vitals <span id="bpm"></span></dt><dd><canvas id="ecg" aria-hidden="true"></canvas><span id="hpBand" role="status" aria-live="polite"></span></dd></div>
+          <div class="stat stat-wave"><dt>Wave</dt><dd><span id="wave"></span><span class="waveTrack" aria-hidden="true"><i id="waveFill"></i><b id="bossMark" title="The boss comes in the last wave">☠</b></span><span id="threats" title="The next wave's pathogens"></span></dd></div>
+        </dl>
+        <div class="hud-own">
+        <dl class="stats stats-own">
+          <div class="stat stat-energy"><dt id="energyLabel">Energy</dt><dd id="energy"></dd></div>
+        </dl>
+        <div class="hud-buttons">
+          <button id="btnSpeed" type="button" title="Game speed">Speed ×1</button>
+          <button id="btnPause" type="button" title="Pause">Pause</button>
+          <button id="btnSound" type="button" title="Sound on or off">Sound</button>
+          <button id="btnFull" type="button" title="Full screen" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg><span class="vh">Full screen</span></button>
+          <button id="btnMenu" type="button" title="Menu"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 5.4h13.2M3.4 10h13.2M3.4 14.6h13.2"/></svg><span class="lbl">Menu</span></button>
+        </div>
+        </div>
+      </header>
+      <main id="layout">
+        <section id="field" aria-label="The organ and its vessels">
+          <div id="mapScroll">
+            <canvas id="board" aria-label="Map: the organ in the centre with vessels approaching it; sites beside each vessel for lymph nodes."></canvas>
+            <div id="popover" class="popover" role="dialog" tabindex="-1" hidden></div>
+            <div id="inspect" class="popover inspect" hidden role="dialog" aria-label="Pathogen details"></div>
+            <div id="coach" hidden role="status" aria-live="polite"></div>
+          </div>
+          <div id="cellBar" hidden><div id="immune" hidden role="status" aria-live="off" title="Immune activation: immune combinations and fever raise it. Past the first line nodes and cells hit harder; past the red line a cytokine storm hits harder still, but costs the organ health."><span class="lab">Immune</span><i class="meter"><b id="immuneFill"></b><u class="m1"></u><u class="m2"></u></i><small id="immuneWord">calm</small></div><div id="cellSqs" role="toolbar" aria-label="Cells to send"></div><p id="cellInfo" aria-live="polite"></p></div>
+          <div id="panelTab"><button id="btnPin" type="button" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3h6l-1 5 3 3H5l3-3z"/><path d="M10 11v6"/></svg><span class="vh">Pin the panel open</span></button><button id="btnPanel" type="button" aria-pressed="false" title="Hide the side panel: the map takes its room">Panel ▸</button></div>
+          <button id="fieldStart" type="button" class="primary" hidden>Start wave</button>
+          <button id="btnZoom" type="button" aria-pressed="false" title="Zoom the map in: swipe to move around it">Zoom</button>
+          <div id="tip" hidden role="status" aria-live="polite"></div>
+          <div id="overlay" hidden></div>
+          <div id="waveBanner" hidden aria-live="polite"></div>
+          <div id="discovery" hidden role="status" aria-live="polite" title="Click to close"></div>
+          <div id="waveSummary" hidden role="status" aria-live="polite" title="Click to close"></div>
+          <div id="bossIntro" hidden role="dialog" aria-label="A new boss"></div>
+          <div id="menu" hidden role="dialog" aria-label="Menu"></div>
+        </section>
+        <div id="notices"><div id="bossBar" hidden role="status"></div><div id="toast" hidden role="status" aria-live="polite"></div></div>
+        <aside id="panel" aria-label="Controls"></aside>
+      </main>
+      <div id="rotate" role="alert"><div class="plate"><p class="kicker">Defend the Heart</p><h2>Turn your phone sideways</h2><p>The game is played in landscape. If the picture does not turn with the phone, its rotation lock is on.</p><button id="btnLandscape" type="button" class="primary" hidden>Play full screen</button></div></div>
+      <footer id="foot">An anatomy tower defence · <a href="https://github.com/BrendanJvR-ux/defend-the-heart">source</a></footer>
+    </div>
+    <script>
+      // if the game has not taken the loading screen away in a while, say so instead of beating forever
+      setTimeout(function () { var m = document.getElementById('loadingMsg'); if (m) m.innerHTML = 'Still loading. If nothing happens, reload the page; the game needs a recent browser (Chrome, Edge, Firefox or Safari).'; }, 12000);
+      window.addEventListener('error', function (e) { var m = document.getElementById('loadingMsg'); if (m && e && e.target && e.target.tagName === 'SCRIPT') m.innerHTML = 'The game could not be loaded. Check your connection and reload the page.'; }, true);
+    </script>
+  </body>
+</html>
