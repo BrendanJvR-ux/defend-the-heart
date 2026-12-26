@@ -1150,4 +1150,6 @@ package.json, .gitignore.
 - [x] Speed (Pixel 8 size, processor slowed four times, on battery): liver 59 against 57 frames a second, eye 60 against
   60; work a frame 12.3 against 13.6 ms and 7.3 against 7.8 ms. Canvas memory after four organs 43 MB against 77 MB
   (the loaded picture files themselves are not in that figure).
-- [ ] Not tried: a real phone, Firefox, the other phone sizes, the itch.io ZIP rebuilt with the pictures.
+- [x] The itch.io ZIP rebuilt with the pictures (22 files, 1972 kB), unpacked and played by touch at iPhone 14 size in
+  Chrome, no errors; opened in a 1280x720 frame on a page of another address.
+- [ ] Not tried: a real phone, Firefox, the other phone sizes, the ZIP on itch.io itself.
