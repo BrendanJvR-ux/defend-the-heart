@@ -1166,3 +1166,9 @@ package.json, .gitignore.
 - [ ] Played by a person; the speed on a phone with many capsules on the map.
 - [x] Committed on 2026-12-26.
 - [ ] Released, and the itch.io ZIP made anew (the present one has the old rules).
+
+## An IgG looks made for its bacterium (2026-12-26)
+
+- [x] Built, tested and looked at in Chrome and Apple's engine: DEVELOPMENT_PROGRESS.md, same heading.
+- [x] Committed on 2026-12-26.
+- [ ] Released, together with the harder early game.

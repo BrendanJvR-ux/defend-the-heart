@@ -5,6 +5,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { CONFIG, LEVELS, NODE_TYPES, type PathogenType } from '../src/config';
 import { SHEETS, ORGAN_ART, spriteOf, spriteSpan, FACES_UP } from '../src/pictures';
 import { GALLBLADDER } from '../src/sim';
+import { IGG_SKIN_OF, IGG_DYE, IGG_TIPS } from '../src/nodeArt';
 
 /** A WebP's width and height, read from its first bytes. */
 function sizeOf(file: string): [number, number] {
@@ -64,5 +65,25 @@ describe('The picture files', () => {
   it('are kept with the source: the rule that leaves out folders called art lets this one through', () => {
     const rules = readFileSync('.gitignore', 'utf8').split('\n');
     expect(rules.indexOf('!src/art/')).toBeGreaterThan(rules.indexOf('art/'));
+  });
+});
+
+describe('An IgG looks made for its bacterium', () => {
+  /** How far apart two colours look (CIE Lab; about 2 is just noticeable). */
+  const lab = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92));
+    const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089].map((v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116));
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const bugs = Object.keys(IGG_SKIN_OF) as (keyof typeof IGG_SKIN_OF)[];
+  it('every bacterium has a dye of its own for the arms, none close to another', () => {
+    expect(Object.keys(IGG_DYE).sort()).toEqual([...bugs].sort());
+    for (const a of bugs) for (const b of bugs) if (a < b) { const p = lab(IGG_DYE[a]), q = lab(IGG_DYE[b]); expect(Math.hypot(...p.map((v, i) => v - q[i])), `${a} and ${b}`).toBeGreaterThan(17); }
+  });
+  it('in every form its arms end in that bacterium, clear of the letter and inside the picture\'s own room', () => {
+    for (const l of [1, 2, 3] as const) {
+      expect(IGG_TIPS[l].length, `form ${l}`).toBe(l === 2 ? 4 : 2);
+      for (const [u, v, size] of IGG_TIPS[l]) { expect(Math.hypot(u, v) - size / 2, `form ${l}`).toBeGreaterThan(0.15); expect(Math.abs(u) + size / 2, `form ${l}`).toBeLessThan(0.62); expect(-v + size / 2, `form ${l}`).toBeLessThan(0.62); }
+    }
   });
 });

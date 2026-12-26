@@ -1748,3 +1748,9 @@ Balance lab, 48 simulated careers each (players in code, not people):
 
 The ordinary player filled 77% of the heart's sites by wave 5 before, 61% now. Known weak side: the lab's weakest players, who build
 without looking at the wave, never win the lungs or the liver on the first try, and 12 of 48 careers end there on Normal; Easy is meant for them.
+
+## An IgG looks made for its bacterium (2026-12-26)
+
+The owner's wish: "give each igg a unique look". With the painted pictures every IgG had become the same blue Y, told apart only by the small round picture beside it. Now its arms (the part of an antibody that is made to fit) are washed in a dye of their own for each of the twelve bacteria, and each arm ends in that bacterium, from the owner's own painting of it; the stem, the letter and the top form's gold points stay as painted. In all three forms, on the map, on its card, in the aiming list and in the bacterium's guide page (`layIgg`, `IGG_DYE`, `IGG_TIPS` in src/nodeArt.ts). It is laid once and kept, like every other picture. Drawing only: no rule changed.
+
+Tests: tests/pictures.test.ts (twelve dyes, none close to another; the arms' ends clear of the letter and inside the picture). Looked at in Chrome (computer window and one phone size) and in Apple's engine: all twelve in three forms, the lungs with ten of them, a node's card, the aiming list (Chrome only).

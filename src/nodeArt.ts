@@ -571,6 +571,41 @@ const LIGHTS: Partial<Record<string, number[][]>> = {
   iga3: [[0, -0.42], [0.265, -0.33], [0.445, -0.03], [0.35, 0.235], [0.17, 0.33], [0, 0.43], [-0.17, 0.33], [-0.35, 0.235], [-0.445, -0.03], [-0.265, -0.33]],
   igd3: Array.from({ length: 12 }, (_, i) => [Math.sin((i * Math.PI) / 6) * 0.41, 0.016 - Math.cos((i * Math.PI) / 6) * 0.41]),
 };
+/** The dye each IgG's arms are washed in, by the bacterium it is aimed at. (The stem and the letter stay the IgG's own
+ *  blue, so it is never taken for another kind of node.) */
+export const IGG_DYE: Record<BacteriumType, string> = {
+  saureus: '#dc9a34', spneumo: '#a08cce', spyogenes: '#95407f', listeria: '#dc9cb4', nmening: '#a02a38', chlamydia: '#3f68ac',
+  mtb: '#74492e', ecoli: '#d8806a', kpneumo: '#98c6c6', salmonella: '#c2532a', paeruginosa: '#2a7c80', hpylori: '#7c9a48',
+};
+/** Where an IgG's arms end in each form, and how large the bacterium held there is (shares of its span from the
+ *  middle): an antibody's arms are the part of it that is made to fit. In the top form they sit under the gold points. */
+export const IGG_TIPS: Record<1 | 2 | 3, [u: number, v: number, size: number][]> = {
+  1: [[-0.265, -0.36, 0.36], [0.27, -0.36, 0.36]],
+  2: [[-0.4, -0.37, 0.24], [-0.2, -0.31, 0.24], [0.2, -0.31, 0.24], [0.4, -0.37, 0.24]],
+  3: [[-0.3, -0.22, 0.27], [0.3, -0.22, 0.27]],
+};
+/** An IgG's picture made for one bacterium: its arms dyed, and that bacterium at the end of each. */
+function layIgg(c: CanvasRenderingContext2D, level: 1 | 2 | 3, foe: BacteriumType, span: number) {
+  const name = `igg${level}`, wash = (mode: GlobalCompositeOperation, a: number) => {
+    const g = c.createLinearGradient(0, -0.04 * span, 0, -0.24 * span); g.addColorStop(0, IGG_DYE[foe] + '00'); g.addColorStop(1, IGG_DYE[foe]);
+    c.save(); c.globalCompositeOperation = mode; c.globalAlpha = a; c.fillStyle = g; c.fillRect(-span, -span, span * 2, span); c.restore();
+  };
+  layPicture(c, name, span);
+  wash('color', 0.9); wash('soft-light', 0.7);
+  c.save(); c.globalCompositeOperation = 'destination-in'; layPicture(c, name, span); c.restore();
+  // (the letter's disc and the top form's gold points keep their own colours)
+  c.save(); c.beginPath();
+  if (level > 1) { const d = G_DISC[level as 2 | 3]; c.arc(0, d.y * span, d.r * span, 0, Math.PI * 2); } else c.arc(0, -0.01 * span, 0.19 * span, 0, Math.PI * 2);
+  if (level === 3) for (const sx of [-1, 1]) { c.moveTo(sx * 0.55 * span, -0.55 * span); c.lineTo(sx * 0.42 * span, -0.2 * span); c.lineTo(sx * 0.24 * span, -0.36 * span); c.closePath(); }
+  c.clip(); layPicture(c, name, span); c.restore();
+  for (const [u, v, size] of IGG_TIPS[level]) {
+    c.save(); c.translate(u * span, v * span); c.rotate(u < 0 ? -Math.PI / 4 : Math.PI / 4);
+    // (bare paper behind it, fading out: a slender one would be lost on an arm of its own colour)
+    const q = size * span * 0.44, g = c.createRadialGradient(0, 0, q * 0.45, 0, 0, q); g.addColorStop(0, 'rgba(251,243,222,0.92)'); g.addColorStop(1, 'rgba(251,243,222,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, q, 0, Math.PI * 2); c.fill();
+    layPicture(c, foe, size * span); c.restore();
+  }
+}
 const LIGHT_OF: Partial<Record<NodeType, string>> = { ifn: 'rgba(240,230,255,0.95)', iga: 'rgba(222,255,240,0.95)', igd: 'rgba(255,240,180,0.95)' };
 
 function drawPaintedNode(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k: number, flash: number, level: 1 | 2 | 3, skin: IggSkin, stars: boolean, life?: NodeLife) {
@@ -589,7 +624,8 @@ function drawPaintedNode(ctx: CanvasRenderingContext2D, type: NodeType, x: numbe
   }
   // (cut out and pasted on the plate: an ivory line round it and a soft shadow under it, a gold halo for the top form)
   const paste = (c: HTMLCanvasElement, px: number) => { sculptSprite(c, px, span / 2, true, RIM, undefined, false); if (level === 3) gild(c, px, span / 2 + 2, span / 2 + 2); };
-  const body = () => inkSprite(ctx, `pic:node:${name}`, half, (c) => layPicture(c, name, span), null, 5, paste);
+  const foe = type === 'igg' ? AIMED_AT.get(skin) : undefined, made = foe && painted(foe) ? foe : undefined;
+  const body = () => inkSprite(ctx, `pic:node:${name}${made ?? ''}`, half, (c) => (made ? layIgg(c, level, made, span) : layPicture(c, name, span)), null, 5, paste);
   if (type === 'igg' && level > 1 && life?.aim != null) {
     const d = G_DISC[level as 2 | 3], cy = d.y * span;
     ctx.save(); ctx.translate(0, cy); ctx.rotate(life.aim + Math.PI / 2); ctx.translate(0, -cy); body(); ctx.restore();
@@ -615,10 +651,9 @@ function drawPaintedNode(ctx: CanvasRenderingContext2D, type: NodeType, x: numbe
     ctx.beginPath(); ctx.arc(20 + u * 14 + Math.sin(u * 9 + i) * 3, -26 - u * 18, 2.4 - u * 0.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
   }
   // an IgG wears a small picture of the bacterium it is made for
-  const foe = type === 'igg' ? AIMED_AT.get(skin) : undefined;
-  if (foe && painted(foe)) { ctx.save(); ctx.translate(FOE_AT[0], FOE_AT[1]); inkSprite(ctx, `pic:foe:${foe}`, 16, (c) => {
+  if (made) { ctx.save(); ctx.translate(FOE_AT[0], FOE_AT[1]); inkSprite(ctx, `pic:foe:${made}`, 16, (c) => {
     c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.fillStyle = '#fbf3de'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
-    c.beginPath(); c.arc(0, 0, 12.2, 0, Math.PI * 2); c.clip(); layPicture(c, foe, 23);
+    c.beginPath(); c.arc(0, 0, 12.2, 0, Math.PI * 2); c.clip(); layPicture(c, made, 23);
   }, null, 5); ctx.restore(); }
   if (stars) starRow(ctx, level, -span / 2 - 7);
   ctx.restore();
