@@ -50,7 +50,7 @@ describe('The painted pictures', () => {
     for (const t of ['colony', 'pandemic', 'flu', 'sepsis', 'jumper', 'hijacker'] as PathogenType[]) expect(FACES_UP.has(t), t).toBe(true);
     for (const t of ['ecoli', 'paeruginosa', 'plague', 'virus'] as PathogenType[]) expect(FACES_UP.has(t), t).toBe(false);
   });
-  it('the note and the bile come from where the liver\'s gallbladder is painted', () => {
+  it('the note and the bile come from the hollow under the liver\'s right lobe, where its gallbladder was painted', () => {
     const o = ORGAN_ART.liver, m = LEVELS[2].map, u = (GALLBLADDER.x * m.rx - o.x) / o.w, v = (GALLBLADDER.y * m.ry - o.y) / o.h;
     expect(u).toBeGreaterThan(0.2); expect(u).toBeLessThan(0.36); expect(v).toBeGreaterThan(0.68); expect(v).toBeLessThan(0.9);
   });

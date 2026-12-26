@@ -253,10 +253,10 @@ describe('What is worked out once', () => {
 
 describe('The gallbladder', () => {
   const g = LEVELS.findIndex((l) => l.gallbladder), L = LEVELS[g];
-  it('is in one place: where the liver is drawn with it, the note about it stands and its bile comes from', () => {
+  it('is in one place: where the note about it stands and its bile comes from', () => {
     const at = gallbladderAt(g), c = L.map.center;
     expect({ x: Math.round(at.x - c.x), y: Math.round(at.y - c.y) }, 'under the right lobe, where the plate shows it').toEqual({ x: -124, y: 97 });
-    expect(readFileSync('src/organs.ts', 'utf8'), 'the drawing asks for it').toMatch(/ellipse\(GALLBLADDER\.x \* rx, GALLBLADDER\.y \* ry,/);
+    expect(readFileSync('src/organs.ts', 'utf8'), 'and the owner wants none drawn (2026-12-26): its note alone tells where it is').not.toContain('GALLBLADDER');
   });
   it('the note is written on the organ, so that it covers no vessel, however large the words are drawn', () => {
     loadLevel(g);

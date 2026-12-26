@@ -1675,8 +1675,8 @@ function loseCell(s: State, c: WhiteCell) {
   s.notices.push(`The spleen will remake it in ${r.after} s`);
 }
 
-/** Liver: where the gallbladder hangs, under the right lobe (on the left of the plate) (as shares of the organ's half-widths). Its
- *  drawing, the note about it and the bile it sprays all go by this one place; no rule does. */
+/** Liver: where the gallbladder hangs, under the right lobe (on the left of the plate) (as shares of the organ's half-widths).
+ *  It is not drawn (the owner's wish); the note about it and the bile it sprays go by this one place; no rule does. */
 export const GALLBLADDER = { x: -124 / 300, y: 97 / 150 };
 export function gallbladderAt(level: number): Vec {
   const { center: c, rx, ry } = LEVELS[level].map;

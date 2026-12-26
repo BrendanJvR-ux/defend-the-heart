@@ -1717,4 +1717,6 @@ The maps, vessels, building places, sizes on the map and rules are as they were 
   second form the whole Y turns to its aim, its letter upright.
 - Fitted to the pictures: the gallbladder's place (drawing, note and bile only), the kidney's flush, the stomach's wave,
   the lymph node's follicles, the eye's glint and clouding, the title's labels, and every text that described a drawing.
+- The liver's green gallbladder is painted out at the owner's wish (the hollow under the lobe carried on across it), and out
+  of the stand-in drawing too. It still bursts at half health, and the note on the liver still says when.
 - The skin is lengthened with its own art to fill its footprint, and its hairs are combed down off the building places.

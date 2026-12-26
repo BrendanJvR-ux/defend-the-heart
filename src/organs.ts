@@ -2,7 +2,6 @@
 // Each takes the organ's centre and size from the level map; `swell` is a small breathing/pulse factor.
 import type { Vec } from './level';
 import { seeded } from './ink';
-import { GALLBLADDER } from './sim';
 
 const INK = '#2a1e18';
 
@@ -95,9 +94,6 @@ export function drawLiver(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry:
     ctx.bezierCurveTo(-270 * X, 92 * Y, -290 * X, 40 * Y, -290 * X, -20 * Y);
     ctx.closePath();
   };
-  // gallbladder peeking out underneath
-  ctx.fillStyle = '#6aa04a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.ellipse(GALLBLADDER.x * rx, GALLBLADDER.y * ry, 34, 20, 0.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   const g = ctx.createRadialGradient(-rx * 0.3, -ry * 0.4, 20, 0, 0, rx * 1.05);
   g.addColorStop(0, '#d88a6e'); g.addColorStop(0.6, '#a84a3a'); g.addColorStop(1, '#6a2a22');
   shape(); ctx.fillStyle = g; ctx.fill();
