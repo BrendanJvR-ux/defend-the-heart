@@ -1139,7 +1139,7 @@ src/style.css, src/settings.ts, src/sound.ts, src/debrief.ts, src/vitalsPanel.ts
 src/notices.ts, src/tutorial.ts, src/howto.ts, src/social.ts, public/sw.js, index.html, vite.config.ts,
 package.json, .gitignore.
 
-## The painted pictures (2026-12-26; not released)
+## The painted pictures (2026-12-26; released the same day)
 
 - [x] Type check and the whole suite: 1259 passed, 8 skipped (`tests/pictures.test.ts` is new; one more test since, passed with its file).
 - [x] All eleven organs at rest and in a wave, 1440x900, beside the old game; title, Atlas, Field Guide with all 35 kinds,
@@ -1152,4 +1152,6 @@ package.json, .gitignore.
   (the loaded picture files themselves are not in that figure).
 - [x] The itch.io ZIP rebuilt with the pictures (22 files, 1972 kB), unpacked and played by touch at iPhone 14 size in
   Chrome, no errors; opened in a 1280x720 frame on a page of another address.
+- [x] Released to the game's own site (gh-pages 6c75e8c, built from aa1a326; 1260 tests passed in the deploy). All 27 live
+  files are the build's; a first visit played there by touch at iPhone 14 size in Chrome and in Apple's engine, no errors.
 - [ ] Not tried: a real phone, Firefox, the other phone sizes, the ZIP on itch.io itself.

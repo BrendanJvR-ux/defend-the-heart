@@ -457,4 +457,4 @@ disclosure and the visibility chosen there; the package again with the page's ad
 ## The painted pictures (2026-12-26)
 
 The owner's sprite atlas put in place of the drawings made in code (nodes, pathogens, bosses, two cells, organs); see
-DEVELOPMENT_PROGRESS.md and RELEASE_CHECKLIST.md, "The painted pictures". The itch.io ZIP is rebuilt with them. Next: the release, on the owner's word.
+DEVELOPMENT_PROGRESS.md and RELEASE_CHECKLIST.md, "The painted pictures". The itch.io ZIP is rebuilt with them. Released to the game's own site the same day (gh-pages 6c75e8c).
