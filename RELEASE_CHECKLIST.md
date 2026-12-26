@@ -1158,3 +1158,11 @@ package.json, .gitignore.
   passed in the deploy). All 27 live files are the build's; a first visit played there in Apple's engine at iPhone 14 size,
   and in the itch.io ZIP, rebuilt with the new liver, in Chrome.
 - [ ] Not tried: a real phone, Firefox, the other phone sizes, the ZIP on itch.io itself.
+
+## The harder early game (2026-12-26)
+
+- [x] Rules, balance and texts: DEVELOPMENT_PROGRESS.md, "The harder early game". Whole test suite and type check pass.
+- [x] Looked at in Chrome (one computer window, three phone sizes): the capsule, the map's label, the wave's card, the heart's tip; no errors. The same walk in Apple's engine on one phone size ran without errors (pictures not looked at).
+- [ ] Played by a person; the speed on a phone with many capsules on the map.
+- [x] Committed on 2026-12-26.
+- [ ] Released, and the itch.io ZIP made anew (the present one has the old rules).

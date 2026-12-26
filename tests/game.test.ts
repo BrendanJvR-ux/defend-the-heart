@@ -16,7 +16,7 @@ import { acidOn,
   PACE, unitPrice } from '../src/sim';
 
 import {
-  tick, finishWave, mk, go, guarding, quiet, repairWorn, bossHelp, sensibleBuild, sensibleSend, noBuild, blindBuild, clumsyBuild, clumsySend, play, ALL_PERKS, careerRun,
+  tick, finishWave, mk, go, guarding, quiet, bossHelp, sensibleBuild, sensibleSend, playPairs, noBuild, blindBuild, clumsyBuild, clumsySend, play, ALL_PERKS, careerRun,
 } from './players';
 
 describe('Defend the Heart: sending cells', () => {
@@ -247,20 +247,24 @@ describe('Defend the Heart: hijacker viruses', () => {
 });
 
 describe('Defend the Heart: balance', () => {
-  it('without upgrades the sensible player wins the heart; the lungs may need a second try, after spending what the first earned', () => {
-    // (the player who builds round every vessel, since 2026-12-23: with five places a vessel, no free white cell and
-    // pathogens that divide, the one who builds only for the wave it sees falls on the heart's last waves: see below)
-    const sensibleBuild = blindBuild;
-    const { s, hp } = play(sensibleBuild, sensibleSend, 3, 0);
+  it('without upgrades a player who uses the immune combinations wins the heart, and one who only builds nodes does not (2026-12-26: combinations are essential)', () => {
+    const pairs = playPairs(newGame(0)), plain = play(blindBuild, sensibleSend, 3, 0);
+    console.log('heart: with combinations', pairs.hp, pairs.s.phase, '; without', plain.hp, plain.s.phase);
+    expect(pairs.s.phase).toBe('victory'); expect(plain.s.phase).toBe('defeat');
+    // it is the capsules that stop the second one, not the teaching waves before them
+    expect(plain.hp.length).toBeGreaterThanOrEqual(CONFIG.capsules.heart - 1);
+  });
+  it('without upgrades such a player wins the heart; the lungs may need a second try, after spending what the first earned', () => {
+    const { s, hp } = playPairs(newGame(0));
     console.log('heart no upgrades', hp, s.phase);
     expect(s.phase).toBe('victory');
     // the run on the lungs, lost or won, pays gold for its waves; spent in the shop, the next try wins
     const c = freshCareer(); onOrganEnd(c, s); c.cleared[0] = true;
-    let lungs = play(sensibleBuild, sensibleSend, 3, 1, perksOf(c)).s;
+    let lungs = playPairs(newGame(1, perksOf(c))).s;
     for (let tries = 0; lungs.phase !== 'victory' && tries < 3; tries++) {
       onOrganEnd(c, lungs);
       for (const id of ['dmg-igm', 'dmg-igm', 'dmg-igm', 'dmg-iga', 'dmg-iga', 'dmg-igm', 'cells'] as UpgradeId[]) buy(c, id);
-      lungs = play(sensibleBuild, sensibleSend, 3, 1, perksOf(c)).s;
+      lungs = playPairs(newGame(1, perksOf(c))).s;
     }
     console.log('lungs, with what earlier runs bought:', lungs.heartHp, lungs.phase, Object.keys(c.bought).join(','));
     expect(lungs.phase).toBe('victory');
@@ -272,8 +276,8 @@ describe('Defend the Heart: balance', () => {
     expect(s.phase).toBe('victory');
   });
 
-  it('the sensible player keeps most of the heart until its boss (the staph colony rushes in, twice as fast)', () => {
-    const { s, hp } = play(blindBuild, sensibleSend, 3, 0); // (the round-building player: see the note above)
+  it('a player who uses the combinations keeps half of the heart until its boss (the staph colony rushes in, twice as fast)', () => {
+    const { s, hp } = playPairs(newGame(0));
     expect(s.phase).toBe('victory'); expect(hp[hp.length - 2]).toBeGreaterThanOrEqual(10);
   });
 
@@ -290,7 +294,7 @@ describe('Defend the Heart: balance', () => {
   }, 60000);
 
 
-  it('for comparison: a career player who builds only for the wave it can see (it holds the heart to its last waves)', () => {
+  it('for comparison: a career player who builds only for the wave it can see (without combinations it scrapes through the heart at best, and never the lungs)', () => {
     // the contract's career player can't see the waves; for comparison, one who can
     const sighted = careerRun(sensibleBuild, sensibleSend, { levels: true });
     const show = (r: ReturnType<typeof careerRun>) => r.map((x) => `${LEVELS[x.level].id} ${x.phase === 'victory' ? x.hp[x.hp.length - 1] : 'lost'}`).join(', ');
@@ -299,8 +303,11 @@ describe('Defend the Heart: balance', () => {
     // inside those defences, so it may fall (the blind career player, building round every vessel, does not)
     // with fewer sites and harder bosses, the player who builds only for what it sees coming falls early. Until
     // 2026-12-23 it still won the heart; with five places a vessel, no free white cell and dividing pathogens it holds
-    // the heart through its teaching waves and falls late (measured: at the boss, wave 10)
-    expect(sighted[0].hp.length).toBeGreaterThanOrEqual(8); expect(sighted[0].hp[5]).toBeGreaterThanOrEqual(10);
+    // the heart through its teaching waves and falls late (measured: at the boss, wave 10); since 2026-12-26 capsules
+    // come: this player, who knows every wave and sends a cell at the perfect moment, keeps a few points of the heart
+    // when it evolves its nodes too (2 to 11 of 20 on four seeds), and loses the lungs
+    expect(sighted.filter((r) => r.phase === 'victory').length).toBeLessThanOrEqual(1); expect(sighted[0].hp[1]).toBeGreaterThanOrEqual(10);
+    expect(sighted[0].hp.at(-1)).toBeLessThanOrEqual(LEVELS[0].hp * 0.6);
   }, 60000);
 
   // these play whole careers: they yield between them, so the test worker is never blocked for long
@@ -311,7 +318,8 @@ describe('Defend the Heart: balance', () => {
   });
   it('the difficulties are in order: Easy wins every organ, and each harder one clears no more organs and keeps no more health', async () => {
     const runs: ReturnType<typeof careerRun>[] = [];
-    for (const mode of DIFFICULTIES) { runs.push(careerRun(blindBuild, sensibleSend, { mode })); await breathe(); }
+    for (const mode of DIFFICULTIES) { runs.push(careerRun(blindBuild, sensibleSend, { mode, pairs: true })); // (played for combinations, as the game now asks)
+      await breathe(); }
     const cleared = runs.map((r) => r.filter((x) => x.phase === 'victory').length), kept = runs.map((r) => r.filter((x) => x.phase === 'victory').reduce((a, x) => a + x.hp[x.hp.length - 1], 0));
     console.log('difficulty careers:', DIFFICULTIES.map((d, i) => `${d} ${cleared[i]} organs, ${kept[i]} health`).join('; '));
     expect(cleared[0]).toBe(LEVELS.length); expect(cleared[1]).toBeGreaterThanOrEqual(5); // Normal: a real challenge, but well into the career at the first try
@@ -319,12 +327,12 @@ describe('Defend the Heart: balance', () => {
     expect(cleared[2]).toBeGreaterThanOrEqual(1); // Hard's first organ is won at the first try
   }, 120000);
   it('no organ is on a cliff: with the career\'s upgrades (on Easy), each is won from 10% less to 10% more starting energy, and a 5% step never costs more than half its health', async () => {
-    const career = careerRun(blindBuild, sensibleSend, { mode: 'easy' }); await breathe();
+    const career = careerRun(blindBuild, sensibleSend, { mode: 'easy', pairs: true }); await breathe();
     for (const r of career) {
       const L = LEVELS[r.level], keep = L.startEnergy, kept: number[] = [];
       for (const k of [0.9, 0.95, 1, 1.05, 1.1]) {
         L.startEnergy = Math.round(keep * k);
-        try { const g = play(blindBuild, sensibleSend, 3, r.level, r.perks).s; expect(g.phase, `${L.id} at ×${k}`).toBe('victory'); kept.push(g.heartHp); } finally { L.startEnergy = keep; }
+        try { const g = playPairs(newGame(r.level, r.perks)).s; expect(g.phase, `${L.id} at ×${k}`).toBe('victory'); kept.push(g.heartHp); } finally { L.startEnergy = keep; }
         await breathe();
       }
       for (let i = 1; i < kept.length; i++) expect(Math.abs(kept[i] - kept[i - 1]), `${L.id}: ${kept.join(', ')}`).toBeLessThanOrEqual(L.hp / 2);
@@ -870,12 +878,12 @@ describe('Defend the Heart: endless mode', () => {
     // (it gives way between stages: 46 s in one piece kept its worker from answering the test runner, which on a busy
     // machine ended the whole run with "Timeout calling onTaskUpdate" although every test had passed)
     const pause = () => new Promise((r) => setTimeout(r, 0));
-    const perks = careerRun().at(-1)!.perks, cleared: number[] = [];
+    const perks = careerRun(blindBuild, sensibleSend, { pairs: true }).at(-1)!.perks, cleared: number[] = [];
     await pause();
     for (const seed of [undefined, 104729, 209458]) {
       let stage = 1, s = newGame(stageLevel(1), perks, seed, 1);
       while (stage <= 40) {
-        while (s.phase === 'prep') { repairWorn(s); blindBuild(s); startWave(s); finishWave(s, (st) => { sensibleSend(st); bossHelp(3)(st); }); }
+        playPairs(s, seed ?? 100);
         if (s.phase !== 'victory') break;
         stage++; s = newGame(stageLevel(stage), perks, seed === undefined ? undefined : seed + stage, stage);
         await pause();
@@ -920,7 +928,7 @@ describe('Defend the Heart: the new rules', () => {
     expect(newGame(1, hard).energy).toBe(Math.round(LEVELS[1].startEnergy * D.energy));
     const n = waveSpawns(4, 1).length, m = waveSpawns(4, 1, 0, 'brutal').length; expect(m).toBeGreaterThan(n); // (past the first waves' cap)
     const s = newGame(1, hard); startWave(s); tick(s, 4);
-    const p = s.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.levelHpGrowth) * D.hp * (LEVELS[1].handicap.hp ?? 1) * (LEVELS[1].toughness ?? 1) * CONFIG.waveLength.hp));
+    const p = s.pathogens[0]; expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.levelHpGrowth) * D.hp * (LEVELS[1].handicap.hp ?? 1) * (LEVELS[1].toughness ?? 1) * (LEVELS[1].earlyToughness ?? 1) * CONFIG.waveLength.hp));
   });
   it('no white cell comes free on any organ (one a wave until 2026-12-23); the marrow\'s grows 25% stronger a wave cleared', () => {
     for (let i = 0; i < LEVELS.length; i++) { const s = newGame(i); startWave(s); expect(s.stock.white, LEVELS[i].id).toBe(0); }
@@ -1001,7 +1009,7 @@ describe('Defend the Heart: the kidney', () => {
     for (const w of [1, 3, 5]) {
       const s = newGame(K); s.wave = w; startWave(s); tick(s, 4);
       const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; // as the wave spawns it
-      expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K) * CONFIG.difficulty.normal.hp * (LEVELS[K].toughness ?? 1) * CONFIG.waveLength.hp));
+      expect(p.maxHp).toBe(Math.round(CONFIG.pathogens[p.type].hp * (1 + CONFIG.waveHpGrowth * (w - 1)) * (1 + LEVELS[K].waveHpGrowth! * (w - 1)) * (1 + CONFIG.levelHpGrowth * K) * CONFIG.difficulty.normal.hp * (LEVELS[K].toughness ?? 1) * (w < CONFIG.capsules.from ? LEVELS[K].earlyToughness ?? 1 : 1) * CONFIG.waveLength.hp));
     }
   });  it('pathogens multiply the longer they live: every 20 s one splits off a copy at half health, twice at most; not bosses or copies', () => {
     const K = LEVELS.findIndex((l) => l.id === 'kidney');
@@ -1268,15 +1276,16 @@ describe('Defend the Heart: organ images', () => {
 });
 
 describe('Defend the Heart: the first waves', () => {
-  it('no group in waves 1 to 3 brings more than five pathogens, on any organ or difficulty; later waves may', () => {
-    for (let i = 0; i < LEVELS.length; i++) for (const mode of DIFFICULTIES) for (let n = 1; n <= 3; n++) {
+  it('no group in an organ\'s first waves brings a swarm, on any organ or difficulty: a slope from 7 in the first wave (a flat 7 to the third until 2026-12-26); later waves may', () => {
+    for (let i = 0; i < LEVELS.length; i++) for (const mode of DIFFICULTIES) for (let n = 1; n <= CONFIG.earlyGroupCap.length; n++) {
       newGame(i);
       const byGroup = new Map<string, number>();
       for (const sp of waveSpawns(n, i, 0, mode)) if (!CONFIG.pathogens[sp.type].boss) { const k = `${sp.type}|${M.entryOf(sp.vessel)}`; byGroup.set(k, (byGroup.get(k) ?? 0) + 1); }
       // (two groups of one kind up one vessel are counted together, so allow twice the cap there)
-      for (const [k, c] of byGroup) expect(c, `${LEVELS[i].id} ${mode} wave ${n} ${k}`).toBeLessThanOrEqual(2 * CONFIG.earlyGroupCap.max);
+      for (const [k, c] of byGroup) expect(c, `${LEVELS[i].id} ${mode} wave ${n} ${k}`).toBeLessThanOrEqual(2 * CONFIG.earlyGroupCap[n - 1]);
     }
-    expect(LEVELS.some((L) => L.waves.slice(3).some((w) => w.groups.some((g) => g.count > CONFIG.earlyGroupCap.max)))).toBe(true);
+    expect(CONFIG.earlyGroupCap[0]).toBe(7); expect([...CONFIG.earlyGroupCap].sort((a, b) => a - b)).toEqual([...CONFIG.earlyGroupCap]);
+    expect(LEVELS.some((L) => L.waves.slice(3).some((w) => w.groups.some((g) => g.count > CONFIG.earlyGroupCap[2])))).toBe(true);
   });
 });
 

@@ -161,7 +161,10 @@ export const CONFIG = {
   /** Energy income ramps gently through an organ: kills and the wave-clear bonus in wave `w` pay
    *  (1 + `taper` × `pivot`) / (1 + `taper` × (w − 1)) of the organ's income: more early, less late, even at wave
    *  `pivot` + 1. Later waves bring more pathogens with bigger bounties, so without it energy piled up towards the boss. */
-  incomeRamp: { taper: 0.35, pivot: 2 },
+  incomeRamp: { taper: 0.1, pivot: 2 },
+  /** A duel is one wave, and both sides' energy and outbreaks were balanced on the incomes of before the tighter economy
+   *  (2026-12-26): it keeps them. `ramp`: what a first wave paid; `organs`: the ones whose income has changed since. */
+  duelIncome: { ramp: 1.7, organs: { heart: 0.79, lungs: 1.45 } as Record<string, number> },
 
   vesselRestWidth: 30,
 
@@ -172,10 +175,10 @@ export const CONFIG = {
     iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike (it splits later, too), buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
-    // ── the newer three, unlocked one an organ from the lungs ──
-    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 1, kind: 'field', cost: 55, damage: 6, cooldown: 1, range: 150, shotSpeed: 1,
+    // ── the newer three, unlocked one an organ from the lungs: complement first (the pair for capsules that needs no cell), then interferon, IgD ──
+    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 2, kind: 'field', cost: 55, damage: 6, cooldown: 1, range: 150, shotSpeed: 1,
       blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 6 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
-    cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 2, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
+    cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 1, cost: 50, damage: 3, cooldown: 0.6, range: 175, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 420, shotSpeed: 1,
       blurb: 'Fires nothing: every other node in its reach, on any vessel, does 20% more damage. Several IgDs add up, to +60% at most.' },
@@ -227,8 +230,9 @@ export const CONFIG = {
    *  `depth` times at most. `agglut`: an IgM strike on one with `marks` marks holds the pathogens within `radius` (2 or
    *  more, no bosses) to `hold` of their speed for `for` s, each taking `share` of the hit; once a node every `cooldown`
    *  s. `net`: an IgA hit coats a bacterium for `coat` s (or as long as it slows it, if longer); a neutrophil engulfing a
-   *  bacterium that is coated, or has coated ones round it, takes up to `extra` more bacteria within `radius` (coated first).
-   *  `antiviral`: a lymphocyte's kill inside an interferon field ripples `hops` times to the nearest virus within
+   *  bacterium that is coated, or has coated ones round it, takes up to `extra` more bacteria within `radius` (coated first),
+   *  and goes on to the next, `casts` nets in all before it is spent.
+   *  `antiviral`: a lymphocyte that has been through an interferon field kills `primed` more, and each of its kills ripples `hops` times to the nearest virus within
    *  `radius` (a boss loses `bossShare` of its health). `degran`: a mast cell bursting by a pathogen struck by
    *  an IgE in the last `primed` s, or in the reach of an IgE node that struck in the last `armed` s, does ×`damage`
    *  over ×`reach`, holding what it catches for `stun` s, and pays back `refund` of the mast cell's price; once every
@@ -241,8 +245,8 @@ export const CONFIG = {
   synergy: {
     cascade: { marks: 3, burst: 9, spread: 6, radius: 80, depth: 3 },
     agglut: { marks: 2, radius: 60, hold: 0.08, for: 0.9, share: 0.5, cooldown: 3 },
-    net: { extra: 2, radius: 110, coat: 6 },
-    antiviral: { hops: 3, radius: 120, bossShare: 0.08 },
+    net: { extra: 2, radius: 170, coat: 6, casts: 3 },
+    antiviral: { hops: 3, radius: 120, bossShare: 0.08, primed: 2 },
     degran: { primed: 3, armed: 3, refund: 0.5, damage: 1.5, reach: 1.25, stun: 1.0, cooldown: 5 },
     gain: { cascade: 10, net: 8, antiviral: 7, degran: 14, agglut: 8 } as Record<'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut', number>,
     fever: 25,
@@ -250,13 +254,22 @@ export const CONFIG = {
     combo: { window: 1.0, words: { 40: 'Immune Surge', 80: 'Unstoppable Immunity', 120: 'Total Eradication' } as Record<number, string>, slowFrom: 80 },
     announceGap: 8, bigCatch: 5, lastLine: 0.92,
   },
+  /** Capsules: from its second wave an organ (the heart: from `heart`, the wave that teaches the Immune Net) sends a
+   *  share of its bacteria in a capsule (viruses have none), up one vessel at first and one more
+   *  every `every` waves: `share` of those that come up it in the first such wave, `more` each wave after, `max` at most. They keep to
+   *  the vessels the organ's bacteria use most, so that a pair of defences built for them serves again. What nodes and cells do to one is cut to `soak`; a neutrophil on its own
+   *  takes only `grip` of its health. Any immune combination that catches one opens the capsule
+   *  for good, and pays `pays` energy, so
+   *  that a combination helps to pay for itself. Halves of an encapsulated mother keep it. Antibiotics, fever and the like go through. */
+  capsules: { soak: 0.15, grip: 0.35, pays: 6, from: 2, heart: 6, share: 0.4, more: 0.06, max: 0.7, every: 3 },
   vitals: { bands: [0.8, 0.6, 0.4, 0.2] as [number, number, number, number], weakBeat: 0.55, dropped: 0.18, fail: 2.2, failReduced: 0.7, recover: 1.6, alarmEvery: 2.6 },
   /** Lymph node evolution: every node starts in its first form; between waves the player can raise it, with energy, to its
    *  second and then its third, for the rest of the organ (the next organ starts afresh). `energy`: the price of each
-   *  step, by kind: about half what the node costs, then a little more than its price again. `damage` and `range`: × at each form.
+   *  step, by kind: about three quarters of what the node costs, then about one and three quarter times its price: a form is a
+   *  choice against another node, never small change. `damage` and `range`: × at each form.
    *  IgA's forms deepen its slow instead of its damage: its target's speed × `igaSlow` more, for `igaSlowTime` × as long. */
   nodeLevels: {
-    energy: { igm: [0, 35, 85], igg: [0, 25, 55], iga: [0, 20, 50], ige: [0, 35, 85], ifn: [0, 30, 65], cmp: [0, 25, 60], igd: [0, 25, 55] } as Record<NodeType, [number, number, number]>,
+    energy: { igm: [0, 55, 125], igg: [0, 35, 80], iga: [0, 30, 70], ige: [0, 60, 140], ifn: [0, 45, 100], cmp: [0, 40, 90], igd: [0, 35, 80] } as Record<NodeType, [number, number, number]>,
     damage: [1, 1.1, 1.2], range: [1, 1, 1.1], igaSlow: [1, 0.8, 0.62], igaSlowTime: [1, 1.25, 1.5],
   },
   /** What each kind learns as it evolves: one ability at its second form, one more at its third (their names and words are
@@ -374,16 +387,17 @@ export const CONFIG = {
   /** Difficulty modes: pathogen health, group sizes, starting energy and income, and gold earned. Normal is the game
    *  as tuned. */
   difficulty: {
-    easy: { name: 'Easy', blurb: 'Weaker pathogens, fewer of them, more energy.', hp: 0.8, count: 0.85, energy: 1.15, gold: 1.15 },
+    easy: { name: 'Easy', blurb: 'Weaker pathogens, fewer of them, more energy.', hp: 0.8, count: 0.85, energy: 1.15, gold: 1.15, soak: 0.4 }, // (`soak`: a capsule lets more through than CONFIG.capsules' own)
     normal: { name: 'Normal', blurb: 'The game as designed.', hp: 1.15, count: 1, energy: 1, gold: 1 },
     hard: { name: 'Hard', blurb: 'Tougher pathogens, more of them, less gold.', hp: 1.23, count: 1.05, energy: 1, gold: 0.85 },
     brutal: { name: 'Brutal', blurb: 'Much tougher, many more, and little to spare.', hp: 1.29, count: 1.1, energy: 0.95, gold: 0.7 },
-  } as Record<Difficulty, { name: string; blurb: string; hp: number; count: number; energy: number; gold: number }>,
+  } as Record<Difficulty, { name: string; blurb: string; hp: number; count: number; energy: number; gold: number; soak?: number }>,
   /** Gold for clearing an organ the first time: this × the organ's number, + 4 per organ health left (a quarter on a
    *  replay), × the difficulty's gold. */
   goldPerOrgan: 88,
-  /** The first waves of an organ never bring a big swarm: in waves up to `waves`, a group has at most `max` pathogens. */
-  earlyGroupCap: { waves: 3, max: 7 },
+  /** An organ's first waves never bring a big swarm: the most pathogens one group has in its first wave, its second and so on
+   *  (a slope, not a step: with 7 in the first three waves and no limit after, a fourth wave could be four times the third). */
+  earlyGroupCap: [7, 7, 10, 15, 22] as readonly number[],
   /** Longer waves: every group (not a boss) sends `count` times as many pathogens, `interval` times further apart, and
    *  starts `start` times later, so a wave comes as a long, staggered stream that nodes alone fall behind on (send cells).
    *  Each of them has `hp` of its health and pays `bounty` of its energy, so a wave's total is not far from before. */
@@ -549,7 +563,10 @@ export interface LevelDef {
   regenPerWave?: number;
   /** How tough this organ's pathogens are: health × this (absent: 1), and its bosses' × `bossToughness` on top; set
    *  from the balance simulation so each organ is a little harder than the one before. */
-  toughness?: number; bossToughness?: number;
+  toughness?: number;
+  /** Pathogen health × in the waves before the first capsules come (CONFIG.capsules), when plain nodes are all there is to
+   *  stop them: those waves must cost something too. */
+  earlyToughness?: number; bossToughness?: number;
   /** More IgG nodes than `iggPerTarget` may aim at these bacteria on this organ. */
   iggPerTarget?: Partial<Record<BacteriumType, number>>;
   /** Gold for clearing it × this (absent: 1); an organ easier than its place in the career pays less. */
@@ -618,8 +635,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    toughness: 0.9,
-    hp: 20, startEnergy: 200, cells: 1, income: 0.79,
+    toughness: 0.56, earlyToughness: 1.4,
+    hp: 20, startEnergy: 200, cells: 1, income: 0.55,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
@@ -646,9 +663,9 @@ export const LEVELS: LevelDef[] = [
         groups: [g('virus', 'right', 9, 4, 0.35), g('saureus', 'upper', 5, 1, 3.6), g('virus', 'right', 7, 16, 0.35)] },
       { title: 'Staph clusters', hint: 'More staph. Place an IgG, the sniper, and aim it at staph: it hits staph twice as hard as an IgM, and other bacteria half as hard.',
         groups: [g('saureus', 'upper', 7, 1, 3.4), g('saureus', 'left', 5, 8, 3.5), g('virus', 'lower', 9, 12, 0.4)] },
-      { title: 'The net', hint: 'Bacteria in numbers. Send a neutrophil up a vessel: it engulfs bacteria. Where an IgA has just hit a bacterium, the neutrophil casts an Immune Net that catches two more.',
+      { title: 'The net', hint: 'Some staph come in a capsule, a pale jelly coat your nodes barely get through. Only a combination opens it. Yours is the Immune Net: an IgA beside their vessel to coat them, then a neutrophil sent up it, which takes up to three at once. Keep energy for neutrophils.',
         groups: [g('saureus', 'left', 7, 1, 2.8), g('saureus', 'lower', 6, 6, 3), g('virus', 'right', 8, 10, 0.35)] },
-      { title: 'Swarm', hint: 'Fast viruses up every vessel. IgA slows them long enough for the rest to land.',
+      { title: 'Swarm', hint: 'Fast viruses up every vessel, and staph in capsules up one. IgA slows the viruses long enough for the rest to land, and coats the staph for the net.',
         groups: [g('virus', 'upper', 11, 2, 0.35), g('virus', 'right', 13, 8, 0.3), g('saureus', 'lower', 7, 4, 3), g('virus', 'left', 11, 16, 0.3), g('virus', 'upper', 9, 22, 0.35)] },
       { title: 'Fever', hint: 'Everything at once. If the wave gets away from you, raise a fever (the golden square with your cells, once an organ): for a few seconds every pathogen slows and burns, for a little of the heart\'s health.',
         groups: [g('saureus', 'upper', 8, 1, 3), g('virus', 'left', 12, 2, 0.3), g('virus', 'right', 10, 6, 0.3), g('virus', 'lower', 12, 10, 0.3), g('saureus', 'left', 6, 14, 3), g('virus', 'right', 10, 20, 0.3)] },
@@ -666,8 +683,8 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward.',
     feature: 'Breathing surges',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    toughness: 0.905, bossToughness: 0.61,
-    hp: 20, startEnergy: 180, cells: 1, income: 1.45,
+    toughness: 0.53, earlyToughness: 1.7, bossToughness: 0.61,
+    hp: 20, startEnergy: 180, cells: 1, income: 0.94,
     surge: { every: 6, length: 1.4, factor: 2.2 }, intoOrgan: true,
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -702,7 +719,7 @@ export const LEVELS: LevelDef[] = [
     waves: [
       { title: 'First breath', hint: 'Pneumococci are coming: an IgG aimed at them hits twice as hard. On every inhale, pathogens surge forward.',
         groups: [g('spneumo', 'left', 6, 1, 3.4), g('virus', 'right', 8, 6, 0.35), g('virus', 'upperRight', 6, 12, 0.35)] },
-      { title: 'Deep breaths', hint: 'Viral clusters and bacteria, on separate vessels: an IgA for the viruses, an IgG for the bacteria.',
+      { title: 'Deep breaths', hint: 'Viruses and bacteria on separate vessels, some bacteria in capsules. The new complement node beside an IgM or IgG opens them: put one on the vessel the card names.',
         groups: [g('virus', 'left', 8, 2, 0.3), g('saureus', 'lower', 5, 1, 3.2), g('virus', 'right', 8, 14, 0.3), g('kpneumo', 'upperLeft', 4, 8, 3.2)] },
       { title: 'Pneumonia', hint: 'Bacteria on four vessels, viruses on the last: pneumococci and staph are both round, thick-walled bacteria, so one IgG aimed at either hits both hard. Klebsiella is a thin-walled rod.',
         groups: [g('spneumo', 'left', 5, 1, 3.2), g('kpneumo', 'right', 5, 4, 3.2), g('spneumo', 'lower', 4, 10, 3.2), g('virus', 'lower', 8, 20, 0.3), g('saureus', 'upperRight', 4, 6, 3.2), g('virus', 'upperLeft', 8, 14, 0.3)] },
@@ -719,7 +736,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The portal vein brings a long column of gut bacteria, and during a wave E. coli breaks out of the gut behind the map, at random times, onto the vessels it runs under. But the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
-    toughness: 1.09,
+    toughness: 0.763, earlyToughness: 1.3,
     hp: 24, startEnergy: 240, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
     // the small bowel, looping behind the map: under the portal vein, the lower vessel and the artery along the
     // bottom, down the left past the bile duct and across the top under the upper vessels; E. coli leaks out of it
@@ -788,7 +805,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 14% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    toughness: 1.06,
+    toughness: 0.88, earlyToughness: 1.3,
     hp: 20, startEnergy: 170, cells: 1, income: 1.6, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
@@ -841,7 +858,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'It fights back: the spleen is a reservoir of immune cells, so each pathogen that gets through makes it send a fresh white cell straight back out along that vessel, free (up to 3 a wave).',
     feature: 'Strikes back when breached',
     handicap: { text: 'Enlarged: white cells move 15% slower.', cellSpeed: 0.85 },
-    toughness: 1.16,
+    toughness: 1.1,
     hp: 22, startEnergy: 180, cells: 1, income: 1.1,
     counter: { perWave: 3 },
     map: {
@@ -896,7 +913,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'Stronger white cells every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
     iggPerTarget: { mtb: 3 },
-    hp: 24, startEnergy: 200, cells: 1, income: 1.36, toughness: 0.9, // (pathogens 10% weaker: the hardest organ in the career lab, 53% of careers cleared it)
+    hp: 24, startEnergy: 200, cells: 1, income: 1.36, toughness: 0.63, // (0.9 until 2026-12-26, before the capsules)
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -946,7 +963,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    toughness: 0.91, bossToughness: 0.88,
+    toughness: 1.02, bossToughness: 0.88,
     hp: 28, startEnergy: 180, cells: 1, income: 1.35,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
@@ -1003,7 +1020,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Every pathogen that reaches the node weakens the lymph nodes guarding its vessel by 10% until the wave ends. The boss, HIV, seizes the nearest lymph node every 7 s, damaging it for good.',
     feature: 'Leaks weaken your nodes; HIV',
     handicap: { text: 'Fever: white cells have 20% less health.', cellHp: 0.8 },
-    toughness: 1.065, bossToughness: 0.8,
+    toughness: 1.05, bossToughness: 0.8,
     hp: 29, startEnergy: 180, cells: 1, income: 1.4,
     weakens: { per: 0.1, min: 0.5 },
     map: {
@@ -1058,7 +1075,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 0.66, bossToughness: 0.88,
+    toughness: 0.7, bossToughness: 0.88,
     hp: 20, startEnergy: 200, cells: 1, income: 0.87,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -1108,7 +1125,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'A septic joint: every bacterium that reaches the knee settles in the joint fluid and costs 1 health at the end of every wave after. Your white cells crawl here: the joint has little blood supply.',
     feature: 'Bacteria settle in the joint',
     handicap: { text: 'Poor blood supply: white cells move 30% slower.', cellSpeed: 0.7 },
-    toughness: 0.87, bossToughness: 0.92,
+    toughness: 0.75, bossToughness: 0.92,
     hp: 20, startEnergy: 180, cells: 1, income: 1.05,
     septic: { perWave: 1 },
     map: {
@@ -1161,7 +1178,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils, basophils or lymphocytes come to the eye, only mast cells. Your lymph nodes defend it, and antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 0.78, // (0.98 until 2026-12-23: no white cells come here, and its bacteria divide now)
+    toughness: 0.65, // (0.98 until 2026-12-23: no white cells come here, and its bacteria divide now)
     hp: 22, startEnergy: 180, cells: 0, income: 1.08, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],

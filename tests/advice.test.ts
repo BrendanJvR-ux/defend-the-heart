@@ -95,10 +95,13 @@ describe('The heart\'s tips look at what is built', () => {
   });
   it('wave 6 says where the Immune Net can be cast with the nodes that stand, and is done once a neutrophil has been sent', () => {
     for (const vary of [0, 5, 77]) {
-      const g = before(6, vary), staph = up(g, false);
+      const g = before(6, vary), caps = [...new Set(coming(g).filter((x) => x.capsule).map((x) => M.entryOf(x.vessel)))], other = up(g, false).find((v) => !caps.includes(v))!;
+      expect(caps, 'capsules up one vessel').toHaveLength(1); expect(tip('heart6', g).body).toContain(name(caps[0]).toLowerCase()); expect(tip('heart6', g).body).not.toContain(name(other).toLowerCase());
       expect(tip('heart6', g).done).toBe(false); expect(tip('heart6', g).body).toMatch(/With an IgA beside/); expect(tip('heart6', g).body).not.toMatch(/your IgA/i);
-      build(g, 'iga', staph[1]);
-      expect(tip('heart6', g).body).toMatch(new RegExp(`Up the ${name(staph[1]).toLowerCase()}, where your IgA stands`));
+      build(g, 'iga', other); // (an IgA where no capsules come: the tip still sends it to where they do, 2026-12-26)
+      expect(tip('heart6', g).body).toMatch(/With an IgA beside/); expect(tip('heart6', g).body).toContain(name(caps[0]).toLowerCase());
+      build(g, 'iga', caps[0]);
+      expect(tip('heart6', g).body).toMatch(new RegExp(`Up the ${name(caps[0]).toLowerCase()}, where your IgA stands`));
       g.stats.sent = { neutrophil: 1 }; expect(tip('heart6', g).done).toBe(true);
     }
   });

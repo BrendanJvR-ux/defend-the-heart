@@ -216,11 +216,10 @@ describe('What a pathogen\'s own card says of it', () => {
 });
 
 describe('What an evolution costs', () => {
-  it('about half the price of the node, then a little more than its price again; never more than it cost before, so older defences still stand', () => {
+  it('about three quarters of the node\'s price, then about one and three quarter times it: a choice against another node (half, and a little over, until 2026-12-26)', () => {
     for (const t of NODE_TYPES) {
       const [, a, b] = CONFIG.nodeLevels.energy[t], price = CONFIG.nodes[t].cost;
-      expect(a, t).toBeLessThanOrEqual(35); expect(b, t).toBeLessThanOrEqual(85);
-      expect(a / price, t).toBeGreaterThan(0.4); expect(a / price, t).toBeLessThan(0.6); expect(b / price, t).toBeGreaterThan(1); expect(b / price, t).toBeLessThan(1.3);
+      expect(a / price, t).toBeGreaterThan(0.7); expect(a / price, t).toBeLessThan(0.85); expect(b / price, t).toBeGreaterThanOrEqual(1.75); expect(b / price, t).toBeLessThan(1.9);
       expect(levelUpPrice({ type: t })).toBe(a); expect(levelUpPrice({ type: t, level: 2 })).toBe(b); expect(levelUpPrice({ type: t, level: 3 })).toBe(0);
     }
   });

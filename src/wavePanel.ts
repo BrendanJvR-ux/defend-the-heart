@@ -4,19 +4,20 @@
 // activation are not here: the top bar and the rail of cells show them. Pure: main.ts gathers what it shows, this
 // builds the markup, and it is tested.
 
+import { NEEDS } from './pairs';
 import { CONFIG, type NodeType, type PathogenType, type VesselId } from './config';
 import { isVirus, type WaveSummary } from './sim';
 import { COMBOS, COMBO_IDS, type ComboId } from './synergy';
 import { esc } from './text';
 
 /** Who is coming: each kind, how many, and whether it is a boss, in the order they first arrive. */
-export interface Arrival { type: PathogenType; n: number; boss: boolean; /** Up which vessels, in words (the map's tags show it). */ up?: string; /** A set outbreak: up which vessel and when, in sight. */ when?: string }
+export interface Arrival { type: PathogenType; n: number; boss: boolean; /** How many of them come in a capsule. */ capsules?: number; /** Up which vessels, in words (the map's tags show it). */ up?: string; /** A set outbreak: up which vessel and when, in sight. */ when?: string }
 /** `settled`: in one fixed order instead, for a list that is read while the arrivals thin out. */
-export function roster(spawns: { type: PathogenType }[], settled = false): Arrival[] {
+export function roster(spawns: { type: PathogenType; capsule?: boolean }[], settled = false): Arrival[] {
   const m = new Map<PathogenType, Arrival>();
   for (const sp of spawns) {
     const a = m.get(sp.type) ?? { type: sp.type, n: 0, boss: !!CONFIG.pathogens[sp.type]?.boss };
-    a.n++; m.set(sp.type, a);
+    a.n++; if (sp.capsule) a.capsules = (a.capsules ?? 0) + 1; m.set(sp.type, a);
   }
   const all = [...m.values()];
   if (!settled) return all;
@@ -24,27 +25,20 @@ export function roster(spawns: { type: PathogenType }[], settled = false): Arriv
   return all.sort((a, b) => at.indexOf(a.type) - at.indexOf(b.type));
 }
 
-/** What each combination needs: two kinds of node on the same vessel, or a node and a cell to send. */
-const NEEDS: Record<ComboId, { node: NodeType; with: NodeType | 'mast' | 'neutrophil' | 'lymphocyte' }> = {
-  cascade: { node: 'igg', with: 'cmp' },
-  agglut: { node: 'igm', with: 'cmp' },
-  degran: { node: 'ige', with: 'mast' },
-  net: { node: 'iga', with: 'neutrophil' },
-  antiviral: { node: 'ifn', with: 'lymphocyte' },
-};
-
-export interface ComboStatus { id: ComboId; ready: boolean; where: VesselId[]; fired: number }
+export interface ComboStatus { id: ComboId; ready: boolean; where: VesselId[]; /** Vessels with both, but not reaching the same stretch on every branch. */ part?: VesselId[]; fired: number }
 /** Which combinations this build can set off, and on which vessels (nodes are given with their vessel's entry). Only
- *  those whose node kinds the player has met are listed. */
-export function comboStatus(nodes: { type: NodeType; entry: VesselId }[], cells: string[], known: NodeType[], fired: Partial<Record<ComboId, number>>): ComboStatus[] {
+ *  those whose node kinds the player has met are listed. `cover`: how much of a vessel the pair there reaches together
+ *  (src/pairs.ts); without it, standing on the same vessel is taken as enough. */
+export function comboStatus(nodes: { type: NodeType; entry: VesselId }[], cells: string[], known: NodeType[], fired: Partial<Record<ComboId, number>>, cover?: (id: ComboId, v: VesselId) => 'all' | 'part' | 'none'): ComboStatus[] {
   const out: ComboStatus[] = [];
   for (const id of COMBO_IDS) {
     const need = NEEDS[id], cellPair = need.with === 'mast' || need.with === 'neutrophil' || need.with === 'lymphocyte';
     if (!known.includes(need.node) || (!cellPair && !known.includes(need.with as NodeType))) continue;
     if (cellPair && !cells.includes(need.with)) continue;
     const at = new Set(nodes.filter((n) => n.type === need.node).map((n) => n.entry));
-    const where = cellPair ? [...at] : [...at].filter((e) => nodes.some((n) => n.type === need.with && n.entry === e));
-    out.push({ id, ready: where.length > 0, where, fired: fired[id] ?? 0 });
+    const both = cellPair ? [...at] : [...at].filter((e) => nodes.some((n) => n.type === need.with && n.entry === e));
+    const where = cover ? both.filter((e) => cover(id, e) === 'all') : both, part = both.filter((e) => !where.includes(e));
+    out.push({ id, ready: where.length > 0, where, ...(part.length ? { part } : {}), fired: fired[id] ?? 0 });
   }
   return out;
 }
@@ -54,6 +48,7 @@ export interface WaveCardIn {
   inWave: boolean;
   /** What is coming (null: kept hidden, only how many). */ coming: Arrival[] | null; comingCount: number;
   /** A hidden wave's bosses, which are always told. */ bosses?: Arrival[];
+  /** The vessels some of the wave comes up in capsules, told of a hidden wave too. */ capsules?: VesselId[];
   combos: ComboStatus[]; combosOpen: boolean;
   vesselName: (v: VesselId) => string;
   /** A pathogen's picture (markup). */ pic: (t: PathogenType, boss: boolean) => string;
@@ -90,19 +85,22 @@ export function waveCardHtml(x: WaveCardIn): string {
   };
   const row = (a: Arrival) => {
     const st = CONFIG.pathogens[a.type], note = a.boss && !x.inWave ? x.bossNote?.(a.type) ?? '' : '';
-    return `<li${a.boss ? ' class="boss"' : ''}>${x.pic(a.type, a.boss)}<span><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? st.name : st.plural)}${a.boss && a.n > 1 ? ` ×${a.n}` : ''}${a.up && !a.when ? `<span class="vh"> up ${esc(a.up)}</span>` : ''}${a.when ? `<small class="when">${esc(a.when)}</small>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${weak(a.type)}</li>`;
+    return `<li${a.boss ? ' class="boss"' : ''}>${x.pic(a.type, a.boss)}<span><b>${a.boss ? 'Boss' : `×${a.n}`}</b> ${esc(a.boss ? st.name : st.plural)}${a.boss && a.n > 1 ? ` ×${a.n}` : ''}${a.up && !a.when ? `<span class="vh"> up ${esc(a.up)}</span>` : ''}${a.when ? `<small class="when">${esc(a.when)}</small>` : ''}${a.capsules && !x.inWave ? `<small class="caps">${a.capsules} in capsules</small>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${weak(a.type)}</li>`;
   };
   const rows = x.coming ?? x.bosses ?? [], told = rows.some((a) => weak(a.type));
   const list = `${told ? '<p class="weakHead" aria-hidden="true">weak to</p>' : ''}${rows.length ? `<ul class="roster">${rows.map(row).join('')}</ul>` : ''}${x.coming || x.inWave ? '' : '<p class="hint small">What this wave brings is hidden: only the vessels it comes up are marked. Build for anything.</p>'}`;
   let combos = '';
+  // capsules are coming: up which vessels, and what is ready there to open them (all but the one that takes viruses only)
+  const caps = x.inWave ? [] : (x.capsules ?? []).map((v) => ({ v, by: x.combos.filter((c) => c.id !== 'antiviral' && c.where.includes(v)).map((c) => COMBOS[c.id].name), part: x.combos.some((c) => c.id !== 'antiviral' && c.part?.includes(v)) })), none = caps.some((c) => !c.by.length);
+  const capsLine = caps.length ? `<p class="capsLine${none ? ' none' : ''}">Only a combination opens a capsule. ${caps.map((c) => `<b>${esc(x.vesselName(c.v))}</b>: ${c.by.length ? esc(c.by.join(', ')) : c.part ? 'a pair that misses some: build it close together, before the vessel divides' : 'none ready'}`).join('; ')}.</p>` : '';
   if (x.combos.length) {
     const ready = x.combos.filter((c) => c.ready).length;
-    combos = `<details data-v="combos"${x.combosOpen ? ' open' : ''}><summary>Combinations: ${ready} of ${x.combos.length} ready</summary><ul class="combos">${x.combos.map((c) => {
-      const C = COMBOS[c.id], where = c.ready ? `ready on the ${c.where.map((v) => esc(x.vesselName(v).toLowerCase())).join(', ')}` : 'not set up';
+    combos = `<details data-v="combos"${x.combosOpen || none ? ' open' : ''}><summary>Combinations: ${ready} of ${x.combos.length} ready</summary><ul class="combos">${x.combos.map((c) => {
+      const C = COMBOS[c.id], where = c.ready ? `ready on the ${c.where.map((v) => esc(x.vesselName(v).toLowerCase())).join(', ')}` : c.part?.length ? `too far apart on the ${c.part.map((v) => esc(x.vesselName(v).toLowerCase())).join(', ')}` : 'not set up';
       return `<li class="${c.ready ? 'ready' : ''}"><i style="background:${C.color}"></i><div><b>${esc(C.name)}</b> <span class="pair">${esc(C.pair)}</span><small>${where}${c.fired ? ` · set off ${c.fired}×` : ''}</small></div></li>`;
     }).join('')}</ul></details>`;
   }
-  return `<section class="card waveCard" aria-label="${x.inWave ? 'Still to come' : 'The next wave'}">${(x.inWave ? '' : x.title) || x.comingCount ? `<h3>${x.inWave ? 'Still to come' : esc(x.title)}${x.comingCount ? ` <span class="count">${many}</span>` : ''}</h3>` : ''}${!x.inWave && x.coming && x.hint ? `<p class="advice">${esc(x.hint)}</p>` : ''}${x.comingCount ? list : ''}${combos}</section>`;
+  return `<section class="card waveCard" aria-label="${x.inWave ? 'Still to come' : 'The next wave'}">${(x.inWave ? '' : x.title) || x.comingCount ? `<h3>${x.inWave ? 'Still to come' : esc(x.title)}${x.comingCount ? ` <span class="count">${many}</span>` : ''}</h3>` : ''}${!x.inWave && x.coming && x.hint ? `<p class="advice">${esc(x.hint)}</p>` : ''}${x.comingCount ? list : ''}${capsLine}${combos}</section>`;
 }
 
 /** One kind of node to build: its `cost` as this organ and the research have it, and `why` it cannot be paid for now. */

@@ -63,6 +63,9 @@ import { routesOf, upWords, ROUTE_KEYS } from './routes';
 import { clock, resultOf, watchPanelHtml } from './watchPanel';
 import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
+import { pairCover } from './pairs';
+import { type ComboId } from './synergy';
+import { soakOf } from './sim';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, placeKindsHtml, type KindRow, waveEndHtml, guideLine } from './wavePanel';
 import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
@@ -2735,10 +2738,19 @@ function renderPanel() {
 /** The kinds of node to build from, each at the price the ring asks for it. */
 const kindRows = (): KindRow[] => shown().nodes.map((t) => { const cost = nodeCost(s, t); return { type: t, name: nodeClass(t), title: nodeTitle(t, 1), cost, blurb: CONFIG.nodes[t].blurb, fresh: shown().fresh.has(t), why: cost > s.energy ? `Costs ${cost} energy: you have ${s.energy}.` : '' }; });
 let byListOpen = false;
+/** How much of a vessel a pair covers (src/pairs.ts), worked out once for each set of nodes: the card asks every frame. */
+let coverOf = { key: '', seen: new Map<string, 'all' | 'part' | 'none'>() };
+function pairCovers(id: ComboId, v: VesselId) {
+  const live = s.nodes.filter((n) => !broken(n)), key = `${s.level}|${s.stage}|${live.map((n) => `${n.type}${n.level ?? 1}${n.site}`).join()}`;
+  if (coverOf.key !== key) coverOf = { key, seen: new Map() };
+  const at = `${id}|${v}`; let c = coverOf.seen.get(at);
+  if (!c) coverOf.seen.set(at, (c = pairCover(s, id, v, live)));
+  return c;
+}
 /** The combinations this build can set off now (for the first-hour tip). */
 function readyCombos() {
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
-  return comboStatus(s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) })), cells, known.nodes, {}).filter((c) => c.ready);
+  return comboStatus(s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) })), cells, known.nodes, {}, pairCovers).filter((c) => c.ready);
 }
 /** The wave card at the head of the panel (src/wavePanel.ts): its own slot, refreshed every frame but rewritten only
  *  when what it shows changes. Its fold stays as the player left it. */
@@ -2933,7 +2945,7 @@ function waveCard(): string {
   return waveCardHtml({
     title: s.attack ? head?.title ?? '' : def.title.replace(/^Stage \d+: /, ''), hint: head?.hint ?? (s.attack || tut ? '' : forTouch(def.hint ?? '')), inWave: s.phase === 'combat',
     coming: hide ? null : all, bosses: s.attack ? [] : all.filter((a) => a.boss), comingCount: spawns.length,
-    combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}), combosOpen, vesselName, nodes: known.nodes,
+    combos: comboStatus(nodes, cells, known.nodes, s.stats.combos ?? {}, pairCovers), combosOpen, capsules: s.plan ? [] : [...new Set(spawns.filter((x) => x.capsule).map((x) => map.entryOf(x.vessel)))], vesselName, nodes: known.nodes,
     pic: (t, boss) => icon(t, boss ? 34 : 26), bossNote, borrow: (b) => (hasTarget(s, b as BacteriumType) ? 0 : CONFIG.borrowTargetEnergy), nodePic: (n) => `<img alt="" src="${nodeIcon(n)}" width="27" height="21">`,
   });
 }
@@ -3101,7 +3113,7 @@ function feedbackAskHtml(): string {
 /** The heart cleared for the first time: what opens now, the kinds it held back and the modes. */
 function heartOpensHtml(): string {
   if (s.level !== 0 || !lastFirstClear || s.attack || s.endless || s.daily) return '';
-  const later = (['ifn', 'cmp', 'igd'] as const).map((t) => `${CONFIG.nodes[t].short} from the ${organWord(CONFIG.nodes[t].from ?? 0)}`);
+  const later = (['cmp', 'ifn', 'igd'] as const).map((t) => `${CONFIG.nodes[t].short} from the ${organWord(CONFIG.nodes[t].from ?? 0)}`);
   return `<div class="opens"><b>Now open</b><p>IgE (the heavy hitter), lymphocytes, mast cells and basophils (the amplifiers) join your defences; then ${esc(later.join(', '))}.</p><p>The Daily Outbreak is on the title page: a new one every day.</p></div>`;
 }
 /** Share and Picture, for an end screen's "More" (the invitation to infect a friend is a primary action there). */
@@ -3325,6 +3337,8 @@ const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: stri
   { id: 'heart4', when: () => heartWave(4), done: () => heartWave(4) && heartSays('heart4').done, title: 'Grow what you have', body: () => heartSays('heart4').body },
   { id: 'heart5', when: () => heartWave(5), done: () => heartWave(5) && heartSays('heart5').done, title: 'Aim an IgG', body: () => heartSays('heart5').body },
   { id: 'heart6', when: () => heartWave(6), done: () => heartWave(6) && heartSays('heart6').done, title: 'The neutrophil', body: () => heartSays('heart6').body },
+  { id: 'capsules', when: () => s.phase === 'prep' && !s.attack && !heartWave(6) && comingSpawns().some((x) => x.capsule), done: () => (s.stats.capsules ?? 0) > 2, title: 'Capsules',
+    body: () => `Some of the bacteria now wear a capsule, a thick pale jelly: your nodes and cells do it only ${Math.round(soakOf(s) * 100)}% of their damage. Any combination that catches it opens the capsule for good. The wave's card names the vessels they come up and what you have ready there: build a pair on each, and keep energy for the cells it needs. An opened capsule pays ${CONFIG.capsules.pays} energy.` },
   { id: 'heart9', when: () => heartWave(9), title: 'Immune activation',
     body: 'The meter beside your energy climbs with every combination. Past its first line your defences hit harder; past the red line a cytokine storm hits harder still but hurts the heart. Let it fall before it gets there.' },
   { id: 'heart10', when: () => heartWave(10), title: 'The boss',
@@ -3348,8 +3362,8 @@ const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: stri
   { id: 'infectedNode', when: () => s.pathogens.some((p) => p.goalSite), title: 'An infected cell is after your node',
     body: 'A white cell taken over by a hijacker virus goes for the nearest lymph node on its vessel, and knocks it out for the rest of the wave if it gets there. Kill it on the way.' },
   // a new player's first hour: each new system explained the first time it is there to use
-  ...(['ifn', 'cmp', 'igd'] as const).map((t) => ({ id: `node-${t}`, when: () => s.phase === 'prep' && !s.endless && !s.attack && s.level >= (CONFIG.nodes[t].from ?? 0) && shown().nodes.includes(t), title: `New: the ${CONFIG.nodes[t].name.replace(/ (lymph )?node$/, '')} node`,
-    body: `${CONFIG.nodes[t].blurb}${t === 'cmp' ? ' Beside an IgG or IgM on the same vessel, its marks set off immune combinations.' : t === 'ifn' ? ' Send a lymphocyte to kill a virus inside its field and the kill ripples on: the Antiviral Cascade.' : ''}` })),
+  ...(['cmp', 'ifn', 'igd'] as const).map((t) => ({ id: `node-${t}`, when: () => s.phase === 'prep' && !s.endless && !s.attack && s.level >= (CONFIG.nodes[t].from ?? 0) && shown().nodes.includes(t), title: `New: the ${CONFIG.nodes[t].name.replace(/ (lymph )?node$/, '')} node`,
+    body: `${CONFIG.nodes[t].blurb}${t === 'cmp' ? ' Beside an IgM or IgG on the same vessel its marks set off immune combinations, which open capsules without a cell being sent.' : t === 'ifn' ? ' A lymphocyte sent through its field is primed: it kills twice as many viruses, and each kill ripples on: the Antiviral Cascade.' : ''}` })),
   { id: 'comboReady', when: () => s.phase === 'prep' && !s.attack && readyCombos().length > 0, done: () => Object.values(s.stats.combos ?? {}).some((n) => (n ?? 0) > 0), title: 'Your build can set off a combination',
     body: () => firstHeart() ? 'Two kinds of defence on the same vessel can work together: an IgA hit and a neutrophil sent up its vessel cast an Immune Net. Under Combinations, the coming wave\'s card lists what your nodes can set off, and where; more pairs open after the heart.'
       : 'Two kinds of defence on the same vessel can work together: an IgG or IgM beside complement, an IgE with a mast cell sent up its vessel, an IgA with a neutrophil, interferon with a lymphocyte. Under Combinations, the coming wave\'s card lists what your nodes can set off, and where.' },

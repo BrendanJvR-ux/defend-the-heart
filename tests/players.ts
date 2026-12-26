@@ -1,6 +1,7 @@
 // The scripted players the balance tests use, and the small helpers that drive a game in a test.
 // The career player can't see what the next wave brings (blindBuild), like a real one; the "sensible" builder can,
 // and is kept for comparison and for the rule tests that need a known build.
+import { playGame, prepSeen, type Skill } from './balance/population';
 import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from '../src/config';
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, UPGRADES, type Perks, type UpgradeId } from '../src/career';
@@ -135,6 +136,16 @@ export function play(prep: (s: State) => void, dilate: (s: State) => void = sens
   return { s, hp };
 }
 
+/** A good player who plays for the immune combinations: reads the coming wave's card, puts a pair on the vessels its
+ *  capsules come up, and sends the cells the pairs need (the balance lab's player; since 2026-12-26 the game asks for this). */
+export const PAIR_PLAYER: Skill = { u: 0.9, budget: 0.97, slips: 0.03, watch: 0.6, react: 0.4, pulses: true, extras: true, levels: true, newer: true, combos: true, planner: true };
+/** A game played to its end by that player: the state, and the organ's health after each wave. */
+export function playPairs(s: State, seed = 100) {
+  const hp: number[] = [], was = prepSeen.end; prepSeen.end = (q) => { hp.push(q.heartHp); };
+  try { playGame(s, PAIR_PLAYER, seed); } finally { prepSeen.end = was; }
+  return { s, hp };
+}
+
 /** Every upgrade at its top level. */
 export const ALL_PERKS: Perks = { dmg: { igm: 1.5, igg: 1.5, iga: 1.5, ige: 1.5, ifn: 1, cmp: 1, igd: 1 }, targets: ['saureus'], mode: 'normal', cheapCells: 2, extraNode: true, cheapFirst: true };
 
@@ -147,7 +158,7 @@ export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((
 /** `mode`: the difficulty. `spend`: during each wave the career also spends energy on white cells: one more whenever
  *  it has none waiting and a vessel without one is in danger. `levels`: between waves it
  *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. */
-export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleSend, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean } = {}) {
+export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleSend, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean; /** Played for combinations (PAIR_PLAYER) in place of `build` and `dilate`. */ pairs?: boolean } = {}) {
   const c = freshCareer(); const built: Record<NodeType, number> = { igm: 2, igg: 1, iga: 1, ige: 0, ifn: 0, cmp: 0, igd: 0 };
   c.difficulty = opts.mode ?? 'normal';
   const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks }[] = [];
@@ -173,7 +184,7 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
       const before = st.nodes.reduce((a, n) => a + (n.level ?? 1), 0); levelUp(st);
       for (let k = st.nodes.reduce((a, n) => a + (n.level ?? 1), 0) - before; k > 0; k--) bought.push('level');
     };
-    const { s, hp } = play((st) => { spend(st); build(st); level(st); }, dilate, 3, i, perks, undefined, spend);
+    const { s, hp } = opts.pairs ? playPairs(newGame(i, perks)) : play((st) => { spend(st); build(st); level(st); }, dilate, 3, i, perks, undefined, spend);
     for (const n of s.nodes) built[n.type]++;
     onOrganEnd(c, s);
     out.push({ level: i, phase: s.phase, hp, goldBefore, bought, perks });

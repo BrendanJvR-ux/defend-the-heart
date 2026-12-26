@@ -399,7 +399,8 @@ describe('One place for each subject', () => {
 describe('How to play', () => {
   const page = howToPlayHtml(), text = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), words = text.split(' ').length;
   it('is a page to read, not a book: the goal in sight, the rest folded by subject', () => {
-    expect(words).toBeLessThan(1100); expect([...page.matchAll(/<details/g)].length).toBeGreaterThanOrEqual(5);
+    expect(words).toBeLessThan(1130); // (1100 until capsules came, 2026-12-26: a rule every player needs)
+    expect([...page.matchAll(/<details/g)].length).toBeGreaterThanOrEqual(5);
     expect(page.slice(0, page.indexOf('<details'))).toMatch(/health/);
   });
   it('leaves to the tutorial, the Field Guide, the Atlas and Settings what is theirs', () => {

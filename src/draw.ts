@@ -1186,20 +1186,20 @@ function drawRoutes(ctx: CanvasRenderingContext2D, t: number) {
   ctx.restore();
 }
 /** The labels of the wave to come, laid out once for each wave, view and change of what guards the vessels. */
-interface WaveLabel { box: Box; mouth: { x: number; y: number }; row: LabelRow; w: number; danger: boolean; fresh: boolean }
+interface WaveLabel { box: Box; mouth: { x: number; y: number }; row: LabelRow; w: number; danger: boolean; fresh: boolean; /** Some of them come in capsules. */ caps: boolean }
 const waveLot = once<WaveLabel[]>();
 function layWaveLabels(ctx: CanvasRenderingContext2D, s: State): WaveLabel[] {
-  const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number> }>();
+  const groups = new Map<string, { vessel: VesselId; pos: number; kinds: Map<PathogenType, number>; caps: boolean }>();
   for (const sp of previewSpawns) {
     if (!VESSELS[sp.vessel]) continue;
-    const k = `${entryOf(sp.vessel)}:${Math.round((sp.pos ?? 0) / 60)}`, g = groups.get(k) ?? { vessel: sp.vessel, pos: sp.pos ?? 0, kinds: new Map() };
-    g.kinds.set(sp.type, (g.kinds.get(sp.type) ?? 0) + 1); groups.set(k, g);
+    const k = `${entryOf(sp.vessel)}:${Math.round((sp.pos ?? 0) / 60)}`, g = groups.get(k) ?? { vessel: sp.vessel, pos: sp.pos ?? 0, kinds: new Map(), caps: false };
+    g.kinds.set(sp.type, (g.kinds.get(sp.type) ?? 0) + 1); if (sp.capsule) g.caps = true; groups.set(k, g);
   }
   // some waves (more on harder difficulties) keep what is coming hidden: only the vessels are marked
   const hide = waveHidden(s), labels = [...groups.values()].map((g) => {
     const danger = bare.includes(entryOf(g.vessel)), ves = VESSELS[g.vessel], mouth = pointAt(ves, Math.min(ves.length - 40, Math.max(70, g.pos + 70)));
     const row = layKinds(ctx, hide ? [] : [...g.kinds].slice(0, 3).map(([type, n]) => ({ type, n }))), w = (hide ? 52 : row.w) + (danger ? 24 : 0);
-    return { mouth, row, w, danger, fresh: previewNew.includes(entryOf(g.vessel)) };
+    return { mouth, row, w, danger, fresh: previewNew.includes(entryOf(g.vessel)), caps: g.caps };
   });
   const boxes = layLabels(labels.map((l) => ({ at: l.mouth, w: l.w, h: LABEL.h })), SITES.map((x) => ({ x: x.x, y: x.y, r: NODE_ROOM })));
   return labels.map((l, i) => ({ ...l, box: boxes[i] }));
@@ -1224,6 +1224,8 @@ function drawWavePreview(ctx: CanvasRenderingContext2D, s: State, t: number) {
       ctx.fillStyle = INK_RED; ctx.beginPath(); ctx.roundRect(-7, -13, 44, 19, 5); ctx.fill();
       ctx.save(); ctx.fillStyle = '#fbf3e2'; ctx.font = 'bold 13px Palatino, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', 15, -3); ctx.restore();
     }
+    // capsules come up this vessel: one hangs on the corner of its label (the card says what opens them)
+    if (l.caps) { ctx.save(); ctx.translate(w - 1, 1); ctx.scale(0.64, 0.64); ctx.beginPath(); ctx.ellipse(0, 0, 30, 21, -0.5, 0, Math.PI * 2); ctx.fillStyle = '#f6efd6'; ctx.fill(); capsuleCoat(ctx, 0, 0, -0.5, true, 0); ctx.rotate(-0.5); ctx.beginPath(); ctx.roundRect(-16, -7.5, 32, 15, 7.5); ctx.fillStyle = INK_RED; ctx.fill(); ctx.restore(); }
     if (l.danger) {
       // nothing guards this vessel: a red ring that pulses (steady with reduced motion) and a warning mark
       ctx.save(); ctx.strokeStyle = INK_RED; ctx.lineWidth = 3; ctx.globalAlpha = motion.reduced ? 1 : 0.55 + 0.45 * Math.sin(t * 6);
@@ -1968,6 +1970,19 @@ function drawDisguise(ctx: CanvasRenderingContext2D, x: number, y: number, ang: 
 function shieldMark(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, t: number) {
   ctx.save(); ctx.strokeStyle = `rgba(90,150,100,${0.35 + 0.4 * k})`; ctx.lineWidth = 3 + 7 * k;
   ctx.beginPath(); for (let i = 0; i <= 36; i++) { const a = (i / 36) * Math.PI * 2, r = 58 + Math.sin(a * 6 + t * 2) * 2.5; i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); ctx.stroke();
+  ctx.restore();
+}
+
+/** A capsule: a thick pale jelly round what it wraps, a wash with an inked rim and a paler light on its shoulder, as the
+ *  textbooks draw one stained in India ink. It is the one thick ring round a small pathogen, so it reads in a crowd. */
+function capsuleCoat(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, rod: boolean, id: number) {
+  const r = 25, rx = rod ? r * 1.22 : r, ry = rod ? r * 0.84 : r;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rod ? ang : id);
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.ellipse(0, 0, rx * 0.66, ry * 0.66, 0, 0, Math.PI * 2, true);
+  ctx.fillStyle = 'rgba(232,222,176,0.72)'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(232,222,176,0.2)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(74,56,28,0.85)'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, Math.PI * 1.08, Math.PI * 1.5); ctx.strokeStyle = 'rgba(255,252,236,0.95)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.stroke();
   ctx.restore();
 }
 
@@ -3140,6 +3155,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
       coats.set(p, left);
       drawCoat(ctx, q.x + dx, q.y + dy, ang, st.taxon?.shape === 'rod', coat, left, p.id);
     }
+    if (p.capsule && !hide) capsuleCoat(ctx, q.x + dx, q.y + dy, ang, st.taxon?.shape === 'rod', p.id);
     if (p.type === 'virus' && !p.disguised && !hide) cores.push({ qx: q.x, qy: q.y, z: Z * (0.55 + 0.45 * born), a: born < 1 ? 0.25 + 0.75 * born : 1, x: q.x + dx, y: q.y + dy, ang, hit: p.hit, k });
     if (!hide && st.shield && (p.shield ?? 0) > 0) shieldMark(ctx, q.x, q.y, (p.shield ?? 0) / (st.shield.share * p.maxHp), motion.reduced ? 0 : t);
     if (!hide && st.adapts && p.adapted) adaptMarks(ctx, q.x, q.y, p, st.adapts);

@@ -1,13 +1,15 @@
 // The balance lab: a population of simulated players of different skill, each playing a whole career the way people
 // do — organs in order, upgrades between them, retries after a loss, and replays of an earlier organ for gold when
 // stuck. Used by the lab tests in this folder (run with BALANCE_LAB=1); not part of the normal test run.
+import { pairCover } from '../../src/pairs';
 import { chooseCard } from '../../src/experiments';
 import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from '../../src/config';
 import * as M from '../../src/level';
 import {
-  type State, newGame, startWave, step, placeNode, nodeAt, covers, hasTarget, aimedAt, iggLimit, sendUnit, aliveCells, abxAvailable, abxCheck,
-  deployAntibiotic, levelUpNode, isVirus, boostersOf,
+  type State, newGame, startWave, step, placeNode as place, nodeAt, covers, waveSpawns, waveHidden, hasTarget, aimedAt, iggLimit, aliveCells, abxAvailable, abxCheck,
+  deployAntibiotic, levelUpNode, isVirus, boostersOf, sendUnit as send, type Unit,
 } from '../../src/sim';
+import { revealed } from '../../src/reveal';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
 import { guarding } from '../players';
 import { borrowTargets } from '../../src/defender';
@@ -37,6 +39,8 @@ export interface Skill {
    *  mast cell sent to it, neutrophils up a vessel whose IgA has slowed bacteria, lymphocytes into interferon's field.
    *  Off in the usual lab (BALANCE_COMBOS=1 turns it on for players with the newer nodes). */
   combos?: boolean;
+  /** Reads the coming wave's card and builds where it will come, for what will come (else it builds round the vessels blind). */
+  planner?: boolean;
 }
 
 /** The lab's players build for combinations (BALANCE_COMBOS=1). Read once; never changes the random sequence. */
@@ -59,14 +63,22 @@ export function makeSkill(seed: number): Skill {
     levels: r() < 0.2 + 0.6 * u,
     newer: r() < 0.1 + 0.7 * u,
     combos: COMBOS_ON,
+    planner: u > 0.3, // (all but the newest read the coming wave's card before they build)
   };
 }
 
+/** The heart is always these players' first organ, and there the game opens its kinds of node and cell a few at a time:
+ *  they can only use what they are shown. */
+const shown = (s: State) => revealed(s.level === 0 && !s.stage && !s.daily, s.wave, s.stage ? Infinity : s.level);
+const placeNode = (s: State, site: string, t: NodeType, targets?: BacteriumType[]) => shown(s).nodes.includes(t) && place(s, site, t, targets);
+const sendUnit = (s: State, u: Unit, v: VesselId) => shown(s).units.includes(u) && send(s, u, v);
 /** Building between waves: the least defended vessels first, two rounds, IgG aimed at the organ's bacteria where it can
  *  (an IgA every third node), with slips; within its budget. */
 function build(s: State, k: Skill, r: () => number) {
   const kept = Math.round(s.energy * (1 - k.budget));
   s.energy -= kept;
+  const purse = k.combos ? Math.min(s.energy, cellPurse(s)) : 0; s.energy -= purse;
+  if (k.planner) { planBuild(s, k, r); s.energy += kept + purse; return; }
   const guards = (v: VesselId) => s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site)).length;
   const bugs = organBacteria(s.level);
   borrowTargets(s, bugs);
@@ -76,7 +88,6 @@ function build(s: State, k: Skill, r: () => number) {
   const groups = L.waves.flatMap((w) => w.groups);
   const viral = (v: VesselId) => { const on = groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)), n = on.reduce((a, g) => a + g.count, 0); return n > 0 && on.filter((g) => isVirus(g.type)).reduce((a, g) => a + g.count, 0) / n >= 0.5; };
   const has = (v: VesselId, t: NodeType) => s.nodes.some((x) => x.type === t && M.entryOf(x.vessel) === M.entryOf(v));
-  if (k.combos) { comboIge(s); comboIfn(s); }
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
@@ -106,62 +117,69 @@ function build(s: State, k: Skill, r: () => number) {
     const best = M.SITES.filter((x) => !nodeAt(s, x.id)).sort((a, b) => n(b) - n(a))[0];
     if (best && n(best) >= 3) placeNode(s, best.id, 'igd');
   }
-  if (k.combos) buildCombos(s);
-  s.energy += kept;
+  s.energy += kept + purse;
 }
-/** The combination builder's extras, after the usual build: a complement node at the free site nearest each vessel's
- *  IgG or IgM (marks for the cascade and agglutination). */
-function buildCombos(s: State) {
-  const L = LEVELS[s.level], groups = L.waves.flatMap((w) => w.groups);
-  const comes = (v: VesselId) => groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)).reduce((a, g) => a + g.count, 0);
-  for (const v of [...M.VESSEL_IDS].sort((a, b) => comes(b) - comes(a))) {
-    const mine = s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site));
-    if (mine.some((x) => x.type === 'cmp')) continue;
-    const anchor = mine.find((x) => x.type === 'igg') ?? mine.find((x) => x.type === 'igm');
-    if (!anchor) continue;
-    const at = M.siteById(anchor.site), site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => M.dist(a, at) - M.dist(b, at))[0];
-    if (site) placeNode(s, site.id, 'cmp');
+const open = (s: State, t: NodeType) => shown(s).nodes.includes(t);
+/** The energy a combination player keeps in hand for the cells its pairs need in the coming wave. */
+const cellPurse = (s: State) => {
+  if (s.wave < 2 || !shown(s).units.includes('neutrophil')) return 0;
+  const hidden = waveHidden(s), n = hidden ? 6 : waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary).filter((x) => x.capsule).length;
+  return 30 * Math.min(5, 1 + Math.ceil(n / 4));
+};
+/** What comes up each vessel (by entry), as the wave's card shows it (a hidden wave: the whole organ's waves, thinned):
+ *  the harm it would do, its bacteria, viruses and capsules, and which bacterium leads. */
+function threats(s: State) {
+  const seen = !waveHidden(s), all = seen ? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary) : LEVELS[s.level].waves.flatMap((_, i) => waveSpawns(i + 1, s.level, s.stage, s.perks.mode, s.vary)), k = seen ? 1 : 1 / LEVELS[s.level].waves.length;
+  const out = new Map<VesselId, { harm: number; bacteria: number; viruses: number; bugs: Map<BacteriumType, number> }>();
+  for (const x of all) {
+    const e = M.entryOf(x.vessel), t = out.get(e) ?? { harm: 0, bacteria: 0, viruses: 0, bugs: new Map() }, st = CONFIG.pathogens[x.type];
+    t.harm += k * st.hp * (st.boss ? 1 : x.capsule ? 1.5 : 1) * (isVirus(x.type) && !st.boss ? 1.6 : 1); // (a virus is fast: harder to stop than its health says)
+    if (st.taxon) { t.bacteria += k; const b = st.taxon.species as BacteriumType; t.bugs.set(b, (t.bugs.get(b) ?? 0) + k); } else t.viruses += k;
+    out.set(e, t);
+  }
+  return out;
+}
+const PROBE = { id: -1, cd: 0, flash: 0, targets: [], wavesFought: 0 };
+/** The planner's build: node by node, where the coming wave's harm is greatest for the guard there. On each vessel a
+ *  node that hurts first; then, for one who plays for combinations, the pair for what comes (complement beside an IgG or
+ *  IgM, else an IgA; an interferon against viruses); then more that hurt, an IgA among them. */
+function planBuild(s: State, k: Skill, r: () => number) {
+  borrowTargets(s, organBacteria(s.level));
+  const T = threats(s), guard = (e: VesselId) => s.nodes.filter((n) => M.entryOf(n.vessel) === e);
+  const worth: Partial<Record<NodeType, number>> = { ifn: 0.7, iga: 0.8, cmp: 0.8 };
+  const skip = new Set<VesselId>();
+  for (let n = 0; n < 40; n++) {
+    const e = [...T.keys()].filter((x) => !skip.has(x)).sort((a, b) => { const v = (x: VesselId) => T.get(x)!.harm / (0.6 + guard(x).reduce((q, y) => q + (worth[y.type] ?? 1) * (1 + 0.12 * ((y.level ?? 1) - 1)), 0)); return v(b) - v(a); })[0];
+    if (!e) break;
+    const t = T.get(e)!, mine = guard(e), has = (x: NodeType) => mine.some((y) => y.type === x), hurts = mine.filter((y) => y.type === 'igm' || y.type === 'igg' || y.type === 'ige').length;
+    const bug = [...t.bugs].sort((a, b) => b[1] - a[1]).map(([b]) => b).find((b) => hasTarget(s, b) && aimedAt(s, b) < iggLimit(s, b));
+    let want: NodeType = bug && t.bacteria * 5 > t.viruses && open(s, 'igg') ? 'igg' : 'igm';
+    // (the pair where the wave's card would call it ready: both reaching the same stretch, on every branch)
+    if (k.combos && t.bacteria >= 2 && !(['agglut', 'cascade', 'net'] as const).some((id) => (id !== 'net' || shown(s).units.includes('neutrophil')) && pairCover(s, id, e) === 'all')) {
+      const kinds: NodeType[] = open(s, 'cmp') ? ['cmp', 'igm'] : shown(s).units.includes('neutrophil') ? ['iga'] : [], free = M.SITES.filter((x) => M.entryOf(x.vessel) === e && x.index >= 0 && !nodeAt(s, x.id));
+      const hit = kinds.flatMap((type) => free.map((x) => ({ type, x }))).find(({ type, x }) => (type === 'iga' ? (['net'] as const) : (['agglut', 'cascade'] as const)).some((id) => pairCover(s, id, e, [...s.nodes, { ...PROBE, site: x.id, vessel: x.vessel, type }]) === 'all'));
+      if (hit && r() >= k.slips) { if (placeNode(s, hit.x.id, hit.type)) continue; if (hit.type !== 'igm') { skip.add(e); continue; } }
+    }
+    if (hurts && k.combos && t.bacteria >= 2 && open(s, 'cmp') && !has('cmp')) want = 'cmp';
+    else if (hurts && k.combos && t.bacteria >= 2 && !open(s, 'cmp') && open(s, 'iga') && !has('iga')) want = 'iga';
+    else if (hurts && k.combos && t.viruses >= 6 && open(s, 'ifn') && !has('ifn')) want = 'ifn';
+    else if (hurts >= 2 && open(s, 'iga') && mine.filter((y) => y.type === 'iga').length * 3 < mine.length) want = 'iga';
+    if (r() < k.slips) want = 'igm';
+    const covers = (x: M.Site) => (x.stem ? 2 : 1), site = M.SITES.filter((x) => M.entryOf(x.vessel) === e && !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.at - a.at)[0];
+    if (!site || !(placeNode(s, site.id, want, want === 'igg' ? [bug!] : undefined) || (want !== 'igm' && want !== 'igg' && placeNode(s, site.id, 'iga')))) skip.add(e);
   }
 }
-/** Where viruses come, an interferon at the innermost free site of the vessel most of them come up (lymphocytes
- *  sent there kill inside its field, setting off the antiviral cascade). */
-function comboIfn(s: State) {
-  if (s.nodes.some((x) => x.type === 'ifn')) return;
-  const all = LEVELS[s.level].waves.flatMap((w) => w.groups), groups = all.filter((g) => isVirus(g.type));
-  // (only where viruses are a good share of what comes: elsewhere the site is better spent)
-  if (groups.reduce((a, g) => a + g.count, 0) < 0.4 * all.reduce((a, g) => a + g.count, 0)) return;
-  const comes = (v: VesselId) => groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)).reduce((a, g) => a + g.count, 0);
-  const v = [...M.VESSEL_IDS].sort((a, b) => comes(b) - comes(a))[0];
-  const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
-  if (site) placeNode(s, site.id, 'ifn');
-}
-/** The combination builder's first node: an IgE at the innermost free site of the vessel most comes up (it primes
- *  what the mast cells sent there burst on), before anything else is built. */
-function comboIge(s: State) {
-  if (s.nodes.some((x) => x.type === 'ige')) return;
-  const groups = LEVELS[s.level].waves.flatMap((w) => w.groups);
-  const comes = (v: VesselId) => groups.filter((g) => M.entryOf(g.vessel) === M.entryOf(v)).reduce((a, g) => a + g.count, 0);
-  const v = [...M.VESSEL_IDS].sort((a, b) => comes(b) - comes(a))[0];
-  const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
-  if (site) placeNode(s, site.id, 'ige');
-}
-/** The combination player in a wave: a mast cell to a vessel where an IgE has just struck, a neutrophil up a vessel
- *  with slowed bacteria (an IgA's), a lymphocyte up a vessel with viruses in an interferon field. One of each at most a
- *  decision, and only with energy to spare after the white cells. */
-const SMART_MAST = typeof process !== 'undefined' && process.env?.SMART_MAST === '1';
+/** The combination player in a wave: a neutrophil up a vessel where an IgA has coated bacteria, a lymphocyte up one
+ *  with viruses in an interferon's field, a mast cell where an IgE has just struck. One cell a decision. */
 function fightCombos(s: State) {
-  const on = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && covers(v, p));
+  const on = (v: VesselId) => s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && covers(v, p)), out = (k: string, v: VesselId) => aliveCells(s).some((c) => c.kind === k && c.vessel === v);
+  const has = (v: VesselId, t: NodeType) => s.nodes.some((x) => x.type === t && !x.off && M.entryOf(x.vessel) === M.entryOf(v));
   for (const v of M.VESSEL_IDS) {
-    const here = on(v);
-    if (!here.length) continue;
-    if (SMART_MAST && ((s.immune?.degranCd ?? 0) > s.time || s.masts.some((m) => M.entryOf(m.vessel) === M.entryOf(v)))) continue;
-    if (s.energy >= 60 && s.nodes.some((x) => x.type === 'ige' && guarding(v).some((g) => g.id === x.site)) && here.some((p) => (p.igeT ?? 0) > 0)) { sendUnit(s, 'mast', v); break; }
-  }
-  for (const v of M.VESSEL_IDS) {
-    if (s.energy >= 50 && on(v).filter((p) => p.slow < 1 && CONFIG.pathogens[p.type].taxon).length >= 3 && !aliveCells(s).some((c) => c.kind === 'neutrophil' && c.vessel === v)) { sendUnit(s, 'neutrophil', v); break; }
-  }
-  for (const v of M.VESSEL_IDS) {
-    if (s.energy >= 55 && s.nodes.some((x) => x.type === 'ifn' && guarding(v).some((g) => g.id === x.site)) && on(v).filter((p) => isVirus(p.type)).length >= 3 && !aliveCells(s).some((c) => c.kind === 'lymphocyte' && c.vessel === v)) { sendUnit(s, 'lymphocyte', v); break; }
+    const here = on(v); if (!here.length) continue;
+    const coated = here.filter((p) => (p.netT ?? 0) > 0 && CONFIG.pathogens[p.type].taxon && !CONFIG.pathogens[p.type].boss);
+    if ((coated.length >= 2 || coated.some((p) => p.capsule)) && !out('neutrophil', v) && sendUnit(s, 'neutrophil', v)) return;
+    if (has(v, 'ifn') && here.filter((p) => isVirus(p.type) && p.s > 0.3 * M.VESSELS[v].length).length >= 3 && !out('lymphocyte', v) && sendUnit(s, 'lymphocyte', v)) return;
+    if (has(v, 'ige') && here.filter((p) => p.s > 0.3 * M.VESSELS[v].length).length >= 3 && here.some((p) => (p.igeT ?? 0) > 0) && !s.masts.some((m) => M.entryOf(m.vessel) === M.entryOf(v)) && sendUnit(s, 'mast', v)) return;
   }
 }
 
@@ -178,7 +196,8 @@ function fight(s: State, k: Skill, memo: { next: number }) {
   const hijacked = (v: VesselId) => s.pathogens.some((p) => p.hp > 0 && p.s > 0 && covers(v, p) && CONFIG.pathogens[p.type].infects);
   if (k.u >= 0.5) for (let i = free.length - 1; i >= 0; i--) if (hijacked(free[i])) free.splice(i, 1);
   const best = free.sort((a, b) => danger(s, b, k.watch) - danger(s, a, k.watch))[0];
-  if (best && s.stock.white && danger(s, best, k.watch) > 0) sendUnit(s, 'white', best);
+  // (no free white cells since the harder game: a player buys one where something is getting through)
+  if (best && (s.stock.white ? danger(s, best, k.watch) > 0 : danger(s, best, Math.max(k.watch, 0.75)) >= 45)) sendUnit(s, 'white', best);
   if (k.pulses) bossHelp(1)(s);
   if (k.combos) fightCombos(s);
   if (k.extras) {
@@ -199,23 +218,31 @@ export function playOrgan(level: number, c: Career, k: Skill, seed: number) {
 }
 /** For probes: called after every step of every game a simulated player plays (nothing by default). */
 export const watch: { each?: (s: State) => void } = {};
+/** For probes: a game before a wave is built for, once it is, and after the wave. */
+export const prepSeen: { before?: (s: State) => void; after?: (s: State) => void; end?: (s: State, wave: number) => void } = {};
 /** A game already set up (an organ, or an endless stage) played to its end by a player. */
 export function playGame(s: State, k: Skill, seed: number) {
   const r = rng(seed * 31 + 7), memo = { next: 0 };
   while (s.phase === 'prep') {
     // (with research cards switched on, BALANCE_EXP: the player takes the first card offered)
     if (s.offer?.length) chooseCard(s, s.offer[0]);
+    prepSeen.before?.(s);
     repairWorn(s);
     build(s, k, r);
     // a player who levels nodes spends its gold between waves (from the second wave, once it sees which nodes work)
     // (an IgD boosting two or more nodes first: it kills nothing, so it never tops the kills)
+    // (one who plays for combinations evolves nodes only with what is over its cells' purse)
+    const purse = k.combos ? Math.min(s.energy, cellPurse(s)) : 0; s.energy -= purse;
     if (k.levels && s.wave > 1) {
       for (const d of s.nodes.filter((x) => x.type === 'igd' && s.nodes.filter((o) => boostersOf(s, o).includes(x)).length >= 2)) levelUpNode(s, d.site);
       for (const n of [...s.nodes].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0)).slice(0, 4)) levelUpNode(s, n.site);
     }
-    startWave(s); memo.next = 0;
+    s.energy += purse;
+    prepSeen.after?.(s);
+    const wave = s.wave; startWave(s); memo.next = 0;
     let n = 0;
     while (fighting(s) && n++ < 30 * 400) { step(s, 1 / 30); fight(s, k, memo); watch.each?.(s); }
+    prepSeen.end?.(s, wave);
   }
   return s;
 }

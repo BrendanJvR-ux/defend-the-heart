@@ -255,7 +255,7 @@ describe('Play-test: a mixed late-game wave', () => {
 });
 
 describe('Node levels, bought with energy', () => {
-  it('an IgM goes to level 2 for 35 energy and level 3 for 85 more, between waves only, and no further', async () => {
+  it('an IgM goes to level 2 for 55 energy and level 3 for 125 more (35 and 85 until 2026-12-26), between waves only, and no further', async () => {
     const { levelUpNode, levelUpCheck, nodeLevel, nodeRange, nodeAt: at, placeNode: place, startWave: start } = await import('../src/sim');
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!;
     expect(place(s, site.id, 'igm')).toBe(true);
@@ -267,8 +267,8 @@ describe('Node levels, bought with energy', () => {
     const r2 = nodeRange(s, n);
     expect(levelUpNode(s, site.id)).toBe(CONFIG.nodeLevels.energy.igm[2]); expect(nodeLevel(n)).toBe(3);
     expect(nodeRange(s, n)).toBeCloseTo(r2 * CONFIG.nodeLevels.range[2], 5);
-    expect(CONFIG.nodeLevels.energy.igm).toEqual([0, 35, 85]);
-    expect(levelUpNode(s, site.id)).toBe(0); expect(n.levelPaid).toBe(120);
+    expect(CONFIG.nodeLevels.energy.igm).toEqual([0, 55, 125]);
+    expect(levelUpNode(s, site.id)).toBe(0); expect(n.levelPaid).toBe(180);
     // during a wave, no levelling
     const t = newGame(0); t.energy = 500; place(t, site.id, 'igm'); start(t);
     expect(levelUpCheck(t, site.id).ok).toBe(false);
@@ -299,7 +299,7 @@ describe('Node levels, bought with energy', () => {
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!; place(s, site.id, 'igm');
     const n = at(s, site.id)!; n.kills = 99; expect(nodeLevel(n)).toBe(1);
     levelUpNode(s, site.id);
-    const back = resumeGame(snapshot(s)); expect(nodeLevel(at(back, site.id)!)).toBe(2); expect(at(back, site.id)!.levelPaid).toBe(35);
+    const back = resumeGame(snapshot(s)); expect(nodeLevel(at(back, site.id)!)).toBe(2); expect(at(back, site.id)!.levelPaid).toBe(55);
   });
 });
 
@@ -344,7 +344,7 @@ describe('The gameplay rework', () => {
   });
   it('every organ is tougher than the one before (and then set by its own toughness, for the curve)', () => {
     // the first pathogen of each organ's first wave, against what it would have on the heart
-    const share = (level: number) => { const s = newGame(level); startWave(s); tick(s, 4); const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; return p.maxHp / (CONFIG.pathogens[p.type].hp * (LEVELS[level].handicap.hp ?? 1) * CONFIG.difficulty.normal.hp * (LEVELS[level].toughness ?? 1) * CONFIG.waveLength.hp); };
+    const share = (level: number) => { const s = newGame(level); startWave(s); tick(s, 4); const p = s.pathogens.find((x) => !CONFIG.pathogens[x.type].boss)!; return p.maxHp / (CONFIG.pathogens[p.type].hp * (LEVELS[level].handicap.hp ?? 1) * CONFIG.difficulty.normal.hp * (LEVELS[level].earlyToughness ?? 1) * (LEVELS[level].toughness ?? 1) * CONFIG.waveLength.hp); };
     expect(share(0)).toBeCloseTo(1, 1);
     const eye = LEVELS.length - 1; expect(share(eye)).toBeCloseTo(1 + CONFIG.levelHpGrowth * eye, 1);
   });

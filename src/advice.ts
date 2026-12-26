@@ -62,8 +62,9 @@ export function heartTip(id: HeartTipId, s: State, coming: readonly Spawn[], ent
   if (id === 'heart5') return { done: igg.some((n) => n.targets.includes('saureus')), body: igg.length
     ? 'Your IgG is the sniper, but it is aimed at another bacterium: click it and re-aim it at staph, which it then hits twice as hard as an IgM. Staph\'s trick: a clot shield halves its first 2 antibody hits.'
     : `Place an IgG (${CONFIG.nodes.igg.cost} energy), the sniper, and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` };
-  const to = up(true), net = iga.find((v) => to.includes(v));
+  // (where the capsules come, for only a combination opens those)
+  const caps = [...new Set(coming.filter((x) => x.capsule).map((x) => entryOf(x.vessel)))], to = caps.length ? caps : up(true), net = iga.find((v) => to.includes(v));
   return { done: (s.stats.sent?.neutrophil ?? 0) > 0,
-    body: `A new cell beside the map: the neutrophil, the devourer (${CONFIG.cells.neutrophil.energy} energy). Sent up a vessel, it engulfs the first bacterium it meets. ${net
-      ? `Up ${by(net)}, where your IgA stands, it casts an Immune Net that catches two more.` : `With an IgA beside ${either(to)}, it casts an Immune Net there that catches two more.`}` };
+    body: `A new cell beside the map: the neutrophil, the devourer (${CONFIG.cells.neutrophil.energy} energy). Sent up a vessel, it engulfs the first bacterium there, but slips off capsules. ${net
+      ? `Up ${by(net)}, where your IgA stands, it casts Immune Nets: three at a time, capsules too.` : `With an IgA beside ${either(to)}, it casts Immune Nets there: three at a time, capsules too.`}` };
 }

@@ -17,8 +17,8 @@ export const HEART_REVEAL: { wave: number; nodes: NodeType[]; units: Unit[] }[] 
 export const HEART_FEVER_WAVE = 8, HEART_ACTIVATION_WAVE = 9;
 
 /** What is shown on this wave, and what is new on it. `firstTime`: the heart, with nothing yet cleared, not endless
- *  or a daily. Everything otherwise; with `organ`, the kinds of node that can be placed on that one (interferon from the
- *  lungs on, complement from the liver, IgD from the kidney). */
+ *  or a daily. Everything otherwise; with `organ`, the kinds of node that can be placed on that one (complement from the
+ *  lungs on, interferon from the liver, IgD from the kidney). */
 export function revealed(firstTime: boolean, wave: number, organ = Infinity): { nodes: NodeType[]; units: Unit[]; fresh: Set<NodeType | Unit> } {
   if (!firstTime) return { nodes: NODE_TYPES.filter((t) => (CONFIG.nodes[t].from ?? 0) <= organ), units: [...UNITS], fresh: new Set() };
   const open = HEART_REVEAL.filter((r) => r.wave <= wave), now = HEART_REVEAL.find((r) => r.wave === wave);

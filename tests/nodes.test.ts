@@ -9,11 +9,11 @@ const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step
 const siteOn = (s: State, v: string, n = 0) => M.SITES.filter((x) => x.vessel === v && x.index >= 0 && !nodeAt(s, x.id)).sort((a, b) => a.at - b.at)[n];
 
 describe('The newer nodes unlock one an organ', () => {
-  it('interferon from the lungs, complement from the liver, IgD from the kidney; endless has them all', () => {
+  it('complement from the lungs, interferon from the liver (the other way round until 2026-12-26: complement\'s pair opens capsules without a cell), IgD from the kidney; endless has them all', () => {
     const can = (level: number, t: 'ifn' | 'cmp' | 'igd', stage = 0) => { const s = newGame(level, undefined, undefined, stage); s.energy = 999; return buildCheck(s, M.SITES.find((x) => !nodeAt(s, x.id))!.id, t).ok; };
-    expect([can(0, 'ifn'), can(1, 'ifn'), can(1, 'cmp'), can(2, 'cmp'), can(2, 'igd'), can(3, 'igd')]).toEqual([false, true, false, true, false, true]);
+    expect([can(0, 'cmp'), can(1, 'cmp'), can(1, 'ifn'), can(2, 'ifn'), can(2, 'igd'), can(3, 'igd')]).toEqual([false, true, false, true, false, true]);
     expect(can(0, 'igd', 1)).toBe(true);
-    const s = newGame(0); s.energy = 999; expect(buildCheck(s, M.SITES.find((x) => !nodeAt(s, x.id))!.id, 'ifn').reason).toMatch(/Unlocks on the lung/);
+    const s = newGame(0); s.energy = 999; expect(buildCheck(s, M.SITES.find((x) => !nodeAt(s, x.id))!.id, 'cmp').reason).toMatch(/Unlocks on the lung/);
   });
 });
 

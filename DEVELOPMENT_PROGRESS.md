@@ -1720,3 +1720,31 @@ The maps, vessels, building places, sizes on the map and rules are as they were 
 - The liver's green gallbladder is painted out at the owner's wish (the hollow under the lobe carried on across it), and out
   of the stand-in drawing too. It still bursts at half health, and the note on the liver still says when.
 - The skin is lengthened with its own art to fill its footprint, and its hairs are combed down off the building places.
+
+## The harder early game: scarce energy, capsules, combinations (2026-12-26)
+
+The owner's wish before the itch.io page: harder early organs and waves, energy that must be managed, combinations that
+are essential. Rules stamp `110g2cz` → `1pdisxj`: older replays still play, marked as recorded under other rules.
+
+- **Energy.** The heart and the lungs pay about a third less a wave, a wave's pay grows more slowly, and evolving costs
+  more (an IgM 55 then 125, was 35 and 85). Duels keep their old income (`CONFIG.duelIncome`).
+- **Capsules** (`CONFIG.capsules`). From the heart's wave 6 and wave 2 of every later organ some bacteria come in a capsule:
+  nodes and cells do 15% (Easy 40%) until a combination opens it, which pays 6 energy. They come up one vessel at first, one
+  more every three waves. Never viruses or bosses; none in duels and Attack. Endless, daily and practice games have them.
+- **Told to the player:** a capsule on the map's label of that vessel, a line on the wave's card with what is ready there,
+  the heart's sixth tip (it names that vessel), How to play. A pair counts as ready only where both reach the same stretch
+  on every branch (`src/pairs.ts`).
+- **Order:** complement opens on the lungs and interferon on the liver (they changed places), so a pair that needs no cell comes early.
+- The neutrophil casts up to three nets; a lymphocyte that met interferon carries it on. The waves before the first capsules are tougher
+  (`earlyToughness`); the later organs' toughness is set anew for the curve.
+
+Balance lab, 48 simulated careers each (players in code, not people):
+
+| | Before | Now, with combinations | Now, without |
+|---|---|---|---|
+| Heart, first try | 92% | 83% | 0% |
+| Lungs, first try | 94% | 71% | 7% |
+| Careers finished | 2% | 67% | 0% |
+
+The ordinary player filled 77% of the heart's sites by wave 5 before, 61% now. Known weak side: the lab's weakest players, who build
+without looking at the wave, never win the lungs or the liver on the first try, and 12 of 48 careers end there on Normal; Easy is meant for them.

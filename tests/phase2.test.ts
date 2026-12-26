@@ -95,7 +95,7 @@ describe('The kinds of node an organ offers', () => {
       const s = newGame(i); s.energy = 9999;
       expect(revealed(false, 1, i).nodes, LEVELS[i].organ).toEqual(NODE_TYPES.filter((t) => (t === 'igg' ? iggBuildCheck(s, M.SITES[0].id) : buildCheck(s, M.SITES[0].id, t)).ok));
     }
-    expect(revealed(false, 1, 0).nodes).toEqual(['igm', 'igg', 'iga', 'ige']); expect(revealed(false, 1, 1).nodes).toContain('ifn'); expect(revealed(false, 1, 3).nodes).toEqual(NODE_TYPES);
+    expect(revealed(false, 1, 0).nodes).toEqual(['igm', 'igg', 'iga', 'ige']); expect(revealed(false, 1, 1).nodes).toContain('cmp'); expect(revealed(false, 1, 1).nodes).not.toContain('ifn'); expect(revealed(false, 1, 3).nodes).toEqual(NODE_TYPES);
     expect(revealed(true, 10, 0).nodes).toEqual(['igm', 'igg', 'iga']); // (a first time on the heart: as its waves bring them)
   });
 });

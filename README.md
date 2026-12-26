@@ -10,7 +10,7 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 
 - **Build between waves.** Tap a **+** site beside a vessel and choose a lymph node. A node fires at pathogens on its own vessel. Nodes cost **energy**, and kills and cleared waves earn more. A node placed since the last wave can be cancelled for a full refund; an older one can be sold for half. Before most waves, a tag on each vessel shows what is coming up it.
 - **Send cells during a wave.** Click a vessel (or press its key) to send a white cell up it. Every cell costs energy. Pick another kind first, from the squares beside the map, to send that instead.
-- **Grow your best nodes.** Each vessel has only a few sites. Evolve a node with energy into its second and third form (an IgM for 35, then 85), each with an ability of its own; aim IgG at the right bacterium; and set which pathogen each node fires at first.
+- **Grow your best nodes.** Each vessel has only a few sites. Evolve a node with energy into its second and third form (an IgM for 55, then 125: dear, so choose which), each with an ability of its own; aim IgG at the right bacterium; and set which pathogen each node fires at first.
 - **Fever**, once an organ: for 6 s every pathogen slows and burns, at the cost of a tenth of the organ's health.
 - **Repair what is damaged.** Some pathogens damage nodes for good: *Pseudomonas*' toxin wears down nodes near it, HIV seizes them one at a time, the flesh-eating strep tramples them, and every virus drains a little from the nodes it passes. A damaged node shows a health bar below it, and can be repaired between waves for energy.
 
@@ -22,8 +22,8 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 | **IgG** | sniper | 45 | Aimed at one bacterium: hits it twice as hard, every other bacterium half as hard, and barely touches viruses. |
 | **IgA** | slower | 40 | Slows what it hits. |
 | **IgE** | heavy hitter | 80 | Hits hard and far, but burns out after a few waves. |
-| **Interferon** | antiviral | 55 | A field that slows and burns viruses, keeps white cells from being hijacked, and shields the nodes in it from viruses draining them. Opens on the lungs. |
-| **Complement** | amplifier | 50 | Marks what it hits so everything else hits it harder, most of all thin-walled bacteria. Opens on the liver. |
+| **Interferon** | antiviral | 55 | A field that slows and burns viruses, keeps white cells from being hijacked, and shields the nodes in it from viruses draining them. Opens on the liver. |
+| **Complement** | amplifier | 50 | Marks what it hits so everything else hits it harder, most of all thin-walled bacteria. Opens on the lungs. |
 | **IgD** | booster | 45 | Makes the nodes near it hit harder. Opens on the kidney. |
 
 ### Cells
@@ -39,6 +39,8 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 Keep white cells away from hijacker viruses: an infected cell turns on your nodes.
 
 **Boss attacks.** Every boss has a signature attack, telegraphed by a wind-up (it nearly stops and a red ring fills round it). Enough damage during the wind-up interrupts it, staggers it and pays a little energy.
+
+**Capsules.** From the heart's sixth wave, and from the second wave of every later organ, some bacteria come in a capsule that lets only 15% of the damage through (40% on Easy). Only an immune combination opens it, and opening one pays 6 energy. The map and the wave's card show which vessel they will come up, so a pair can be built there in time.
 
 **Immune combinations.** Some nodes and cells work together, and set off a named effect when you pair them: Complement Cascade (IgG on complement-marked pathogens), Immune Net (a neutrophil on IgA-slowed bacteria), Antiviral Cascade (a lymphocyte's kill in an interferon field), Mass Degranulation (a mast cell by an IgE-struck pathogen) and Agglutination (IgM on complement-marked clumps). Combinations and fever raise **immune activation**: past its first line everything hits harder; past the red line a cytokine storm hits harder still but costs the organ health. Kills close together build a combo.
 

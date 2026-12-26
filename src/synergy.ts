@@ -15,9 +15,9 @@ export const COMBOS: Record<ComboId, { name: string; pair: string; text: string;
   cascade: { name: 'Complement Cascade', pair: 'IgG + Complement', color: '#6a3a9a',
     text: 'An IgG strike on a pathogen carrying three or more complement marks bursts it open: a heavy hit for each mark, spreading to marked pathogens near it, and on from any it kills.' },
   net: { name: 'Immune Net', pair: 'IgA + Neutrophil', color: '#1e6a78',
-    text: 'An IgA hit coats a bacterium for a few seconds. A neutrophil that engulfs a coated bacterium, or one with coated bacteria round it, casts a net that catches two more bacteria close by, without using itself up.' },
+    text: 'An IgA hit coats a bacterium for a few seconds. A neutrophil that engulfs a coated bacterium, or one with coated bacteria round it, casts a net that takes two more bacteria close by, and goes on: up to three nets, past the IgA\'s reach too, before it is spent.' },
   antiviral: { name: 'Antiviral Cascade', pair: 'Interferon + Lymphocyte', color: '#2a7a4a',
-    text: 'A lymphocyte killing a virus inside an interferon field sends a ripple on to the nearest virus close by, and on again.' },
+    text: 'A lymphocyte that has passed through an interferon field is primed: it kills twice as many, and each virus it kills sends a ripple on to the nearest virus close by, and on again.' },
   degran: { name: 'Mass Degranulation', pair: 'IgE + Mast cell', color: '#a8341e',
     text: 'A mast cell bursting by a pathogen an IgE has just struck, or in the reach of an IgE node that has just struck, bursts harder and wider, stuns what it catches, and pays back half its energy.' },
   agglut: { name: 'Agglutination', pair: 'IgM + Complement', color: '#8a6a1a',
@@ -70,6 +70,16 @@ export function activate(s: State, by: number) {
   im.act = Math.min(100, im.act + by * activationOf(s).gain);
 }
 
+/** A combination has caught a pathogen in a capsule: the capsule bursts, for good (CONFIG.capsules). */
+export function openCapsule(s: State, p: Pathogen) {
+  if (!p.capsule) return;
+  delete p.capsule;
+  s.stats.capsules = (s.stats.capsules ?? 0) + 1;
+  const q = pathogenPos(p), pay = CONFIG.capsules.pays;
+  s.energy += pay;
+  s.floaters.push({ x: q.x, y: q.y + 26, text: `+${pay} energy`, t: 0, color: '#2a5a8a', size: 14, life: 1 });
+  s.rings.push({ x: q.x, y: q.y, r: 30, t: 0, dur: 0.55, kind: 'bleb' });
+}
 /** A combination went off: counted for the organ's summary, the activation raised, its ring and name shown. */
 function fired(s: State, id: ComboId, x: number, y: number, r: number, caught = 1) {
   const st = (s.stats.combos ??= {});
@@ -105,6 +115,7 @@ export function onIggHit(s: State, p: Pathogen) {
   const origin = pathogenPos(p), seen = new Set<number>([p.id]);
   let frontier: Pathogen[] = [p], caught = 0;
   const burst = (q: Pathogen, per: number) => {
+    openCapsule(s, q);
     const marks = q.cmp ?? 0, node = s.nodes.find((n) => n.id === q.cmpNode), h0 = q.hp;
     clearMarks(q); // the marks are spent in the burst
     hurt(s, q, per * marks * (s.perks.dmg.cmp ?? 1), false, 'node', 'cmp');
@@ -132,9 +143,10 @@ export function onIgmHit(s: State, p: Pathogen, dmg: number, nodeId: number) {
   if (!n || (p.cmp ?? 0) < A.marks || !((p.cmpT ?? 0) > 0) || (n.aggCd ?? 0) > s.time) return;
   const at = pathogenPos(p), e = entryOf(p.vessel);
   const bound = near(s, at, A.radius, (o) => entryOf(o.vessel) === e && !CONFIG.pathogens[o.type].boss);
-  if (bound.length < 2) return; // it takes a clump
+  if (bound.length < 2 && !p.capsule) return; // it takes a clump, or a capsule to pull open
   n.aggCd = s.time + A.cooldown;
   for (const q of bound) {
+    openCapsule(s, q);
     holdStill(q, A.hold, A.for);
     if (q !== p) hurt(s, q, dmg * A.share, true, 'node', 'igm');
   }
@@ -142,26 +154,34 @@ export function onIgmHit(s: State, p: Pathogen, dmg: number, nodeId: number) {
 }
 
 // ── B. Immune Net: a neutrophil engulfing where IgA has coated bacteria nets the bacteria close by ──
-/** Called after a neutrophil engulfs `p`: the netted bacteria near it it also takes (not bosses), free. */
-export function netAfterEngulf(s: State, c: WhiteCell, p: Pathogen, engulfOne: (q: Pathogen) => void) {
+/** The bacteria round one a neutrophil reaches that a net would take in (not bosses). */
+const netRound = (s: State, p: Pathogen) => { const e = entryOf(p.vessel); return near(s, pathogenPos(p), CONFIG.synergy.net.radius, (o) => o !== p && entryOf(o.vessel) === e && isBacterium(o.type) && !CONFIG.pathogens[o.type].boss); };
+/** Would engulfing `p` cast a net: is it, or a bacterium round it, coated by an IgA? */
+export const netSprung = (s: State, p: Pathogen) => (p.netT ?? 0) > 0 || netRound(s, p).some((o) => (o.netT ?? 0) > 0);
+/** Called after a neutrophil engulfs `p`: the netted bacteria near it it also takes (not bosses), free. (`wrapped`: the one engulfed was in a capsule, or the neutrophil is on its later nets: that one alone is then a net's work.) */
+export function netAfterEngulf(s: State, c: WhiteCell, p: Pathogen, engulfOne: (q: Pathogen) => void, wrapped = false): boolean {
   const N = CONFIG.synergy.net;
   // it takes IgA's coating to spring the net: on the one engulfed, or on bacteria round it. The net then catches the
   // bacteria close by, coated ones first
-  const at = pathogenPos(p), e = entryOf(p.vessel);
-  const round = near(s, at, N.radius, (o) => o !== p && entryOf(o.vessel) === e && isBacterium(o.type) && !CONFIG.pathogens[o.type].boss);
-  if (!((p.netT ?? 0) > 0) && !round.some((o) => (o.netT ?? 0) > 0)) return;
-  const more = round.sort((a, b) => +((b.netT ?? 0) > 0) - +((a.netT ?? 0) > 0) || b.s - a.s).slice(0, N.extra);
-  if (!more.length) return;
+  const at = pathogenPos(p), round = netRound(s, p);
+  // (one that has cast a net carries its antibodies on, to where no IgA reaches)
+  if (!c.nets && !((p.netT ?? 0) > 0) && !round.some((o) => (o.netT ?? 0) > 0)) return false;
+  const more = round.sort((a, b) => +!!b.capsule - +!!a.capsule || +((b.netT ?? 0) > 0) - +((a.netT ?? 0) > 0) || b.s - a.s).slice(0, N.extra);
+  if (!more.length && !wrapped) return false;
   for (const q of more) engulfOne(q);
   c.netted = (c.netted ?? 0) + more.length;
   fired(s, 'net', at.x, at.y, N.radius, more.length + 1);
+  return true;
 }
 
 // ── C. Antiviral Cascade: a lymphocyte's kill inside an interferon field ripples on to viruses in fields ──
-const inField = (s: State, p: Pathogen) => s.nodes.some((n) => n.type === 'ifn' && !n.off && dist(siteById(n.site), pathogenPos(p)) <= nodeRange(s, n));
-export function onLymphoKill(s: State, p: Pathogen) {
+/** Is this point inside a working interferon's field? */
+export const fieldAt = (s: State, q: { x: number; y: number }) => s.nodes.some((n) => n.type === 'ifn' && !n.off && dist(siteById(n.site), q) <= nodeRange(s, n));
+const inField = (s: State, p: Pathogen) => fieldAt(s, pathogenPos(p));
+/** (`primed`: the lymphocyte came through an interferon's field on its way, which arms it wherever it then kills.) */
+export function onLymphoKill(s: State, p: Pathogen, primed = false) {
   const V = CONFIG.synergy.antiviral;
-  if (!inField(s, p)) return;
+  if (!primed && !inField(s, p)) return;
   const origin = pathogenPos(p), seen = new Set<number>([p.id]);
   let from = origin, caught = 1;
   for (let hop = 0; hop < V.hops; hop++) {
@@ -194,7 +214,8 @@ export function degranulation(s: State, at: { x: number; y: number }, radius: nu
   // the burst pays back part of the mast cell's price, so a player who builds for it is not out of pocket
   const back = D.refund ? Math.round(unitPrice(s, 'mast') * D.refund) : 0;
   if (back) { s.energy += back; s.floaters.push({ x: at.x, y: at.y + 26, text: `+${back} energy`, t: 0, color: '#2a5a8a', size: 15, life: 1.3 }); }
-  const caught = near(s, at, radius * D.reach, () => true).length;
+  const hit = near(s, at, radius * D.reach, () => true), caught = hit.length;
+  for (const p of hit) openCapsule(s, p);
   fired(s, 'degran', at.x, at.y, radius * D.reach, Math.max(1, caught));
   return { k: D.damage, reach: D.reach, stun: D.stun };
 }

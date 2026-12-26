@@ -4,7 +4,7 @@ import { NO_PERKS, type Perks, type RunSave } from './career';
 import { fullNameOf, titleOf, levelGainShort } from './evolution';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
-import { type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
+import { openCapsule, netSprung, fieldAt, type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
 import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec, type Site } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
@@ -73,6 +73,8 @@ export interface Pathogen {
   surgeT?: number;
   /** A meningococcus: whether it carries a decoy bleb, and seconds until it grows the next. */
   bleb?: boolean; blebT?: number;
+  /** Wrapped in a capsule (CONFIG.capsules) until an immune combination opens it. */
+  capsule?: boolean;
   /** A basophil has attached to it: it takes more damage from everything until it dies. */
   marked?: boolean;
 }
@@ -85,7 +87,9 @@ export const UNITS: Unit[] = ['white', 'neutrophil', 'basophil', 'lymphocyte', '
 /** A cell sent up a vessel, walking out from the organ (its `s` falling) until it is used up, dies or leaves the map. */
 export interface WhiteCell { id: number; kind: CellKind; vessel: VesselId; s: number; hp: number; maxHp: number; hit: number; side: number; infected: boolean;
   /** A neutrophil: bacteria it swept up in an immune net. */
-  netted?: number;
+  netted?: number; /** Nets it has cast. */ nets?: number;
+  /** A lymphocyte that has passed through an interferon's field: its kills ripple on (synergy.ts). */
+  primed?: boolean;
   /** Spleen: sent back out when it was breached. */
   back?: boolean;
   /** A lymphocyte: viruses it may still kill. */
@@ -129,7 +133,7 @@ export interface RunStats {
   /** Pathogens that got through to the organ, and the health they cost by the vessel they came up. */
   leaks?: number; leakBy?: Partial<Record<VesselId, number>>;
   /** Immune combinations set off, the most each caught at once, the best kill combo, and health the storm cost. */
-  combos?: Partial<Record<ComboId, number>>; comboBest?: Partial<Record<ComboId, number>>; bestCombo?: number; stormLoss?: number;
+  combos?: Partial<Record<ComboId, number>>; comboBest?: Partial<Record<ComboId, number>>; /** Capsules they opened. */ capsules?: number; bestCombo?: number; stormLoss?: number;
   /** The laboratory's aid at work on this organ: health the reserve absorbed, health repaired, times a second chance
    *  held the organ, and whether the emergency response came. */
   absorbed?: number; mended?: number; saved?: number; rallied?: boolean;
@@ -342,6 +346,8 @@ export interface Floater {
 /** A pathogen due to enter: when, up which route, and (skin wounds) how far along it, as a share of its length. */
 export interface Spawn {
   type: PathogenType; vessel: VesselId; at: number; pos?: number;
+  /** It comes in a capsule (CONFIG.capsules). */
+  capsule?: boolean;
   /** Liver: breaking out of the gut where it passes under this route, this far along it. */
   gut?: number;
   /** A duel: a big swarm of viruses moves faster and shrugs off part of each hit (with Quorum sensing, more health). */
@@ -497,6 +503,8 @@ export interface State {
 
 /** The difficulty mode's multipliers for this game. */
 export const diffOf = (p: Perks) => CONFIG.difficulty[p.mode ?? 'normal'];
+/** The share of a node's or a cell's damage that gets through a capsule in this game (Easy's lets more through). */
+export const soakOf = (s: State) => diffOf(s.perks).soak ?? CONFIG.capsules.soak;
 /** The organ's slight disadvantage. */
 export const hc = (s: State): Handicap => withChallenges(LEVELS[s.level].handicap, s.challenges, s);
 /** Endless: which organ stage n is (the heart first, round again after the eye), and how its map grows. */
@@ -728,7 +736,7 @@ const bossWave = (level: number, n: number) => n === LEVELS[level].waves.length;
  *  first wave to the boss instead of piling up (even at the pivot wave). */
 export const incomeRamp = (wave: number) => { const R = CONFIG.incomeRamp; return (1 + R.taper * R.pivot) / (1 + R.taper * (wave - 1)); };
 /** Energy income multiplier: the organ's, its handicap's and the difficulty's, × the wave's share (incomeRamp), and endless's own boost. */
-export const income = (s: State) => (LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * (s.perks.income ?? 1) * incomeRamp(s.wave) * (s.stage > 0 ? CONFIG.endless.income : 1);
+export const income = (s: State) => ((s.attack ? CONFIG.duelIncome.organs[LEVELS[s.level].id] : undefined) ?? LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * (s.perks.income ?? 1) * (s.attack ? CONFIG.duelIncome.ramp : incomeRamp(s.wave)) * (s.stage > 0 ? CONFIG.endless.income : 1);
 /** Lungs: true while the lungs are inhaling and the blood surges. */
 export function surging(s: State): boolean {
   const sg = LEVELS[s.level].surge;
@@ -1286,18 +1294,36 @@ export function deployAntibiotic(s: State, r: VesselId, profile: 'standard' | 'b
   return true;
 }
 
+/** The vessels whose bacteria come in capsules in wave `n` (as the organ's own waves name them): of those they come
+ *  up now, the ones most of the organ's bacteria use. */
+const capsulesFrom = (level: number, stage = 0) => (level === 0 && !stage ? CONFIG.capsules.heart : CONFIG.capsules.from);
+function capsuleVessels(level: number, n: number, stage: number, groups: readonly WaveGroup[]): Set<VesselId> {
+  const K = CONFIG.capsules, from = capsulesFrom(level, stage), use = new Map<VesselId, number>();
+  for (const w of LEVELS[level].waves) for (const g of w.groups) if (wraps(g.type)) use.set(g.vessel, (use.get(g.vessel) ?? 0) + g.count);
+  const now = [...new Set(groups.filter((g) => wraps(g.type)).map((g) => g.vessel))].sort((a, b) => (use.get(b) ?? 0) - (use.get(a) ?? 0) || (a < b ? -1 : 1));
+  return new Set(now.slice(0, 1 + Math.floor(Math.max(0, n - from) / K.every)));
+}
+/** The share of the bacteria on those vessels that come in a capsule in wave `n`: none before the wave they start with. */
+export function capsuleShare(level: number, n: number, stage = 0): number {
+  const K = CONFIG.capsules, from = capsulesFrom(level, stage);
+  return n < from ? 0 : Math.min(K.max, K.share + K.more * (n - from));
+}
+const wraps = (type: PathogenType) => !CONFIG.pathogens[type].boss && !!CONFIG.pathogens[type].taxon;
+
 export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perks['mode'] = 'normal', vary = 0): Spawn[] {
   const out: Spawn[] = [], L = LEVELS[level], def = stage ? endlessWave(level, n, stage) : L.waves[n - 1], dc = CONFIG.difficulty[mode].count * (L.countMul ?? 1);
   const mix = mixOf(level, vary);
   // skin: each group comes in through its own wound, a (seeded) way along its vessel, somewhere new every wave
   const wound = (gi: number) => { const w = L.wounds; if (!w) return undefined; const x = Math.sin(n * 12.9898 + gi * 78.233 + (vary % 997) * 3.17) * 43758.5453; return w.from + (w.to - w.from) * (x - Math.floor(x)); };
+  const capped = capsuleVessels(level, n, stage, def.groups);
   def.groups.forEach((g, gi) => {
     // bosses and jumping viruses come in from the edge, not through wounds (a jumper would leap on arrival)
     const WL = CONFIG.waveLength;
-    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.min(n <= CONFIG.earlyGroupCap.waves ? CONFIG.earlyGroupCap.max : Infinity, Math.max(1, Math.round(g.count * dc * WL.count)));
+    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.min(CONFIG.earlyGroupCap[n - 1] ?? Infinity, Math.max(1, Math.round(g.count * dc * WL.count)));
     // longer waves: everything but a boss comes as a longer, more spread-out stream
     const start = boss ? g.start : g.start * WL.start, gap = boss ? g.interval : g.interval * WL.interval;
-    for (let i = 0; i < count; i++) out.push({ type: g.type, vessel: routesOf(mix[g.vessel] ?? g.vessel)[0], at: start + i * gap, pos });
+    const cap = wraps(g.type) && capped.has(g.vessel) ? capsuleShare(level, n, stage) : 0;
+    for (let i = 0; i < count; i++) out.push({ type: g.type, vessel: routesOf(mix[g.vessel] ?? g.vessel)[0], at: start + i * gap, pos, ...(cap && Math.floor((i + 1) * cap + 0.5) > Math.floor(i * cap + 0.5) ? { capsule: true } : {}) }); // (evenly through the group)
   });
   // a boss wave sends its boss up every vessel, one after another
   if (bossWave(level, n)) {
@@ -1441,6 +1467,8 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
   if (res) dmg *= (by === 'node' && nodeType ? res[nodeType] : by === 'cell' ? res.cell : by === 'antibiotic' ? res.abx : undefined) ?? 1;
   dmg = traitDamage(s, p, dmg, by, nodeType);
   if (p.swarm) dmg *= 1 - p.swarm.guard;
+  // a capsule soaks up most of what nodes and cells do, until a combination opens it
+  if (p.capsule && (by === 'node' || by === 'cell' || by === 'pulse')) dmg *= soakOf(s);
   // a duel's superinfection: a virus close by opens the way, and a bacterium shrugs off part of each hit
   if ((p.guardT ?? 0) > 0) dmg *= 1 - (p.guardK ?? 0);
   const wall = CONFIG.pathogens[p.type].walled;
@@ -1651,7 +1679,7 @@ export function newPathogen(s: State, type: PathogenType, vessel: VesselId, at =
   else hp *= CONFIG.waveLength.hp; // longer waves bring more of them, each a little weaker
   if (!s.endless) hp *= 1 + CONFIG.levelHpGrowth * s.level; // every organ tougher than the one before
   hp *= diffOf(s.perks).hp * (hc(s).hp ?? 1); // the difficulty, and the organ's own handicap
-  if (!s.attack) hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
+  if (!s.attack) hp *= (1 + (s.endless || s.daily ? 0 : s.perks.sepsis?.[LEVELS[s.level].id] ?? 0)) * (s.perks.pathogenHp ?? 1) * (LEVELS[s.level].toughness ?? 1) * (!s.stage && s.wave < capsulesFrom(s.level) ? LEVELS[s.level].earlyToughness ?? 1 : 1) * (st.boss ? LEVELS[s.level].bossToughness ?? 1 : 1) * (eventOn(s, 'mutation') ? EVENT_POWER.mutation : 1); // the organ's place in the curve
   if (s.duel) hp *= s.duel.mut.hp; // a duel's mutations
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
@@ -1883,6 +1911,7 @@ export function step(s: State, dtRaw: number) {
     const np = newPathogen(s, sp.type, sp.vessel, at);
     if (sp.swarm) { np.swarm = sp.swarm; if (sp.swarm.hp) np.hp = np.maxHp = Math.round(np.hp * sp.swarm.hp); }
     if (sp.harm) np.harm = sp.harm;
+    if (sp.capsule) np.capsule = true;
     if (sp.gut != null) {
       // the gut gives way under the vessel: a tear, and the bacterium spills out onto it
       const q = pointAt(VESSELS[sp.vessel], at);
@@ -1964,6 +1993,7 @@ export function step(s: State, dtRaw: number) {
   for (const [type, v, at, committed] of shed) { const q = newPathogen(s, type, v, at); if (committed) q.committed = true; }
   for (const p of bred) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
+    if (p.capsule) q.capsule = true;
     delete q.divideT; delete q.breedT; delete q.breeds; if (p.committed) q.committed = true; q.side = -p.side;
     q.hp = q.maxHp = Math.max(1, Math.round(p.maxHp * hc(s).multiply!.hp)); q.half = true; part(p, q);
     const at = pathogenPos(q);
@@ -1971,6 +2001,7 @@ export function step(s: State, dtRaw: number) {
   }
   for (const p of divided) {
     const q = newPathogen(s, p.type, p.vessel, Math.max(0, p.s - 10));
+    if (p.capsule) q.capsule = true; // (what is still wrapped divides inside its capsule)
     delete q.divideT; if (p.committed) q.committed = true; q.side = -p.side;
     const rule = dividesOf(p.type), share = rule?.hp ?? 0.5;
     q.half = true; part(p, q);
@@ -2266,6 +2297,7 @@ function moveCells(s: State, dt: number) {
       c.s -= WC.speed * slow * k * dt;
     } else {
       const conf = C[c.kind];
+      if (c.kind === 'lymphocyte' && !c.primed && fieldAt(s, cellPos(c))) { c.primed = true; c.left = (c.left ?? 1) + CONFIG.synergy.antiviral.primed; }
       const want = c.kind === 'neutrophil' ? mine.filter((p) => isBacterium(p.type)) : c.kind === 'lymphocyte' ? mine.filter((p) => isVirus(p.type)) : mine.filter((p) => !p.marked);
       const hit = want.filter((p) => Math.abs(p.s - c.s) <= conf.trigger * k).sort((a, b) => b.s - a.s)[0];
       if (hit) {
@@ -2292,16 +2324,25 @@ function engulf(s: State, c: WhiteCell, p: Pathogen) {
   if (boss) s.rings.push({ x: tq.x, y: tq.y, r: 46, t: 0, dur: 0.9, kind: 'struck' });
   const wall = CONFIG.pathogens[p.type].walled;
   if (wall && (p.wallHits ?? 0) < wall.hits) { p.wallHits = wall.hits; wallBroken(s, p); }
+  // a capsule: it slips the neutrophil's grip, unless an IgA has coated it (or bacteria round it): then the net is cast
+  if (p.capsule && !c.nets && !netSprung(s, p)) {
+    hurt(s, p, (p.maxHp * CONFIG.capsules.grip) / soakOf(s), false, 'pulse');
+    c.left = (c.left ?? s.perks.neutroEats ?? 1) - 1; if (c.left <= 0) c.hp = 0;
+    s.floaters.push({ x: q.x, y: q.y - 30, text: p.hp > 0 ? 'Slips off the capsule: coat it with IgA' : 'Engulfed', t: 0, color: '#1e5a78', size: 16 });
+    return;
+  }
+  const wrapped = !!p.capsule; openCapsule(s, p);
   if (waxy) hurt(s, p, (boss ? harm : p.maxHp) * N.tbFactor, false, 'pulse');
   else hurt(s, p, harm, false, 'pulse');
   if (p.hp > 0 && !boss && !waxy) p.hp = 0; // (whatever shrugs off part of a hit is still engulfed whole)
   // an immune net: the IgA-slowed bacteria round it are swept up too, free
-  if (!boss) netAfterEngulf(s, c, p, (o) => {
+  if (!boss && netAfterEngulf(s, c, p, (o) => {
     const oq = pathogenPos(o), ox = CONFIG.pathogens[o.type].taxon?.species === 'mtb';
+    openCapsule(s, o);
     s.fx.engulfs.push({ pid: o.id, type: o.type, x: oq.x, y: oq.y, angle: oq.angle, boss: false, t: 0, dur: FX.engulf });
     hurt(s, o, ox ? o.maxHp * N.tbFactor : o.hp, false, 'pulse');
     if (o.hp > 0 && !ox) o.hp = 0;
-  });
+  }, wrapped || !!c.nets) && (c.nets = (c.nets ?? 0) + 1) < CONFIG.synergy.net.casts) { s.floaters.push({ x: q.x, y: q.y - 30, text: 'Engulfed', t: 0, color: '#1e5a78', size: 16 }); return; } // (a net cast does not use it up, until its last)
   // (the shop's hungry neutrophils engulf more than one before they die)
   c.left = (c.left ?? s.perks.neutroEats ?? 1) - 1;
   if (c.left <= 0) c.hp = 0;
@@ -2313,9 +2354,10 @@ function engulf(s: State, c: WhiteCell, p: Pathogen) {
 function killVirus(s: State, c: WhiteCell, p: Pathogen) {
   const tq = pathogenPos(p), boss = !!CONFIG.pathogens[p.type].boss;
   s.rings.push({ x: tq.x, y: tq.y, r: boss ? 46 : 22, t: 0, dur: 0.8, kind: 'struck' });
+  const primed = !!c.primed || fieldAt(s, tq);
   hurt(s, p, boss ? p.maxHp * CONFIG.cells.lymphocyte.bossShare : p.hp / (p.marked ? CONFIG.cells.basophil.factor : 1), false, 'cell');
   if (p.hp > 0 && !boss) p.hp = 0;
-  if (p.hp <= 0) onLymphoKill(s, p); // in an interferon field, the kill ripples on
+  if (p.hp <= 0) onLymphoKill(s, p, primed); // in an interferon field, the kill ripples on
   c.left = (c.left ?? 1) - 1;
   if (c.left <= 0) { c.hp = 0; const q = cellPos(c); s.rings.push({ x: q.x, y: q.y, r: 26, t: 0, dur: 0.6, kind: 'sacrifice' }); }
 }

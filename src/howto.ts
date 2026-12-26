@@ -42,10 +42,11 @@ export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, ke
       ${fold('What pathogens do', `<p>Click one to see its health and its tricks. The Field Guide keeps every kind you have met.</p>
         ${rules(
           rule('They divide.', `Every bacterium and virus splits in two if it lives ${split.bacterium.after === split.virus.after ? `${split.virus.after} s` : `long enough (${split.bacterium.after} s, a virus ${split.virus.after})`}: stop it sooner and there is one to kill, not two. A slowed one divides later.`),
+          rule('Some bacteria come in a capsule,', `a jelly coat that lets ${pc(CONFIG.capsules.soak)} of the damage through. Only a combination opens it.`),
           rule('Some harm nodes:', 'Pseudomonas poisons those it passes, HIV seizes one at a time, the flesh-eating strep tramples them, and every virus drains a little.'),
           rule('Hijacker viruses', 'turn a white cell against your nodes.'),
           rule('Bosses', `end every organ, one up every vessel. A red ring filling round one means its attack is coming: hurt it enough before then and the attack is broken, for ${CONFIG.bossAi.interruptPay} energy.`))}`)}
-      ${fold('Combinations and immune activation', `<p>Some nodes and cells work together. Bring a pair to the same vessel and it goes off by itself, named on the map; from then on the Field Guide says what it does.</p>
+      ${fold('Combinations and immune activation', `<p>Some nodes and cells work together. Bring a pair close together on one vessel, before it divides, and it goes off by itself, named on the map; from then on the Field Guide says what it does.</p>
         <ul class="rules pairs">${COMBO_IDS.map((c) => `<li><b>${COMBOS[c].name}:</b> ${COMBOS[c].pair}</li>`).join('')}</ul>
         <p>Each one, and a fever, raises the <b>immune activation</b> beside the map. Past its first line your defences hit ${pc(A.heightenedDamage - 1)} harder; past the red one, a <b>cytokine storm</b>, ${pc(A.stormDamage - 1)} harder, but the organ loses 1 health every ${A.stormEvery} s (never its last).</p>`)}
       ${fold('The campaign', rules(

@@ -81,8 +81,8 @@ describe('Immune Net (IgA + Neutrophil)', () => {
     a.netT = 1e9; // only the one it meets is coated
     expect(sendUnit(s, 'neutrophil', v)).toBe(true);
     tick(s, 3);
-    expect([a, b, loose, third].filter((p) => p.hp <= 0).length).toBe(1 + S.net.extra);
-    expect(s.stats.combos?.net).toBe(1);
+    // (the first net takes three; since 2026-12-26 the neutrophil goes on, so its next takes the one left)
+    expect([a, b, loose, third].filter((p) => p.hp <= 0).length).toBe(4); expect(s.stats.comboBest?.net).toBe(1 + S.net.extra);
   });
   it('coated bacteria round the one engulfed spring the net too; with no coating anywhere there is none', () => {
     for (const coated of [true, false]) {
@@ -122,6 +122,15 @@ describe('Antiviral Cascade (Interferon + Lymphocyte)', () => {
     dead.hp = 0;
     onLymphoKill(s, dead);
     expect(out.hp).toBeLessThanOrEqual(0); expect(s.stats.combos?.antiviral).toBe(1);
+  });
+  it('a lymphocyte sent up a vessel with an interferon is primed by its field, and ripples on wherever it meets the viruses', () => {
+    for (const field of [false, true]) {
+      const s = bare(1), site = [...M.SITES].filter((x) => M.VESSELS[x.vessel]).sort((a, b) => b.at - a.at)[0], v = site.vessel; if (field) nodeAt(s, 'ifn', site);
+      const far = [60, 90, 120].map((d) => { const p = mk(s, 'virus', v, d); hold(p); return p; });
+      expect(M.dist(site, pathogenPos(far[2]))).toBeGreaterThan(CONFIG.nodes.ifn.range * 1.2);
+      s.energy = 500; expect(sendUnit(s, 'lymphocyte', v)).toBe(true); s.cells[0].left = 1; tick(s, 12);
+      expect(far.filter((p) => p.hp <= 0).length).toBe(field ? 3 : 1); expect(s.stats.combos?.antiviral ?? 0).toBe(field ? 1 : 0);
+    }
   });
   it('does nothing outside a field', () => {
     const s = bare(1), v = M.VESSEL_IDS[0], dead = mk(s, 'virus', v, 100), x = mk(s, 'virus', v, 110); dead.hp = 0;

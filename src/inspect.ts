@@ -3,7 +3,7 @@ import { attackOf } from './bossAi';
 import { CONFIG, NODE_TYPES, describeBug, type NodeType } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { shownPos, drawnSize } from './stage';
-import { type State, type Pathogen, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes, bleeding, hindered } from './sim';
+import { soakOf, type State, type Pathogen, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes, bleeding, hindered } from './sim';
 import { esc } from './text';
 import { cellsAgainst } from './guide';
 import { weakness } from './wavePanel';
@@ -42,6 +42,7 @@ export function inspectHtml(s: State, q: Pathogen, nodes: readonly NodeType[] = 
   const traits: string[] = [];
   // its own trick first, in a sentence
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);
+  if (q.capsule) traits.push(`<b>In a capsule</b>: nodes and cells do it ${Math.round(soakOf(s) * 100)}% of their damage. Any combination that catches it opens the capsule.`);
   if (q.swarm) traits.push(`<b>Swarm</b>: ${Math.round((q.swarm.speed - 1) * 100)}% faster, and shrugs off ${Math.round(q.swarm.guard * 100)}% of every hit.`);
   if (q.harm && q.harm > 1) traits.push('Sent alone, it does its full harm when it arrives.');
   if ((q.sprintT ?? 0) > 0) traits.push('<b>Sprinting now.</b>');

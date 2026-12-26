@@ -458,3 +458,8 @@ disclosure and the visibility chosen there; the package again with the page's ad
 
 The owner's sprite atlas put in place of the drawings made in code (nodes, pathogens, bosses, two cells, organs); see
 DEVELOPMENT_PROGRESS.md and RELEASE_CHECKLIST.md, "The painted pictures". The itch.io ZIP is rebuilt with them. Released to the game's own site the same day (gh-pages 6c75e8c).
+
+## The harder early game (2026-12-26)
+
+Built, tested and committed on 2026-12-26, not pushed, released or packaged: see DEVELOPMENT_PROGRESS.md, "The harder early game". Next, on the owner's word:
+release, make the itch.io ZIP anew (the present one has the old rules).
