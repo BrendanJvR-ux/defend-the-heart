@@ -107,10 +107,10 @@ export function labelSpot(a: Vec, w: number, h: number, area: Box, keep: readonl
   return best;
 }
 
-/** A note about something the organ is drawn with, written on the organ itself to the left of it, line under line: there
+/** A note about something the organ is drawn with, written on the organ itself just above it, line under line: there
  *  it covers no vessel, build site or pathogen. Where each line ends and stands, at `size` on a full view. */
 export const noteBeside = (at: Vec, words: readonly string[], label: number, size = 19): { text: string; x: number; y: number; size: number }[] =>
-  words.map((text, i) => ({ text, x: at.x - 44, y: at.y + 8 - (words.length - 1 - i) * size * label * 1.12, size: size * label }));
+  words.map((text, i) => ({ text, x: at.x + 136, y: at.y - 52 - (words.length - 1 - i) * size * label * 1.12, size: size * label }));
 
 /** One of each cluster of points: those, in the order given, with none already kept within `reach` of them. A word that
  *  stands beside a group is written once, not once for every body in it. */

@@ -1702,3 +1702,19 @@ keeps it so); a finger's landing is no consent for sound there; speed measured w
 
 On 2026-12-26 Settings, About gained a copyright line, a privacy note and a health note, and the itch.io package was made anew
 with everything since rc.1's (RELEASE_CHECKLIST.md, "The legal notes, and a new itch.io package"). Not pushed, not uploaded.
+
+## The painted pictures (2026-12-26)
+
+The owner's sprite atlas (Defend-the-Heart-Sprite-Atlas-2.pdf and its expansion pack) is in the game: 21 node forms,
+16 pathogens, 19 bosses, the white cell and the neutrophil, and the eleven organs cut out of its battlefield pictures.
+The maps, vessels, building places, sizes on the map and rules are as they were (rules stamp unchanged).
+
+- `src/art/` holds them: three sheets and eleven organs, WebP, 1.5 MB in all. `src/pictures.ts` says where each lies,
+  how large it is drawn, loads them, and draws them. They do not go through `inkify`: they are ink and watercolour already.
+- If a picture cannot be had, the drawing made in code stands in for it; the lymphocyte, the basophil and the mast cell
+  have no picture in the atlas and keep theirs.
+- An IgG now wears a small picture of the bacterium it is aimed at, in place of twelve different bodies. From its
+  second form the whole Y turns to its aim, its letter upright.
+- Fitted to the pictures: the gallbladder's place (drawing, note and bile only), the kidney's flush, the stomach's wave,
+  the lymph node's follicles, the eye's glint and clouding, the title's labels, and every text that described a drawing.
+- The skin is lengthened with its own art to fill its footprint, and its hairs are combed down off the building places.

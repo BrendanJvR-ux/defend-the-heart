@@ -1,5 +1,6 @@
 // The six boss pathogens, one per organ. Drawn at about three times a normal pathogen's size,
 // each on the one mark every boss wears (bossMark), so it reads as a boss at a glance whatever its shape.
+import { painted, drawPicture } from './pictures';
 import type { BossType } from './config';
 import { FOE_WASH } from './bacteria';
 import { inkSprite, keptPath } from './ink';
@@ -40,6 +41,13 @@ export const BOSS_MOMENTS = Array.from({ length: PHASES }, (_, i) => ((i + 0.5) 
  *  a hit flashes over it, so neither needs frames of its own. */
 export function drawBoss(ctx: CanvasRenderingContext2D, type: BossType, x: number, y: number, angle: number, hit: number, scale: number, t: number) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(angle);
+  if (painted(type)) {
+    // painted: one picture that moves as a whole (what is round turns, the rest rocks and swells)
+    if (TURNS[type]) ctx.rotate(t * TURNS[type]!); else { const b = Math.sin(t * 2.1) * 0.018; ctx.rotate(Math.sin(t * 1.25) * 0.055); ctx.scale(1 + b, 1 - b); }
+    drawPicture(ctx, type, false, undefined, 3.5);
+    if (hit > 0) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, hit / 0.15) * 0.6; drawPicture(ctx, type, false, undefined, 3.5); }
+    ctx.restore(); return;
+  }
   const phase = Math.floor(((((t % LOOP) + LOOP) % LOOP) / LOOP) * PHASES) % PHASES, tq = (phase / PHASES) * LOOP;
   const draw = () => inkSprite(ctx, `boss:${type}:${phase}`, 66, (c) => drawBossColour(c, type, tq), { gap: 2.2, lw: 0.36, wash: FOE_WASH }, 2);
   draw();
@@ -47,6 +55,9 @@ export function drawBoss(ctx: CanvasRenderingContext2D, type: BossType, x: numbe
   if (hit > 0) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, hit / 0.15) * 0.6; draw(); }
   ctx.restore();
 }
+
+/** The painted bosses that are round, and how fast each turns (radians a second). */
+const TURNS: Partial<Record<BossType, number>> = { storm: 0.55, hepatitis: 0.2, herpes: 0.24 };
 
 /** A boss at the origin, in colour, facing right (inked by drawBoss). */
 function drawBossColour(ctx: CanvasRenderingContext2D, type: BossType, t: number) {

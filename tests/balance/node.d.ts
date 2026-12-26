@@ -4,6 +4,8 @@ declare const process: { env: Record<string, string | undefined>; argv: string[]
 declare module 'node:fs' {
   export function readdirSync(dir: string): string[];
   export function readFileSync(path: string, enc: 'utf8'): string;
+  export function readFileSync(path: string): Uint8Array;
+  export function statSync(path: string): { size: number };
   export function writeFileSync(path: string, data: string, opts?: { mode?: number }): void;
   export function mkdirSync(dir: string, opts?: { recursive?: boolean }): void;
   export function mkdtempSync(prefix: string): string;

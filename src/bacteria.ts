@@ -1,6 +1,7 @@
 // The six named bacteria, drawn small enough to travel the vessels (about 36 × 22 at scale 1).
 // Each reads by shape first (clusters, chains, bean pairs, rods), colour second; up close they show
 // a cell-wall rim, the nucleoid and ribosomes inside, capsules, pili and beating flagella.
+import { painted, drawPicture, drawPictureBent } from './pictures';
 import type { BacteriumType } from './config';
 import { inked, struck } from './ink';
 
@@ -207,12 +208,22 @@ const sprite = (type: BacteriumType, px: number, hit: boolean) =>
 const CHAIN_SWAY = 2.6, CHAIN_SLICES = 26;
 /** The kinds that come as a chain of beads: these can be drawn bending in a wave that runs from head to tail. */
 export const CHAINS: Partial<Record<BacteriumType, true>> = { spyogenes: true, spneumo: true };
+/** The kinds painted with a tail behind them, and how much of the picture is tail. */
+const TAILS: Partial<Record<BacteriumType, number>> = { hpylori: 0.36, paeruginosa: 0.42 };
 
 /** `wave`: for a chain (the streptococci), the phase of a sway that runs down it, so its beads step from side to
  *  side one after another like a conga line; left out, the chain is drawn stiff as before. */
 export function drawBacterium(ctx: CanvasRenderingContext2D, type: BacteriumType, x: number, y: number, angle: number, hit: number, scale = 1, t = 0, wave?: number) {
   const look = BACTERIA_LOOK[type];
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(angle);
+  if (painted(type)) {
+    // painted, flagella and all: a chain bends as it goes, and a long tail lashes behind a body that holds its line
+    const tail = TAILS[type];
+    if (wave != null && CHAINS[type]) drawPictureBent(ctx, type, hit > 0, CHAIN_SLICES, (u) => Math.sin(wave - (1 - u) * 3.4) * CHAIN_SWAY);
+    else if (tail && t) drawPictureBent(ctx, type, hit > 0, CHAIN_SLICES, (u) => (u < tail ? Math.sin(t * 9 - (tail - u) * 9) * 2.4 * ((tail - u) / tail) : 0));
+    else drawPicture(ctx, type, hit > 0);
+    ctx.restore(); return;
+  }
   // flagella beat, so they are drawn live, under the body
   if (type === 'listeria') flagella(ctx, look, false, t, 24, 11);
   else if (type === 'ecoli') flagella(ctx, look, true, t, ROD_SHAPE.ecoli.len, ROD_SHAPE.ecoli.thick);

@@ -107,8 +107,8 @@ export function titleLabels(W: number, H: number, width: (text: string) => numbe
     && out.every((l) => x >= l.x + l.w + em * 1.5 || l.x >= x + w + em * 1.5 || Math.abs(y - l.y) >= em * 1.8)
     && arteries.every((a) => a.pts.every((p) => Math.hypot(Math.max(x - p.x, 0, p.x - x - w), Math.max(y - em * 0.8 - p.y, 0, p.y - y)) > a.w / 2 + 3));
   const parts: [string, number, number, number, number][] = [
-    ['Aorta', 0.1, -0.52, 0.42, -0.62], ['Vena cava superior', -0.17, -0.48, -0.62, wide ? -0.58 : -0.3], ['Ventriculus sinister', 0.22, 0.14, 0.6, 0.3],
-    ['Atrium dextrum', -0.25, -0.05, -0.66, wide ? 0.05 : -0.04], ['Apex cordis', 0.22, 0.32, wide ? 0.38 : 0.57, 0.55],
+    ['Aorta', 0.18, -0.37, 0.42, -0.62], ['Vena cava superior', -0.17, -0.4, -0.62, wide ? -0.58 : -0.3], ['Ventriculus sinister', 0.22, 0.14, 0.6, 0.3],
+    ['Atrium dextrum', -0.25, -0.05, -0.66, wide ? 0.05 : -0.04], ['Apex cordis', 0.03, 0.34, wide ? 0.38 : 0.57, 0.55],
   ];
   // the plate's caption first, under the heart; then each label where there is room for it, clear of the caption too
   const caption = 'Fig. 1 · Cor humanum, a fronte', cw = width(caption), y = Math.min(cy + size * 0.66, trace.y - trace.amp - 4), at = cx - cw / 2;
@@ -294,5 +294,7 @@ export function stopTitle() {
 }
 /** 0: calm; 1: a dangerous choice is under the pointer (the heart races). */
 export function setTitleMood(m: number) { moodTarget = m; }
+/** The heart's painted picture has come: the plate is laid out again with it. */
+export function repaintTitle() { heartImg = null; if (running) { layout(); redrawTitle(); } }
 /** Draw the plate again (after a resize while still, with reduced motion). */
 export function redrawTitle() { if (running && motion.reduced) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } }

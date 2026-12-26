@@ -20,7 +20,7 @@ import { newGame, startWave, advance, STEP, sendUnitCheck, unitPrice, feverCheck
 import { act } from '../src/replay';
 import { honoursHtml } from '../src/rewards';
 import { freshCareer } from '../src/career';
-import { iggLookName } from '../src/nodeArt';
+import { IGG_SKIN_OF } from '../src/nodeArt';
 import { duelsHtml, attackPanelHtml, planPanelHtml, vesselPopHtml, freshDraft } from '../src/attackUi';
 import { attackBudget, freshMatch, launchAttack, planCost } from '../src/attack';
 import { forTouch } from '../src/text';
@@ -294,9 +294,9 @@ describe('Words', () => {
   it('point at nothing that is no longer there', () => {
     for (const gone of ['Vitals card', 'vitals card', 'on the main menu instead', 'Info drawer', 'levels nodes']) expect((all + page).includes(gone), gone).toBe(false);
   });
-  it('the guide shows an IgG\'s look only where it is that bacterium\'s own, not the plain one', () => {
-    expect(iggLookName('saureus')).toBeNull(); expect(iggLookName('ecoli')).toBe('lobed'); expect(iggLookName('virus')).toBeNull();
-    expect(read('rewards.ts')).toContain('iggLookName(');
+  it('the guide shows the IgG made for a bacterium with that bacterium\'s own mark, no two alike, and none for a virus', () => {
+    const looks = Object.values(IGG_SKIN_OF); expect(new Set(looks).size).toBe(looks.length); expect(looks).not.toContain('classic');
+    expect((IGG_SKIN_OF as Record<string, string>).virus).toBeUndefined(); expect(read('rewards.ts')).toContain('IGG_SKIN_OF[t as BacteriumType]');
   });
 });
 

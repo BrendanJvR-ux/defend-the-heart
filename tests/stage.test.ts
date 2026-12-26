@@ -255,7 +255,7 @@ describe('The gallbladder', () => {
   const g = LEVELS.findIndex((l) => l.gallbladder), L = LEVELS[g];
   it('is in one place: where the liver is drawn with it, the note about it stands and its bile comes from', () => {
     const at = gallbladderAt(g), c = L.map.center;
-    expect({ x: Math.round(at.x - c.x), y: Math.round(at.y - c.y) }, 'under the edge of the right lobe').toEqual({ x: 175, y: 62 });
+    expect({ x: Math.round(at.x - c.x), y: Math.round(at.y - c.y) }, 'under the right lobe, where the plate shows it').toEqual({ x: -124, y: 97 });
     expect(readFileSync('src/organs.ts', 'utf8'), 'the drawing asks for it').toMatch(/ellipse\(GALLBLADDER\.x \* rx, GALLBLADDER\.y \* ry,/);
   });
   it('the note is written on the organ, so that it covers no vessel, however large the words are drawn', () => {

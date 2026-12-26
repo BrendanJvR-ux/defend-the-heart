@@ -465,7 +465,7 @@ export const CONFIG = {
       burrows: { every: 5, for: 1.6, speed: 3 }, phase2: { text: 'the swarm surges, a quarter faster', speed: 1.25 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', common: 'Strep', plural: 'Strep', short: 'in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
-    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'slim, blue, one long whip', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, toxin: { dps: 1.5, reach: 130 }, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
+    paeruginosa: { name: 'Pseudomonas aeruginosa', plural: 'Pseudomonas', short: 'slim, blue-green, one long whip', hp: 80, speed: 32, heartDamage: 3, contactDps: 4, bounty: 8, toxin: { dps: 1.5, reach: 130 }, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
       resists: { abx: 0.25 }, ability: 'Biofilm: antibiotics do only a quarter of their harm to it.' },
     chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'hides inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
       hides: { every: 5, for: 1.2 }, ability: 'Lives inside cells: every 5 s it ducks out of reach for a moment.' },

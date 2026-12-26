@@ -1138,3 +1138,16 @@ Changed most: src/main.ts, src/career.ts, src/sim.ts, src/config.ts (hints, `rog
 src/style.css, src/settings.ts, src/sound.ts, src/debrief.ts, src/vitalsPanel.ts, src/ecg.ts, src/vitals.ts,
 src/notices.ts, src/tutorial.ts, src/howto.ts, src/social.ts, public/sw.js, index.html, vite.config.ts,
 package.json, .gitignore.
+
+## The painted pictures (2026-12-26; not released)
+
+- [x] Type check and the whole suite: 1259 passed, 8 skipped (`tests/pictures.test.ts` is new; one more test since, passed with its file).
+- [x] All eleven organs at rest and in a wave, 1440x900, beside the old game; title, Atlas, Field Guide with all 35 kinds,
+  laboratory, a node's card, a boss wave, damaged organs, the clouded eye, reduced motion.
+- [x] With the picture files refused: the old drawings stand in, and a wave runs.
+- [x] Production build: a first visit played by touch at iPhone 14 size in Chrome and in Apple's engine, no errors; opens
+  with the network cut after two visits. Thirty menu pages at two phone sizes: only the three small remarks of the old build.
+- [x] Speed (Pixel 8 size, processor slowed four times, on battery): liver 59 against 57 frames a second, eye 60 against
+  60; work a frame 12.3 against 13.6 ms and 7.3 against 7.8 ms. Canvas memory after four organs 43 MB against 77 MB
+  (the loaded picture files themselves are not in that figure).
+- [ ] Not tried: a real phone, Firefox, the other phone sizes, the itch.io ZIP rebuilt with the pictures.

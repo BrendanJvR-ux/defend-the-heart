@@ -141,7 +141,7 @@ const MAX_SPRITES = 360; // a boss's 64 animation frames fit alongside everythin
 /** The picture of a drawing (`key`, `w` by `h` units, drawn about its middle) for showing at `px` pixels to its unit:
  *  one from the store that is sharp enough, up to twice as sharp, or it is inked now and kept. A pathogen swells up out
  *  of a vessel's mouth, a struck one is squashed, the camera leans in: one picture serves all of that. */
-export function inked(key: string, px: number, w: number, h: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> = {}, post?: (c: HTMLCanvasElement, px: number) => void): HTMLCanvasElement {
+export function inked(key: string, px: number, w: number, h: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> | null = {}, post?: (c: HTMLCanvasElement, px: number) => void): HTMLCanvasElement {
   const at = Math.max(1, Math.ceil((px / 1.125) * 2) / 2); // (sizes go in halves; an eighth less sharp cannot be seen)
   for (let q = at; q <= Math.max(at, px * 2); q += 0.5) {
     const k = `${key}@${q}`, have = SPRITES.get(k);
@@ -152,18 +152,20 @@ export function inked(key: string, px: number, w: number, h: number, draw: (x: C
   c.width = Math.ceil(w * at); c.height = Math.ceil(h * at);
   const x = c.getContext('2d', { willReadFrequently: true })!;
   x.scale(at, at); x.translate(w / 2, h / 2); draw(x);
-  inkify(c, { px: at, ...o });
+  if (o) inkify(c, { px: at, ...o }); // (null: a painted picture, already in ink and watercolour)
   post?.(c, at);
   SPRITES.set(`${key}@${at}`, c);
   inkedSoFar++;
   return c;
 }
+/** Let every kept picture go: each is made again when next asked for (the painted ones have arrived). */
+export function forgetInked() { SPRITES.clear(); }
 /** How many pictures have been inked. */
 export let inkedSoFar = 0;
 
 /** Draw `draw` (centred on the origin, `half` units each way) inked, at the current transform's origin.
  *  Without a document (tests) it draws directly. */
-export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> = {}, maxPx = 6, post?: (c: HTMLCanvasElement, px: number) => void) {
+export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: number, draw: (x: CanvasRenderingContext2D) => void, o: Omit<InkOpts, 'px'> | null = {}, maxPx = 6, post?: (c: HTMLCanvasElement, px: number) => void) {
   if (typeof document === 'undefined') { draw(ctx); return; }
   const m = ctx.getTransform();
   ctx.drawImage(inked(key, Math.min(maxPx, Math.hypot(m.a, m.b)), half * 2, half * 2, draw, o, post), -half, -half, half * 2, half * 2);
@@ -171,14 +173,17 @@ export function inkSprite(ctx: CanvasRenderingContext2D, key: string, half: numb
 
 /** Give an inked sprite body: light from the upper left over it (a glow there, deepening to the lower right, and a
  *  sheen), then a soft shadow on the paper beneath it. `r`: the body's rough radius in sprite units. `rim`: the width
- *  of an ivory line round it, as a picture cut out and pasted on the plate has (the player's nodes; no pathogen). */
-export function sculptSprite(c: HTMLCanvasElement, px: number, r: number, shadow = true, rim = 0, rimCol = '#fdf6e4') {
+ *  of an ivory line round it, as a picture cut out and pasted on the plate has (the player's nodes; no pathogen).
+ *  `light`: off for a painted picture, which has its own. */
+export function sculptSprite(c: HTMLCanvasElement, px: number, r: number, shadow = true, rim = 0, rimCol = '#fdf6e4', light = true) {
   const g = c.getContext('2d')!, s = c.width, m = s / 2, R = r * px;
+  if (light) {
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
   const sh = g.createRadialGradient(m - R * 0.45, m - R * 0.5, R * 0.05, m - R * 0.1, m - R * 0.1, R * 1.5);
   sh.addColorStop(0, 'rgba(255,252,240,0.4)'); sh.addColorStop(0.4, 'rgba(255,248,236,0.06)'); sh.addColorStop(0.75, 'rgba(60,30,20,0.08)'); sh.addColorStop(1, 'rgba(40,20,14,0.3)');
   g.fillStyle = sh; g.fillRect(0, 0, s, s);
   g.restore();
+  }
   if (rim) keyline(c, px, rim, rimCol);
   if (!shadow) return;
   const copy = document.createElement('canvas'); copy.width = copy.height = s; copy.getContext('2d')!.drawImage(c, 0, 0);

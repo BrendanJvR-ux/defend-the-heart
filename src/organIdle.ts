@@ -7,6 +7,7 @@
 // how a game plays. Every one weakens as the organ does (less of it, more broken up) and stops as it fails; with
 // reduced motion none is drawn. The timing and placement are pure functions, tested on their own.
 
+import type { Placed } from './pictures';
 import type { Condition } from './vitals';
 import { seeded } from './ink';
 
@@ -65,19 +66,19 @@ export function gaze(t: number): { dx: number; dy: number } {
 
 /** Draws the organ's own motion over its image. `c`, `rx`, `ry` are the organ's centre and size on the map; `heal`
  *  is the recovery glow (1 as health returns, fading to 0); `hr` is its pulse, beats a second. */
-export function drawOrganIdle(ctx: CanvasRenderingContext2D, id: string, c: Vec, rx: number, ry: number, t: number, cond: Condition, frac: number, heal: number, hr: number, fail: number) {
+export function drawOrganIdle(ctx: CanvasRenderingContext2D, id: string, c: Vec, rx: number, ry: number, t: number, cond: Condition, frac: number, heal: number, hr: number, fail: number, art?: Placed) {
   const k = idleStrength(cond, fail);
   if (k <= 0.01 && heal <= 0.01) return;
   ctx.save();
   if (id === 'liver') liver(ctx, c, rx, ry, t, heal);
-  else if (id === 'kidney') kidney(ctx, c, rx, ry, t, k, hr, frac);
+  else if (id === 'kidney') kidney(ctx, c, rx, ry, t, k, hr, frac, !!art);
   else if (id === 'spleen') spleen(ctx, c, rx, ry, t, k);
   else if (id === 'marrow') marrow(ctx, c, rx, ry, t, k, frac);
-  else if (id === 'stomach') stomach(ctx, c, rx, ry, t, k, frac);
-  else if (id === 'lymphnode') lymphNode(ctx, c, rx, ry, t, k);
+  else if (id === 'stomach') stomach(ctx, c, rx, ry, t, k, frac, art);
+  else if (id === 'lymphnode') lymphNode(ctx, c, rx, ry, t, k, art);
   else if (id === 'skin') skin(ctx, c, rx, ry, t, k);
-  else if (id === 'knee') knee(ctx, c, rx, ry, t, k);
-  else if (id === 'eye') eye(ctx, c, rx, ry, t, k);
+  else if (id === 'knee') knee(ctx, c, rx, ry, t, k, art ? 20 : 0);
+  else if (id === 'eye') eye(ctx, c, rx, ry, t, k, !!art);
   ctx.restore();
 }
 
@@ -105,8 +106,8 @@ function liver(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t:
 
 /** Perfusion: with each beat a red flush spreads from the hilum out through the cortex, fainter (and paler) as the
  *  kidney loses its healthy colour. */
-function kidney(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, hr: number, frac: number) {
-  const p = perfusionPhase(t, hr), hx = c.x - rx * 0.55, hy = c.y;
+function kidney(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, hr: number, frac: number, art: boolean) {
+  const p = perfusionPhase(t, hr), hx = c.x + rx * (art ? 0.5 : -0.55), hy = c.y; // (the painted one has its hilum on the right)
   ctx.beginPath(); ctx.ellipse(c.x + rx * 0.08, c.y, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2); ctx.clip();
   const r = 20 + p * rx * 1.7, al = 0.6 * k * (0.35 + 0.65 * frac) * Math.pow(1 - p, 1.3);
   const g = ctx.createRadialGradient(hx, hy, Math.max(1, r * 0.65), hx, hy, r);
@@ -144,18 +145,26 @@ function marrow(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t
 }
 
 /** Peristalsis: a band of contracting muscle sweeping from the fundus down to the pylorus, about three a minute. */
-function stomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, frac: number) {
+function stomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, frac: number, art?: Placed) {
   const p = peristalsis(t, frac);
   if (p < 0) return;
   // the J's centre line, in the stomach's own units: down the body, round the bottom, up the antrum to the pylorus
-  const path: [number, number][] = [[150, -125], [190, -20], [170, 110], [60, 165], [-70, 150], [-170, 80], [-225, 15]];
+  const path: [number, number][] = art ? STOMACH_RUN.map(([u, v]) => [art.x + u * art.w, art.y + v * art.h]) : [[150, -125], [190, -20], [170, 110], [60, 165], [-70, 150], [-170, 80], [-225, 15]];
   const f = p * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i;
   const [x0, y0] = path[i], [x1, y1] = path[i + 1];
   const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, ang = Math.atan2(y1 - y0, x1 - x0);
-  const sx = rx / 200, sy = ry / 150, fade = Math.sin(Math.PI * p) * k;
+  const sx = art ? 1 : rx / 200, sy = art ? 1 : ry / 150, fade = Math.sin(Math.PI * p) * k;
   ctx.translate(c.x + x * sx, c.y + y * sy); ctx.rotate(ang + Math.PI / 2);
   // the ring of muscle: a dark band across the stomach, with a lighter fold either side of it
-  const w = 70 * Math.min(sx, sy) * (1 - 0.3 * p);
+  const w = (art ? 74 - 44 * p : 70 * (1 - 0.3 * p)) * Math.min(sx, sy);
+  if (art) {
+    // (on the painted wall: a soft furrow between two swellings, bowed the way it travels)
+    for (const [d, h, c, a] of [[-15, 11, '255,236,224', 0.42], [15, 11, '255,236,224', 0.42], [0, 13, '128,34,40', 0.42]] as [number, number, string, number][]) {
+      ctx.save(); ctx.translate(0, d); ctx.scale(w, h); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(${c},${a * fade})`); g.addColorStop(0.55, `rgba(${c},${a * 0.6 * fade})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    return;
+  }
   ctx.lineCap = 'round';
   ctx.strokeStyle = `rgba(110,40,50,${0.5 * fade})`; ctx.lineWidth = 12;
   ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(0, 6, w, 0); ctx.stroke();
@@ -164,20 +173,21 @@ function stomach(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, 
 }
 
 /** Lymph seeping in through the capsule and on to the hilum, and the germinal centres swelling slowly as they work. */
-function lymphNode(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number) {
+function lymphNode(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, art?: Placed) {
   const R = seeded(37);
-  for (let i = 0; i < 5; i++) {
-    const a = R() * Math.PI * 2, d = 0.35 + R() * 0.35, x = c.x + Math.cos(a) * rx * d, y = c.y + Math.sin(a) * ry * d, ph = R() * 6;
-    const g = 0.5 + 0.5 * Math.sin(t * 0.8 + ph), r = 16 + 6 * g;
+  for (let i = 0; i < (art ? FOLLICLES.length : 5); i++) {
+    const a = R() * Math.PI * 2, d = 0.35 + R() * 0.35, ph = R() * 6;
+    const x = art ? c.x + art.x + FOLLICLES[i][0] * art.w : c.x + Math.cos(a) * rx * d, y = art ? c.y + art.y + FOLLICLES[i][1] * art.h : c.y + Math.sin(a) * ry * d;
+    const g = 0.5 + 0.5 * Math.sin(t * 0.8 + ph), r = (art ? 34 : 16) + 6 * g;
     const rg = ctx.createRadialGradient(x, y, 1, x, y, r);
     rg.addColorStop(0, `rgba(150,90,200,${0.4 * k * (0.5 + 0.5 * g)})`); rg.addColorStop(1, 'rgba(170,120,210,0)');
     ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   // droplets of lymph: in at the capsule, inward to the hilum on the left
-  const hx = c.x - rx * 0.8, hy = c.y;
+  const hx = art ? c.x + art.x + art.w * 0.4 : c.x - rx * 0.8, hy = art ? c.y + art.y + art.h * 0.95 : c.y;
   for (let i = 0; i < 12; i++) {
-    const a = -1.3 + R() * 2.6, period = 6 + R() * 3, off = R() * period, q = ((t + off) % period) / period;
-    const sx = c.x + Math.cos(a) * rx * 0.95, sy = c.y + Math.sin(a) * ry * 0.95;
+    const a = -1.3 + R() * 2.6 - (art ? 1.5 : 0), period = 6 + R() * 3, off = R() * period, q = ((t + off) % period) / period;
+    const near = art ? 0.8 : 0.95, sx = c.x + Math.cos(a) * rx * near, sy = c.y + Math.sin(a) * ry * near;
     const x = sx + (hx - sx) * q, y = sy + (hy - sy) * q + Math.sin(q * Math.PI) * 14 * Math.sign(Math.sin(a));
     const al = k * Math.sin(Math.PI * q) * 0.85;
     ctx.fillStyle = `rgba(250,244,210,${al})`; ctx.strokeStyle = `${INK}${0.5 * al})`; ctx.lineWidth = 0.8;
@@ -200,8 +210,8 @@ function skin(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: 
 }
 
 /** The joint's synovial fluid: a pale sheen across the joint line, shifting slowly as the knee bears weight. */
-function knee(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number) {
-  const sway = Math.sin(t * 0.6), y = c.y + ry * 0.02;
+function knee(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, down: number) {
+  const sway = Math.sin(t * 0.6), y = c.y + ry * 0.02 + down;
   ctx.beginPath(); ctx.ellipse(c.x, y, rx * 0.98, ry * 0.4, 0, 0, Math.PI * 2); ctx.clip();
   const x = c.x + sway * rx * 0.45, r = rx * 0.4;
   const g = ctx.createRadialGradient(x, y, 2, x, y, r);
@@ -209,10 +219,16 @@ function knee(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: 
   ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
+/** The painted stomach's middle line, from under the gullet round to the pylorus, as shares of its picture. */
+const STOMACH_RUN: [number, number][] = [[0.66, 0.24], [0.76, 0.42], [0.73, 0.64], [0.57, 0.77], [0.38, 0.75], [0.2, 0.67], [0.1, 0.8]];
+/** The painted lymph node's three germinal centres, as shares of its picture. */
+const FOLLICLES = [[0.625, 0.262], [0.27, 0.55], [0.572, 0.706]];
+/** Where the painted eye's iris is, about the eye's centre, and its half-sizes: it looks out to the left. */
+export const EYE_LOOKS = { x: -86, y: -29, rx: 73, ry: 101 };
 /** The eye: the light on the cornea shifts with each small glance (the cornea faces down the map). */
-function eye(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number) {
+function eye(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, t: number, k: number, art: boolean) {
   const r = Math.min(rx, ry) * 1.05, g = gaze(t);
-  const x = c.x - r * 0.18 + g.dx, y = c.y + r * 0.66 + g.dy;
+  const x = art ? c.x + EYE_LOOKS.x + 26 + g.dx * 0.6 : c.x - r * 0.18 + g.dx, y = art ? c.y + EYE_LOOKS.y + 44 + g.dy * 0.6 : c.y + r * 0.66 + g.dy;
   ctx.fillStyle = `rgba(255,255,255,${0.95 * k})`; ctx.strokeStyle = `${INK}${0.7 * k})`; ctx.lineWidth = 1.1;
   ctx.beginPath(); ctx.ellipse(x, y, 8, 5, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = `rgba(255,255,255,${0.55 * k})`; ctx.beginPath(); ctx.arc(x + 9, y + 5, 2, 0, Math.PI * 2); ctx.fill();

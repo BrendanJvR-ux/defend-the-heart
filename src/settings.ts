@@ -191,7 +191,7 @@ export function settingsHtml(x: Settings, waiting: KeyAction | null = null): str
       <div class="keyList">${KEY_ACTIONS.map((a) => `<button data-menu="bindKey" data-action="${a.id}" class="${waiting === a.id ? 'on' : ''}">${a.label}<kbd>${waiting === a.id ? 'press a key…' : keyLabel(x.keys[a.id])}</kbd></button>`).join('')}</div>
       <div class="menuButtons"><button data-menu="resetKeys">Reset the keys</button></div>
       <h3>Colour</h3><p class="sub">Every lymph node carries its letter (M, G, A, E, I, C, D) as well as its colour, and each pathogen has its own shape, so the game can be played without telling colours apart.</p>
-      <h3>About</h3><p class="sub versionLine">${VERSION_LABEL}</p><p class="sub">Defend the Heart, an anatomy tower defence. Its drawings, music and sounds are made by the game itself as it runs. <a href="https://github.com/BrendanJvR-ux/defend-the-heart" target="_blank" rel="noopener">Source code</a>.</p>
+      <h3>About</h3><p class="sub versionLine">${VERSION_LABEL}</p><p class="sub">Defend the Heart, an anatomy tower defence. Its organs, nodes and pathogens are painted in ink and watercolour; the rest of its drawings, its music and its sounds are made by the game itself as it runs. <a href="https://github.com/BrendanJvR-ux/defend-the-heart" target="_blank" rel="noopener">Source code</a>.</p>
       <p class="sub">© 2026 BrendanJvR-ux. All rights reserved.</p>
       <p class="sub">Privacy: the game collects no personal data and sends none anywhere. Your progress and settings are kept in this browser only; a link or code leaves it only when you share one.</p>
       <p class="sub">Health: this is a game for entertainment, not medical advice. Some effects flash; Motion, Reduced (above) calms them.</p>

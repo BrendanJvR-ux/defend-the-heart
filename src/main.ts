@@ -32,7 +32,9 @@ import { goTo, goBack, sameView, selectorOf, type Stop } from './pageTrail';
 import { bossLore } from './personality';
 import { sealsEarned, atlasRunNotes, SEALS, STEWARDSHIP, stewardshipOpen } from './mastery';
 import { honoursHtml, atlasHtml, atlasOrganHtml, sealCount, guideHtml, guideEntryHtml, organPic } from './rewards';
-import { startTitle, stopTitle, setTitleMood } from './titleScene';
+import { startTitle, stopTitle, setTitleMood, repaintTitle } from './titleScene';
+import { loadPictures } from './pictures';
+import { refreshIcons } from './icons';
 import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, endlessOpen, type Career, type KV, type UpgradeId,
   dailyStreakNow, storageState, loadState, starsOf, organStars, refreshContracts, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
@@ -3683,5 +3685,6 @@ if (import.meta.env.DEV) Object.assign(window, {
     return { level: levelDef(s).id, built, started, sent, pathogens: s.pathogens.length, hp: s.heartHp, wave: s.wave, phase: s.phase };
   },
 });
-// the game is up: the page's own loading screen goes
-document.getElementById('loading')?.remove();
+// (the game is up: the page's own loading screen goes once its pictures are there: nothing is seen drawn one way and then another. A picture that comes later, or never,
+// holds up nothing: the drawing made in code stands in for it)
+void loadPictures(() => { refreshIcons(); repaintTitle(); }).then(() => document.getElementById('loading')?.remove());

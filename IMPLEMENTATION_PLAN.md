@@ -453,3 +453,8 @@ end"). Open, if wanted: the other kind of phone, Firefox and Samsung's browser.
 
 Done: see RELEASE_CHECKLIST.md, "The legal notes, and a new itch.io package". Open, the owner's: the upload, with the AI
 disclosure and the visibility chosen there; the package again with the page's address once it is known.
+
+## The painted pictures (2026-12-26)
+
+The owner's sprite atlas put in place of the drawings made in code (nodes, pathogens, bosses, two cells, organs); see
+DEVELOPMENT_PROGRESS.md and RELEASE_CHECKLIST.md, "The painted pictures". Next: the itch.io ZIP and the release, each on the owner's word.

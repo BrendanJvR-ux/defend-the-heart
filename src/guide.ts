@@ -6,17 +6,17 @@ import { CMP, IFN_BACTERIA_SLOW, isVirus } from './sim';
 export interface GuideEntry { name: string; kind: string; looks: string; traits: string[]; note: string; second: string }
 
 const LOOKS: Partial<Record<PathogenType, string>> = {
-  saureus: 'Round bacteria in grape-like clusters.', spneumo: 'Lancet-shaped pairs in a pale, slimy capsule.', listeria: 'Short rods tumbling end over end.',
-  nmening: 'Bean-shaped bacteria face to face in pairs, in a heavy capsule.', ecoli: 'Plump rods trailing flagella.', kpneumo: 'Fat rods in a thick, glistening capsule.',
-  virus: 'A small faceted capsid studded with spikes.', jumper: 'A lime capsid crowned with knobbed spikes, hopping along on a coiled spring.', hijacker: 'A faceted head on a tail and splayed legs, like a phage.',
-  infected: 'One of your own white cells, purple with the virus inside it.', mtb: 'Slender rods in loose cords, waxy-walled.', hpylori: 'A curved, corkscrew rod with flagella at one end.',
-  salmonella: 'Rods ringed with flagella.', spyogenes: 'Cocci in long chains.', paeruginosa: 'Slim blue rods in a blue-green haze, each with one long whip.', chlamydia: 'Tiny round bodies, packed together.',
-  colony: 'A great clump of staph.', flu: 'A swollen capsid shedding small viruses.', meningo: 'A giant meningococcus pair in its capsule.', hepatitis: 'A huge, slowly mending capsid.',
-  sepsis: 'A great hijacker trailing infected cells.', plasmodium: 'A ring-shaped parasite inside a red blood cell.', granuloma: 'A walled ball of bacteria and cells.',
-  burrower: 'A seething swarm of H. pylori.', necrotizer: 'A chain of strep tearing at the vessel wall.', herpes: 'A large capsid in a lumpy envelope.', hiv: 'A round virus studded with knobs.',
-  superbug: 'A clump of staph sheathed in riveted grey plates.', trojan: 'A red blood cell, until it splits open on a dark capsid.', biofilm: 'A mound of green slime full of rods.',
-  fluke: 'A pair of pale worms, one held in the other\'s groove.', mimic: 'A pale disc studded with the body\'s own markers, in a ring of strep.', plague: 'A rod stained dark at both ends, in a dark halo.',
-  storm: 'A fiery swirl of signalling proteins.', pandemic: 'A vast crowned virion with spikes of every colour.',
+  saureus: 'Round bacteria in grape-like clusters.', spneumo: 'Violet, lancet-shaped pairs in a pale blue capsule.', listeria: 'Short rods tumbling end over end.',
+  nmening: 'Bean-shaped bacteria face to face in pairs, in a heavy capsule.', ecoli: 'Plump pink rods with flagella all round.', kpneumo: 'Fat rods in a thick, glistening capsule.',
+  virus: 'A small violet capsid, faceted, with a knob on every spike.', jumper: 'A pink capsid on two golden legs bent like springs, hopping along.', hijacker: 'A red, thorny capsid with two clawed arms to seize a cell with.',
+  infected: 'One of your own white cells, red thorns breaking out through its membrane.', mtb: 'A slender red rod in a golden, waxy coat.', hpylori: 'A teal corkscrew with a tuft of flagella behind it.',
+  salmonella: 'Orange rods ringed with many flagella.', spyogenes: 'Cocci in long chains.', paeruginosa: 'A slim blue-green rod with one long blue whip behind it.', chlamydia: 'A cell packed with tiny blue round bodies.',
+  colony: 'A great golden clump of staph, crowned, with a red heart.', flu: 'A swollen violet capsid with small viruses budding from it.', meningo: 'A giant meningococcus pair in a thorny orange capsule.', hepatitis: 'A huge golden capsid round a red core, slowly mending.',
+  sepsis: 'A great red hijacker with a red blood cell in its grip.', plasmodium: 'A ring-shaped parasite inside a red blood cell.', granuloma: 'A walled ball of bacteria and cells.',
+  burrower: 'Three teal corkscrews wound into one another.', necrotizer: 'A dark chain of strep bristling with teeth.', herpes: 'A large amber capsid in a lumpy violet envelope.', hiv: 'A round blue virus studded with knobs, a cone inside it.',
+  superbug: 'A clump of staph sheathed in riveted grey plates.', trojan: 'A red blood cell, until its shell splits open on a dark capsid.', biofilm: 'A mound of blue-green slime full of rods.',
+  fluke: 'A coiled red worm with a sucker for a mouth.', mimic: 'Chains of strep grown into the shape of a heart.', plague: 'A bristling rod, stained dark at both ends.',
+  storm: 'A fiery swirl of signalling proteins.', pandemic: 'A vast crowned virion, thorned all round, with a red gem at its core.',
 };
 
 /** The extra damage one complement mark adds on a pathogen with this share, in per cent. */

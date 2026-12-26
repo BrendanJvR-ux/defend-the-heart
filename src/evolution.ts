@@ -26,25 +26,25 @@ export const EVOLUTION: Record<NodeType, Evolution> = {
     forms: [
       'A plain rosette: five follicles round a hub, as the pentamer it secretes.',
       'The follicles swell into walled chambers, each tied to the hub by its own spoke.',
-      'A pentamer fortress: five chambers behind buttressed walls, joined by a gilded ring.',
+      'A pentamer fortress: five chambers in a star of buttressed walls, each point tipped with a spire.',
     ],
   },
   igg: {
     titles: ['Hunter', 'Marksman', 'The Last Word'],
     motto: 'Some infections require a final answer.',
     forms: [
-      'A lean node in the colours of the bacterium it hunts.',
-      'It grows a forked arm, the antibody\'s two tips, which turns to whatever it is aimed at.',
-      'Two long arms held level like a drawn bow, tipped in gold: it does not look away.',
+      'A plain Y, as the antibody it secretes, wearing a small picture of the bacterium it hunts.',
+      'Its arms twist and its tips fork, and the whole Y turns to whatever it is aimed at.',
+      'Folded like a cloak and tipped with golden spearheads: it does not look away.',
     ],
   },
   iga: {
     titles: ['Binder', 'Entangler', 'The Widow'],
     motto: 'Every escape route becomes another thread in her web.',
     forms: [
-      'Two lobes under a thin secretory coat, with a single drip.',
-      'Sticky strands reach out of the coat, a bead of mucus on each.',
-      'The strands join into a turquoise web, the node at its hub.',
+      'Two green lobes joined back to back, with a single drip.',
+      'Four sticky arms curl out from the lobes, a drop of mucus on each.',
+      'The arms join into a pale green web, the node at its hub.',
     ],
   },
   ige: {
@@ -53,16 +53,16 @@ export const EVOLUTION: Record<NodeType, Evolution> = {
     forms: [
       'A granular node with a few ember cracks in its capsule.',
       'Blisters push through the capsule, and the cracks have joined.',
-      'Swollen, packed with granules and splitting at the seams: it will not last, and does not mean to.',
+      'Its capsule has burst open on the granules packed inside: it will not last, and does not mean to.',
     ],
   },
   ifn: {
     titles: ['Watchfire', 'Beacon', 'The Quarantine'],
     motto: 'Nothing that copies itself passes unannounced.',
     forms: [
-      'A cell sending its warning out in dashed rings.',
+      'A violet cell with a bright heart, on the watch.',
       'Signal stalks rise from it, a bright bulb on each.',
-      'A cordon closes round it: posts and a dashed line that never stops turning.',
+      'A cordon closes round it: a post on every side, a bulb on each, lighting in turn.',
     ],
   },
   cmp: {
@@ -70,15 +70,15 @@ export const EVOLUTION: Record<NodeType, Evolution> = {
     motto: 'Every wall is a door, given enough holes.',
     forms: [
       'A ring of proteins round a hole: the pore it punches.',
-      'The ring grows claws that close on the pore.',
-      'Two rings, one inside the other, with shards of membrane still caught in the teeth.',
+      'The ring grows teeth that close on the pore.',
+      'Two rings, one inside the other, both set with teeth.',
     ],
   },
   igd: {
     titles: ['Messenger', 'Coordinator', 'The Conductor of War'],
     motto: 'A thousand cells acting with a single purpose.',
     forms: [
-      'A pale node with an antibody\'s Y across it, lifting the nodes beside it.',
+      'A pale node with an antibody\'s golden Y across it, lifting the nodes beside it.',
       'Branching arms carry its signal out, a knot at every fork.',
       'A crown of fine rays, each ending in a bead, beating time for everything in reach.',
     ],

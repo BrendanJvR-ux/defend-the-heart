@@ -6,8 +6,8 @@ import { type Progress, methodsFor, METHOD_NAMES, secondDiscovery, discoveriesFo
 import { SEALS, STEWARDSHIP } from './mastery';
 import { guideEntry } from './guide';
 import { organArt } from './draw';
-import { icon, nodeIcon } from './icons';
-import { IGG_SKIN_OF, iggLookName } from './nodeArt';
+import { icon, nodeIcon, keptIcon } from './icons';
+import { IGG_SKIN_OF } from './nodeArt';
 import { backRow, esc } from './text';
 import { bossLore, personaOf, PERSONA_NAMES, PERSONA_NOTES } from './personality';
 
@@ -17,11 +17,9 @@ export const sealMark = (i: number, earned: boolean) => `<span class="seal ${ear
 const sealsOf = (p: Progress, id: string) => p.seals[id] ?? [];
 
 // organ pictures for the Atlas, made once from the organs' own drawings
-const pics = new Map<string, string>();
 export function organPic(i: number): string {
   const L = LEVELS[i];
-  if (!pics.has(L.id)) pics.set(L.id, organArt(L, 0.3).img.toDataURL());
-  return pics.get(L.id)!;
+  return keptIcon('organ-' + L.id, () => organArt(L, 0.3).img.toDataURL());
 }
 
 /** The Atlas: every organ in campaign order; a silhouette until unlocked, inked once cleared, in colour with all three seals. */
@@ -92,13 +90,13 @@ export function guideEntryHtml(p: Progress, t: PathogenType): string {
   const e = guideEntry(t), have = p.methods[t] ?? [], can = methodsFor(t), two = secondDiscovery(p, t), need = discoveriesFor(t);
   const methods = can.map((m) => `<li class="${have.includes(m) ? 'done' : ''}">${have.includes(m) ? '✓' : '·'} ${esc(METHOD_NAMES[m])}</li>`).join('');
   // a boss's title and its line; an ordinary kind's family, and how that family carries itself on the map
-  const lore = bossLore(t), persona = personaOf(t), look = iggLookName(t);
+  const lore = bossLore(t), persona = personaOf(t), look = IGG_SKIN_OF[t as BacteriumType];
   const character = lore ? `<p class="bossLine">“${esc(lore.line)}”</p><p><b>As it weakens:</b> cracks spread over it at three quarters, half and a quarter of its health.</p>`
     : PERSONA_NOTES[persona] ? `<p><b>How it carries itself</b> (${esc(PERSONA_NAMES[persona])}): ${esc(PERSONA_NOTES[persona])}</p>` : '';
   return `<div class="guideEntry">${icon(t, 120)}<h2>${esc(e.name)}</h2><p class="kicker">${esc(e.kind)}${lore ? ` · <b class="bossTitle">${esc(lore.title)}</b>` : ''}</p>
     <p><b>How to tell it:</b> ${esc(e.looks)}</p>${character}<ul class="traits">${e.traits.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <p class="tip"><b>Tactics:</b> ${esc(e.note)}</p>
-    ${look ? `<p class="lookRow"><img alt="" src="${nodeIcon('igg', IGG_SKIN_OF[t as BacteriumType])}" width="58" height="45"><span><b>Its IgG:</b> a node aimed at it takes the <i>${esc(look)}</i> look on the map.</span></p>` : ''}
+    ${look ? `<p class="lookRow"><img alt="" src="${nodeIcon('igg', IGG_SKIN_OF[t as BacteriumType])}" width="58" height="45"><span><b>Its IgG:</b> a node aimed at it wears its picture on the map.</span></p>` : ''}
     <h3>Defeated by · ${Math.min(have.length, need)} of ${need} for its second note</h3><ul class="methods">${methods}</ul>
     ${two ? `<p class="tip second"><b>Second note:</b> ${esc(e.second)}</p>` : ''}
     </div>${backRow()}`;

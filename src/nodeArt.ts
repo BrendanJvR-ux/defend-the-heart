@@ -1,8 +1,9 @@
 // The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, in one of three forms
 // (it evolves with energy on an organ: a different structure at each level, named in src/evolution.ts, with stars along
 // the top for each level), and an IgG in the look of the family of bacteria it is aimed at.
+import { painted, layPicture } from './pictures';
 import { inkSprite, keptPath, sculptSprite, seeded } from './ink';
-import type { BacteriumType, NodeType, PathogenType } from './config';
+import type { BacteriumType, NodeType } from './config';
 
 export const NODE_COLORS: Record<NodeType, { base: string; dark: string; light: string }> = {
   igm: { base: '#e0a33a', dark: '#8a5a12', light: '#f6d68a' },
@@ -19,19 +20,16 @@ const INK = '#2a1e18', EMBER = '#e8762a', GOLD = '#c8922a', GOLD_L = '#f0c860', 
 /** IgG's looks, one for each bacterium it can be aimed at (the plain one for S. aureus), and what each is called. */
 const IGG_LOOKS = {
   classic: 'plain', lancet: 'lancet pairs', chained: 'chained', comet: 'comet tails', kidney: 'kidney pair', inclusion: 'inclusion',
-  spiked: 'spiked', lobed: 'lobed', capsuled: 'capsuled', flagellar: 'flagellar', veined: 'veined', spiral: 'spiral',
+  cluster: 'plain', spiked: 'spiked', lobed: 'lobed', capsuled: 'capsuled', flagellar: 'flagellar', veined: 'veined', spiral: 'spiral',
 } as const;
 export type IggSkin = keyof typeof IGG_LOOKS;
 export const IGG_SKIN_OF: Record<BacteriumType, IggSkin> = {
-  saureus: 'classic', spneumo: 'lancet', spyogenes: 'chained', listeria: 'comet', nmening: 'kidney', chlamydia: 'inclusion',
+  saureus: 'cluster', spneumo: 'lancet', spyogenes: 'chained', listeria: 'comet', nmening: 'kidney', chlamydia: 'inclusion',
   mtb: 'spiked', ecoli: 'lobed', kpneumo: 'capsuled', salmonella: 'flagellar', paeruginosa: 'veined', hpylori: 'spiral',
 };
 
-/** What the look of an IgG aimed at this pathogen is called (null: none aims at it, or it keeps its plain look). */
-export function iggLookName(t: PathogenType): string | null {
-  const look = IGG_SKIN_OF[t as BacteriumType];
-  return look && look !== 'classic' ? IGG_LOOKS[look] : null;
-}
+/** Whom an IgG of this look is aimed at (the plain one: nobody yet). */
+const AIMED_AT = new Map(Object.entries(IGG_SKIN_OF).map(([t, look]) => [look, t as BacteriumType]));
 /** The look of a placed IgG: its target's family. */
 export function iggSkin(n: { type: NodeType; targets: BacteriumType[] }): IggSkin {
   if (n.type !== 'igg') return 'classic';
@@ -542,6 +540,8 @@ function gild(c: HTMLCanvasElement, px: number, rx: number, ry: number) {
  *  the way it is aimed, for what moves on it (absent: a still pose). */
 export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k = 1, flash = 0, level: 1 | 2 | 3 = 1, skin: IggSkin = 'classic', stars = false, life?: NodeLife) {
   if (type !== 'igg') skin = 'classic';
+  if (painted(`${type}${level}`)) { drawPaintedNode(ctx, type, x, y, k, flash, level, skin, stars, life); return; }
+  if (skin === 'cluster') skin = 'classic';
   // (the Calamity is never quite still)
   const throb = type === 'ige' && level === 3 && life?.t ? 0.022 * (Math.sin(life.t * 5.3) + 0.6 * Math.sin(life.t * 8.9 + 1)) : 0;
   ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12 + throb), k * (1 + flash * 0.12 + throb));
@@ -557,6 +557,74 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, type: NodeType, x: n
   if (stars) starRow(ctx, level, -ry - 7 - rise(type, level));
   ctx.restore();
 }
+
+// ── The painted nodes ──
+/** How far each form reaches across, in the node's own units. */
+const NODE_SPAN = [70, 74, 79] as const;
+/** Where an IgG's letter sits in its picture (shares of its span from the middle) and how large its disc is: the arms
+ *  turn about it to what the node is aimed at, while the letter stays upright. */
+const G_DISC: Record<2 | 3, { y: number; r: number }> = { 2: { y: -0.013, r: 0.166 }, 3: { y: -0.011, r: 0.155 } };
+/** What lights or drips on the painted forms, as shares of the span from the middle. */
+const LIGHTS: Partial<Record<string, number[][]>> = {
+  ifn2: [[-0.4, -0.16], [-0.24, -0.335], [0.01, -0.41], [0.27, -0.335], [0.41, -0.15]],
+  ifn3: [[-0.01, -0.42], [0.26, -0.33], [0.4, -0.06], [0.26, 0.23], [0, 0.33], [-0.26, 0.23], [-0.4, -0.06], [-0.27, -0.33]],
+  iga3: [[0, -0.42], [0.265, -0.33], [0.445, -0.03], [0.35, 0.235], [0.17, 0.33], [0, 0.43], [-0.17, 0.33], [-0.35, 0.235], [-0.445, -0.03], [-0.265, -0.33]],
+  igd3: Array.from({ length: 12 }, (_, i) => [Math.sin((i * Math.PI) / 6) * 0.41, 0.016 - Math.cos((i * Math.PI) / 6) * 0.41]),
+};
+const LIGHT_OF: Partial<Record<NodeType, string>> = { ifn: 'rgba(240,230,255,0.95)', iga: 'rgba(222,255,240,0.95)', igd: 'rgba(255,240,180,0.95)' };
+
+function drawPaintedNode(ctx: CanvasRenderingContext2D, type: NodeType, x: number, y: number, k: number, flash: number, level: 1 | 2 | 3, skin: IggSkin, stars: boolean, life?: NodeLife) {
+  const name = `${type}${level}`, span = NODE_SPAN[level - 1], half = level === 3 ? 58 : 48, t = life?.t ?? 0;
+  const throb = type === 'ige' && level === 3 && t ? 0.022 * (Math.sin(t * 5.3) + 0.6 * Math.sin(t * 8.9 + 1)) : 0;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * (1 + flash * 0.12 + throb), k * (1 + flash * 0.12 + throb));
+  const glow = (gx: number, gy: number, r: number, c: string, a: number) => { if (a <= 0.02) return; const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); };
+  // the Calamity's last wave: tongues of ember stand up all round it, flickering (still with reduced motion)
+  if (type === 'ige' && level === 3 && life?.blaze) for (let i = 0; i < 13; i++) {
+    const b = (i / 13) * Math.PI * 2 + 0.1, u = t ? 0.5 + 0.5 * Math.sin(t * (6 + (i % 3)) + i * 2.3) : 0.5, h = 10 + 10 * u + (i % 2) * 4, nx = Math.cos(b), ny = Math.sin(b), bx = nx * 34, by = ny * 33, w = 6, lean = t ? Math.sin(t * 5 + i) * 3 : 0;
+    for (const [c, q] of [[INK, 1.16], [i % 2 ? '#b8321e' : EMBER, 1], ['#f6c25a', 0.5]] as const) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(bx - ny * w * q, by + nx * w * q);
+      ctx.quadraticCurveTo(bx + nx * h * 0.5 * q - ny * w * 0.7 * q, by + ny * h * 0.5 * q + nx * w * 0.7 * q, bx + nx * h * q + lean, by + ny * h * q);
+      ctx.quadraticCurveTo(bx + nx * h * 0.5 * q + ny * w * 0.7 * q, by + ny * h * 0.5 * q - nx * w * 0.7 * q, bx + ny * w * q, by - nx * w * q); ctx.fill();
+    }
+  }
+  // (cut out and pasted on the plate: an ivory line round it and a soft shadow under it, a gold halo for the top form)
+  const paste = (c: HTMLCanvasElement, px: number) => { sculptSprite(c, px, span / 2, true, RIM, undefined, false); if (level === 3) gild(c, px, span / 2 + 2, span / 2 + 2); };
+  const body = () => inkSprite(ctx, `pic:node:${name}`, half, (c) => layPicture(c, name, span), null, 5, paste);
+  if (type === 'igg' && level > 1 && life?.aim != null) {
+    const d = G_DISC[level as 2 | 3], cy = d.y * span;
+    ctx.save(); ctx.translate(0, cy); ctx.rotate(life.aim + Math.PI / 2); ctx.translate(0, -cy); body(); ctx.restore();
+    inkSprite(ctx, `pic:disc:${name}`, 16, (c) => { c.beginPath(); c.arc(0, 0, d.r * span, 0, Math.PI * 2); c.clip(); c.translate(0, -cy); layPicture(c, name, span); }, null, 5);
+  } else if (type === 'iga' && level === 2 && t) {
+    // its four arms sway, and now and then a drop falls from one
+    ctx.save(); ctx.rotate(Math.sin(t * 1.1) * 0.045); body(); ctx.restore();
+    for (let i = 0; i < 2; i++) { const u = (t * 0.4 + i * 0.5) % 1; ctx.save(); ctx.globalAlpha *= 1 - u; ctx.fillStyle = '#9fd0b4'; ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc((i ? 1 : -1) * 0.392 * span, 0.46 * span + u * 13, 2.1 - u * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
+  } else body();
+  // its bulbs, dew or beads light one after another; a bastion's chambers light towards its next volley
+  const at = LIGHTS[name];
+  if (at && t) at.forEach(([u, v], i) => glow(u * span, v * span, 9, LIGHT_OF[type]!, 0.9 * Math.max(0, Math.sin(t * 2.2 - (i * Math.PI * 2) / at.length)) ** 3));
+  if (type === 'igm' && level > 1 && life?.charge) {
+    const lit = life.charge >= 1 ? 5 : Math.max(1, Math.round(life.charge * 5)), cy = (level === 3 ? 0.075 : 0.02) * span, r = (level === 3 ? 0.31 : 0.345) * span;
+    for (let i = 0; i < lit; i++) {
+      const b = -Math.PI / 2 + (i / 5) * Math.PI * 2, bx = Math.cos(b) * r, by = cy + Math.sin(b) * r;
+      glow(bx, by, 9, 'rgba(255,240,176,0.95)', 0.8); ctx.fillStyle = life.charge >= 1 ? '#fff0b0' : GOLD_L; ctx.strokeStyle = NODE_COLORS.igm.dark; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx, by, life.charge >= 1 ? 4.6 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+  if (type === 'ige' && level === 3 && t) for (let i = 0; i < 3; i++) {
+    const u = (t * 0.45 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= (1 - u) * 0.9; ctx.fillStyle = '#e8912e'; ctx.strokeStyle = INK; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(20 + u * 14 + Math.sin(u * 9 + i) * 3, -26 - u * 18, 2.4 - u * 0.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  // an IgG wears a small picture of the bacterium it is made for
+  const foe = type === 'igg' ? AIMED_AT.get(skin) : undefined;
+  if (foe && painted(foe)) { ctx.save(); ctx.translate(FOE_AT[0], FOE_AT[1]); inkSprite(ctx, `pic:foe:${foe}`, 16, (c) => {
+    c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.fillStyle = '#fbf3de'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+    c.beginPath(); c.arc(0, 0, 12.2, 0, Math.PI * 2); c.clip(); layPicture(c, foe, 23);
+  }, null, 5); ctx.restore(); }
+  if (stars) starRow(ctx, level, -span / 2 - 7);
+  ctx.restore();
+}
+/** Where that small picture sits on the node: at its lower left, clear of the level arrow, the tags and the bar. */
+const FOE_AT = [-29, 14] as const;
 
 /** `n` small gold stars side by side, the middle of the row at 0. */
 function starRow(ctx: CanvasRenderingContext2D, n: number, y: number) {
