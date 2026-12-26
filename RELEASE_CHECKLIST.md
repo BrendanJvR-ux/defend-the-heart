@@ -1170,5 +1170,5 @@ package.json, .gitignore.
 ## An IgG looks made for its bacterium (2026-12-26)
 
 - [x] Built, tested and looked at in Chrome and Apple's engine: DEVELOPMENT_PROGRESS.md, same heading.
-- [x] Committed on 2026-12-26.
+- [x] Committed: the first, quieter look, then the bolder one the owner asked for.
 - [ ] Released, together with the harder early game.

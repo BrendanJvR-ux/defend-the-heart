@@ -466,4 +466,4 @@ release, make the itch.io ZIP anew (the present one has the old rules).
 
 ## An IgG looks made for its bacterium (2026-12-26)
 
-Built, tested and committed on 2026-12-26, not released: see DEVELOPMENT_PROGRESS.md under the same heading. No picture file was added.
+Built, tested and committed on 2026-12-26 (the bolder look asked for afterwards too), not released: see DEVELOPMENT_PROGRESS.md under the same heading. No picture file was added.

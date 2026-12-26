@@ -64,7 +64,7 @@ export function nodeIcon(t: NodeType, skin: IggSkin = 'classic'): string {
   const key = 'node-' + t + skin;
   const url = keptIcon(key, () => {
     const c = document.createElement('canvas'); c.width = 88; c.height = 68;
-    const x = c.getContext('2d')!; x.scale(2, 2); if (painted(`${t}1`)) drawNodeIcon(x, t, 22, 16.6, 0.42, 0, 1, skin); else drawNodeIcon(x, t, 22, 18, 0.48, 0, 1, skin);
+    const x = c.getContext('2d')!; x.scale(2, 2); if (painted(`${t}1`)) { const held = t === 'igg' && skin !== 'classic'; drawNodeIcon(x, t, 22, held ? 18.6 : 16.6, held ? 0.385 : 0.42, 0, 1, skin); } // (what an aimed IgG's arms hold reaches higher) else drawNodeIcon(x, t, 22, 18, 0.48, 0, 1, skin);
     return c.toDataURL();
   });
   return url;

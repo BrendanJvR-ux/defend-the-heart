@@ -2224,7 +2224,7 @@ function drawNodeWear(ctx: CanvasRenderingContext2D, s: State, view: View, node:
   const boost = node.off ? 0 : boostOf(s, node);
   if (boost > 0) boostTag(ctx, site.x - 38, site.y + 30, boost);
   // between waves, a gold arrow on each node the player has the gold to level up
-  if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + 40, site.y - 26, t);
+  if (s.phase === 'prep' && nodeLevel(node) < 3 && (view.levelGold ?? 0) >= levelUpPrice(node, s)) levelArrow(ctx, site.x + (node.type === 'igg' ? 45 : 40), site.y - (node.type === 'igg' ? 0 : 26), t); // (beside an IgG's letter: its arms' ends show what it hunts)
   // a node that can still be cancelled wears a small dashed ring
   if (node.paid != null && s.phase === 'prep') { ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(site.x, site.y, 38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
   // its health, once a pathogen has done it real damage (for good, until repaired): a bar below it, green to red

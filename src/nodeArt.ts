@@ -571,40 +571,39 @@ const LIGHTS: Partial<Record<string, number[][]>> = {
   iga3: [[0, -0.42], [0.265, -0.33], [0.445, -0.03], [0.35, 0.235], [0.17, 0.33], [0, 0.43], [-0.17, 0.33], [-0.35, 0.235], [-0.445, -0.03], [-0.265, -0.33]],
   igd3: Array.from({ length: 12 }, (_, i) => [Math.sin((i * Math.PI) / 6) * 0.41, 0.016 - Math.cos((i * Math.PI) / 6) * 0.41]),
 };
-/** The dye each IgG's arms are washed in, by the bacterium it is aimed at. (The stem and the letter stay the IgG's own
- *  blue, so it is never taken for another kind of node.) */
+/** The dye each IgG is washed in, by the bacterium it is aimed at. (Its shape, a Y, and its letter tell it from the other
+ *  kinds of node, whose colours some of these come near.) */
 export const IGG_DYE: Record<BacteriumType, string> = {
-  saureus: '#dc9a34', spneumo: '#a08cce', spyogenes: '#95407f', listeria: '#dc9cb4', nmening: '#a02a38', chlamydia: '#3f68ac',
-  mtb: '#74492e', ecoli: '#d8806a', kpneumo: '#98c6c6', salmonella: '#c2532a', paeruginosa: '#2a7c80', hpylori: '#7c9a48',
+  saureus: '#e09a2c', spneumo: '#9474c8', spyogenes: '#8e2a78', listeria: '#eab4cc', nmening: '#a81c30', chlamydia: '#2c58a8',
+  mtb: '#54301e', ecoli: '#ec9c80', kpneumo: '#e2d27a', salmonella: '#c84a1c', paeruginosa: '#14757a', hpylori: '#6e9a34',
 };
 /** Where an IgG's arms end in each form, and how large the bacterium held there is (shares of its span from the
  *  middle): an antibody's arms are the part of it that is made to fit. In the top form they sit under the gold points. */
 export const IGG_TIPS: Record<1 | 2 | 3, [u: number, v: number, size: number][]> = {
-  1: [[-0.265, -0.36, 0.36], [0.27, -0.36, 0.36]],
-  2: [[-0.4, -0.37, 0.24], [-0.2, -0.31, 0.24], [0.2, -0.31, 0.24], [0.4, -0.37, 0.24]],
-  3: [[-0.3, -0.22, 0.27], [0.3, -0.22, 0.27]],
+  1: [[-0.29, -0.36, 0.5], [0.295, -0.36, 0.5]],
+  2: [[-0.43, -0.37, 0.34], [-0.19, -0.35, 0.34], [0.19, -0.35, 0.34], [0.43, -0.37, 0.34]],
+  3: [[-0.29, -0.21, 0.4], [0.29, -0.21, 0.4]],
 };
-/** An IgG's picture made for one bacterium: its arms dyed, and that bacterium at the end of each. */
+/** An IgG's picture made for one bacterium: dyed from stem to arms, and that bacterium at the end of each arm. */
 function layIgg(c: CanvasRenderingContext2D, level: 1 | 2 | 3, foe: BacteriumType, span: number) {
-  const name = `igg${level}`, wash = (mode: GlobalCompositeOperation, a: number) => {
-    const g = c.createLinearGradient(0, -0.04 * span, 0, -0.24 * span); g.addColorStop(0, IGG_DYE[foe] + '00'); g.addColorStop(1, IGG_DYE[foe]);
-    c.save(); c.globalCompositeOperation = mode; c.globalAlpha = a; c.fillStyle = g; c.fillRect(-span, -span, span * 2, span); c.restore();
-  };
+  const name = `igg${level}`, dye = IGG_DYE[foe], [r, g, b] = [1, 3, 5].map((i) => parseInt(dye.slice(i, i + 2), 16)), grey = Math.round(0.3 * r + 0.59 * g + 0.11 * b);
+  const wash = (mode: GlobalCompositeOperation, a: number, ink: string) => { c.save(); c.globalCompositeOperation = mode; c.globalAlpha = a; c.fillStyle = ink; c.fillRect(-span, -span, span * 2, span * 2); c.restore(); };
   layPicture(c, name, span);
-  wash('color', 0.9); wash('soft-light', 0.7);
+  // (how light or deep the dye is, then its hue: the brush's own light and shade show through both)
+  wash('hard-light', 0.5, `rgb(${grey},${grey},${grey})`); wash('color', 0.88, dye);
   c.save(); c.globalCompositeOperation = 'destination-in'; layPicture(c, name, span); c.restore();
-  // (the letter's disc and the top form's gold points keep their own colours)
-  c.save(); c.beginPath();
-  if (level > 1) { const d = G_DISC[level as 2 | 3]; c.arc(0, d.y * span, d.r * span, 0, Math.PI * 2); } else c.arc(0, -0.01 * span, 0.19 * span, 0, Math.PI * 2);
-  if (level === 3) for (const sx of [-1, 1]) { c.moveTo(sx * 0.55 * span, -0.55 * span); c.lineTo(sx * 0.42 * span, -0.2 * span); c.lineTo(sx * 0.24 * span, -0.36 * span); c.closePath(); }
-  c.clip(); layPicture(c, name, span); c.restore();
   for (const [u, v, size] of IGG_TIPS[level]) {
     c.save(); c.translate(u * span, v * span); c.rotate(u < 0 ? -Math.PI / 4 : Math.PI / 4);
-    // (bare paper behind it, fading out: a slender one would be lost on an arm of its own colour)
-    const q = size * span * 0.44, g = c.createRadialGradient(0, 0, q * 0.45, 0, 0, q); g.addColorStop(0, 'rgba(251,243,222,0.92)'); g.addColorStop(1, 'rgba(251,243,222,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, q, 0, Math.PI * 2); c.fill();
-    layPicture(c, foe, size * span); c.restore();
+    // (the arm's end pales behind it: a slender one would be lost on an arm of its own colour)
+    const q = size * span * 0.42, pale = c.createRadialGradient(0, 0, q * 0.5, 0, 0, q); pale.addColorStop(0, 'rgba(251,243,222,0.9)'); pale.addColorStop(1, 'rgba(251,243,222,0)');
+    c.globalCompositeOperation = 'source-atop'; c.fillStyle = pale; c.beginPath(); c.arc(0, 0, q, 0, Math.PI * 2); c.fill();
+    c.globalCompositeOperation = 'source-over'; layPicture(c, foe, size * span); c.restore();
   }
+  // (the letter's disc and the top form's gold points keep their own colours, over all of it)
+  c.save(); c.beginPath();
+  if (level > 1) { const d = G_DISC[level as 2 | 3]; c.arc(0, d.y * span, d.r * span, 0, Math.PI * 2); } else c.arc(0, -0.01 * span, 0.19 * span, 0, Math.PI * 2);
+  if (level === 3) for (const sx of [-1, 1]) { c.moveTo(sx * 0.55 * span, -0.55 * span); c.lineTo(sx * 0.43 * span, -0.25 * span); c.lineTo(sx * 0.29 * span, -0.38 * span); c.closePath(); }
+  c.clip(); layPicture(c, name, span); c.restore();
 }
 const LIGHT_OF: Partial<Record<NodeType, string>> = { ifn: 'rgba(240,230,255,0.95)', iga: 'rgba(222,255,240,0.95)', igd: 'rgba(255,240,180,0.95)' };
 

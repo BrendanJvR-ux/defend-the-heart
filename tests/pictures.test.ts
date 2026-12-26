@@ -76,14 +76,14 @@ describe('An IgG looks made for its bacterium', () => {
     return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
   };
   const bugs = Object.keys(IGG_SKIN_OF) as (keyof typeof IGG_SKIN_OF)[];
-  it('every bacterium has a dye of its own for the arms, none close to another', () => {
+  it('every bacterium has a dye of its own, none close to another', () => {
     expect(Object.keys(IGG_DYE).sort()).toEqual([...bugs].sort());
-    for (const a of bugs) for (const b of bugs) if (a < b) { const p = lab(IGG_DYE[a]), q = lab(IGG_DYE[b]); expect(Math.hypot(...p.map((v, i) => v - q[i])), `${a} and ${b}`).toBeGreaterThan(17); }
+    for (const a of bugs) for (const b of bugs) if (a < b) { const p = lab(IGG_DYE[a]), q = lab(IGG_DYE[b]); expect(Math.hypot(...p.map((v, i) => v - q[i])), `${a} and ${b}`).toBeGreaterThan(24); }
   });
   it('in every form its arms end in that bacterium, clear of the letter and inside the picture\'s own room', () => {
     for (const l of [1, 2, 3] as const) {
       expect(IGG_TIPS[l].length, `form ${l}`).toBe(l === 2 ? 4 : 2);
-      for (const [u, v, size] of IGG_TIPS[l]) { expect(Math.hypot(u, v) - size / 2, `form ${l}`).toBeGreaterThan(0.15); expect(Math.abs(u) + size / 2, `form ${l}`).toBeLessThan(0.62); expect(-v + size / 2, `form ${l}`).toBeLessThan(0.62); }
+      for (const [u, v, size] of IGG_TIPS[l]) { expect(size, `form ${l}: large enough to read on the map`).toBeGreaterThanOrEqual(l === 2 ? 0.32 : 0.4); expect(Math.hypot(u, v) - size / 2, `form ${l}`).toBeGreaterThan(0.15); expect(Math.abs(u) + size / 2, `form ${l}`).toBeLessThan(0.62); expect(-v + size / 2, `form ${l}`).toBeLessThan(0.62); }
     }
   });
 });
