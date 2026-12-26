@@ -448,3 +448,8 @@ the owner's say-so (gh-pages c75e415, built from 7cca096). The owner tried it on
 well. The one small fault found on the way (three pages that stayed closed to a new player who loses in the very first wave)
 is mended and released since (gh-pages d300d27, built from 2269292; RELEASE_CHECKLIST.md, "After the first game, whatever its
 end"). Open, if wanted: the other kind of phone, Firefox and Samsung's browser.
+
+## The legal notes and the itch.io package (2026-12-26)
+
+Done: see RELEASE_CHECKLIST.md, "The legal notes, and a new itch.io package". Open, the owner's: the upload, with the AI
+disclosure and the visibility chosen there; the package again with the page's address once it is known.

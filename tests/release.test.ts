@@ -1,7 +1,7 @@
 // The release shell: the version shown is the package's, the page has its loading screen, nothing in the page or
 // the service worker assumes it is served from a site's root, and the service worker minds only its own caches.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { VERSION, VERSION_LABEL } from '../src/version';
 import { settingsHtml, loadSettings } from '../src/settings';
 
@@ -13,6 +13,20 @@ describe('version 1.0.0-rc.1', () => {
     expect(JSON.parse(read('package.json')).version).toBe(VERSION);
     expect(VERSION_LABEL).toBe('Defend the Heart — v1.0.0-rc.1');
     expect(settingsHtml(loadSettings())).toContain(VERSION_LABEL);
+  });
+});
+
+describe('Settings, About: whose it is, what it keeps, what it is not', () => {
+  const about = settingsHtml(loadSettings()).split('<h3>About</h3>')[1] ?? '';
+  it('says who holds the copyright, that nothing is collected, and that it is no medical advice', () => {
+    expect(about).toContain('© 2026 BrendanJvR-ux. All rights reserved.');
+    expect(about).toMatch(/collects no personal data/); expect(about).toMatch(/in this browser only/);
+    expect(about).toMatch(/not medical advice/); expect(about).toMatch(/Some effects flash/);
+  });
+  it('and what it says of the player\'s data is so: no source file sends anything over the network', () => {
+    const files = ['', 'three/'].flatMap((d) => readdirSync(`src/${d}`).map((f) => d + f)).filter((f) => f.endsWith('.ts') && f !== 'net.ts'); // (net.ts: unused, in no build)
+    expect(files.length).toBeGreaterThan(50);
+    for (const f of files) expect(read(`src/${f}`), f).not.toMatch(/\bfetch\(|XMLHttpRequest|new WebSocket|sendBeacon|RTCPeerConnection|new EventSource|document\.cookie|from '\.\/net'/);
   });
 });
 

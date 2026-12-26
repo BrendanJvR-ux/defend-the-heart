@@ -1699,3 +1699,6 @@ RELEASE_CHECKLIST.md, "After the first game, whatever its end").
 
 Lessons: in Apple's engine a container's own units (`cqi`) are not divided by `zoom`, so the style sheet uses none (a test
 keeps it so); a finger's landing is no consent for sound there; speed measured with other game tabs left open is worthless.
+
+On 2026-12-26 Settings, About gained a copyright line, a privacy note and a health note, and the itch.io package was made anew
+with everything since rc.1's (RELEASE_CHECKLIST.md, "The legal notes, and a new itch.io package"). Not pushed, not uploaded.

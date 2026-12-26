@@ -1116,6 +1116,18 @@ local build's. Seen on the live site, without console errors:
 
 Not checked for this change: a real phone, Firefox.
 
+## The legal notes, and a new itch.io package (2026-12-26; not pushed, not deployed, not uploaded)
+
+- [x] Settings, About says whose the game is (© 2026 BrendanJvR-ux, all rights reserved; the owner may want another name), that
+  it collects no personal data and keeps progress in the browser, and that it is no medical advice and some effects flash.
+- [x] A test keeps the privacy note true: no source file but the unused src/net.ts may send anything over the network.
+- [x] `release/defend-the-heart-v1.0.0-rc.1-itch.zip` made anew: 8 files, 400 kB zipped, 1,128 kB unpacked.
+- Checked: 1251 tests pass, 8 skipped; type check clean. The ZIP unpacked under /html/4821/dth/: the notes read on an iPhone 14's
+  window and at 1440×900, a wave started by touch, the title shown in a 960×540 frame, no worker, no error of the game's.
+- Not checked: itch.io itself; the flashes against the photosensitivity guidelines; the name against trademark registers.
+- The owner's on itch.io: the AI disclosure (yes: the commits name Claude as co-author), and the visibility (Restricted for a
+  closed beta). Once the page's address is known, `VITE_SITE_URL=<address> npm run itch` makes shared links lead to it.
+
 ## Files modified
 
 (since 58d11ff; `git diff --stat 58d11ff` has the whole list)
