@@ -1195,4 +1195,5 @@ package.json, .gitignore.
 ## Plainer placing, and what crowding costs shown on the map (2026-12-27)
 
 - [x] Tests (1339 passed), looked at in Chrome at computer and phone size, placed by touch in two engines.
-- [ ] Committed. [ ] Released. [ ] Played by a person.
+- [x] Committed and released on 2026-12-27 (main e435e66, gh-pages a3f2f4e): 1339 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded).
+- [ ] Played by a person, on a real phone.

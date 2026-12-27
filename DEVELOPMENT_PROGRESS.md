@@ -1804,3 +1804,5 @@ Asked for: placing more obvious (darker lines), the cursor allowed further away,
 - No rule of the fight changed; the snapping distances are in CONFIG, so the rules stamp did (16ngwqb -> 1lol6tf) and a replay made before today's change is labelled as from earlier rules.
 
 1339 tests passed. Looked at in Chrome at 1440 x 900 (heart, skin) and at 844 x 390 by touch; placing by touch in Chrome and in Apple's engine at one phone size. Not on a real phone.
+
+Released on 2026-12-27: main e435e66, gh-pages a3f2f4e, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md).

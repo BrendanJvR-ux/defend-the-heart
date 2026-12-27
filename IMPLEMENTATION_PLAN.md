@@ -477,4 +477,4 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 
 ## Plainer placing, and what crowding costs shown on the map (2026-12-27)
 
-Built and tested, not committed: see DEVELOPMENT_PROGRESS.md under the same heading.
+Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
