@@ -32,7 +32,7 @@ describe('the preview of a place', () => {
     expect(p.tone).toBe('warn'); expect(p.text).toContain(`Local efficiency: ${Math.round(P.crowdShare(c) * 100)}%`); expect(p.text).toContain(`${c} nodes concentrated in this area.`);
   });
   it('and before it is one: the next node this close costs strength; then who loses, and down to what', () => {
-    const s = bare(); fill(s, 'left', 2); expect(preview(s, next(s, 'left'), 'igm').text).toContain('One more this close and nodes here lose 5% strength.');
+    const s = bare(); fill(s, 'left', 2); expect(preview(s, next(s, 'left'), 'igm').text).toContain('One more this close and nodes here lose 15% strength.');
     fill(s, 'left', 3); const w = next(s, 'left'), p = preview(s, w, 'igm'), low = Math.min(...P.weakened(s, w).map((x) => x.share));
     expect(p.crowds).toEqual(P.weakened(s, w)); expect(p.share).toBe(P.crowdShare(P.crowdAt(s, w))); expect(p.text).toMatch(new RegExp(`Too close together: .*lose strength too, down to ${low * 100}%`));
   });

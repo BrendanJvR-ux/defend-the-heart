@@ -15,7 +15,7 @@ export const COMBOS: Record<ComboId, { name: string; pair: string; text: string;
   cascade: { name: 'Complement Cascade', pair: 'IgG + Complement', color: '#6a3a9a',
     text: 'An IgG strike on a pathogen carrying three or more complement marks bursts it open: a heavy hit for each mark, spreading to marked pathogens near it, and on from any it kills.' },
   net: { name: 'Immune Net', pair: 'IgA + Neutrophil', color: '#1e6a78',
-    text: 'An IgA hit coats a bacterium for a few seconds. A neutrophil that engulfs a coated bacterium, or one with coated bacteria round it, casts a net that takes two more bacteria close by, and goes on: up to three nets, past the IgA\'s reach too, before it is spent.' },
+    text: 'An IgA hit coats a bacterium for a few seconds. A neutrophil that engulfs a coated bacterium, or one with coated bacteria round it, casts one net that takes two more bacteria close by with it, those in capsules first, and is spent.' },
   antiviral: { name: 'Antiviral Cascade', pair: 'Interferon + Lymphocyte', color: '#2a7a4a',
     text: 'A lymphocyte that has passed through an interferon field is primed: it kills twice as many, and each virus it kills sends a ripple on to the nearest virus close by, and on again.' },
   degran: { name: 'Mass Degranulation', pair: 'IgE + Mast cell', color: '#a8341e',

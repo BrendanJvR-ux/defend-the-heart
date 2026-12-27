@@ -146,8 +146,8 @@ export function lossTag(ctx: Ctx, x: number, y: number, text: string, size: numb
 /** A node in a crowd wears a short arc of amber (burgundy at its worst) under it, longer the more it has lost. */
 export function crowdMark(ctx: Ctx, x: number, y: number, share: number) {
   if (share >= 1) return;
-  const half = 0.35 + (1 - share) * 3; ctx.save(); ctx.lineCap = 'round';
-  for (const [ink, lw] of [['rgba(253,246,228,0.85)', 8], [share <= 0.75 ? '#7d2430' : '#a35f0c', 4.4]] as const) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, 47, Math.PI / 2 - half, Math.PI / 2 + half); ctx.stroke(); }
+  const half = 0.35 + (1 - share) * 1.7; ctx.save(); ctx.lineCap = 'round';
+  for (const [ink, lw] of [['rgba(253,246,228,0.85)', 8], [share <= 0.7 ? '#7d2430' : '#a35f0c', 4.4]] as const) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, 47, Math.PI / 2 - half, Math.PI / 2 + half); ctx.stroke(); }
   ctx.restore();
 }
 

@@ -1,7 +1,7 @@
 // The Pathogen Field Guide's entries: what each kind is, how to tell it, what it does, and a tactical note drawn from
 // its actual behaviour (and a second, unlocked by defeating it two different ways).
 import { CONFIG, LEVELS, describeBug, type PathogenType } from './config';
-import { CMP, IFN_BACTERIA_SLOW, isVirus } from './sim';
+import { CMP, IFN_BACTERIA_SLOW, isVirus, scrapesNodes } from './sim';
 
 export interface GuideEntry { name: string; kind: string; looks: string; traits: string[]; note: string; second: string }
 
@@ -55,6 +55,7 @@ export function guideEntry(t: PathogenType): GuideEntry {
   if (st.ability) traits.push(st.ability);
   if (st.toxin) traits.push('Its toxin wears down the lymph nodes it passes close by, for good (repair them between waves).');
   if (isVirus(t) && CONFIG.virusDrain.dps > 0) traits.push('Drains a little health from the lymph nodes it passes close by, for good; nodes in an interferon\'s field are shielded.');
+  if (scrapesNodes(t)) traits.push('Scrapes a little health off the lymph nodes it passes close by, for good.');
   if (st.boss || !st.ability) {
     if (st.acidProof) traits.push('Acid-proof: stomach acid heals it.');
     if (st.regen) traits.push(`Heals ${st.regen} a second.`);

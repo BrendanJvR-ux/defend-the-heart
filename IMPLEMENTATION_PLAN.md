@@ -478,3 +478,7 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 ## Plainer placing, and what crowding costs shown on the map (2026-12-27)
 
 Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
+
+## A weaker Immune Net, dearer crowding, and every pathogen harming nodes (2026-12-27)
+
+Built and tested on 2026-12-27, not committed: see DEVELOPMENT_PROGRESS.md under the same heading.

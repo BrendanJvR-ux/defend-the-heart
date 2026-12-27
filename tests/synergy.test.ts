@@ -64,7 +64,7 @@ describe('Agglutination (IgM + Complement)', () => {
 });
 
 describe('Immune Net (IgA + Neutrophil)', () => {
-  it('a neutrophil engulfing an IgA-slowed bacterium sweeps up the slowed one beside it, and lives on', () => {
+  it('a neutrophil engulfing an IgA-slowed bacterium sweeps up the slowed one beside it', () => {
     const s = bare(), v = M.VESSEL_IDS[0], end = M.VESSELS[v].length;
     const a = mk(s, 'saureus', v, end - 120), b = mk(s, 'saureus', v, end - 140), loose = mk(s, 'saureus', v, end - 125);
     for (const p of [a, b, loose]) hold(p);
@@ -81,8 +81,8 @@ describe('Immune Net (IgA + Neutrophil)', () => {
     a.netT = 1e9; // only the one it meets is coated
     expect(sendUnit(s, 'neutrophil', v)).toBe(true);
     tick(s, 3);
-    // (the first net takes three; since 2026-12-26 the neutrophil goes on, so its next takes the one left)
-    expect([a, b, loose, third].filter((p) => p.hp <= 0).length).toBe(4); expect(s.stats.comboBest?.net).toBe(1 + S.net.extra);
+    // (one net, of three, and the neutrophil is spent: 2026-12-27)
+    expect([a, b, loose, third].filter((p) => p.hp <= 0).length).toBe(3); expect(s.stats.combos?.net).toBe(1); expect(s.stats.comboBest?.net).toBe(1 + S.net.extra);
   });
   it('coated bacteria round the one engulfed spring the net too; with no coating anywhere there is none', () => {
     for (const coated of [true, false]) {

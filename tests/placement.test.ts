@@ -112,7 +112,7 @@ describe('immune congestion', () => {
     const s = bare(), ids = along(s, 'left', 4); build(s, ids.slice(0, 3)); const w = M.siteById(ids[3]), was = P.weakened(s, w); expect(was.length).toBeGreaterThan(0);
     build(s, [ids[3]]); for (const x of was) expect(P.crowdShare(P.crowdOf(s, s.nodes.find((n) => n.id === x.id)!))).toBe(x.share);
   });
-  it('follows the table and stops at 75%', () => expect([1, 3, 4, 5, 6, 12].map(P.crowdShare)).toEqual([1, 1, 0.95, 0.85, 0.75, 0.75]));
+  it('follows the table and stops at 55%', () => expect([1, 3, 4, 5, 6, 12].map(P.crowdShare)).toEqual([1, 1, 0.85, 0.7, 0.55, 0.55]));
   it('takes from an attacker its damage alone, once, and gives it back when the crowd thins', () => {
     const s = bare(), ids = along(s, 'left', 6); build(s, [ids[0]]); const n = s.nodes[0], full = hitDamage(s, n, 'saureus'), crowd = () => P.crowdOf(s, n);
     build(s, ids.slice(1));

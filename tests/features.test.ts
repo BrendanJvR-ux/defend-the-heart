@@ -6,6 +6,7 @@ import * as M from '../src/level';
 import {
   type State, newGame, startWave, step, aliveCells, sendUnit, sendUnitCheck, buyUnit, buyUnitCheck, unitPrice,
   waveSpawns, abxAvailable, abxCheck, abxCost, drugFactor, deployAntibiotic, resumeGame, hurt, isVirus, BOSSES,
+  scrapesNodes,
 } from '../src/sim';
 import { NO_PERKS, freshCareer, snapshot, saveCareer, loadCareer, perksOf, type KV, type Perks } from '../src/career';
 import { SEALS, STEWARDSHIP, sealsEarned } from '../src/mastery';
@@ -200,6 +201,7 @@ describe('The Field Guide and permanent progress', () => {
     for (const t of Object.keys(CONFIG.pathogens) as PathogenType[]) {
       if (CONFIG.pathogens[t].toxin) expect(says(t), t).toMatch(/toxin wears down the lymph nodes/);
       if (isVirus(t)) expect(says(t), t).toMatch(/Drains a little health from the lymph nodes/);
+      if (scrapesNodes(t)) expect(says(t), t).toMatch(/Scrapes a little health off the lymph nodes/);
     }
   });
   it('what is said of cells against a boss is what they do to it', () => {

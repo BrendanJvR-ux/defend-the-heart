@@ -1806,3 +1806,18 @@ Asked for: placing more obvious (darker lines), the cursor allowed further away,
 1339 tests passed. Looked at in Chrome at 1440 x 900 (heart, skin) and at 844 x 390 by touch; placing by touch in Chrome and in Apple's engine at one phone size. Not on a real phone.
 
 Released on 2026-12-27: main e435e66, gh-pages a3f2f4e, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md).
+
+## A weaker Immune Net, dearer crowding, and every pathogen harming nodes (2026-12-27)
+
+Asked for: the Immune Net much weaker; nodes losing more attack damage when concentrated; every pathogen doing a little damage to a node it passes.
+
+- Immune Net: one net a neutrophil, three bacteria (was three nets, nine). `CONFIG.synergy.net.casts` 3 -> 1.
+- Crowding: 4, 5, 6 or more nodes close together work at 85%, 70%, 55% (were 95%, 85%, 75%); everything passing together leaves at least 40% (was 50%), so that troubles still count in a crowd.
+- `CONFIG.nodeScrape`: every pathogen that neither drains nodes (viruses, 1 a second as before) nor has a worse trick for them (Pseudomonas, HIV, flesh-eating strep) takes 0.1 of a node's 100 health a second within 130 px: about 1 for a staph walking past. Not stopped by interferon. Said on its card, in the Field Guide and in How to play.
+- Not asked for, and needed: with the net alone weakened, the simulated player who plays for combinations lost the heart at wave 7 on all six seeds (capsules outnumbered the nets it could pay for). An opened capsule now pays 12 energy (was 6), for any combination. Tried and dropped: fewer capsules (players without combinations then won the heart), a net that tears capsules open.
+- Two test limits changed: on Easy a career that never plays for combinations is asked to win up to the skin (it falls at the knee; it won all eleven before); a 5% step of starting energy may cost up to 60% of an organ's health (half before; the stomach swings by 16 of 28, won each time).
+- Rules stamp 1lol6tf -> 1k5ocbh: replays made before are labelled as from earlier rules.
+
+Balance lab, 48 careers: finished 60% (54% before; near-identical settings gave 60 to 63%). First try: heart 92, lungs 71, liver 92, kidney 97, spleen 94, marrow 53, stomach 65, lymph node 100, skin 84, knee 66, eye 86. 1343 tests passed (1342 in one run; the 40-match attack balance test ran out of time beside the others on a busy machine, and passed alone).
+
+Looked at in Chrome: one net on a file of eight staph took three; a crowd's slips and the preview at computer and phone size; a node worn by staph going by. Not on a real phone, nor by a person. Not committed, not released.

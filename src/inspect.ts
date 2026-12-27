@@ -3,7 +3,7 @@ import { attackOf } from './bossAi';
 import { CONFIG, NODE_TYPES, describeBug, type NodeType } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { shownPos, drawnSize } from './stage';
-import { soakOf, type State, type Pathogen, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes, bleeding, hindered } from './sim';
+import { soakOf, type State, type Pathogen, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes, scrapesNodes, bleeding, hindered } from './sim';
 import { esc } from './text';
 import { cellsAgainst } from './guide';
 import { weakness } from './wavePanel';
@@ -77,6 +77,7 @@ export function inspectHtml(s: State, q: Pathogen, nodes: readonly NodeType[] = 
   if (st.toxin) traits.push(`Its toxin wears down the lymph nodes near it (${st.toxin.dps} a second, for good).`);
   if (st.latches) traits.push(`Every ${st.latches.every} s it seizes the nearest lymph node (−${st.latches.hit} health, for good): silent until it seizes the next, or dies.`);
   if (drainsNodes(q.type)) traits.push(`Drains the lymph nodes it passes (${CONFIG.virusDrain.dps} a second, for good), but none in an interferon's field.`);
+  if (!q.decoy && scrapesNodes(q.type)) traits.push('Scrapes nodes it passes.');
   if (st.tramples) traits.push(`Tramples each lymph node it passes: −${st.tramples.hit} health for good, and out for ${st.tramples.stun} s.`);
   if (st.jumps && !st.ability) traits.push(q.jumped ? 'Has made its one jump.' : `Leaps once to another vessel, ${Math.round(st.jumps.at * 100)}% of the way in (now ${Math.round((q.s / VESSELS[q.vessel].length) * 100)}%).`);
   const rs = resistanceOf(s, q.type);

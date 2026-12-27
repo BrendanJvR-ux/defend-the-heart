@@ -90,18 +90,17 @@ describe('the Immune Net reaches the bacteria as they come', () => {
 
 describe('a cell sent as half of a pair is worth several sent alone', () => {
   const file = (s: State, type: 'saureus' | 'virus', n: number) => { const v = M.VESSEL_IDS[0]; return Array.from({ length: n }, (_, i) => { const p = mk(s, type, v, 700 - i * 60); still(p); return p; }); };
-  it('a neutrophil that casts a net goes on to cast more, past the reach of the IgA too; one with nothing coated takes one bacterium', () => {
+  it('a neutrophil casts one net, of three bacteria, and is spent; one with nothing coated takes one bacterium', () => {
     for (const coated of [false, true]) {
-      const s = bare(), ps = file(s, 'saureus', 12); if (coated) ps[0].netT = 99; // (the first it meets is enough: it carries the antibodies on)
+      const s = bare(), ps = file(s, 'saureus', 12); if (coated) ps[0].netT = 99; // (the first it meets is enough)
       sendUnit(s, 'neutrophil', M.VESSEL_IDS[0]); tick(s, 9);
-      expect(ps.filter((p) => p.hp <= 0).length).toBe(coated ? CONFIG.synergy.net.casts * (1 + CONFIG.synergy.net.extra) : 1);
+      expect(ps.filter((p) => p.hp <= 0).length).toBe(coated ? 3 : 1);
       expect(s.cells.length).toBe(0);
     }
-    expect(CONFIG.synergy.net.casts).toBeGreaterThanOrEqual(2);
   });
   it('a net takes the bacteria in capsules first', () => {
-    const s = bare(), ps = file(s, 'saureus', 5), c = CONFIG.synergy.net.casts; ps[0].netT = 99; ps[1].netT = 99; ps[2].capsule = true;
-    CONFIG.synergy.net.casts = 1; sendUnit(s, 'neutrophil', M.VESSEL_IDS[0]); tick(s, 9); CONFIG.synergy.net.casts = c;
+    const s = bare(), ps = file(s, 'saureus', 5); ps[0].netT = 99; ps[1].netT = 99; ps[2].capsule = true;
+    sendUnit(s, 'neutrophil', M.VESSEL_IDS[0]); tick(s, 9);
     expect(ps[0].hp <= 0 && ps[2].hp <= 0).toBe(true); expect(ps.filter((p) => p.hp <= 0).length).toBe(3);
   });
   it('a lymphocyte an interferon has primed kills more before it dies', () => {

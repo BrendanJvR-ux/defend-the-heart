@@ -45,7 +45,7 @@ export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, ke
         ${rules(
           rule('They divide.', `Every bacterium and virus splits in two if it lives ${split.bacterium.after === split.virus.after ? `${split.virus.after} s` : `long enough (${split.bacterium.after} s, a virus ${split.virus.after})`}: stop it sooner and there is one to kill, not two. A slowed one divides later.`),
           rule('Some bacteria come in a capsule,', `a jelly coat that lets ${pc(CONFIG.capsules.soak)} of the damage through. Only a combination opens it.`),
-          rule('Some harm nodes:', 'Pseudomonas poisons those it passes, HIV seizes one at a time, the flesh-eating strep tramples them, and every virus drains a little.'),
+          rule('All harm nodes a little', 'as they pass, viruses quickest. Worse: Pseudomonas poisons, HIV seizes one at a time, and the flesh-eating strep tramples.'),
           rule('Hijacker viruses', 'turn a white cell against your nodes.'),
           rule('Bosses', `end every organ, one up every vessel. A red ring filling round one means its attack is coming: hurt it enough before then and the attack is broken, for ${CONFIG.bossAi.interruptPay} energy.`))}`)}
       ${fold('Combinations and immune activation', `<p>Some nodes and cells work together. Bring a pair close together on one vessel, before it divides, and it goes off by itself, named on the map; from then on the Field Guide says what it does.</p>

@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, nodeAt, repairNode, repairCheck, repairPrice, nodeHp, broken, resumeGame, hurtsNodes, drainsNodes, nodeShielded, isVirus, type State, type LymphNode } from '../src/sim';
+import { newGame, startWave, nodeAt, repairNode, repairCheck, repairPrice, nodeHp, broken, resumeGame, hurtsNodes, drainsNodes, scrapesNodes, nodeShielded, isVirus, type State, type LymphNode } from '../src/sim';
 import { snapshot } from '../src/career';
 import { mk, tick, quiet, finishWave } from './players';
 
 const SKIN = LEVELS.findIndex((l) => l.id === 'skin');
 /** A wave on the skin with nothing else on the map, one IgM on the first vessel and a tough, still pathogen beside it. */
-function beside(type: 'paeruginosa' | 'necrotizer' | 'virus' | 'jumper' | 'hijacker', before = 0): { s: State; n: LymphNode; at: number } {
+function beside(type: 'saureus' | 'paeruginosa' | 'necrotizer' | 'virus' | 'jumper' | 'hijacker', before = 0): { s: State; n: LymphNode; at: number } {
   const s = newGame(SKIN); startWave(s); quiet(s);
   const n = s.nodes[0], site = M.siteById(n.site), at = M.nearestOnVessel(M.VESSELS[n.vessel], site.anchor).s;
   const keep = mk(s, 'saureus', M.VESSEL_IDS[M.VESSEL_IDS.length - 1], 0); keep.hp = keep.maxHp = 1e9; keep.slow = 1e-6; keep.slowT = 1e9;
@@ -57,6 +57,25 @@ describe('Pathogens that damage lymph nodes', () => {
     const staph = mk(s, 'saureus', n.vessel, at + 20), ps = mk(s, 'paeruginosa', n.vessel, at - 30);
     for (const p of [staph, ps]) { p.hp = p.maxHp = 1e6; p.slow = 1e-6; p.slowT = 1e9; }
     tick(s, 2); expect(ps.maxHp - ps.hp).toBeGreaterThan(0); expect(staph.hp).toBe(staph.maxHp);
+  });
+});
+
+describe('Every other pathogen scrapes the nodes it passes', () => {
+  it('no kind passes a node without harm: it scrapes, drains, or has a worse trick of its own', () => {
+    const kinds = Object.keys(CONFIG.pathogens) as (keyof typeof CONFIG.pathogens)[];
+    for (const k of kinds) expect(scrapesNodes(k), k).toBe(!drainsNodes(k) && !hurtsNodes(k));
+    expect(scrapesNodes('saureus') && scrapesNodes('ecoli') && scrapesNodes('colony')).toBe(true);
+  });
+  it('a bacterium beside a node takes a little of its health, for good, less than a virus does; one far away none', () => {
+    const { s, n } = beside('saureus'); tick(s, 10);
+    expect(n.wear).toBeCloseTo(CONFIG.nodeScrape.dps * 10, 1); expect(n.off).toBeFalsy(); expect(CONFIG.nodeScrape.dps).toBeLessThan(CONFIG.virusDrain.dps);
+    const far = beside('saureus', 400); tick(far.s, 2); expect(far.n.wear ?? 0).toBe(0);
+  });
+  it('one walking past at its own pace takes about 1 of the node\'s 100', () => {
+    const { s, n } = beside('saureus', 160), p = s.pathogens[s.pathogens.length - 1]; p.slow = 1; p.slowT = 0; tick(s, 14); expect(n.wear).toBeGreaterThan(0.5); expect(n.wear).toBeLessThan(1.5);
+  });
+  it('a copy a mimic makes does none', () => {
+    const { s, n } = beside('saureus'); s.pathogens[s.pathogens.length - 1].decoy = true; s.nodes = [n]; n.off = true; n.knocked = true; tick(s, 2); expect(n.wear ?? 0).toBe(0);
   });
 });
 

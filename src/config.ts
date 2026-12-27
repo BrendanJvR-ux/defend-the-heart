@@ -187,7 +187,7 @@ export const CONFIG = {
     /** Vascular overload: this many nodes on one vessel bring this many percent more pathogens up it (never added up). */
     overload: [{ from: 5, pct: 10 }, { from: 9, pct: 20 }],
     /** Immune congestion: nodes within `radius` diameters of a node (itself counted), and the share of its strength left. */
-    congestion: { radius: 3, steps: [{ from: 4, share: 0.95 }, { from: 5, share: 0.85 }, { from: 6, share: 0.75 }] },
+    congestion: { radius: 3, steps: [{ from: 4, share: 0.85 }, { from: 5, share: 0.7 }, { from: 6, share: 0.55 }] },
     /** Moving a node between waves: a share of what its kind costs to build. */
     moveCost: 0.2,
     /** The special places: how near one a node must stand, and what each gives. */
@@ -206,7 +206,7 @@ export const CONFIG = {
     leap: { warn: 0.6, crowd: 3, ahead: 170, chance: 0.5, limit: 0.75 },
     /** Limits on what adds up: passing troubles, wear and congestion together leave at least `floor` of a node's
      *  strength; support, place and last stand together add at most up to `bonus`. */
-    limits: { floor: 0.5, bonus: 2 },
+    limits: { floor: 0.4, bonus: 2 },
     /** Each organ's special places (a share of the way along the organ's own stretch, and the side), its narrow and wide
      *  stretches, and whether its vessels inflame. */
     organs: {
@@ -275,6 +275,10 @@ export const CONFIG = {
   /** Every virus (viral bosses too) drains the lymph nodes it passes close by: `dps` of a node's health a second within
    *  `reach` of it, for good, like Pseudomonas' toxin but slight. A node inside an interferon's field is shielded. */
   virusDrain: { dps: 1, reach: 130 },
+  /** Every other pathogen scrapes the nodes it passes, more slightly still (they are slower, so near a node for longer):
+   *  `dps` of a node's health a second within `reach`, for good. Those with a worse trick of their own (toxin, trampling)
+   *  keep to that; an interferon is no shield from it. */
+  nodeScrape: { dps: 0.1, reach: 130 },
   /** How the organ shows its condition (drawn and heard only: nothing here changes how a game plays). `bands`: the
    *  shares of health where it turns stressed, damaged, severe and critical. `weakBeat`: how much weaker an irregular
    *  beat can be; `dropped`: the share of beats dropped at the most irregular. `fail`: seconds the failure takes before
@@ -285,7 +289,7 @@ export const CONFIG = {
    *  more, no bosses) to `hold` of their speed for `for` s, each taking `share` of the hit; once a node every `cooldown`
    *  s. `net`: an IgA hit coats a bacterium for `coat` s (or as long as it slows it, if longer); a neutrophil engulfing a
    *  bacterium that is coated, or has coated ones round it, takes up to `extra` more bacteria within `radius` (coated first),
-   *  and goes on to the next, `casts` nets in all before it is spent.
+   *  and casts `casts` nets in all before it is spent.
    *  `antiviral`: a lymphocyte that has been through an interferon field kills `primed` more, and each of its kills ripples `hops` times to the nearest virus within
    *  `radius` (a boss loses `bossShare` of its health). `degran`: a mast cell bursting by a pathogen struck by
    *  an IgE in the last `primed` s, or in the reach of an IgE node that struck in the last `armed` s, does ×`damage`
@@ -299,7 +303,7 @@ export const CONFIG = {
   synergy: {
     cascade: { marks: 3, burst: 9, spread: 6, radius: 80, depth: 3 },
     agglut: { marks: 2, radius: 60, hold: 0.08, for: 0.9, share: 0.5, cooldown: 3 },
-    net: { extra: 2, radius: 170, coat: 6, casts: 3 },
+    net: { extra: 2, radius: 170, coat: 6, casts: 1 },
     antiviral: { hops: 3, radius: 120, bossShare: 0.08, primed: 2 },
     degran: { primed: 3, armed: 3, refund: 0.5, damage: 1.5, reach: 1.25, stun: 1.0, cooldown: 5 },
     gain: { cascade: 10, net: 8, antiviral: 7, degran: 14, agglut: 8 } as Record<'cascade' | 'net' | 'antiviral' | 'degran' | 'agglut', number>,
@@ -314,8 +318,8 @@ export const CONFIG = {
    *  the vessels the organ's bacteria use most, so that a pair of defences built for them serves again. What nodes and cells do to one is cut to `soak`; a neutrophil on its own
    *  takes only `grip` of its health. Any immune combination that catches one opens the capsule
    *  for good, and pays `pays` energy, so
-   *  that a combination helps to pay for itself. Halves of an encapsulated mother keep it. Antibiotics, fever and the like go through. */
-  capsules: { soak: 0.15, grip: 0.35, pays: 6, from: 2, heart: 6, share: 0.4, more: 0.06, max: 0.7, every: 3 },
+   *  that a combination helps to pay for itself. (`pays` 6 until the Immune Net was cut from nine bacteria to three, 2026-12-27.) Halves of an encapsulated mother keep it. Antibiotics, fever and the like go through. */
+  capsules: { soak: 0.15, grip: 0.35, pays: 12, from: 2, heart: 6, share: 0.4, more: 0.06, max: 0.7, every: 3 },
   vitals: { bands: [0.8, 0.6, 0.4, 0.2] as [number, number, number, number], weakBeat: 0.55, dropped: 0.18, fail: 2.2, failReduced: 0.7, recover: 1.6, alarmEvery: 2.6 },
   /** Lymph node evolution: every node starts in its first form; between waves the player can raise it, with energy, to its
    *  second and then its third, for the rest of the organ (the next organ starts afresh). `energy`: the price of each

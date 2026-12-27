@@ -2295,6 +2295,8 @@ export const SPLASH_RADIUS = 45;
 export const hurtsNodes = (t: PathogenType) => { const st = CONFIG.pathogens[t]; return !!(st.toxin || st.latches || st.tramples); };
 /** Does this kind drain the nodes it passes (every virus does, a little)? */
 export const drainsNodes = (t: PathogenType) => isVirus(t) && CONFIG.virusDrain.dps > 0;
+/** Does this kind scrape the nodes it passes (every one that neither drains nor has a worse trick for them)? */
+export const scrapesNodes = (t: PathogenType) => !isVirus(t) && !hurtsNodes(t) && CONFIG.nodeScrape.dps > 0;
 /** Is this node inside a working interferon's field (and so shielded from viruses draining it)? */
 export function nodeShielded(s: State, n: LymphNode): boolean {
   const site = siteById(n.site);
@@ -2356,18 +2358,20 @@ export function trampleNext(s: State, p: Pathogen): { node: LymphNode; gap: numb
   return node && { node, gap };
 }
 /** Pseudomonas' toxin wears down the nodes near it; HIV seizes the nearest node every few seconds; the flesh-eating
- *  strep tramples each node it passes. Then every node's silence is brought up to date. */
+ *  strep tramples each node it passes; viruses drain and all others scrape those they pass. Then every node's silence is brought up to date. */
 function hurtNodes(s: State, dt: number) {
-  const VD = CONFIG.virusDrain;
+  const VD = CONFIG.virusDrain, NS = CONFIG.nodeScrape;
+  const at = s.pathogens.length ? s.nodes.map((n) => siteById(n.site)) : []; // where each stands, looked up once a step
   let guard: Map<number, boolean> | null = null; // which nodes an interferon shields, worked out once a step if needed
   for (const p of s.pathogens) {
-    const st = CONFIG.pathogens[p.type], drains = drainsNodes(p.type);
-    if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(st.toxin || st.latches || st.tramples || drains)) continue;
+    const st = CONFIG.pathogens[p.type], drains = drainsNodes(p.type), scrapes = !p.decoy && scrapesNodes(p.type);
+    if (p.hp <= 0 || p.s <= 0 || hidden(s, p) || !(st.toxin || st.latches || st.tramples || drains || scrapes)) continue;
     const q = pathogenPos(p);
     if (drains) {
       guard ??= new Map(s.nodes.map((n) => [n.id, nodeShielded(s, n)]));
       for (const n of s.nodes) { if (guard.get(n.id)) continue; const site = siteById(n.site); if (Math.hypot(site.x - q.x, site.y - q.y) <= VD.reach) wearNode(s, n, VD.dps * dt); }
     }
+    if (scrapes) for (let i = 0; i < at.length; i++) { const dx = at[i].x - q.x, dy = at[i].y - q.y; if (dx * dx + dy * dy <= NS.reach * NS.reach) wearNode(s, s.nodes[i], NS.dps * dt); }
     if (st.toxin) for (const n of s.nodes) { const site = siteById(n.site); if (Math.hypot(site.x - q.x, site.y - q.y) <= st.toxin.reach) wearNode(s, n, st.toxin.dps * dt); }
     if (st.latches) {
       p.latchT = (p.latchT ?? 1) - dt;
