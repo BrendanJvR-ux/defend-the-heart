@@ -473,4 +473,4 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 
 ## Nodes anywhere along the vessels (2026-12-27)
 
-Built, tested and committed on 2026-12-27, not released: see DEVELOPMENT_PROGRESS.md under the same heading.
+Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.

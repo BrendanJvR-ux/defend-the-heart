@@ -1790,3 +1790,5 @@ The owner's brief: free placement in place of fixed sites, with overload and con
 Tests: tests/placement.test.ts, tests/placeInfo.test.ts, tests/anatomy.test.ts (new); the tests that asked for "+" marks, empty sites or old wording were rewritten for the new rules. Last whole run: 1333 passed, 1 timed out while other programs loaded the Mac (the 40 simulated duels, limit 60 s); alone it passed in 12 s, attackers taking 43%. Rules cost about 15% more time than before (a scripted career 9.2 s against 8.1 s), a drawn frame 0.6 to 1.3 ms, within about 0.2 ms of the released version.
 
 Not done: played by a person; a real phone; Firefox. The development-only 3D prototype (src/three) still draws the old sites.
+
+Released on 2026-12-27: main f904fe0, gh-pages 5ba247a, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md). All 1334 tests passed in the release's run.
