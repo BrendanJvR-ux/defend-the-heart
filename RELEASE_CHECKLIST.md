@@ -1207,5 +1207,5 @@ package.json, .gitignore.
 ## Nodes further apart, new hits, the gallbladder back, and a fall in Endless (2026-12-27)
 
 - [x] Every test passed (1353), types clean; an endless fall, hits in a played wave and placing by touch seen in headless Chrome, no errors.
-- [ ] Released.
+- [x] Released on 2026-12-27 (main 3997f14, gh-pages 8c57754): 1353 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded).
 - [ ] Not tested: a real phone, a person playing.

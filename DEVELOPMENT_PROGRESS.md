@@ -1848,3 +1848,4 @@ close; better impact animation; the gallbladder's picture back; a fall in an end
   held with 4 health left). Rules stamp 1ncmxk1, so older replays say they are from earlier rules.
 - **Seen on screen** (headless Chrome): an endless fall, reload, second try and new run; a played wave with hits and worn
   nodes at 1440×900 and 844×390; placing by touch at one phone size. Not tested: a real phone, a person playing.
+- **Released on 2026-12-27** (main 3997f14, gh-pages 8c57754): 1353 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded).

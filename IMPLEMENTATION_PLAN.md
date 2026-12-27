@@ -485,4 +485,4 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 
 ## Nodes further apart, new hits, the gallbladder back, and a fall in Endless (2026-12-27)
 
-Built, tested and committed on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
+Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
