@@ -50,7 +50,7 @@ import { pathogenAt, inspectHtml } from './inspect';
 import { backRow, esc, forTouch, destroyed } from './text';
 import { fadeWhenMore } from './moreFade';
 import { loadTelemetry, saveTelemetry, freshTelemetry, recordOrganEnd, recordCard, recordFrame, telemetryHtml, countEvent, recordFirst, recordDay, recordSeconds, SLOW_FRAME, type Telemetry, type EventGroup } from './telemetry';
-import { organScale, draw, bossTags, waveTags, setView, vp, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, tooSoon, QUALITY, failing, failProgress, type View } from './draw';
+import { organScale, draw, bossTags, waveTags, setView, vp, screenToMap, planTagAt, vesselWidth, prepareOrgan, setLook, motion, display, tooSoon, QUALITY, failing, failProgress, showCrossing, clearCrossing, type View } from './draw';
 import { canvasDensity, autoScale, frameToScreen, NO_INSETS, type Insets, stripRoom } from './viewport';
 import { createPhoneNotes } from './phoneNotes';
 import { comingOnBar, layoutFor, panelShows, railShows, type LayoutKind, type PanelMode } from './panelState';
@@ -66,9 +66,9 @@ import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { pairCover } from './pairs';
 import { type ComboId } from './synergy';
 import { soakOf, nodeLevel, moveCheck, moveCost, roomCheck } from './sim';
-import { drawSpecial } from './placeArt';
-import { nodesOn, reached, crowdOf, stretches, snap as snapTo, specials, SPECIAL, overloaded, countsOf, projected } from './placement';
-import { placingHtml, PLACE_LESSONS, preview as previewPlace, vesselFacts, overloadLine, type Preview } from './placeInfo';
+import { drawSpecial, pulseVessel, sealAt } from './placeArt';
+import { nodesOn, reached, crowdOf, stretches, snap as snapTo, specials, SPECIAL, overloaded, countsOf, inflammationOf, type Inflammation } from './placement';
+import { placingHtml, PLACE_LESSONS, preview as previewPlace, previewHtml, vesselFacts, vesselCardHtml, forecast, forecastHtml, crossing, type Preview } from './placeInfo';
 import { bestPlace } from './defender';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, placeKindsHtml, type KindRow, waveEndHtml, guideLine } from './wavePanel';
 import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, feedbackMessage, FEEDBACK_CHARS, type Rating } from './firstHour';
@@ -408,11 +408,11 @@ const reachCircles = (site: map.Site) => map.VESSEL_IDS.flatMap((v) => { const V
 function renderSlip(q: Preview | null) {
   document.body.classList.toggle('placing', !!view.pick);
   setHidden(placeSlip, !q); if (!q) { slipSig = ''; return; }
-  const move = !!view.moving, sig = `${q.site.id}${view.pick}${q.text}${q.cost}${view.touch}`;
+  const move = !!view.moving, n = movingNode(), brief = layout === 'compact', sig = `${q.site.id}${view.pick}${q.text}${q.cost}${view.touch}${brief}${q.vessel.next?.join() ?? ''}${q.vessel.nodes.join()}`;
   if (sig === slipSig) return; slipSig = sig;
-  const word = q.ok ? (move ? 'Move' : 'Place') : 'Not here', lines = q.lines.slice(0, layout === 'compact' ? 3 : 6).map((l) => `<p class="${l.tone}">${esc(l.text)}</p>`).join('');
   placeSlip.className = `popover placeSlip ${q.tone}${view.touch ? ' touch' : ''}`;
-  setHtml(placeSlip, `<h3>${move ? 'Move' : 'Place'} ${esc(CONFIG.nodes[view.pick!].short)} <b>${q.cost ? `${q.cost} energy` : 'free'}</b></h3>${lines}${view.touch ? `<div class="slipDo"><button data-slip="yes" class="primary" ${q.ok ? '' : 'disabled'}>${word}</button><button data-slip="no">Cancel</button></div>` : ''}`);
+  // (the node by its own name, as its card has it; its vessel before and after; local crowding apart: src/placeInfo.ts)
+  setHtml(placeSlip, previewHtml(q, { name: `${nodeClass(view.pick!)} ${nodeTitle(view.pick!, n ? nodeLevel(n) : 1)}`, move, brief, touch: view.touch }));
   layBeside(placeSlip, vp.toScreen(q.site.x, q.site.y), [organBox(vp.to, organRing(), 0.5), ...s.nodes.map((n) => siteById(n.site)).concat(q.site).map((x) => ({ ...vp.toScreen(x.x, x.y), r: 40 * vp.scale, weight: 0.4 })), ...reachCircles(q.site)], undefined, 44 * vp.scale + 12);
 }
 placeSlip.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-slip]'); if (!b || b.disabled) return; if (b.dataset.slip === 'yes' && view.ghost) setDown(view.ghost.site); else dropKind(true); });
@@ -438,9 +438,9 @@ function stepGhost(dir: 'left' | 'right' | 'up' | 'down') {
 }
 /** A vessel looked at between waves: what stands on it, what comes up it, what its shape does. */
 function openVessel(v: VesselId) {
-  const e = map.entryOf(v), f = vesselFacts(s, e), hide = waveHidden(s), row = (a: string, b: string, cls = '') => `<li${cls ? ` class="${cls}"` : ''}><span>${a}</span><b>${b}</b></li>`;
+  const e = map.entryOf(v), f = vesselFacts(s, e);
   closeSite(); view.vesselOpen = e; popoverIs('vesselCard');
-  popover.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button><h3>${esc(f.name)}</h3><ul class="facts">${row('Nodes', String(f.nodes))}${hide || (s.attack && !s.plan) ? '' : row('Incoming pathogens', String(f.incoming))}${row('Vascular overload', f.pct ? `+${f.pct}%` : 'none', f.pct ? 'warn' : '')}${f.more && !hide ? row('Additional pathogens', `+${f.more}`, 'warn') : ''}</ul>${f.notes.map((x) => `<p class="sub">${esc(x)}</p>`).join('')}`;
+  popover.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button>${vesselCardHtml(f)}`;
   const q = map.pointAt(map.VESSELS[v], map.alongOwn(v, 0.35)); popover.hidden = false; layBeside(popover, vp.toScreen(q.x, q.y), [organBox(vp.to, organRing(), OFF_ORGAN)], undefined, 40);
   popover.setAttribute('aria-label', f.name); popover.focus({ preventScroll: true });
 }
@@ -2865,11 +2865,8 @@ function renderPanel() {
 /** The kinds of node to build from, each at the price the ring asks for it. */
 const kindRows = (): KindRow[] => shown().nodes.map((t) => { const cost = nodeCost(s, t); return { type: t, name: nodeClass(t), title: nodeTitle(t, 1), cost, blurb: CONFIG.nodes[t].blurb, fresh: shown().fresh.has(t), why: cost > s.energy ? `Costs ${cost} energy: you have ${s.energy}.` : '' }; });
 let byListOpen = false;
-/** The vessels with too many nodes on them, and what that brings up each in the coming wave. */
-function overloadHtml(): string {
-  const hide = waveHidden(s), over = Object.entries(projected(s)).filter(([, q]) => q.pct);
-  return over.map(([v, q]) => `<p class="notice overload${q.pct >= 20 ? ' danger' : ''}"><b>${esc(vesselName(v))}, ${q.nodes} nodes.</b> ${overloadLine(q.pct)}${q.more && !hide ? ` ${q.base + q.more} instead of ${q.base}; the extra pay no energy.` : !q.base && !hide ? ' None come up it this time.' : ''}</p>`).join('');
-}
+/** The next wave vessel by vessel, while any is inflamed: what was due, what its state adds, what comes (src/placeInfo.ts). */
+const overloadHtml = (): string => (s.attack && !s.plan ? '' : forecastHtml(forecast(s)));
 /** How much of a vessel a pair covers (src/pairs.ts), worked out once for each set of nodes: the card asks every frame. */
 let coverOf = { key: '', seen: new Map<string, 'all' | 'part' | 'none'>() };
 function pairCovers(id: ComboId, v: VesselId) {
@@ -3157,6 +3154,7 @@ function renderHud() {
   if (document.title !== `Defend the ${organTitle(s.level)}`) document.title = `Defend the ${organTitle(s.level)}`;
   setText($('hp'), `${s.heartHp}/${L.hp}`);
   setStyle($('hpbar'), 'width', `${(s.heartHp / L.hp) * 100}%`);
+  setStyle($('hptrail'), 'width', `${(s.heartHp / L.hp) * 100}%`);
   $('hpbar').parentElement!.classList.toggle('low', s.heartHp / L.hp <= 0.35);
   { // the organ's aid from the laboratory, beside its health: what is left of the reserve, and a second chance held
     const res = s.aid?.reserve ?? 0, sec = s.aid?.second ?? 0, el = $('aid'), key = `${res}:${sec}`;
@@ -3449,6 +3447,7 @@ function describeMap() {
 }
 
 // ── One-time tips: each new rule explained once, the first time it matters ──
+const ORDINAL: Record<number, string> = { 4: 'fourth', 5: 'fifth', 6: 'sixth', 8: 'eighth', 9: 'ninth', 10: 'tenth' };
 /** Before wave n of the heart, in a campaign (not endless). */
 const heartWave = (n: number) => s.level === 0 && !s.endless && s.phase === 'prep' && s.wave === n;
 const heartSays = (id: HeartTipId) => heartTip(id, s, comingSpawns(), map.entryOf, vesselName, keyLabel(settings.keys.pause));
@@ -3464,11 +3463,17 @@ const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
 /** A boss on the map that your cells can reach. */
 const bossMet = () => s.pathogens.find((p) => p.hp > 0 && p.s > 0 && CONFIG.pathogens[p.type].boss && !CONFIG.pathogens[p.type].ignoresCells);
 /** `done`: what it teaches has been done already, so it goes, or never comes. */
-const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: string; body: string | (() => string); /** Points on the map it speaks of: circled while it stands. */ show?: () => { x: number; y: number }[] }[] = [
+const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: string; body: string | (() => string); /** Points on the map it speaks of: circled while it stands. */ show?: () => { x: number; y: number }[];
+  /** Its moment is this one (a rule about to be met for the first time): it is not held over for having followed another. */ now?: boolean }[] = [
   // where nodes stand: told before it costs anything
-  { id: 'overloadSoon', when: () => s.phase === 'prep' && !s.attack && map.ENTRY_IDS.some((v) => nodesOn(s, v) >= 3), title: 'Spread your nodes',
-    body: `A vessel with ${CONFIG.placement.overload[0].from} nodes or more on it is overloaded: ${CONFIG.placement.overload[0].pct}% more pathogens come up it every wave, and ${CONFIG.placement.overload[1].pct}% more from ${CONFIG.placement.overload[1].from}. Up to ${CONFIG.placement.overload[0].from - 1} cost nothing. Click a vessel between waves to see how it stands.` },
-  { id: 'crowdSoon', when: () => s.phase === 'prep' && !s.attack && s.nodes.some((n) => crowdOf(s, n) >= 3), title: 'Nodes need room',
+  // (vessel inflammation: said once as the fifth node on a vessel comes near, and once more before the ninth)
+  { id: 'inflamed5', when: () => s.phase === 'prep' && !s.attack && map.ENTRY_IDS.some((v) => nodesOn(s, v) >= CONFIG.placement.overload[0].from - 1), title: 'Vessel inflammation',
+    body: `Too many lymph nodes inflame a vessel. A ${ORDINAL[CONFIG.placement.overload[0].from] ?? `${CONFIG.placement.overload[0].from}th`} node attracts ${CONFIG.placement.overload[0].pct}% more pathogens here. Spread your defences or accept the risk. Click a vessel between waves to see how it stands.`,
+    now: true, show: () => s.nodes.filter((n) => nodesOn(s, map.entryOf(n.vessel)) >= CONFIG.placement.overload[0].from - 1).map((n) => siteById(n.site)) },
+  { id: 'inflamed9', when: () => s.phase === 'prep' && !s.attack && map.ENTRY_IDS.some((v) => nodesOn(s, v) >= CONFIG.placement.overload[1].from - 1), title: 'Severe inflammation',
+    body: `Severe inflammation attracts ${CONFIG.placement.overload[1].pct}% more pathogens, in place of the ${CONFIG.placement.overload[0].pct}%: it comes with the ${ORDINAL[CONFIG.placement.overload[1].from] ?? `${CONFIG.placement.overload[1].from}th`} node on a vessel. Consider upgrading your existing defences.`,
+    now: true, show: () => map.ENTRY_IDS.filter((v) => nodesOn(s, v) >= CONFIG.placement.overload[1].from - 1).map((v) => sealAt(v)) },
+  { id: 'crowdSoon', when: () => s.phase === 'prep' && !s.attack && s.nodes.some((n) => crowdOf(s, n) >= 3), title: 'Local crowding',
     body: () => { const C = CONFIG.placement.congestion.steps, p = (k: number) => `${Math.round(k * 100)}%`; return `Three nodes close together work at full strength. A fourth brings each of them down to ${p(C[0].share)}, a fifth to ${p(C[1].share)}, more to ${p(C[2].share)}. A preview shows it before you pay.`; },
     show: () => s.nodes.filter((n) => crowdOf(s, n) >= 3).map((n) => siteById(n.site)) },
   ...PLACE_LESSONS.map((x) => ({ id: `place-${x.organ}`, when: () => s.phase === 'prep' && !s.attack && !s.endless && levelDef(s).id === x.organ, title: x.title, body: x.body,
@@ -3545,8 +3550,8 @@ function tips(dt: number) {
   if (tipShown) { tipStood += dt; setHidden(tipEl, false); placeTip(); return; }
   placeTip();
   // one new tip a build phase or wave at most, so a new player is not handed a stack of them at once
-  if (tipDoneAt === tipMoment()) return;
-  const t = TIPS.find((x) => !career.tips.includes(x.id) && x.when());
+  // (but one whose moment is now, a rule about to be met for the first time, is not put off for that)
+  const said = tipDoneAt === tipMoment(), t = TIPS.find((x) => (!said || x.now) && !career.tips.includes(x.id) && x.when());
   if (!t) return;
   tipShown = t.id; tipCame = tipMoment(); tipStood = 0;
   tipEl.innerHTML = `<h3>${esc(t.title)}</h3><p>${esc(forTouch(typeof t.body === 'function' ? t.body() : t.body))}</p><button data-act="tipOk">Got it</button>`;
@@ -3639,6 +3644,28 @@ function recordCombos() {
   sfx.announce();
 }
 $('discovery').addEventListener('click', () => { if (openNote($('discovery'))) { discoveryT = 12; return; } $('discovery').hidden = true; discoveryT = 0; });
+// ── Vessel inflammation: a vessel the nodes on it carry over a threshold is told once, as it happens ──
+/** Each vessel's state when it was last looked at, for the game on screen. */
+let inflSeen: { of: State | null; map: object | null; states: Record<VesselId, Inflammation> } = { of: null, map: null, states: {} };
+/** A notice beside the vessel's mouth for a couple of seconds, a swell along its walls and a quiet cue: never for a game
+ *  just loaded, started again or watched (it is taken as it stands), and never twice for one state. A node moved from one
+ *  vessel to another can change both: the worse news is the one said, and both vessels are seen to change. */
+function inflameWatch(now: number) {
+  const here: Record<VesselId, Inflammation> = Object.fromEntries(map.ENTRY_IDS.map((e) => [e, inflammationOf(nodesOn(s, e))]));
+  if (inflSeen.of !== s || inflSeen.map !== map.VESSELS || !gameShown || !!watching || planning() || s.phase !== 'prep') {
+    if (inflSeen.of !== s || inflSeen.map !== map.VESSELS) clearCrossing();
+    inflSeen = { of: s, map: map.VESSELS, states: here }; return;
+  }
+  const crossed = map.ENTRY_IDS.flatMap((e) => { const c = crossing(inflSeen.states[e] ?? 'stable', here[e]); return c ? [{ e, c }] : []; });
+  if (!crossed.length) return;
+  inflSeen.states = here;
+  const rank = { bad: 0, warn: 1, good: 2, synergy: 3 } as const, [first, ...rest] = crossed.sort((a, b) => rank[a.c.tone] - rank[b.c.tone]), t = now / 1000;
+  showCrossing(first.e, { title: first.c.title, body: first.c.body, state: first.c.state, good: first.c.tone === 'good' }, t);
+  for (const x of rest) pulseVessel(x.e, x.c.state, t);
+  sfx.inflame(first.c.tone === 'good' ? 'eased' : first.c.state === 'severe' ? 'severe' : 'inflamed');
+  notices.say(`${vesselName(first.e)}: ${first.c.title}. ${first.c.body}`);
+  lastSig = ''; // (the panel's forecast is rewritten with it)
+}
 /** Entering a cytokine storm: the game slows for a moment and the map's edge pulses crimson (not with reduced motion). */
 let stormWas = false;
 function stormMoment() {
@@ -3698,7 +3725,7 @@ function frame(now: number) {
   else if (planning()) { /* nothing moves while planning: the plan's ghosts are drawn from previewTick */ }
   else if (!s.paused && !(tut && tutorialHolds(tut, s))) advance(s, dt);
   autosave();
-  recordDiscoveries(); recordCombos(); stormMoment();
+  recordDiscoveries(); recordCombos(); stormMoment(); inflameWatch(now);
   if (discoveryT > 0) { discoveryT -= realDt; if (discoveryT <= 0) $('discovery').hidden = true; }
   // (the coming wave's advice, as a note: only while the panel that says it is folded away, and once the last wave's card has gone)
   notices.tick(s, realDt, gameShown && !menuPage && !tut && !s.attack && !watching && s.phase === 'prep' && !panelOpen() && !waveHidden(s) && $('waveSummary').hidden);

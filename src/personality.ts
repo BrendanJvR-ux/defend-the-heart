@@ -44,14 +44,15 @@ export const PERSONA_NOTES: Record<Persona, string> = {
 };
 
 // ── Omens: what one is about to do, shown by its body before it does it ──
-export interface Omen { kind: 'divide' | 'leap'; /** 0 as the warning begins, 1 as it happens. */ k: number }
+export interface Omen { kind: 'divide' | 'leap' | 'seize'; /** 0 as the warning begins, 1 as it happens. */ k: number }
 /** How long beforehand each shows: a split in seconds, a leap in map units of the way left to it. */
 export const OMEN = { divide: 1.1, leap: 70 };
-/** What a pathogen is about to do by its own clocks, or null. `toLeap`: how far it still has to where it leaps. */
-export function omenOf(p: { divideT?: number; breedT?: number; breeds?: number; jumped?: boolean }, toLeap = Infinity): Omen | null {
+/** What a pathogen is about to do by its own clocks, or null. `toLeap`: how far it still has to where it leaps.
+ *  `warn`: how long a hijacker's mark stands on a node before it stuns it (the game's own figure). */
+export function omenOf(p: { divideT?: number; breedT?: number; breeds?: number; jumped?: boolean; mark?: { t: number; node?: number } }, toLeap = Infinity, warn = 1): Omen | null {
   const split = 1 - Math.min(p.divideT ?? Infinity, p.breeds ? p.breedT ?? Infinity : Infinity) / OMEN.divide, leap = p.jumped ? -Infinity : 1 - toLeap / OMEN.leap;
-  const k = Math.max(split, leap);
-  return k > 0 ? { kind: split >= leap ? 'divide' : 'leap', k: Math.min(1, k) } : null;
+  const seize = p.mark ? 1 - Math.max(0, p.mark.t) / warn : -Infinity, k = Math.max(split, leap, seize);
+  return k > 0 ? { kind: seize >= split && seize >= leap ? 'seize' : split >= leap ? 'divide' : 'leap', k: Math.min(1, k) } : null;
 }
 
 // ── Pose ──
@@ -108,10 +109,12 @@ export function chargeCycle(u: number): { fwd: number; stretch: number } {
 export function poseOf(i: PoseIn, still = false): Pose {
   const o: Pose = { fwd: 0, side: 0, dx: 0, dy: 0, turn: 0, sx: 1, sy: 1 };
   if (i.rush && i.persona !== 'boss') { o.sx = 1.12; o.sy = 0.93; }
-  // about to split it is drawn out along its way; about to leap it crouches
+  // about to split it is drawn out along its way; about to leap it crouches; about to stun a node it gathers itself
+  // (held a little larger: the pulse itself is below, and is not shown with reduced motion)
   if (i.omen && i.persona !== 'boss') {
     const e = i.omen.k * i.omen.k * (3 - 2 * i.omen.k), out = i.omen.kind === 'divide';
-    o.sx *= out ? 1 + 0.22 * e : 1 - 0.2 * e; o.sy *= out ? 1 - 0.1 * e : 1 + 0.12 * e;
+    if (i.omen.kind === 'seize') { o.sx *= 1 + 0.05 * e; o.sy *= 1 + 0.05 * e; }
+    else { o.sx *= out ? 1 + 0.22 * e : 1 - 0.2 * e; o.sy *= out ? 1 - 0.1 * e : 1 + 0.12 * e; }
   }
   if (still || i.persona === 'boss') return o;
   const { t, id } = i, held = i.slowed ? 0.4 : 1;
@@ -169,6 +172,12 @@ export function poseOf(i: PoseIn, still = false): Pose {
     }
   }
   if (i.omen?.kind === 'leap') o.side += Math.sin(t * 37 + id) * 1.3 * i.omen.k; // (and trembles)
+  // a hijacker with its mark on a node: a predatory pulse, slow at first and quicker and deeper as the mark closes, and
+  // it stops darting about (its eye is on the node)
+  if (i.omen?.kind === 'seize') {
+    const k = i.omen.k, beat = Math.pow(Math.max(0, Math.sin(t * (7 + 9 * k) + id)), 3), swell = 1 + 0.085 * (0.35 + 0.65 * k) * beat;
+    o.sx *= swell; o.sy *= swell; o.fwd *= 1 - 0.7 * k; o.side *= 1 - 0.7 * k;
+  }
   // bound by IgA: it strains against the threads, stretched forward and tugging
   if (i.slowed) { o.fwd += Math.sin(t * 14 + id) * 0.8; o.sx *= 1.05; o.sy *= 0.97; }
   // struck: knocked back along its way and squashed, springing out again as the flash fades

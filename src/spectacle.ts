@@ -4,9 +4,11 @@
 // simulation, its replays and its saves are exactly as they were. The timing uses the game's own clock, so it pauses
 // and speeds up with the game.
 
-import type { State, Ring } from './sim';
-import type { PathogenType } from './config';
-import { noteFeat, freshFeats, FEATS, type Feat, type FeatState } from './combatFeel';
+import { nodeRange, type State, type Ring, type LymphNode } from './sim';
+import type { PathogenType, NodeType } from './config';
+import type { ComboId } from './synergy';
+import { siteById, dist } from './level';
+import { noteFeat, freshFeats, FEATS, addReward, type Feat, type FeatState, type Reward } from './combatFeel';
 
 type Vec = { x: number; y: number };
 
@@ -59,8 +61,14 @@ export interface Streak {
   stains: (Kill & { r: number })[];
   /** The feats' own memory, and one waiting while a great run's words are up. */
   feats: FeatState; pending: Callout | null;
+  /** The energy kills have just paid: the figures rising from where they fell (src/combatFeel.ts). */
+  rewards: Reward[];
+  /** When each combination's name was last written on the map (game time). */
+  named: Partial<Record<string, number>>;
+  /** The signalling lines of the combinations just made. */
+  links: Link[];
 }
-export const freshStreak = (): Streak => ({ kills: [], last: TIERS.map(() => -1e9), armed: TIERS.map(() => true), lastSynergy: -1e9, lastAny: -1e9, now: null, stains: [], feats: freshFeats(), pending: null });
+export const freshStreak = (): Streak => ({ kills: [], last: TIERS.map(() => -1e9), armed: TIERS.map(() => true), lastSynergy: -1e9, lastAny: -1e9, now: null, stains: [], feats: freshFeats(), pending: null, rewards: [], named: {}, links: [] });
 
 const isCell = (c: Cause) => c === 'cell' || c === 'burst';
 const isNode = (c: Cause) => c === 'igm' || c === 'igg' || c === 'ige' || c === 'iga' || c === 'cmp';
@@ -120,6 +128,8 @@ export function noteRing(s: State, r: Ring & { ptype?: PathogenType }): Cause {
     if (r.t < 0.2) {
       const st = streakOf(s);
       noteKill(st, { t: s.time, x: r.x, y: r.y, cause });
+      // (what it paid rises from where it fell, gathered with those that fell beside it)
+      if (r.pay) addReward(st.rewards, { x: r.x, y: r.y, pay: r.pay }, s.time);
       // a feat, if this kill completes one (read from how the game says the kill happened; never a made-up event)
       if (r.how) { const f = noteFeat(st.feats, { t: s.time, x: r.x, y: r.y, how: r.how }, mapEmpty(s)); if (f) showFeat(st, f, s.time); }
     }
@@ -135,4 +145,56 @@ export function showFeat(st: Streak, f: { feat: Feat; n: number; x: number; y: n
   if (st.now && !st.now.feat && st.now.tier >= 2 && t - st.now.t0 <= CALLOUT) { st.pending = c; return c; }
   st.now = c; st.lastAny = t;
   return c;
+}
+
+// ── The nodes that made a combination ──
+/** The kinds of node each combination takes (its other half, where it has one, is a white cell). */
+export const COMBO_NODES: Record<ComboId, NodeType[]> = { cascade: ['igg', 'cmp'], agglut: ['igm', 'cmp'], net: ['iga'], antiviral: ['ifn'], degran: ['ige'] };
+/** The nodes a combination's ring is drawn linked to, so that it can be seen why it happened. Where the game noted
+ *  which nodes set it off (an IgG's or an IgM's strike, and the complement node whose marks it was), those; else, of
+ *  each kind it takes, the nearest working node whose reach covers the place. Read from the game as it stands; pure. */
+export function comboNodes(s: State, r: Ring): LymphNode[] {
+  const kinds = COMBO_NODES[r.kind as ComboId];
+  if (!kinds) return [];
+  if (r.nodes) return r.nodes.map((id) => s.nodes.find((n) => n.id === id)).filter((n): n is LymphNode => !!n);
+  const out: LymphNode[] = [];
+  for (const kind of kinds) {
+    let best: LymphNode | undefined, bd = Infinity;
+    for (const n of s.nodes) { if (n.type !== kind || n.off) continue; const d = dist(siteById(n.site), r); if (d <= nodeRange(s, n) && d < bd) { bd = d; best = n; } }
+    if (best) out.push(best);
+  }
+  return out;
+}
+
+/** A combination's lines stand this long (game seconds: a little longer than its ring, so they can be read). */
+export const LINK_FOR = 1.3;
+export interface Link { x: number; y: number; id: ComboId; /** The nodes it runs to (their ids). */ nodes: number[]; /** When the combination happened (game time). */ t0: number }
+const linked = new WeakSet<Ring>();
+/** A combination's ring, met by the drawing: its lines are noted, once, beside the game. */
+export function noteLinks(s: State, r: Ring): void {
+  if (!(r.kind in COMBO_NODES) || linked.has(r)) return;
+  linked.add(r);
+  const nodes = comboNodes(s, r).map((n) => n.id);
+  if (!nodes.length) return;
+  const st = streakOf(s);
+  st.links.push({ x: r.x, y: r.y, id: r.kind as ComboId, nodes, t0: s.time - r.t });
+  if (st.links.length > 8) st.links.shift();
+}
+/** The lines standing at game time `t`: the spent are dropped, and all of them when the clock has gone back (a retry). */
+export function linksAt(st: Pick<Streak, 'links'>, t: number): Link[] {
+  st.links = st.links.filter((l) => t - l.t0 < LINK_FOR && l.t0 <= t + 0.01);
+  return st.links;
+}
+
+// ── A combination's name on the map ──
+/** A combination's name is written where it happens when it is news: its first in a while, or a catch of several.
+ *  A routine one, soon after the last of its kind, keeps its ring, its lines and its sound, and says nothing. */
+export const NAME_EVERY = 7, NAME_CATCH = 3;
+/** Should this activation's name be written (game time `t`)? Steps `st`: a name written is remembered. */
+export function nameCombo(st: Pick<Streak, 'named'>, id: string, caught: number, t: number): boolean {
+  const last = st.named[id];
+  if (last !== undefined && last > t + 0.01) delete st.named[id]; // (the clock went back: a retry)
+  const was = st.named[id];
+  if (caught < NAME_CATCH && was !== undefined && t - was < NAME_EVERY) return false;
+  st.named[id] = t; return true;
 }

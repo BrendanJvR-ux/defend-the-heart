@@ -1871,3 +1871,77 @@ stronger, since one interferon stopped 25 alone.
 - **Tests**: 1357 passed (two heavy ones timed out in the full run and passed alone). Rules stamp 11hjva8.
 - **Not tested**: a real phone, a person playing, the page on itch.io itself.
 - **Released.** Released on 2026-12-27 (main 2ab1ac5, gh-pages c4d4a69): 1357 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded; no page address in it yet).
+
+## The polish pass: combat feel, a living battlefield, vessel inflammation (2026-12-27)
+
+Asked for: a three-phase polish brief. 1: combat satisfaction and pathogen readability. 2: battlefield depth. 3: vessel
+overcrowding and inflammation feedback. No rule or balance to change, nothing to publish.
+
+- **No rule changed.** src/config.ts is untouched and the rules stamp stays 11hjva8. The same scripted games (all eleven
+  organs, 18 nodes with crowded vessels, fixed seeds) played in the release (2ab1ac5) and in this tree give the same
+  health, energy, kills, ticks, generator state and node wear, byte for byte. src/sim.ts gained only notes for the
+  drawing: the share of itself a blow kept, what a kill paid, the nodes behind a combination, the share of health a
+  leak took.
+- **Much was already there** and was kept, not built twice: places across a vessel and family ways of moving
+  (src/personality.ts), the "×N" tag on a crowd, each kind's death, each antibody's hit by weight, the organs' own
+  idle life, the five condition bands, the vessels' wear. The pass added what was missing and joined it up.
+- **Vessel inflammation (phase 3).** The rules were audited and already stood as asked: up to 4 nodes on a vessel
+  nothing, 5 to 8 bring 10% more pathogens up it, 9 or more 20% in place of the 10%, that vessel alone. One sum
+  (src/placement.ts) makes the wave, the forecast, the preview, the cards and the map. Fractions are not rounded up:
+  the remainder is carried to that vessel's next wave (7 pathogens at +10% bring none, and 0.7 is carried). Bosses and
+  the liver's gut break-outs are never added to; the extra pay no energy. Every node on the vessel counts, broken or
+  switched off too: the rule as it was, now written down and tested.
+  New: three named states, each with a sign so none is told by colour alone (Stable; Inflamed, amber inked edges and a
+  seal with +10% at the vessel's mouth; Severely inflamed, crimson hatched edges, a slow pulse, +20%). The slip beside a
+  node in hand says its vessel before and after (load, state, more pathogens, the next wave's count) and, in a box of
+  its own, LOCAL CROWDING with each node's efficiency before and after. A click on a vessel between waves opens its
+  card. While a vessel is inflamed the panel shows the next wave vessel by vessel ("20 + 2 = 22") and the total. A
+  vessel passing from one state to another is said once on the map for 2.3 s, with a quiet cue and a line for screen
+  readers; never twice for one state, never for a game just loaded. Two one-time tips (before the fifth and the ninth
+  node), a line in How to play, a table in the Field Guide. No confirmation, no new permanent panel.
+- **Combat (phase 1).** A hit flash is shown for 80 ms and not begun again within 240 ms, so rapid fire and burns no
+  longer strobe. Health bars (pathogens, bosses, the organ's in the top bar) keep a pale band a moment where a blow
+  took it. A kill's energy rises from where it fell; kills close together are one sum, six figures at most. A blow a
+  capsule, wall or coat turned glances off with a grey guard. A hijacker pulses before it stuns the node it has marked.
+  A combination runs fine dotted lines to the nodes that made it; its name is written only when it is news (the first
+  in a while, or a catch of three). The organ struck: a bruise as large as the harm, a shock over the organ, and the
+  map moves only for a major leak (12% of its health, or a boss) and not again within 1.4 s. Sound: a death is heard
+  for what died, a heavy blow thumps, energy ticks, the organ's blow is as loud as the harm, and a voice budget
+  (32, 22 for ordinary, 12 for slight sounds) lets the slight give way first. Ordinary blows show no number, as
+  before: only an IgG's blow on what it is aimed at does, and Settings can turn that off.
+- **Battlefield (phase 2).** The walls breathe with the beat (1.2% of a vessel's width at most, weaker as the organ
+  fails, drawn only: no vessel is wider). The blood eases back where a vessel is crowded. The tissue warms to a soft
+  rose where several have just died and cools in seconds; a combination sends one faint band across it. A worn
+  node's ground bruises dusky violet and clears once it is repaired. Lines beside a vessel now cut the corner inside a
+  sharp bend instead of folding through it (src/geometry.ts `offsetLine`).
+- **Quality and motion.** No new setting: Settings' Graphics and reduced motion govern it all. Given up in the order
+  asked (src/scenery.ts): cells adrift, red cells, the tissue's stir, trails, a death's fragments; what a fight is read
+  by is drawn whole at every quality. With reduced motion: no tremor, no breath, no rising figures, standing lines.
+  Nothing cosmetic draws on the game's seeded generator.
+- **Decisions.** The five condition bands stay at 80/60/40/20 (the brief said 75/50/25): they are in CONFIG, which
+  stamps replays and the Daily Outbreak, and they drive the ECG the brief said to leave. The game has no elite class:
+  armoured kinds die as the others do, their plates shed while they live. Antibody colours stay as established (IgG
+  blue). A kill's picture lasts 275 ms at the standard speed (138 ms at ×2), a boss's 750 ms. Vessel-mouth tags keep the
+  scheduled counts with a "+n" badge beside them; a hidden wave tells percentages only. The trouble once called an
+  "inflamed stretch" is now a "Flare-up". The older soft red glow along a vessel under invasion remains: it is near
+  the new inflammation in kind, though that is amber or crimson, inked, sealed and lasting.
+- **Speed** (headless Chrome, 1440×900 ×2, this tree against 2ab1ac5, back to back): every organ's last wave 60 fps in
+  both, p99 16.8 ms, script 2.36 ms a frame before and 2.40 after. A crowd of 133 pathogens: 60 fps in both, no frame
+  over 20 ms, script 3.6 before and 3.7 after. The same crowd at 844×390 ×3 with the processor slowed four times:
+  50 fps before and after (script 13.7 and 14.3 ms).
+- **Tests**: 1469 passed, types clean (1357 before; new files tests/inflammation, feedback2, scenery, soundEvents).
+- **Seen in the browser** (headless Chrome with real clicks; no page errors in any run): 20 scheduled up one vessel and
+  12 up another with 0, 1, 4, 5, 8, 9 and 12 nodes gave 20, 20, 20, 22, 22, 24, 24 and always 12 on the other; a fifth
+  node placed and cancelled went 32, 34, 32. An inflamed vessel came back the same after a save and a reload, and a
+  wave taken again started with the same carry. A Daily Outbreak to its end, an attack and its replay, and a replay
+  recorded by the released game played here. The clock at ×1, ×1.5, ×2, paused and in a hidden tab. Nothing of one
+  map's fight left on the next. Clicks reach pathogens, nodes and vessels at 1024×768, 1440×900 and 1920×1080. Phones:
+  every walk and 30 menu pages by touch at four sizes, and one size in Apple's engine; the two findings (a "new" badge
+  taller than its button, 10.1 px letters on the smallest Android's title) are in the released game too.
+  A production build (made into a scratch folder: dist/ was left alone) holds none of the development hooks and
+  played a first game by touch in Chrome and in Apple's engine.
+- **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView), a person
+  playing. Whether the tones read well to an ear was not judged: sounds were tested as events, not listened to.
+- **Pictures** kept in `release/polish-pass/` (not in git): a boss wave and a fight before and after, inflamed
+  vessels on a computer and a phone, the slip, the Field Guide's table, the warmth, a worn node's ground.
+- **Committed on 2026-12-27; not pushed, not deployed.**

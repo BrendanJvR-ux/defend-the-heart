@@ -1,12 +1,17 @@
 // Which sounds to play for what happened in the game since the last frame (the sounds themselves are in sound.ts).
-import { CONFIG } from './config';
-import { type State, levelDef, DUB_AT } from './sim';
-import { sfx } from './sound';
+import { CONFIG, type PathogenType } from './config';
+import { type State, levelDef, DUB_AT, isVirus, nodeRange, pathogenPos } from './sim';
+import { siteById, dist } from './level';
+import { sfx, type Family } from './sound';
+import { impactOf } from './combatFeel';
 import { buzz, BUZZ } from './haptics';
 import { conditionOf, beatStrength } from './vitals';
 import { COMBO_IDS } from './synergy';
 const heardAnnounce = new WeakSet<object>();
 let heardStorm: { s: State | null; n: number } = { s: null, n: 0 }, heardTele: { s: State | null; n: number } = { s: null, n: 0 };
+
+/** What a pathogen is, for the sound of its death: a bacterium, a virus, the infected cell, or anything else. */
+export const familyOf = (type: PathogenType | undefined): Family => (!type ? 'other' : CONFIG.pathogens[type].taxon ? 'bacterium' : type === 'infected' ? 'cell' : isVirus(type) ? 'virus' : 'other');
 
 // ── Sound: played for what happened since the last frame ──
 const heardRings = new WeakSet<object>(), heardBosses = new Set<number>();
@@ -16,10 +21,11 @@ export function playSounds(s: State, dt: number) {
   for (const r of s.rings) {
     if (heardRings.has(r)) continue;
     heardRings.add(r);
-    if (r.kind === 'pop') sfx.pop(s.immune?.combo ?? 0);
+    if (r.kind === 'pop') { sfx.pop(s.immune?.combo ?? 0, familyOf(r.ptype)); if (r.pay) sfx.energy(r.pay); }
+    else if (r.kind === 'nick') sfx.impact(impactOf(r.w ?? 0, !!r.good));
     else if (r.kind === 'mast') sfx.mastBoom();
     else if (r.kind === 'build') sfx.place();
-    else if (r.kind === 'heart') { sfx.hit(); buzz(BUZZ.leak); }
+    else if (r.kind === 'heart') { sfx.hit(r.w); buzz(BUZZ.leak); }
     else if (r.kind === 'sacrifice' || r.kind === 'engulf') sfx.sacrifice();
     else if (r.kind === 'cellDown' || r.kind === 'infect') sfx.cellLost();
     else if (r.kind === 'jump') sfx.jump();
@@ -36,6 +42,17 @@ export function playSounds(s: State, dt: number) {
   }
   // lymph nodes firing (each kind its own voice, kept sparse)
   for (const sh of s.shots) if (!heardRings.has(sh)) { heardRings.add(sh); sfx.fire(sh.type); }
+  // the two that throw nothing: an interferon as its ripple goes out over a virus it can burn (over nothing, or over
+  // bacteria alone, it is silent), an IgD as it lends its strength to a shot
+  for (const k of s.fx.strikes) {
+    if (heardRings.has(k)) continue;
+    heardRings.add(k);
+    if (k.kind === 'spark') sfx.fire('igd');
+    else if (k.kind === 'ripple') {
+      const n = s.nodes.find((x) => x.id === k.nodeId);
+      if (n && s.pathogens.some((p) => p.hp > 0 && p.s > 0 && (isVirus(p.type) || p.type === 'infected') && dist(pathogenPos(p), siteById(n.site)) <= nodeRange(s, n))) sfx.fire('ifn');
+    }
+  }
   // cells sent up vessels (each kind its own sound) and cells paid for
   for (const c of s.cells) if (!heardRings.has(c)) { heardRings.add(c); sfx.send(c.kind); }
   for (const m of s.masts) if (!heardRings.has(m)) { heardRings.add(m); sfx.send('mast'); }

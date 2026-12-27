@@ -3,7 +3,7 @@
 // branch is its own route (stem + branch points), so the two routes share an identical stem.
 // loadLevel() swaps the whole map; the exports are live bindings, so importers always see
 // the current organ.
-import { pointAt as pathPointAt, projectOnSegment, dist, type Vec } from './geometry';
+import { pointAt as pathPointAt, projectOnSegment, offsetLine, dist, type Vec } from './geometry';
 import { CONFIG, LEVELS, WORLD, OUTER_SITES, type LevelDef, type VesselId } from './config';
 import { organShow, ringRoom, SITE_ROOM } from './ring';
 
@@ -154,6 +154,12 @@ export function pointAt(v: Vessel, s: number): Vec & { angle: number } {
     return { x: v.cx[i] + (v.forkPt.x - v.cx[i]) * k, y: v.cy[i] + (v.forkPt.y - v.cy[i]) * k, angle: v.ca[i] };
   }
   return { x: v.cx[i] + (v.cx[i + 1] - v.cx[i]) * t, y: v.cy[i] + (v.cy[i + 1] - v.cy[i]) * t, angle: t < 0.5 ? v.ca[i] : v.ca[i + 1] };
+}
+/** A line alongside a vessel's own course, `off` from its middle (the sign says which side), from `from` to `to` along
+ *  it: the points of it, which cut the corner inside a sharp bend and never fold back through the vessel
+ *  (geometry.ts). For what is drawn along a vessel's walls. */
+export function besideVessel(v: Vessel, off: number, from = 0, to = v.length): Vec[] {
+  return offsetLine((d) => pointAt(v, d), off, from, to);
 }
 
 /** The nearest point of a route's winding course to `p`: how far along the route, and how far away. */

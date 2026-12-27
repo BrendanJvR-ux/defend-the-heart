@@ -123,6 +123,8 @@ export function drawGhostUnder(ctx: Ctx, s: State, g: GhostLook, reach: number, 
   ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   ctx.fillStyle = `rgba(${T.wash},0.09)`; ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, TAU); ctx.fill();
   ctx.strokeStyle = `rgba(${T.wash},0.5)`; ctx.lineWidth = w + 8; ctx.stroke(inReach(site, reach));
+  // its own vessel, lit along both walls from mouth to organ: the one whose load and state the node would count towards
+  { const own = inflPaths(M.entryOf(site.vessel), w).halo; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(253,246,228,0.7)'; ctx.lineWidth = 6.5; ctx.stroke(own); ctx.strokeStyle = T.ink; ctx.globalAlpha = 0.6; ctx.lineWidth = 2.4; ctx.stroke(own); ctx.globalAlpha = 1; ctx.lineCap = 'butt'; }
   ctx.strokeStyle = T.ink; ctx.globalAlpha = 0.95; ctx.lineWidth = 3.2; ctx.setLineDash([12, 7]); ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   // the wash it stands on, and the line to its vessel
   ctx.globalAlpha = 1; const wash = ctx.createRadialGradient(site.x, site.y, 10, site.x, site.y, 46); wash.addColorStop(0, `rgba(${T.wash},0.6)`); wash.addColorStop(1, `rgba(${T.wash},0)`); ctx.fillStyle = wash; ctx.beginPath(); ctx.arc(site.x, site.y, 46, 0, TAU); ctx.fill();
@@ -138,10 +140,10 @@ export function drawGhostUnder(ctx: Ctx, s: State, g: GhostLook, reach: number, 
   ctx.restore();
 }
 /** The strength a node has lost (or would lose), on a slip under it: plain to see, in burgundy ink. `size`: the lettering. */
-export function lossTag(ctx: Ctx, x: number, y: number, text: string, size: number) {
+export function lossTag(ctx: Ctx, x: number, y: number, text: string, size: number, ink = '#7d2430') {
   ctx.save(); ctx.font = `700 ${size}px Palatino, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + size * 0.8, h = size * 1.35; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 5);
-  ctx.fillStyle = '#fbeedd'; ctx.fill(); ctx.strokeStyle = '#7d2430'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = '#7d2430'; ctx.fillText(text, x, y + size * 0.06); ctx.restore();
+  ctx.fillStyle = '#fbeedd'; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = ink; ctx.fillText(text, x, y + size * 0.06); ctx.restore();
 }
 /** A node in a crowd wears a short arc of amber (burgundy at its worst) under it, longer the more it has lost. */
 export function crowdMark(ctx: Ctx, x: number, y: number, share: number) {
@@ -151,8 +153,100 @@ export function crowdMark(ctx: Ctx, x: number, y: number, share: number) {
   ctx.restore();
 }
 
+// ── Vessel inflammation: a vessel's state for the nodes that stand on it (src/placement.ts) ──
+// Warm amber along the outside of both walls where five to eight stand on it; deeper crimson, hatched, and slowly
+// throbbing from nine; a seal at its mouth with the state's sign (one mark, or two) and, when the vessel is looked at
+// (pointed at, its card open, a node in hand over it), the percentage beside the seal.
+// Not the red glow of a vessel being invaded (draw.ts), which is soft, wide and comes and goes with the pathogens, nor
+// a flare-up's wash over one stretch (below): this hugs the wall all the way and stays until the nodes change.
+export const INFLAMED: Record<Exclude<P.Inflammation, 'stable'>, { ink: string; rgb: string }> = { inflamed: { ink: '#9c5a10', rgb: '219,144,50' }, severe: { ink: '#851a17', rgb: '176,40,36' } };
+interface InflPaths { edge: Path2D; wall: Path2D; ticks: Path2D; /** A line a little further out, for a vessel being pointed out. */ halo: Path2D }
+let inflOf: { of: object; w: number; by: Map<VesselId, InflPaths> } | null = null;
+/** A vessel's walls, from its mouth to the organ (a forked one's shared stem once), worked out once for a map. */
+function inflPaths(entry: VesselId, w: number): InflPaths {
+  if (inflOf?.of !== M.VESSELS || inflOf.w !== w) inflOf = { of: M.VESSELS, w, by: new Map() };
+  const had = inflOf.by.get(entry); if (had) return had;
+  const edge = new Path2D(), wall = new Path2D(), ticks = new Path2D(), halo = new Path2D();
+  M.routesOf(entry).forEach((v, k) => {
+    const V = M.VESSELS[v], fork = M.forkAt(v), from = k === 0 || !isFinite(fork) ? 0 : fork, to = V.length - 30;
+    for (const side of [1, -1]) {
+      const at = (d: number, off: number) => { const q = M.pointAt(V, d); return [q.x - Math.sin(q.angle) * off * side, q.y + Math.cos(q.angle) * off * side] as const; };
+      // (each line cuts the corner inside a sharp bend, and never folds back through the vessel: level.ts)
+      for (const [path, off] of [[edge, w / 2 + 13], [wall, w / 2 + 5], [halo, w / 2 + 21]] as const) M.besideVessel(V, off * side, from, to).forEach((q, i) => (i ? path.lineTo(q.x, q.y) : path.moveTo(q.x, q.y)));
+      // (short engraved strokes standing off the wall, leaning with the blood, every third a little longer)
+      for (let d = from + 10, i = 0; d <= to - 6; d += 14, i++) { const a = at(d, w / 2 + 11), b = at(d + 4, w / 2 + 18 + (i % 3 === 0 ? 4 : 0)); ticks.moveTo(...a); ticks.lineTo(...b); }
+    }
+  });
+  const made = { edge, wall, ticks, halo }; inflOf.by.set(entry, made); return made;
+}
+/** How far along a vessel its seal sits: in its lumen just inside the fold it comes onto the map under, clear of the
+ *  map's edge. */
+function sealFrom(entry: VesselId): number {
+  const V = M.VESSELS[M.routesOf(entry)[0]];
+  for (let d = 46; d < Math.min(V.length - 90, 240); d += 10) { const q = M.pointAt(V, d); if (q.x > 34 && q.x < M.W - 34 && q.y > 34 && q.y < M.H - 34) return d; }
+  return 46;
+}
+export const sealAt = (entry: VesselId): { x: number; y: number } => M.pointAt(M.VESSELS[M.routesOf(entry)[0]], sealFrom(entry));
+/** Where the percentage is written when the vessel is looked at: beside the seal, further in, in the lumen too (no node
+ *  can stand over it there). */
+const pctAt = (entry: VesselId, size: number) => { const V = M.VESSELS[M.routesOf(entry)[0]]; return M.pointAt(V, Math.min(V.length - 40, sealFrom(entry) + 42 * size)); };
+/** The room the seals and their percentages take on the map, for labels laid beside the vessels' mouths to keep off. */
+export const sealRooms = (s: State, size = 1): { x: number; y: number; r: number }[] =>
+  M.ENTRY_IDS.filter((e) => P.overloadPct(P.nodesOn(s, e)) > 0).flatMap((e) => [{ ...sealAt(e), r: 19 * size }, { ...pctAt(e, size), r: 23 * size }].map(({ x, y, r }) => ({ x, y, r })));
+/** The state's sign: one mark for inflamed, two for severely inflamed, in ink on paper (also the panel's, in style.css). */
+export function inflMark(ctx: Ctx, x: number, y: number, r: number, state: Exclude<P.Inflammation, 'stable'>) {
+  const K = INFLAMED[state], two = state === 'severe', tri = (cx: number, cy: number, h: number) => { ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.62); ctx.lineTo(cx + h * 0.6, cy + h * 0.42); ctx.lineTo(cx - h * 0.6, cy + h * 0.42); ctx.closePath(); };
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.arc(x + 1.2, y + 1.6, r, 0, TAU); ctx.fillStyle = 'rgba(35,26,20,0.25)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = '#f6ecd6'; ctx.fill(); ctx.fillStyle = `rgba(${K.rgb},0.32)`; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = r * 0.14; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, TAU); ctx.strokeStyle = K.ink; ctx.lineWidth = r * 0.1; if (two) ctx.setLineDash([r * 0.3, r * 0.18]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = K.ink; ctx.strokeStyle = INK; ctx.lineWidth = r * 0.07;
+  if (two) { tri(x - r * 0.26, y + r * 0.06, r * 0.62); ctx.fill(); ctx.stroke(); tri(x + r * 0.26, y + r * 0.06, r * 0.62); ctx.fill(); ctx.stroke(); }
+  else { tri(x, y + r * 0.04, r * 0.82); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+}
+/** A vessel that has just passed from one state to another swells with the new state's colour for a moment (main.ts
+ *  says when; nothing here is read back by the game). */
+const crossed = new Map<VesselId, { at: number; state: P.Inflammation }>();
+export function pulseVessel(entry: VesselId, state: P.Inflammation, t: number) { crossed.set(entry, { at: t, state }); }
+export function forgetPulses() { crossed.clear(); }
+const PULSE = 1.4;
+/** Every vessel's state along its walls, and its seal. `t`: the frame's clock; `still`: reduced motion (no throb, no
+ *  swell: the marks alone say it); `told`: the vessels whose percentage is written beside the seal (looked at, or all
+ *  of them between waves); `size`: how large the map's lettering is drawn here. */
+export function drawInflammation(ctx: Ctx, s: State, t: number, still: boolean, w: number, told: (e: VesselId) => boolean, size = 1) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const e of M.ENTRY_IDS) {
+    const n = P.nodesOn(s, e), state = P.inflammationOf(n), hit = crossed.get(e), age = hit ? t - hit.at : Infinity;
+    if (hit && (age > PULSE || age < 0)) crossed.delete(e);
+    if (state === 'stable' && !(age <= PULSE)) continue;
+    const paths = inflPaths(e, w);
+    if (state !== 'stable') {
+      const K = INFLAMED[state], severe = state === 'severe', throb = severe && !still ? 0.8 + 0.2 * Math.sin(t * 2.6) : 1;
+      // the wall itself a little reddened, then the warm edge outside it, and its ink line
+      ctx.strokeStyle = `rgba(176,52,44,${severe ? 0.26 : 0.16})`; ctx.lineWidth = 9; ctx.stroke(paths.wall);
+      ctx.strokeStyle = `rgba(${K.rgb},${(severe ? 0.62 : 0.5) * throb})`; ctx.lineWidth = severe ? 9 : 7; ctx.stroke(paths.edge);
+      ctx.strokeStyle = K.ink; ctx.globalAlpha = 0.85 * throb; ctx.lineWidth = severe ? 2 : 1.5; ctx.stroke(paths.edge);
+      if (severe) { ctx.lineWidth = 1.5; ctx.globalAlpha = 0.8 * throb; ctx.stroke(paths.ticks); }
+      ctx.globalAlpha = 1;
+    }
+    // just crossed: the walls swell with the colour of what it has become, and settle (cool, where it has been eased)
+    if (age <= PULSE && !still && hit) {
+      const k = age / PULSE, rgb = hit.state === 'stable' ? '96,170,168' : INFLAMED[hit.state].rgb;
+      ctx.strokeStyle = `rgba(${rgb},${0.6 * (1 - k)})`; ctx.lineWidth = 8 + 16 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2); ctx.stroke(paths.edge);
+    }
+    if (state === 'stable') continue;
+    // the seal in the lumen at the vessel's mouth, and beside it, further in and in the lumen too (where no node can
+    // stand over it), the percentage
+    const q = sealAt(e), r = 15 * size, swell = age <= PULSE && !still ? 1 + 0.35 * Math.sin(Math.min(1, age / 0.5) * Math.PI) : 1;
+    if (told(e)) { const at = pctAt(e, size); lossTag(ctx, at.x, at.y, `+${P.overloadPct(n)}%`, 16 * size, INFLAMED[state].ink); }
+    inflMark(ctx, q.x, q.y, r * swell, state);
+  }
+  ctx.restore();
+}
+
 // ── Passing troubles ──
-/** An inflamed stretch, a biofilm's slime, a storm over a crowd: announced by a broken outline, then washed in. */
+/** A flare-up along a stretch, a biofilm's slime, a storm over a crowd: announced by a broken outline, then washed in. */
 export function drawTroubles(ctx: Ctx, s: State, t: number, still: boolean, w: number) {
   const I = CONFIG.placement.inflamed;
   for (const x of s.troubles ?? []) {

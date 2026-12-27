@@ -1216,3 +1216,18 @@ package.json, .gitignore.
 - [x] Committed and released on 2026-12-27 (main 2ab1ac5, gh-pages c4d4a69): 1357 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded; no page address in it yet).
 - [ ] The itch.io page made and tried as a draft (owner).
 - [ ] Played by a person, on a real phone.
+
+## The polish pass: combat feel, a living battlefield, vessel inflammation (2026-12-27; committed, not pushed, not deployed)
+
+- [x] No rule changed: src/config.ts untouched, rules stamp 11hjva8; the same scripted games in 2ab1ac5 and in this tree come out the same, byte for byte.
+- [x] Every test passed (1469), types clean.
+- [x] The overcrowding sums in the running game: 20 scheduled with 0, 1, 4, 5, 8, 9, 12 nodes gave 20, 20, 20, 22, 22, 24, 24; the other vessel kept its 12; a fifth node placed and cancelled went 32, 34, 32.
+- [x] An inflamed vessel through a save and a reload, and through a wave taken again: the same state, forecast and carry.
+- [x] A Daily Outbreak, an attack and its replay, and a replay recorded by the released game: played, no errors.
+- [x] The clock at each speed, paused and in a hidden tab; nothing of one map's fight left on the next; clicks reach pathogens, nodes and vessels at three window sizes.
+- [x] Speed against the release, back to back: 60 fps on every organ's last wave and in a crowd of 133 in both; script 2.36 → 2.40 ms a frame (3.6 → 3.7 in the crowd); 50 fps in both at phone size with the processor slowed four times.
+- [x] Phones by touch: every walk and 30 menu pages at four sizes in Chrome, one size in Apple's engine. Two findings, both in the released game too (a "new" badge taller than its button; 10.1 px letters on the smallest Android's title).
+- [x] A production build (into a scratch folder; dist/ left alone): no development hook in it; a first game played by touch in Chrome and in Apple's engine, no errors.
+- [ ] Not tested: a real phone, Safari and Firefox themselves, a person playing, the sounds by ear.
+- [x] Committed on 2026-12-27 (1469 tests passed in the run just before it).
+- [ ] Pushed and deployed, when asked.

@@ -1,5 +1,5 @@
-// Where nodes stand, and what that does: snapping to a vessel's wall, the room between nodes, vascular overload (too
-// many nodes on one vessel bring more pathogens up it), immune congestion (nodes crowded together each lose strength),
+// Where nodes stand, and what that does: snapping to a vessel's wall, the room between nodes, vessel inflammation (too
+// many nodes on one vessel bring more pathogens up it), local crowding (nodes close together each lose strength),
 // the special places, the vessels' own narrow and wide stretches, and the passing troubles of a wave. Every number is in
 // CONFIG.placement. Pure rules: no page. sim.ts asks this file; it never asks sim.ts back.
 import { CONFIG, LEVELS, type SpecialKind, type VesselId } from './config';
@@ -76,7 +76,7 @@ export function roomAlong(s: State, but?: LymphNode): Room[] {
   return out;
 }
 
-// ── Vascular overload ──
+// ── Vessel inflammation (in the code: overload) ──
 /** The nodes on one vessel as it enters the map: both walls, both branches of its fork, every kind counted once. */
 export const nodesOn = (s: State, entry: VesselId) => s.nodes.reduce((k, n) => k + (M.entryOf(n.vessel) === entry ? 1 : 0), 0);
 export const overloadPct = (count: number) => C.overload.reduce((k, x) => (count >= x.from ? x.pct : k), 0);
@@ -104,6 +104,15 @@ export function overloaded(spawns: Spawn[], count: Partial<Record<VesselId, numb
   return { spawns: [...spawns, ...extra].sort((a, b) => a.at - b.at), carry: left };
 }
 export const countsOf = (s: State): Record<VesselId, number> => Object.fromEntries(M.ENTRY_IDS.map((e) => [e, nodesOn(s, e)]));
+/** The state a vessel is in for the nodes on it, as the player is told it: stable below the table's first step (an empty
+ *  vessel too), inflamed from there, severely inflamed from its last. One step's percentage stands in the other's place:
+ *  they are never added together. Every node that stands on the vessel counts, working or broken: a broken one still
+ *  takes up its place until it is repaired, moved or sold. */
+export type Inflammation = 'stable' | 'inflamed' | 'severe';
+export const INFLAMMATIONS: readonly Inflammation[] = ['stable', 'inflamed', 'severe'];
+export const inflammationOf = (count: number): Inflammation => { const p = overloadPct(count); return !p ? 'stable' : p >= C.overload[C.overload.length - 1].pct ? 'severe' : 'inflamed'; };
+/** The nodes on a vessel that a crowd round them weakens now (a different matter from the vessel's own state). */
+export const crowdedOn = (s: State, entry: VesselId) => s.nodes.reduce((k, n) => k + (M.entryOf(n.vessel) === entry && crowdShare(crowdOf(s, n)) < 1 ? 1 : 0), 0);
 export interface Projection { nodes: number; pct: number; base: number; more: number }
 /** What the coming wave brings up each vessel (its bosses left out), and how many more for the nodes on it. `due`: the
  *  wave as it is scheduled; `also`: a vessel one more node would stand on; `less`: one it would leave. */
@@ -148,6 +157,12 @@ export const stretches = () => anatomy().shape;
 /** The special place this node has the good of, or that a place is at. */
 export const specialOf = (s: State, n: LymphNode): SpecialKind | undefined => layout(s).special.get(n)?.kind;
 export const specialAt = (site: Vec): SpecialKind | undefined => specials().find((x) => M.dist(x.site, site) <= C.special.reach)?.kind;
+/** The special place a node set down at `site` would have the good of: one in its reach that no other node stands
+ *  nearer (`but`: the node being moved there, which no longer counts where it was). */
+export function specialFor(s: State, site: Vec, but?: LymphNode): SpecialKind | undefined {
+  for (const sp of specials()) { const d = M.dist(sp.site, site); if (d <= C.special.reach && !s.nodes.some((n) => n !== but && M.dist(M.siteById(n.site), sp.site) < d)) return sp.kind; }
+  return undefined;
+}
 export const rateOf = (s: State, n: LymphNode) => (specialOf(s, n) === 'junction' ? C.special.junction.rate : 1);
 export const rangeOf = (s: State, n: LymphNode) => (specialOf(s, n) === 'network' ? C.special.network.range : 1);
 /** The share of an evolution's price a node pays where it stands: the niche's, or what it has matured in a germinal
@@ -163,11 +178,12 @@ export function stretchAt(p: { vessel: VesselId; s: number }): Stretch | undefin
   return undefined;
 }
 
-// ── Passing troubles: an inflamed stretch, a biofilm's slime, a cytokine storm over a crowd ──
+// ── Passing troubles: a flare-up along a stretch (not the vessel's state for its nodes, above), a biofilm's slime, a
+// cytokine storm over a crowd ──
 /** `from`, `to`: the wave's seconds it works between (before `from` it is only announced). */
 export interface Trouble { kind: 'inflamed' | 'biofilm' | 'storm'; x: number; y: number; r: number; vessel?: VesselId; at?: number; from: number; to: number; by?: number }
 export const TROUBLE: Record<Trouble['kind'], { name: string; share: number }> = {
-  inflamed: { name: 'Inflamed vessel', share: C.inflamed.share }, biofilm: { name: 'Biofilm', share: C.biofilm.share }, storm: { name: 'Cytokine storm', share: C.storm.share },
+  inflamed: { name: 'Flare-up', share: C.inflamed.share }, biofilm: { name: 'Biofilm', share: C.biofilm.share }, storm: { name: 'Cytokine storm', share: C.storm.share },
 };
 export const working = (s: State, t: Trouble) => s.phase === 'combat' && s.waveTime >= t.from && s.waveTime < t.to;
 /** The troubles a node is in now. */

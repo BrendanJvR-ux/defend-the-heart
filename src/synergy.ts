@@ -81,14 +81,16 @@ export function openCapsule(s: State, p: Pathogen) {
   s.rings.push({ x: q.x, y: q.y, r: 30, t: 0, dur: 0.55, kind: 'bleb' });
 }
 /** A combination went off: counted for the organ's summary, the activation raised, its ring and name shown. */
-function fired(s: State, id: ComboId, x: number, y: number, r: number, caught = 1) {
+function fired(s: State, id: ComboId, x: number, y: number, r: number, caught = 1, by: (number | undefined)[] = []) {
   const st = (s.stats.combos ??= {});
   st[id] = (st[id] ?? 0) + 1;
   if (caught > (s.stats.comboBest?.[id] ?? 0)) (s.stats.comboBest ??= {})[id] = caught;
   activate(s, CONFIG.synergy.gain[id]);
   if (s.wt) s.wt.combos = (s.wt.combos ?? 0) + 1;
-  s.rings.push({ x, y, r, t: 0, dur: 0.9, kind: id, caught });
-  s.floaters.push({ x, y: y - r * 0.6 - 18, text: caught > 1 ? `${COMBOS[id].name} ×${caught}` : COMBOS[id].name, t: 0, color: COMBOS[id].color, size: 21, life: 1.6 });
+  // (the nodes that set it off, where they are known: noted on the ring for the lines the drawing runs to them)
+  const nodes = by.filter((n): n is number => n !== undefined);
+  s.rings.push({ x, y, r, t: 0, dur: 0.9, kind: id, caught, ...(nodes.length ? { nodes } : {}) });
+  s.floaters.push({ x, y: y - r * 0.6 - 18, text: caught > 1 ? `${COMBOS[id].name} ×${caught}` : COMBOS[id].name, t: 0, color: COMBOS[id].color, size: 21, life: 1.6, combo: id, caught });
   s.fx.combos = (s.fx.combos ?? 0) + 1;
   if (caught >= CONFIG.synergy.bigCatch) announce(s, caught >= CONFIG.synergy.bigCatch * 2 ? 'Total Eradication' : COMBOS[id].name, true);
 }
@@ -109,10 +111,10 @@ const near = (s: State, at: { x: number; y: number }, r: number, ok: (p: Pathoge
   s.pathogens.filter((p) => p.hp > 0 && p.s > 0 && !hidden(s, p) && dist(pathogenPos(p), at) <= r && ok(p));
 
 // ── A. Complement Cascade: IgG on a pathogen with enough complement marks ──
-export function onIggHit(s: State, p: Pathogen) {
+export function onIggHit(s: State, p: Pathogen, nodeId?: number) {
   const C = CONFIG.synergy.cascade;
   if ((p.cmp ?? 0) < C.marks || !((p.cmpT ?? 0) > 0)) return;
-  const origin = pathogenPos(p), seen = new Set<number>([p.id]);
+  const origin = pathogenPos(p), seen = new Set<number>([p.id]), marker = p.cmpNode;
   let frontier: Pathogen[] = [p], caught = 0;
   const burst = (q: Pathogen, per: number) => {
     openCapsule(s, q);
@@ -134,7 +136,7 @@ export function onIggHit(s: State, p: Pathogen) {
     }
     frontier = next;
   }
-  fired(s, 'cascade', origin.x, origin.y, C.radius, caught);
+  fired(s, 'cascade', origin.x, origin.y, C.radius, caught, [nodeId, marker]);
 }
 
 // ── E. Agglutination: IgM on a pathogen with complement marks binds the pathogens round it ──
@@ -150,7 +152,7 @@ export function onIgmHit(s: State, p: Pathogen, dmg: number, nodeId: number) {
     holdStill(q, A.hold, A.for);
     if (q !== p) hurt(s, q, dmg * A.share, true, 'node', 'igm');
   }
-  fired(s, 'agglut', at.x, at.y, A.radius, bound.length);
+  fired(s, 'agglut', at.x, at.y, A.radius, bound.length, [nodeId, p.cmpNode]);
 }
 
 // ── B. Immune Net: a neutrophil engulfing where IgA has coated bacteria nets the bacteria close by ──

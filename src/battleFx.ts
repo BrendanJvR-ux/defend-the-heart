@@ -1,5 +1,5 @@
 // The battlefield's bigger moments, drawn in the game's pen-and-ink and watercolour: a pathogen striking the organ
-// (a watercolour bruise blooming where its vessel meets the organ, ink spattered inward and a crack), a boss arriving
+// (a watercolour bruise blooming where its vessel meets the organ, as large as the harm done, ink spattered inward and a crack), a boss arriving
 // (a dark wash spreading at its vessel's mouth and a shadow rolling down the vessel ahead of it), a wave beginning
 // (a tide of ink running in along every vessel from its mouth) and a wave cleared (a gold wash breathing out from the
 // organ). Drawn only: everything here reads the game's state and never changes it, so replays stay identical. The
@@ -40,6 +40,12 @@ export function phaseOf(now: number, at: number, dur: number): number {
   return k < 0 || k >= 1 ? -1 : k;
 }
 const easeOut = (k: number) => 1 - Math.pow(1 - k, 3);
+/** How large a bruise is drawn for the share of the organ's whole health lost through its vessel while it shows (the
+ *  game notes it on the breach, for this alone): a virus's leak small, a bacterium's about as it always was, a
+ *  boss's or a run of leaks larger, up to a limit. With nothing noted, as it always was. Pure. */
+export function bruiseSize(share: number | undefined): number {
+  return share === undefined ? 1 : Math.min(1.8, 0.55 + 1.55 * Math.sqrt(Math.max(0, Math.min(1, share))));
+}
 
 /** An uneven watercolour blot round (x, y): points at seeded distances joined by smooth curves. */
 function blotPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, R: () => number, n = 12, squash = 1, rot = 0, wob = 0.42) {
@@ -77,7 +83,7 @@ export function drawOrganImpacts(ctx: CanvasRenderingContext2D, s: State, still:
     const k = impactPhase(b.ripple), v = VESSELS[b.vessel];
     if (k < 0 || !v) continue;
     const { x, y, a } = mouthOf(v), R = seeded(b.vessel.length * 97 + b.n * 13 + Math.round(x + y));
-    const grow = still ? 1 : easeOut(Math.min(1, k * 2.6)), fade = Math.pow(1 - k, 1.4), big = 1 + 0.18 * Math.min(4, b.n - 1);
+    const grow = still ? 1 : easeOut(Math.min(1, k * 2.6)), fade = Math.pow(1 - k, 1.4), big = bruiseSize(b.w);
     // the bruise sits a little inside the organ, along the way the pathogen came in
     const cx = x + Math.cos(a) * 14, cy = y + Math.sin(a) * 14;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';

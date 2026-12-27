@@ -23,3 +23,22 @@ export function projectOnSegment(p: Vec, a: Vec, b: Vec): { t: number; point: Ve
   const point = { x: a.x + dx * t, y: a.y + dy * t };
   return { t, point, d: dist(p, point) };
 }
+
+/** A line alongside a course, `off` to one side of it (the sign says which: at a heading of 0 a positive `off` lies
+ *  towards +y), from `from` to `to` along it, as points every `step`. `at` gives the course's point and heading at a
+ *  distance along it (a plain polyline's `pointAt`, or a vessel's own smooth one). Where the course bends sharply
+ *  towards that side, a plain offset folds back through itself and leaves a small loop inside the bend: the points that
+ *  would lie nearer the course than `off` are left out, so the line cuts across the corner cleanly. */
+export function offsetLine(at: (d: number) => Vec & { angle: number }, off: number, from: number, to: number, step = 7): Vec[] {
+  const mid: (Vec & { angle: number })[] = [];
+  for (let d = from; d <= to + 0.1; d += step) mid.push(at(Math.min(d, to)));
+  // (against every point of the course, not only those close by along it: a course may come back beside itself)
+  const far = Math.abs(off), least = (far * 0.97 - 0.5) ** 2, out: Vec[] = [];
+  for (let i = 0; i < mid.length; i++) {
+    const q = mid[i], x = q.x - Math.sin(q.angle) * off, y = q.y + Math.cos(q.angle) * off;
+    let inside = false;
+    for (let j = 0; j < mid.length && !inside; j++) if (j !== i) { const dx = mid[j].x - x, dy = mid[j].y - y; if (dx * dx + dy * dy < least) inside = true; }
+    if (!inside) out.push({ x, y });
+  }
+  return out;
+}

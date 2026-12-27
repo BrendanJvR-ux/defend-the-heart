@@ -12,6 +12,10 @@ import { backRow, esc, listWords } from './text';
 export interface Pics { bug: (t: PathogenType | 'cell', size: number) => string; node: (t: NodeType) => string }
 const pc = (x: number) => `${Math.round(x * 100)}%`;
 const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** A word with its first letter large (a number that begins a sentence). */
+const Cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+/** The two steps of a vessel's inflammation (how many nodes, how many more pathogens). */
+const O = CONFIG.placement.overload;
 
 /** `keys`: the player's keys (none on a touch screen). */
 export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, keys: Record<KeyAction, string> | null = null): string {
@@ -29,7 +33,7 @@ export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, ke
           rule('Evolve', 'a node twice on an organ: each form is stronger and learns something of its own.'),
           rule('Change your mind:', 'a node placed since the last wave is moved free or cancelled for all it cost; an older one sells for half.'),
           rule('Move', `a node between waves for ${pc(CONFIG.placement.moveCost)} of its price: it keeps all it has learnt.`),
-          rule('Spread them out:', `${CONFIG.placement.overload[0].from} nodes on one vessel bring ${CONFIG.placement.overload[0].pct}% more pathogens up it, ${CONFIG.placement.overload[1].from} bring ${CONFIG.placement.overload[1].pct}%, and ${CONFIG.placement.congestion.steps[0].from} close together each work less well.`),
+          rule('Spread them out:', `${Cap(NUMBER[O[0].from] ?? `${O[0].from}`)} nodes on one vessel inflame it: ${O[0].pct}% more pathogens up it. ${Cap(NUMBER[O[1].from] ?? `${O[1].from}`)}, severely: ${O[1].pct}% instead. ${Cap(NUMBER[CONFIG.placement.congestion.steps[0].from] ?? `${CONFIG.placement.congestion.steps[0].from}`)} close together each work less well.`),
           rule('Repair', `what pathogens have worn down, for up to ${pc(CONFIG.nodeHealth.repair)} of its price. Nothing heals by itself, and a broken node is silent.`))}`, true)}
       ${fold(`The ${NUMBER[NODE_TYPES.length]} lymph nodes`, `<ul class="key">${nodes}</ul>
         ${rules(rule('Aim an IgG', `at one bacterium: ×${CONFIG.iggMatch.target} on it, ×${CONFIG.iggMatch.other} on any other. At most ${NUMBER[CONFIG.iggPerTarget]} may aim at the same one. Staph is always known; any other is borrowed for the organ, ${CONFIG.borrowTargetEnergy} energy.`))}`)}

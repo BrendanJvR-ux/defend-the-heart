@@ -66,6 +66,29 @@ export function drawHit(ctx: Ctx, h: { x: number; y: number; a: number; k: numbe
   ctx.restore();
 }
 
+// ── A blow a defence turned ──
+/** A turned blow at `k` (0 to 1 through it) that kept `kept` of itself: how clear its guard is, how wide (the more
+ *  the defence took, the wider), and how far its two skids have slid out along it (0 to 1). */
+export function glanceLook(k: number, kept: number): { alpha: number; span: number; skid: number } {
+  return { alpha: 1 - Math.pow(clamp(k), 2), span: 0.5 + 0.6 * (1 - clamp(kept)), skid: out(k * 1.4) };
+}
+/** The guard a turned blow meets: at (x, y), thrown along `a`, on a body of radius `r`. A grey arc bowed toward where
+ *  the blow came from (the grey of the game's other marks of resistance), doubled like a wall, and two short strokes
+ *  skidding off along it. With reduced motion the arc alone, fading. */
+export function drawGlance(ctx: Ctx, g: { x: number; y: number; a: number; k: number; kept: number; r: number; size: number; still: boolean }) {
+  const L = glanceLook(g.k, g.kept), r = g.r;
+  if (L.alpha <= 0.01) return;
+  ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.size, g.size); ctx.rotate(g.a + Math.PI); ctx.lineCap = 'round'; ctx.globalAlpha = L.alpha;
+  ctx.beginPath(); ctx.arc(0, 0, r, -L.span, L.span);
+  ctx.strokeStyle = `rgba(${PAPER},0.92)`; ctx.lineWidth = 6.5; ctx.stroke(); ctx.strokeStyle = '#4e5560'; ctx.lineWidth = 2.8; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r - 4.2, -L.span * 0.7, L.span * 0.7); ctx.strokeStyle = 'rgba(78,85,96,0.65)'; ctx.lineWidth = 1.1; ctx.stroke();
+  if (!g.still) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.6 * (1 - 0.6 * clamp(g.k));
+    for (const side of [-1, 1]) { const b0 = side * L.span * (0.4 + 0.6 * L.skid), b1 = b0 + side * 0.26, rr = r + 5 + 5 * L.skid; ctx.beginPath(); ctx.arc(0, 0, rr, Math.min(b0, b1), Math.max(b0, b1)); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
 // ── A node being worn ──
 export interface Bite { node: LymphNode; /** Which side of it. */ a: number; /** A virus draining it (quicker) rather than a scrape. */ fierce: boolean; /** Its clock's own start. */ seed: number }
 /** The nodes something is wearing down as it passes, each with the side its nearest harm is on. (Toxin, seizing and

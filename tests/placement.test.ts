@@ -1,4 +1,5 @@
-// Free placement along the vessels' walls, vascular overload, immune congestion, moving a node (src/placement.ts).
+// Free placement along the vessels' walls, vessel inflammation (too many nodes on one vessel), local crowding, moving a
+// node (src/placement.ts). tests/inflammation.test.ts has the states' names, the previews and the forecast.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { CONFIG, LEVELS, NODE_TYPES } from '../src/config';
 import * as M from '../src/level';
@@ -75,7 +76,7 @@ describe('free placement', () => {
   });
 });
 
-describe('vascular overload', () => {
+describe('vessel inflammation: the numbers', () => {
   it('0-4 nodes nothing, 5-8 +10%, 9 and more +20%, never more', () => {
     expect([0, 4, 5, 8, 9, 14, 40].map(P.overloadPct)).toEqual([0, 0, 10, 10, 20, 20, 20]);
   });
@@ -113,7 +114,7 @@ describe('vascular overload', () => {
   });
 });
 
-describe('immune congestion', () => {
+describe('local crowding', () => {
   it('along the walls: free, where one more would weaken a node, and where there is no room', () => {
     const s = bare(), kinds = () => new Set(P.roomAlong(s).map((z) => z.kind)), n = () => P.roomAlong(s).reduce((k, z) => k + z.sites.length, 0), all = M.ENTRY_IDS.reduce((k, e) => k + M.wallsOf(e).length, 0);
     expect([...kinds()]).toEqual(['free']); expect(n()).toBe(all);

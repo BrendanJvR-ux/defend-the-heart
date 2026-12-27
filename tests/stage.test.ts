@@ -231,8 +231,14 @@ describe('the labels on the map', () => {
   });
   it('and all of them leave the same room', () => {
     const draw = readFileSync('src/draw.ts', 'utf8');
-    // (round the build sites while the player builds, round the nodes in a wave)
-    expect([...draw.matchAll(/y: x\.y, r: ([\w.]+) \}/g)].map((m) => m[1])).toEqual(['NODE_ROOM', 'NODE_ROOM']);
+    // (the room round a node is said once, and every lay of labels keeps clear of the nodes by it: the wave's tags,
+    // a vessel's inflammation note, the words over the map, the combination's place, a boss's tag, an event's)
+    expect([...draw.matchAll(/y: x\.y, r: ([\w.]+) \}/g)].map((m) => m[1])).toEqual(['NODE_ROOM']);
+    expect(draw).toMatch(/const nodeRooms = \(s: State\) => s\.nodes\.map\(/);
+    // (all but the plan's own rows while the player builds, which are laid among themselves alone, as they always were)
+    const lays = draw.split('\n').filter((l) => /= layLabels\(|: layLabels\(|=> layLabels\(/.test(l) && !l.includes('layLabels(rows, [])'));
+    expect(lays).toHaveLength(6);
+    for (const l of lays) expect(l, 'a lay of labels that does not keep clear of the nodes').toMatch(/nodeRooms\(s\)/);
   });
 });
 
@@ -245,7 +251,8 @@ describe('What is worked out once', () => {
   });
   it('every lot of labels and words on the map is', () => {
     const draw = readFileSync('src/draw.ts', 'utf8'), lots = [...draw.matchAll(/const (\w+Lot) = once</g)].map((m) => m[1]);
-    expect(lots.sort()).toEqual(['bossLot', 'comboLot', 'eventLot', 'planLot', 'waveLot', 'wordsLot']);
+    // (flowLot: what each vessel will bring, worked out once for the wave's tags and their inflammation badges)
+    expect(lots.sort()).toEqual(['bossLot', 'comboLot', 'eventLot', 'flowLot', 'planLot', 'waveLot', 'wordsLot']);
     for (const l of lots) expect(draw.split(`${l}(`).length - 1, l).toBe(1);
     expect(draw.match(/labelSpot\(/g), 'one place looks for them').toHaveLength(1);
   });

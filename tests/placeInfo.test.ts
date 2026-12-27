@@ -3,8 +3,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import * as M from '../src/level';
 import * as P from '../src/placement';
 import { CONFIG } from '../src/config';
-import { newGame, placeNode, hitDamage, waveSpawns, levelUpNode, type State } from '../src/sim';
-import { preview, vesselFacts, strengthRows } from '../src/placeInfo';
+import { newGame, placeNode, hitDamage, waveSpawns, levelUpNode, nodeRange, rangeAt, type State } from '../src/sim';
+import { preview, previewHtml, vesselFacts, strengthRows } from '../src/placeInfo';
 
 const bare = (level = 0): State => { const s = newGame(level); s.nodes = []; s.energy = 1e5; s.endless = true; return s; };
 function fill(s: State, entry: string, n: number, gap = P.minSpacing()) { for (const w of M.wallsOf(entry)) { if (s.nodes.length >= n) break; if (s.nodes.every((o) => M.dist(M.siteById(o.site), w) >= gap)) placeNode(s, w.id, 'igm'); } }
@@ -23,7 +23,7 @@ describe('the preview of a place', () => {
   });
   it('amber before a threshold is crossed: the pathogens it brings, in numbers', () => {
     const s = bare(), e = M.entryOf(waveSpawns(1)[0].vessel); fill(s, e, 4, 185); const p = preview(s, next(s, e, 185), 'igm'), q = P.projected(s, e)[e];
-    expect(p.tone).toBe('warn'); expect(p.text).toContain('Vascular overload: +10% pathogens next wave.');
+    expect(p.tone).toBe('warn'); expect(p.text).toContain('Inflamed: +10% pathogens on this vessel.');
     if (q.more) expect(p.text).toContain(`Placing this node will increase incoming pathogens from ${q.base} to ${q.base + q.more}.`);
   });
   it('and warned of one node ahead', () => { const s = bare(); fill(s, 'left', 3, 185); expect(preview(s, next(s, 'left', 185), 'igm').text).toMatch(/one more/i); });
@@ -44,11 +44,18 @@ describe('the preview of a place', () => {
     const s = bare(); fill(s, 'left', 5, 185); const n = s.nodes[0]; delete n.paid; const p = preview(s, next(s, 'left', 185), 'igm', n);
     expect(p.cost).toBe(Math.round(CONFIG.nodes.igm.cost * 0.2)); expect(p.text).not.toMatch(/increase incoming/);
   });
+  it('the reach it shows is the reach the node then has: with research, a patient\'s handicap, a lymphatic network, and for an IgD', () => {
+    for (const type of ['igm', 'igd', 'iga'] as const) {
+      const s = bare(4); s.perks.range = 1.15; const net = P.specials().find((x) => x.kind === 'network'), sites = [next(s, M.ENTRY_IDS[0]), ...(net ? [net.site] : [])];
+      for (const site of sites) { const p = preview(s, site, type); expect(placeNode(s, site.id, type), `${type} ${site.id}`).toBe(true); const n = s.nodes[s.nodes.length - 1]; expect(p.reach, `${type} at ${site.id}`).toBeCloseTo(nodeRange(s, n), 6); expect(rangeAt(s, type, site)).toBeCloseTo(nodeRange(s, n), 6); }
+    }
+  });
+  it('and the slip writes it', () => { const s = bare(), p = preview(s, next(s, 'left'), 'igm'); expect(previewHtml(p, { name: 'IgM Guardian' })).toContain(`<dt>Reach</dt><dd>${Math.round(p.reach)}</dd>`); });
   it('a special place says what it gives', () => { const s = bare(4), sp = P.specials()[0]; expect(preview(s, sp.site, 'igm').text).toContain(P.SPECIAL[sp.kind].name); });
 });
 
 describe('a vessel in facts', () => {
-  it('its name, nodes, what comes and what the overload adds', () => {
+  it('its name, nodes, what comes and what its inflammation adds', () => {
     const s = bare(), e = M.entryOf(waveSpawns(1)[0].vessel); fill(s, e, 5); const f = vesselFacts(s, e), q = P.projected(s)[e];
     expect(f).toMatchObject({ nodes: 5, incoming: q.base + q.more, pct: 10, more: q.more }); expect(f.name).toBe(M.entryDef(e).name);
   });
@@ -60,7 +67,7 @@ describe('a node\'s strength, line by line', () => {
     for (const n of s.nodes.filter((x) => x.type === 'igm')) {
       const r = strengthRows(s, n); expect(r[0].label).toBe('Base damage'); expect(r[r.length - 1].label).toBe('Effective damage');
       const k = r.slice(1, -1).reduce((a, x) => a * x.k, r[0].k); expect(k).toBeCloseTo(hitDamage(s, n, 'virus'), 6);
-      expect(r.some((x) => x.label === 'Congestion')).toBe(P.crowdShare(P.crowdOf(s, n)) < 1);
+      expect(r.some((x) => x.label === 'Local crowding')).toBe(P.crowdShare(P.crowdOf(s, n)) < 1);
     }
   });
   it('is silent about a node nothing changes', () => { const s = bare(); fill(s, 'left', 1); expect(strengthRows(s, s.nodes[0])).toEqual([]); });

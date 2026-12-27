@@ -159,8 +159,30 @@ export function setMuted(m: boolean) {
   setAmbience(bedWant.level, bedWant.bpm);
 }
 
+// ── How many sounds at once ──
+/** Voices sounding at once: the most in all, and how many there may already be for an ordinary sound (a kill, a cell
+ *  sent) or a slight one (a shot, a blow landing, energy gathered) still to start. In the thick of a wave the slight
+ *  sounds give way first, then the ordinary, and the ones that matter (the organ struck, a boss, a combination, a
+ *  vessel inflamed, the heartbeat and the alarm) are always heard. Behind them all the limiter keeps a loud moment
+ *  from clipping. */
+export const VOICES = { most: 32, ordinary: 22, slight: 12 };
+export type Rank = 'slight' | 'ordinary' | 'grave';
+/** May a sound of this rank start while `sounding` voices are already going? */
+export const voiceFree = (sounding: number, r: Rank): boolean => sounding < (r === 'grave' ? VOICES.most : r === 'ordinary' ? VOICES.ordinary : VOICES.slight);
+/** When each voice now sounding ends (the audio's own clock), and the rank of the sound being made. */
+const voiceEnds: number[] = [];
+let rank: Rank = 'ordinary';
+/** Take a voice until `until`, if one of the present rank may start. */
+function voice(until: number): boolean {
+  const now = ac!.currentTime;
+  for (let i = voiceEnds.length - 1; i >= 0; i--) if (voiceEnds[i] <= now) voiceEnds.splice(i, 1);
+  if (!voiceFree(voiceEnds.length, rank)) return false;
+  voiceEnds.push(until); return true;
+}
+
 function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; slide?: number; delay?: number; attack?: number; beat?: boolean; alarm?: boolean } = {}) {
   if (!ac || !master || muted) return;
+  if (!voice(ac.currentTime + (opts.delay ?? 0) + dur)) return;
   const bus = (opts.alarm ? alarmBus : opts.beat ? beatBus : sfxBus) ?? master;
   const t0 = ac.currentTime + (opts.delay ?? 0), o = ac.createOscillator(), g = ac.createGain();
   o.type = opts.type ?? 'sine'; o.frequency.setValueAtTime(freq, t0);
@@ -172,6 +194,7 @@ function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: nu
 
 function noise(dur: number, freq: number, q: number, vol: number, delay = 0) {
   if (!ac || !master || muted) return;
+  if (!voice(ac.currentTime + delay + dur)) return;
   const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
@@ -183,6 +206,7 @@ function noise(dur: number, freq: number, q: number, vol: number, delay = 0) {
  *  it blooms like brass rather than buzzing. */
 function brass(freq: number, dur: number, vol: number, delay = 0) {
   if (!ac || !master || muted) return;
+  if (!voice(ac.currentTime + delay + dur)) return;
   const t0 = ac.currentTime + delay, f = ac.createBiquadFilter(), g = ac.createGain();
   f.type = 'lowpass'; f.Q.value = 2; f.frequency.setValueAtTime(freq * 1.5, t0);
   f.frequency.exponentialRampToValueAtTime(freq * 7, t0 + Math.min(0.25, dur * 0.4)); f.frequency.exponentialRampToValueAtTime(freq * 1.2, t0 + dur);
@@ -196,17 +220,47 @@ function drum(freq: number, vol: number, delay = 0) {
   noise(0.18, freq * 3, 0.8, vol * 0.7, delay);
 }
 
-let lastPop = 0, lastAnyFire = 0;
-const lastFire: Record<string, number> = {};
+let lastPop = 0, lastAnyFire = 0, lastImpact = 0;
+const lastFire: Record<string, number> = {}, energyAt: number[] = [];
+/** The least time between two voices of one kind of node. The two that throw nothing are heard seldom: an interferon
+ *  as its ripple goes out, an IgD as it lends its strength. */
+const FIRE_GAP: Record<string, number> = { ifn: 1, igd: 0.45 };
+/** What died, for its sound (src/soundEvents.ts reads it from the kill). */
+export type Family = 'bacterium' | 'virus' | 'cell' | 'other';
+/** A little chance in a sound's loudness, as in its pitch. */
+const loud = (v: number, by = 0.15) => v * (1 - by + Math.random() * by * 2);
+/** How loud the organ's blow is for the share of its whole health the leak took: a virus's leak quieter, a bacterium's
+ *  as it always was, a boss's fuller, within limits. With nothing said, as it always was. Pure. */
+export const hitLoud = (share?: number) => share === undefined ? 1 : Math.min(1.3, 0.75 + 1.7 * Math.max(0, share));
 export const sfx = {
-  /** A pathogen destroyed: a soft pluck (no more than ten a second). */
-  pop(combo = 0) {
+  /** A pathogen destroyed, heard for what it was (no more than ten a second): a bacterium's soft pluck and the ink's
+   *  splat; a virus's small glassy tick as its coat shatters; an infected cell's low sigh as it collapses. */
+  pop(combo = 0, family: Family = 'bacterium') {
     if (!ac) return;
     const now = ac.currentTime; if (now - lastPop < 0.1) return; lastPop = now;
     // in a combo, each kill a little higher than the last (up to an octave), so a streak is heard climbing
     const up = Math.pow(2, Math.min(combo, 24) / 24);
-    tone((520 + Math.random() * 120) * up, 0.09, { type: 'triangle', vol: 0.08 });
-    noise(0.045, 2600 + Math.random() * 600, 1.4, 0.06); // the ink's splat
+    if (family === 'virus') { tone((1250 + Math.random() * 250) * up, 0.06, { type: 'sine', vol: loud(0.05), slide: 1.25 }); noise(0.03, 4200 + Math.random() * 600, 3, loud(0.035)); }
+    else if (family === 'cell') { tone((300 + Math.random() * 60) * up, 0.16, { type: 'triangle', vol: loud(0.07), slide: 0.6 }); noise(0.1, 900 + Math.random() * 200, 1, loud(0.055)); }
+    else { tone((520 + Math.random() * 120) * up, 0.09, { type: 'triangle', vol: loud(0.08) }); noise(0.045, 2600 + Math.random() * 600, 1.4, loud(0.06)); } // (the ink's splat)
+  },
+  /** A blow landing: only a heavy one (or an IgG's on what it is aimed at) is heard, a soft wet thump, the aimed one
+   *  with a bright edge; a light one is left to the shot's own voice. Never two within an eighth of a second. */
+  impact(weight: 'light' | 'medium' | 'heavy' | 'decisive') {
+    if (!ac || (weight !== 'heavy' && weight !== 'decisive')) return;
+    const now = ac.currentTime; if (now - lastImpact < 0.125) return; lastImpact = now;
+    tone(vary(170), 0.07, { type: 'sine', vol: loud(0.045), slide: 0.6 }); noise(0.04, vary(900, 0.15), 1.2, loud(0.032));
+    if (weight === 'decisive') tone(vary(1480), 0.05, { type: 'triangle', vol: 0.02, slide: 0.8 });
+  },
+  /** Energy gathered from a kill: one small bright tick just after it, a shade higher the more it paid; no more than
+   *  three a second, so a dense fight glitters and does not rattle. */
+  energy(n = 1) {
+    if (!ac) return;
+    const now = ac.currentTime;
+    while (energyAt.length && (now - energyAt[0] >= 1 || energyAt[0] > now)) energyAt.shift();
+    if (energyAt.length >= 3) return;
+    energyAt.push(now);
+    tone(vary(1760 + Math.min(30, Math.max(0, n)) * 14, 0.03), 0.06, { type: 'sine', vol: loud(0.022), delay: 0.05 });
   },
   /** An immune combination: each its own short figure. */
   combo(kind: string) {
@@ -224,8 +278,8 @@ export const sfx = {
   bossMove() { tone(60, 0.5, { vol: 0.22, slide: 0.6 }); noise(0.35, 500, 0.8, 0.2); },
   /** A rare announcement: a low bell under a bright chord. */
   announce() { tone(131, 1.2, { type: 'sine', vol: 0.12, attack: 0.02 }); [523, 659, 784].forEach((f) => tone(f, 1, { type: 'triangle', vol: 0.05, attack: 0.03 })); },
-  /** The organ is hit: a low thud. */
-  hit() { tone(vary(80), 0.28, { vol: 0.35, slide: 0.6 }); noise(0.08, vary(200, 0.15), 1, 0.25); tone(46, 0.4, { vol: 0.22, slide: 0.7, delay: 0.02 }); noise(0.3, 700, 0.7, 0.12, 0.05); }, // a blow, its sub, and a wet bruise
+  /** The organ is hit: a low thud, as loud as the harm done (`share` of its whole health). */
+  hit(share?: number) { const k = hitLoud(share); tone(vary(80), 0.28, { vol: 0.35 * k, slide: 0.6 }); noise(0.08, vary(200, 0.15), 1, 0.25 * k); tone(46, 0.4, { vol: 0.22 * k, slide: 0.7, delay: 0.02 }); noise(0.3, 700, 0.7, 0.12 * k, 0.05); }, // a blow, its sub, and a wet bruise
   /** A neutrophil engulfs a bacterium: a bright chime. */
   sacrifice() { tone(880, 0.9, { vol: 0.12 }); tone(1320, 0.7, { vol: 0.07, delay: 0.03 }); tone(1760, 0.5, { vol: 0.04, delay: 0.06 }); },
   /** A white cell lost or infected: a falling note. */
@@ -280,15 +334,17 @@ export const sfx = {
    *  every 0.15 s, no more than eight a second in all) so a busy wave doesn't rattle. */
   fire(type: string) {
     if (!ac) return;
-    const now = ac.currentTime, last = lastFire[type] ?? 0;
-    if (now - last < 0.15 || now - lastAnyFire < 0.125) return;
+    const now = ac.currentTime, last = lastFire[type] ?? -1e9;
+    if (now - last < (FIRE_GAP[type] ?? 0.15) || now - lastAnyFire < 0.125) return;
     lastFire[type] = now; lastAnyFire = now;
     const v = 0.92 + Math.random() * 0.16;
-    if (type === 'igm') tone(392 * v, 0.07, { type: 'sine', vol: 0.035 }); // a warm, round tock
-    else if (type === 'igg') { tone(1240 * v, 0.05, { type: 'triangle', vol: 0.03, slide: 0.7 }); } // a quick, precise tick
-    else if (type === 'iga') noise(0.09, 700 * v, 1.2, 0.05); // a soft, wet puff
-    else if (type === 'ige') { tone(150 * v, 0.2, { type: 'triangle', vol: 0.07, slide: 0.55 }); noise(0.06, 300, 1, 0.08); } // a heavy thump
-    else if (type === 'cmp') tone(880 * v, 0.06, { type: 'sine', vol: 0.025, slide: 1.3 }); // a small rising bead
+    if (type === 'igm') tone(392 * v, 0.07, { type: 'sine', vol: loud(0.035) }); // a warm, round tock
+    else if (type === 'igg') { tone(1240 * v, 0.05, { type: 'triangle', vol: loud(0.03), slide: 0.7 }); } // a quick, precise tick
+    else if (type === 'iga') noise(0.09, 700 * v, 1.2, loud(0.05)); // a soft, wet puff
+    else if (type === 'ige') { tone(150 * v, 0.2, { type: 'triangle', vol: loud(0.07), slide: 0.55 }); noise(0.06, 300, 1, 0.08); } // a heavy thump
+    else if (type === 'cmp') tone(880 * v, 0.06, { type: 'sine', vol: loud(0.025), slide: 1.3 }); // a small rising bead
+    else if (type === 'ifn') { noise(0.32, 2400 * v, 0.9, 0.016); tone(988 * v, 0.3, { type: 'sine', vol: 0.014, slide: 1.12, attack: 0.08 }); } // a signal going out: a breath, and a note rising under it
+    else if (type === 'igd') { tone(1568 * v, 0.07, { type: 'sine', vol: 0.016 }); tone(2093 * v, 0.09, { type: 'sine', vol: 0.011, delay: 0.035 }); } // strength lent: two small bright notes
   },
   /** A mast cell bursts: a deep, muffled boom with a spray. */
   mastBoom() { tone(vary(64), 0.45, { vol: 0.28, slide: 0.5 }); noise(0.3, vary(400, 0.12), 0.7, 0.3); noise(0.18, 1600, 1.4, 0.1); },
@@ -296,6 +352,13 @@ export const sfx = {
   bossPhase() { tone(70, 0.6, { type: 'sawtooth', vol: 0.09, slide: 1.6 }); noise(0.4, 500, 0.6, 0.12); },
   /** A boss destroyed: a deep crack, then a falling rumble and a scatter of pieces (a bright hiss). */
   bossDown() { noise(0.08, 3000, 1, 0.22); tone(90, 0.9, { vol: 0.3, slide: 0.4, delay: 0.04 }); noise(0.7, 350, 0.5, 0.25); noise(0.12, 1800, 2, 0.1); },
+  /** A vessel passes into another state for the nodes on it: two low notes a tone apart for inflamed, a darker, slower
+   *  pair with a breath of noise for severe, a soft rising pair where it eases. Quiet: it marks, it does not alarm. */
+  inflame(kind: 'inflamed' | 'severe' | 'eased') {
+    if (kind === 'eased') { tone(392, 0.22, { type: 'sine', vol: 0.045 }); tone(523, 0.34, { type: 'sine', vol: 0.04, delay: 0.11 }); }
+    else if (kind === 'severe') { tone(196, 0.34, { type: 'triangle', vol: 0.075, slide: 0.94 }); tone(185, 0.5, { type: 'triangle', vol: 0.065, delay: 0.17, slide: 0.9 }); noise(0.22, 420, 0.8, 0.05, 0.02); }
+    else { tone(294, 0.2, { type: 'triangle', vol: 0.06 }); tone(262, 0.34, { type: 'triangle', vol: 0.052, delay: 0.12 }); }
+  },
   /** A lymph node placed: a pen set down on paper, and a soft knock. */
   place() { noise(0.05, vary(2200, 0.1), 2, 0.18); tone(vary(300), 0.1, { type: 'triangle', vol: 0.07, slide: 0.8, delay: 0.02 }); },
   /** A wave cleared: a short rising phrase, gentler than the win. */
@@ -303,3 +366,15 @@ export const sfx = {
   /** A wave begins. */
   wave() { drum(82, 0.24); drum(82, 0.16, 0.18); brass(220, 0.45, 0.06, 0.02); brass(330, 0.7, 0.06, 0.2); },
 };
+
+/** Which sounds are ranked above or below the ordinary (see VOICES): the grave are always heard, the slight give way
+ *  first. Every other sound is ordinary. */
+export const SOUND_RANK: Partial<Record<keyof typeof sfx, Rank>> = {
+  hit: 'grave', boss: 'grave', bossDown: 'grave', bossPhase: 'grave', bossMove: 'grave', windup: 'grave', combo: 'grave', announce: 'grave', inflame: 'grave',
+  alarm: 'grave', flatline: 'grave', lub: 'grave', dub: 'grave', beat: 'grave', win: 'grave', lose: 'grave', wave: 'grave', waveClear: 'grave', mastBoom: 'grave', burst: 'grave',
+  fire: 'slight', impact: 'slight', energy: 'slight',
+};
+for (const name of Object.keys(SOUND_RANK) as (keyof typeof sfx)[]) {
+  const make = sfx[name] as (...args: never[]) => void, r = SOUND_RANK[name]!;
+  (sfx as Record<string, unknown>)[name] = (...args: never[]) => { const was = rank; rank = r; try { make(...args); } finally { rank = was; } };
+}

@@ -55,6 +55,15 @@ export function beatStrength(n: number, irregular: number): number {
   return 1 - irregular * V.weakBeat * beatNoise(n, 3);
 }
 
+/** How far the vessel walls swell at the height of a sound beat, as a share of a vessel's drawn width: about one part
+ *  in a hundred, to be seen by one who looks for it and by no one else. */
+export const WALL_BREATH = { most: 0.012 };
+/** The walls' swell at a point in the beat: `shape` is the beat's own (0 relaxed to 1 contracted: sim.ts), `strength`
+ *  that beat's strength (`beatStrength`: an irregular organ's beats come weak). Drawing only: no vessel is any wider. */
+export function wallBreath(shape: number, strength = 1): number {
+  return WALL_BREATH.most * Math.max(0, Math.min(1, shape)) * Math.max(0, Math.min(1, strength));
+}
+
 /** The ECG's height at a point in the beat (phase 0 to 1 of beat `n`), from -1 to 1: a P wave, the QRS spike and a
  *  T wave, which flattens, wanders and turns ragged as the beat grows irregular; flat when the organ has failed. */
 export function ecgAt(phase: number, n: number, irregular: number, failed = false): number {

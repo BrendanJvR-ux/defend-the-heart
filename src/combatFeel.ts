@@ -105,6 +105,89 @@ export function noteFeat(st: FeatState, k: FeatKill, empty: boolean): { feat: Fe
   return null;
 }
 
+// ── A health bar's trail ──
+/** A health bar falls smoothly behind a blow. What the blow took stays up as a pale band for `hold` seconds, so it
+ *  can be read, then drains away at `fall` of the bar a second. Each new blow (a loss of `blow` of the whole in one
+ *  step, at least) holds it again, though never past `most` seconds from when the band opened: under a ceaseless
+ *  rain of blows it still drains. A slow burn opens no band at all: the bar simply follows. */
+export const TRAIL = { hold: 0.16, fall: 1.9, blow: 0.02, most: 0.5 };
+export interface Trail { /** The share the pale band reaches to. */ k: number; /** The health's share when last seen. */ hp: number;
+  /** Seconds since the last blow, and since the band opened. */ held: number; age: number }
+/** Step a bar's trail to the health's present `share` (0 to 1), `dt` seconds on. Pure. It never shows less than the
+ *  health, follows healing at once, and stands still while no time passes. */
+export function trailStep(tr: Trail | undefined, share: number, dt: number): Trail {
+  if (!tr || share >= tr.k) return { k: share, hp: share, held: TRAIL.hold, age: 0 };
+  const age = tr.age + dt, blow = tr.hp - share >= TRAIL.blow && age < TRAIL.most;
+  const held = blow ? 0 : tr.held + dt;
+  const k = held >= TRAIL.hold && dt > 0 ? Math.max(share, tr.k - TRAIL.fall * dt) : tr.k;
+  return { k, hp: share, held, age: k > share ? age : 0 };
+}
+
+// ── The energy a kill pays, rising from where it fell ──
+/** A small figure rises from a kill and fades: what it paid (the game notes it on the kill's ring, for this alone).
+ *  Kills within `reach` of one another and `join` seconds apart are gathered into one figure that says the sum, so a
+ *  dense fight shows a few sums and not a cloud of numbers; never more than `most` at once (a kill past that joins
+ *  the nearest). Times are the game's own clock, so they pause and quicken with it (at the standard speed it runs at
+ *  twice the wall's: a figure is up for three quarters of a second). */
+export const REWARD = { life: 1.5, join: 0.5, reach: 90, most: 6, rise: 26 };
+export interface Reward { x: number; y: number; /** The energy it says, and how many kills are in it. */ n: number; count: number;
+  /** When the last kill joined it (its life runs from then), and when the first fell (its rise runs from then). */ t0: number; born: number }
+/** Note what a kill at (x, y) paid, at game time `t`. Steps `list` in place. */
+export function addReward(list: Reward[], k: { x: number; y: number; pay: number }, t: number): void {
+  // (the spent are cleared away; and all of them when the clock has gone back: a retry)
+  for (let i = list.length - 1; i >= 0; i--) if (t - list[i].t0 > REWARD.life || list[i].t0 > t + 0.01) list.splice(i, 1);
+  if (!(k.pay > 0)) return;
+  const d = (r: Reward) => Math.hypot(r.x - k.x, r.y - k.y);
+  let near: Reward | undefined, nd = REWARD.reach;
+  for (const r of list) if (t - r.t0 <= REWARD.join && d(r) <= nd) { nd = d(r); near = r; }
+  if (near) { const w = near.count; near.x = (near.x * w + k.x) / (w + 1); near.y = (near.y * w + k.y) / (w + 1); near.n += k.pay; near.count++; near.t0 = t; return; }
+  if (list.length >= REWARD.most) { let best = list[0]; for (const r of list) if (d(r) < d(best)) best = r; best.n += k.pay; best.count++; best.t0 = t; return; }
+  list.push({ x: k.x, y: k.y, n: k.pay, count: 1, t0: t, born: t });
+}
+/** How a figure is drawn at game time `t`: how clear, how far it has risen (not at all when `still`: reduced motion),
+ *  and a small swell as another kill joins it. */
+export function rewardLook(r: Reward, t: number, still = false): { alpha: number; rise: number; scale: number } {
+  const age = t - r.t0, k = age / REWARD.life;
+  if (age < 0 || k >= 1) return { alpha: 0, rise: still ? 0 : REWARD.rise, scale: 1 };
+  const up = Math.max(0, Math.min(1, (t - r.born) / REWARD.life));
+  return { alpha: k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45, rise: still ? 0 : REWARD.rise * (1 - (1 - up) * (1 - up)), scale: r.count > 1 && !still ? 1 + 0.22 * Math.max(0, 1 - age / 0.2) : 1 };
+}
+
+// ── A body's hit flash under a rain of blows ──
+/** A blow flashes its target: the game holds a short flash up from each one (`full` seconds of its own clock, set
+ *  afresh by every blow, and by every moment of a burn). Drawn as it stands, a rain of blows would strobe and a burn
+ *  would hold the body pale for as long as it lasted. So the drawing shows each flash `for` seconds of the wall's
+ *  clock (the game runs quicker and slower), and starts a new one only once `rest` seconds have passed since the
+ *  last began. Every blow still has its own spray and takes its own share off the health bar. */
+export const FLASH = { full: 0.15, for: 0.08, rest: 0.24 };
+export interface Flash { /** The game's flash when last seen. */ seen: number; /** When the flash being shown began (the wall's clock). */ at: number }
+/** Step a body's shown flash: `hit` is the game's own (0 when it was not just struck), `t` the wall's clock in
+ *  seconds. Returns what to draw in the game's own measure (0 to `full`). Pure. */
+export function flashStep(f: Flash | undefined, hit: number, t: number): { f: Flash; shown: number } {
+  const was = f ?? { seen: 0, at: -1e9 };
+  // (set again, or seen for the first time: another blow)
+  const blow = hit > was.seen + 1e-9, at = blow && t - was.at >= FLASH.rest ? t : was.at, age = t - at;
+  return { f: { seen: hit, at }, shown: hit > 0 && age >= 0 && age < FLASH.for ? FLASH.full * (1 - age / FLASH.for) : 0 };
+}
+
+// ── The map's tremor when the organ is struck ──
+/** The map moves for a leak only when it is a major one (it took `major` of the organ's whole health, or it was a
+ *  boss's), and not again within `rest` seconds of the last (the wall's clock) unless a boss's: a run of leaks is one
+ *  tremor, not a rattle. `least` to `most`: how far, by how much it took. */
+export const LEAK_SHAKE = { major: 0.12, rest: 1.4, least: 2, most: 4 };
+/** How far the map moves for a leak that took `share` of the organ's health, `since` seconds after the last tremor. */
+export function leakShake(share: number, boss: boolean, since: number): number {
+  if (!boss && (share < LEAK_SHAKE.major || since < LEAK_SHAKE.rest)) return 0;
+  return Math.min(LEAK_SHAKE.most, LEAK_SHAKE.least + (LEAK_SHAKE.most - LEAK_SHAKE.least) * Math.min(1, Math.max(0, share) / 0.4) + (boss ? 1 : 0));
+}
+
+// ── A blow a defence turned ──
+/** The share of itself a blow must keep to be drawn as landing whole. Under it, a capsule, a wall, a coat or an
+ *  adaptation took a good part (the game notes the share on the hit, for the drawing alone), and the drawing says
+ *  so: the blow glances off. A weak blow that landed whole is not one. */
+export const TURNED_AT = 0.8;
+export const turnedOf = (kept: number | undefined): boolean => kept !== undefined && kept < TURNED_AT;
+
 // ── A white cell's manner ──
 export type Mood = 'crawl' | 'reach' | 'brace' | 'feed' | 'spent';
 export interface MoodIn {

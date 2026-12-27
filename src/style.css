@@ -627,6 +627,12 @@ em.gram.pos { color: #5a2a8a; } em.gram.neg { color: #b23a5a; }
 .stat-hp .bar { width: 78px; height: 12px; background: #f6efe0; box-shadow: inset 0 1px 2px rgba(35, 26, 20, 0.25); }
 .stat-hp .bar i { background: var(--hatch), linear-gradient(#e8a89a, #c8554e); }
 .stat-hp .bar.low i { background: var(--hatch-x), linear-gradient(#d0605a, #8a1e24); }
+/* The organ's health just lost: a pale band stays a moment where the bar was, then follows it down (the pathogens' bars
+   on the map do the same). Behind the bar, so a gain shows nothing of it. */
+.stat-hp .bar { position: relative; }
+.stat-hp .bar #hpbar { position: relative; }
+.stat-hp .bar #hptrail { position: absolute; left: 0; top: 0; background: #f4dcc4; border-right: 0; transition: width 0.7s 0.35s ease-in; }
+body.reduce-motion #hptrail { display: none; }
 /* cards: a faint wash, and a heading ruled with a double line and a small centred diamond */
 .card { background: linear-gradient(rgba(255, 252, 244, 0.55), rgba(255, 252, 244, 0.15)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 .card h3 { position: relative; font-style: italic; color: var(--red-dark); border-bottom: 3px double rgba(35, 26, 20, 0.5); padding-bottom: 4px; margin-bottom: 9px; }
@@ -1987,7 +1993,7 @@ body.shell.compact .planTime :is(.bar b, .ticks u) { font-size: 11px; }
 @media (pointer: coarse) { #app :is(input[type="text"], textarea, select) { font-size: 16px; } }
 
 /* ── Free placement: the slip beside a node in hand, the vessel's card, and strength line by line ── */
-.popover.placeSlip { width: 236px; padding: 7px 11px 8px; font-size: 13px; pointer-events: none; border-left-width: 5px; z-index: 21; }
+.popover.placeSlip { width: 250px; padding: 7px 11px 8px; font-size: 13px; pointer-events: none; border-left-width: 5px; z-index: 21; }
 .placeSlip h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 3px; font-size: 15px; line-height: 1.15; }
 .placeSlip h3 b { flex: none; color: var(--ink); font-size: 13px; }
 .placeSlip p { margin: 2px 0; line-height: 1.25; color: var(--ink); }
@@ -2001,15 +2007,45 @@ body.shell.compact .planTime :is(.bar b, .ticks u) { font-size: 11px; }
 .vesselCard .facts li.warn b, .ncSum .facts li.warn b { color: #93291f; } .ncSum .facts li.total { border-bottom: 0; border-top: 1.5px solid rgba(35, 26, 20, 0.5); font-weight: 700; }
 .ncSum { margin: 5px 0; font-size: 13px; } .ncSum summary { cursor: pointer; min-height: 24px; } .ncSum summary b { float: right; }
 .ncLast button small { display: block; font-size: 11px; line-height: 1.1; }
-.notice.crowdNote, .notice.overload { background: rgba(214, 160, 74, 0.22); border-color: #a96b17; } .notice.overload.danger { background: var(--wash-red); border-color: var(--red-dark); }
+.notice.crowdNote { background: rgba(214, 160, 74, 0.22); border-color: #a96b17; }
 @media (pointer: coarse) { .ncSum summary { min-height: 36px; line-height: 36px; } }
-body.shell.compact #app .popover.placeSlip { width: 218px; padding: 5px 9px 7px; font-size: 12.5px; }
+body.shell.compact #app .popover.placeSlip { width: 236px; padding: 5px 9px 7px; font-size: 12.5px; }
+body.shell.compact .slipLocal { margin: 3px 0 2px; padding: 2px 5px 3px; } body.shell.compact .slipFacts { margin: 2px 0 3px; } body.shell.compact .slipFacts > div { padding: 0.5px 0; }
+body.shell.compact .placeSlip h3 { font-size: 14px; } body.shell.compact .slipDo { margin-top: 5px; }
 .placing { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 18px; text-align: left; } .placing h4 { margin: 6px 0 0; color: var(--red-dark); } .placing p { margin: 2px 0; font-size: 13px; }
 .placing .facts { list-style: none; margin: 2px 0; padding: 0; } .placing .facts li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid rgba(35, 26, 20, 0.15); padding: 2px 0; font-size: 13.5px; } .placing small { color: var(--soft); font-size: 12px; }
 /* (with a node in hand a finger drags it, not the page; and on a phone the notes over the map make way for it) */
 body.placing #board { touch-action: none; }
 body.shell.compact.placing :is(#waveHint, #tip, #organTag, #toast) { visibility: hidden; pointer-events: none; }
 .slipDo button { white-space: nowrap; }
+/* ── Vessel inflammation: a vessel's state for the nodes on it. Its sign stands with the colour everywhere (one mark
+   for inflamed, two for severely inflamed), as on the map's seals (src/placeArt.ts). ── */
+.inflMark { display: inline-block; width: 1.1em; height: 1.1em; margin: 0 0.3em; vertical-align: -0.2em; background: center / contain no-repeat; flex: none; }
+.inflMark:first-child { margin-left: 0; } .inflMark:last-child { margin-right: 0; }
+.inflMark.inflamed { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.6' fill='%23f1d9a6' stroke='%23231a14' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='8' fill='none' stroke='%239c5a10' stroke-width='1.1'/%3E%3Cpath d='M12 6.6 17 15.4H7Z' fill='%239c5a10' stroke='%23231a14' stroke-width='.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.inflMark.severe { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.6' fill='%23e3b0a4' stroke='%23231a14' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='8' fill='none' stroke='%23851a17' stroke-width='1.1' stroke-dasharray='3 1.8'/%3E%3Cpath d='M8.9 8.3 12.5 14.9H5.3ZM15.1 8.3 18.7 14.9H11.5Z' fill='%23851a17' stroke='%23231a14' stroke-width='.7' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* (the slip beside a node in hand: its vessel before and after, then local crowding under a heading of its own) */
+.slipFacts { margin: 3px 0 4px; }
+.slipFacts > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 1.5px 0; border-bottom: 1px solid rgba(35, 26, 20, 0.14); font-variant-numeric: tabular-nums; }
+.slipFacts dt { color: var(--walnut); white-space: nowrap; } .slipFacts dd { margin: 0 0 0 auto; font-weight: 700; text-align: right; white-space: nowrap; }
+.slipFacts > div.warn dd { color: #80500c; } .slipFacts > div.bad dd { color: #93291f; } .slipFacts > div.good dd { color: #3f5a28; }
+.placeSlip p.sub { color: var(--soft); font-size: 12px; }
+.slipLocal { margin: 5px 0 3px; padding: 4px 7px 5px; border: 1.2px dashed #a35f0c; border-radius: 6px; background: rgba(214, 160, 74, 0.16); }
+.slipLocal h4 { margin: 0 0 1px; font-size: 11.5px; letter-spacing: 0.09em; text-transform: uppercase; color: #80500c; }
+.slipLocal p { margin: 1px 0; }
+/* (a vessel's card, and the panel's forecast while a vessel is inflamed) */
+.vesselState { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; margin: 0 0 5px; font-size: 13.5px; } .vesselState b { font-variant: small-caps; letter-spacing: 0.04em; font-size: 15.5px; }
+.vesselState.stable b { color: #3f5a28; } .vesselState.inflamed :is(b, span) { color: #80500c; } .vesselState.severe :is(b, span) { color: #93291f; }
+.vesselCard .facts li.bad b { color: #93291f; } .vesselCard .facts li.warn b { color: #80500c; } .vesselCard .facts small { font-weight: 400; color: var(--soft); }
+.vesselCard .advice { margin: 6px 0 2px; font-style: italic; line-height: 1.3; }
+.flowCard { border-left: 5px solid #a96b17; background: rgba(214, 160, 74, 0.14); } .flowCard.severe { border-left-color: #93291f; background: rgba(176, 40, 36, 0.08); }
+.flowCard .facts { list-style: none; margin: 2px 0 4px; padding: 0; }
+.flowCard .facts li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 2px 0; border-bottom: 1px solid rgba(35, 26, 20, 0.15); font-variant-numeric: tabular-nums; font-size: 13.5px; }
+.flowCard .facts li :is(span, b) small { display: block; color: var(--soft); font-size: 11.5px; font-weight: 400; } .flowCard .facts b { white-space: nowrap; text-align: right; }
+.flowCard .facts li.inflamed b { color: #80500c; } .flowCard .facts li.severe b { color: #93291f; }
+.flowTotal { margin: 4px 0 0; font-weight: 700; font-size: 13.5px; } .flowTotal small { display: block; font-weight: 400; color: var(--soft); font-size: 12px; }
+.flowCard p.sub { margin: 4px 0 0; font-size: 12px; color: var(--soft); }
+.placing .facts .inflMark { margin-left: 0; }
 body.shell.compact #app .nodeCard .ncLast { flex-wrap: wrap; } body.shell.compact #app .nodeCard .ncLast p { flex: 1 0 100%; } body.shell.compact #app .nodeCard .ncLast button { flex: 1; }
 .specialsHead { text-align: left; color: var(--red-dark); margin: 10px 0 2px; } .specialsHead small { font-weight: 400; color: var(--soft); }
 ul.specials { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 4px 16px; text-align: left; } ul.specials li { display: flex; align-items: center; gap: 8px; } ul.specials small, ul.specials b { display: block; text-align: left; }

@@ -39,6 +39,20 @@ describe('What it is about to do', () => {
     const a = pose({ omen: { kind: 'leap', k: 1 } }, true), b = pose({ omen: { kind: 'leap', k: 1 }, t: 9.7 }, true);
     expect(a, 'nothing trembles with reduced motion').toEqual(b);
   });
+  it('a hijacker that has marked a node gathers itself before it stuns it: a pulse that grows as its mark closes', () => {
+    const warn = CONFIG.placement.hijack.warn;
+    expect(omenOf({ mark: { node: 1, t: warn } }, Infinity, warn)).toBeNull();
+    expect(omenOf({ mark: { node: 1, t: warn / 2 } }, Infinity, warn)).toEqual({ kind: 'seize', k: 0.5 });
+    expect(omenOf({ mark: { node: 1, t: 0 } }, Infinity, warn)!.k).toBe(1);
+    expect(omenOf({}, Infinity, warn), 'none marked, none shown').toBeNull();
+    // its body: larger at the height of a pulse than at rest, more so as the mark closes, and never out of its own body
+    const swell = (k: number) => Math.max(...Array.from({ length: 80 }, (_, i) => { const q = pose({ persona: 'swarm', omen: { kind: 'seize', k }, t: i * 0.013 }), r = pose({ persona: 'swarm', t: i * 0.013 }); return (q.sx * q.sy) / (r.sx * r.sy); }));
+    expect(swell(1)).toBeGreaterThan(1.12); expect(swell(1)).toBeGreaterThan(swell(0.4)); expect(swell(1)).toBeLessThan(1.4);
+    for (let i = 0; i < 60; i++) { const o = poseOffset(pose({ persona: 'swarm', omen: { kind: 'seize', k: 1 }, t: i * 0.05 }), 0.4); expect(Math.hypot(o.x, o.y)).toBeLessThanOrEqual(POSE_MAX + 1e-9); }
+    // with reduced motion it does not pulse: it is simply held a little larger while the mark stands
+    const a = pose({ persona: 'swarm', omen: { kind: 'seize', k: 1 } }, true), b = pose({ persona: 'swarm', omen: { kind: 'seize', k: 1 }, t: 4.4 }, true), rest = pose({ persona: 'swarm' }, true);
+    expect(a).toEqual(b); expect(a.sx).toBeGreaterThan(rest.sx);
+  });
 });
 
 describe('What has split is seen as two', () => {
