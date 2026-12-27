@@ -20,7 +20,8 @@ import { inkify, inkSprite, inkedSoFar, hatchPattern, keptPath, seeded, struck }
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
 import { markingsOf, type Marking } from './evolution';
 import { personaOf, poseOf, poseOffset, omenOf, bossLore, entrancePose, ARMOUR, BLEB, CLOT, platesLeft, SCARE_FOR, SCARE_REACH, type Persona } from './personality';
-import { impactOf, IMPACT_LOOK, windup, moodOf, moodShape, MEAL_FOR } from './combatFeel';
+import { drawHit, drawBite, bitesOn } from './impactArt';
+import { impactOf, windup, moodOf, moodShape, MEAL_FOR } from './combatFeel';
 import { conditionOf, beatStrength, type Condition } from './vitals';
 import { organShow, beadRing, shownPos, shownSize, drawnSize, drawOrder, figureScale, labelScale, labelSpot, noteBeside, NODE_ROOM, once, onePerGroup, CELL_SHOW, type Box } from './stage';
 import { noteRing, streakOf, stepStreak, CALLOUT, CAUSE_INK, type Cause } from './spectacle';
@@ -2319,6 +2320,7 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   }
   // the node in hand itself, faint, at its place
   if (g) { const q = siteById(g.site); if (q) { ctx.globalAlpha = g.tone === 'bad' ? 0.4 : 0.68; drawNodeIcon(ctx, g.type, q.x, q.y, 1.05 * formScale(g.level ?? 1) * figure, 0, g.level ?? 1, g.targets ? iggSkin({ type: g.type, targets: g.targets }) : 'classic', false); ctx.globalAlpha = 1; } }
+  for (const b of bitesOn(s)) { const q = siteById(b.node.site); drawBite(ctx, b, q.x, q.y, 31 * formScale(nodeLevel(b.node)) * figure, t, motion.reduced, display.particles); }
   for (const { node, site } of nodes) drawNodeWear(ctx, s, view, node, site, t);
   // what the place in hand would cost, on the nodes it would cost it: itself, and those round it
   if (g) { const q = siteById(g.site); if (q && g.near != null) lossTag(ctx, q.x, q.y + 54, 'too close', 18 * label); else if (q && g.share < 1) lossTag(ctx, q.x, q.y + 54, lost(g.share), 18 * label); }
@@ -3555,16 +3557,10 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         }
       }
     } else if (r.kind === 'nick') {
-      // an antibody strikes home: a burst of ink ticks on the side it came from, heavier the more of its target's
-      // health the blow really took (src/combatFeel.ts): longer ticks, then flecks of ink, then a ring round it
-      const look = IMPACT_LOOK[impactOf(r.w ?? 0, !!r.good)], a = r.a ?? 0, z = r.r * (0.6 + 0.6 * k) * look.scale;
-      ctx.globalAlpha = 1 - k; ctx.strokeStyle = INKC; ctx.lineWidth = 2 * Math.sqrt(look.scale); ctx.lineCap = 'round';
-      for (const d of [-0.7, -0.25, 0.25, 0.7]) { const b = a + Math.PI + d; ctx.beginPath(); ctx.moveTo(r.x + Math.cos(b) * z * 0.9, r.y + Math.sin(b) * z * 0.9); ctx.lineTo(r.x + Math.cos(b) * z * 1.7, r.y + Math.sin(b) * z * 1.7); ctx.stroke(); }
-      if (look.ring) { ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(r.x, r.y, z * 1.3, 0, Math.PI * 2); ctx.stroke(); }
-      if (look.flecks && !motion.reduced && display.particles > 0) {
-        const R = seeded(Math.round(r.x * 5 + r.y * 11)); ctx.fillStyle = INKC;
-        for (let i = 0; i < look.flecks; i++) { const b = a + Math.PI + (R() - 0.5) * 2.4, d = z * (1.2 + (1.4 + R() * 1.4) * k); ctx.beginPath(); ctx.arc(r.x + Math.cos(b) * d, r.y + Math.sin(b) * d, 1 + R() * 1.2, 0, Math.PI * 2); ctx.fill(); }
-      }
+      // an antibody strikes home: a flash, a bow of shock and a spray in its own colour, heavier the more of its
+      // target's health the blow really took (src/combatFeel.ts), on the body as it is drawn while it still stands
+      const p = r.on == null ? undefined : s.pathogens.find((x) => x.id === r.on && x.hp > 0), at = p ? shownPos(p) : r;
+      drawHit(ctx, { x: at.x, y: at.y, a: r.a ?? 0, k, by: r.by ?? 'igm', weight: impactOf(r.w ?? 0, !!r.good), size: figure, still: motion.reduced, particles: display.particles });
     } else {
       ctx.fillStyle = `rgba(35,26,20,${0.6 * (1 - k)})`;
       for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.beginPath(); ctx.arc(r.x + Math.cos(a) * r.r * k, r.y + Math.sin(a) * r.r * k, 2.4, 0, Math.PI * 2); ctx.fill(); }

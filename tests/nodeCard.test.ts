@@ -53,7 +53,7 @@ describe('What evolving adds', () => {
     const s = game(), n = stand(s, 'igm');
     expect(gainsOf(s, n).map((g) => g.id)).toEqual(['damage']); expect(gainsOf(s, n)[0]).toMatchObject({ from: '10', to: '11' });
     n.level = 2; expect(gainsOf(s, n).map((g) => g.id)).toEqual(['damage', 'reach']);
-    expect(gainsOf(s, n)[1]).toMatchObject({ from: '175', to: String(Math.round(nodeRange(s, { ...n, level: 3 }))) });
+    expect(gainsOf(s, n)[1]).toMatchObject({ from: String(CONFIG.nodes[n.type].range), to: String(Math.round(nodeRange(s, { ...n, level: 3 }))) });
     n.level = 3; expect(gainsOf(s, n)).toEqual([]);
     const d = stand(s, 'igd', 1, SITES0[2]); expect(gainsOf(s, d)).toEqual([]); d.level = 2; expect(gainsOf(s, d).map((g) => g.id)).toEqual(['boost', 'reach']);
   });

@@ -1823,3 +1823,28 @@ Balance lab, 48 careers: finished 60% (54% before; near-identical settings gave 
 Looked at in Chrome: one net on a file of eight staph took three; a crowd's slips and the preview at computer and phone size; a node worn by staph going by. Not on a real phone, nor by a person.
 
 Released on 2026-12-27: main 258687e, gh-pages d0b12a5, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md).
+
+## Nodes further apart, new hits, the gallbladder back, and a fall in Endless (2026-12-27)
+
+Asked for: pathogens do more damage to the nodes they pass; less overlap between nodes and sprites, so no two nodes too
+close; better impact animation; the gallbladder's picture back; a fall in an endless run restarts that organ.
+
+- **Damage in passing.** `nodeScrape.dps` 0.1 → 0.17 (seven tenths more, every pathogen but the viruses). The viruses'
+  drain stays at 1: at 1.2 and over, the test players lose organs they should win. 0.18 and over makes the Easy career
+  without combinations fall early.
+- **Spacing.** Nodes stand at least 102 apart (78 before) and further back from the vessels (`placement.offsets` 66, 74,
+  60, 52), so evolved nodes no longer run into one another or the vessel. To make up for standing further back, nodes
+  reach about 5 further (175 → 180, IgE 230 → 234, interferon 150 → 155): this is a change to the player's numbers, told
+  to the owner. Nodes in a saved game stay where they are, closer ones too.
+- **Hits** (`src/impactArt.ts`): a flash, a shock line and a spray in the antibody's own colour and shape, drawn on the
+  body hit; claw marks and crumbs on a node being worn. A still version with reduced motion. Drawn in code; no ChatGPT.
+- **Gallbladder**: the liver's earlier painting, byte for byte, and its note.
+- **Endless.** A fall saves the start of that stage, with what the infection had learnt; the end screen offers "Try the
+  … again" first and "New run" under More. One run keeps one leaderboard place (its furthest) with its falls counted;
+  the ranking counts the first fall only.
+- **Balance, 48 simulated careers** at a slightly harsher 0.2: 60% finish, as before (stomach 35% at the first try, was
+  65%; eye 52%, was 86%; heart 65%, was 92%; marrow 66%, was 53%). Not run again at 0.17.
+- **Tests**: 1353 passed. Changed expectations: the strong mixed attack is now 14 hijackers and 8 staph (ten of each is
+  held with 4 health left). Rules stamp 1ncmxk1, so older replays say they are from earlier rules.
+- **Seen on screen** (headless Chrome): an endless fall, reload, second try and new run; a played wave with hits and worn
+  nodes at 1440×900 and 844×390; placing by touch at one phone size. Not tested: a real phone, a person playing.

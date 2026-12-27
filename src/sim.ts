@@ -1,6 +1,6 @@
 // Defend the Heart: state, rules and simulation. Pure logic, no DOM, so it runs in tests too.
 import { CONFIG, igaHold, LEVELS, NODE_TYPES, foundIn, type Drug, type BacteriumType, type BossType, type Handicap, type LevelDef, type NodeType, type PathogenType, type VesselId, type WaveDef, type WaveGroup } from './config';
-import { NO_PERKS, type Perks, type RunSave } from './career';
+import { NO_PERKS, validFell, type Fell, type Perks, type RunSave } from './career';
 import { fullNameOf, titleOf, levelGainShort } from './evolution';
 import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, eventOn, withChallenges, EVENTS, EVENT_POWER, EVENT_WARNING, CHALLENGE_IDS, type ChallengeId, type LiveEvent } from './experiments';
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
@@ -332,7 +332,7 @@ export function readAid(x: unknown): Aid | undefined {
 export const stageNotBegun = (run: RunSave) => !!run.stage && Math.floor(run.wave) === 1 && !run.nodes.length && !run.stats;
 export interface Ring { x: number; y: number; r: number; t: number; dur: number; /** (a combination's: how many it caught) */ caught?: number; /** (an attack combination's id) */ combo?: string; kind: 'atkCombo' | 'mast' | 'baso' | 'pop' | 'engulf' | 'nick' | 'levelUp' | 'cellDown' | 'heart' | 'infect' | 'build' | 'sacrifice' | 'struck' | 'jump' | 'knock' | 'lodge' | 'cancel' | 'burst' | 'gut' | 'strikeBack' | 'bile' | 'phase' | 'bossDown' | 'bleb' | 'surge' | 'interrupt' | 'bossMove' | ComboId;
   /** Bile: where the spray came from. */ from?: Vec;
-  /** A hit: the direction it came from. */ a?: number;
+  /** A hit: the direction it came from. */ a?: number; /** What threw it, and the pathogen it struck (for the drawing alone). */ by?: NodeType; on?: number;
   /** A kill: what died (its death is drawn for its kind). */ ptype?: PathogenType;
   /** A kill: how it happened, for the drawing's words about it (never read by the rules). */ how?: KillHow;
   /** A hit: the share of the target's whole health it took (0 to 1), for how heavy it is drawn. */ w?: number;
@@ -516,6 +516,8 @@ export interface State {
   /** Endless: what has killed pathogens in the stages before this one (each node type, and your cells), for the
    *  infection to adapt to. */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
+  /** Endless: the run has fallen before, and began that organ again (career.ts; no rule reads it). */
+  fell?: Fell;
 }
 
 /** The difficulty mode's multipliers for this game. */
@@ -645,6 +647,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   if (Array.isArray(run.research)) { s.research = run.research.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 20); s.perks = withResearch(s.perks, s.research); }
   if (Array.isArray(run.offer)) { const o = run.offer.filter((id) => typeof id === 'string' && !!cardById(id)).slice(0, 3); if (o.length) s.offer = o; }
   if (Array.isArray(run.challenges)) { const c = [...new Set(run.challenges)].filter((id): id is ChallengeId => (CHALLENGE_IDS as string[]).includes(id)); if (c.length) s.challenges = c; }
+  if (s.endless && run.fell) { const f = validFell(run.fell); if (f) s.fell = f; }
   if (run.adapt && typeof run.adapt === 'object' && s.endless) { const a: Partial<Record<Adapter, number>> = {}; for (const [k, n] of Object.entries(run.adapt)) if ((k === 'cell' || (CONFIG.nodes as Record<string, unknown>)[k]) && Number.isFinite(n) && (n as number) > 0) a[k as Adapter] = Math.floor(n as number); s.adapt = a; }
   if (run.overCarry && typeof run.overCarry === 'object') { const c: Record<VesselId, number> = {}; for (const [v, n] of Object.entries(run.overCarry)) if (ENTRY_IDS.includes(v) && Number.isInteger(n) && n > 0 && n < 100) c[v] = n; if (Object.keys(c).length) s.overCarry = c; }
   s.wounds = woundsFor(s);
@@ -1838,7 +1841,7 @@ function loseCell(s: State, c: WhiteCell) {
 }
 
 /** Liver: where the gallbladder hangs, under the right lobe (on the left of the plate) (as shares of the organ's half-widths).
- *  It is not drawn (the owner's wish); the note about it and the bile it sprays go by this one place; no rule does. */
+ *  Its drawing, the note about it and the bile it sprays all go by this one place; no rule does. */
 export const GALLBLADDER = { x: -124 / 300, y: 97 / 150 };
 export function gallbladderAt(level: number): Vec {
   const { center: c, rx, ry } = LEVELS[level].map;
@@ -2205,7 +2208,7 @@ export function step(s: State, dtRaw: number) {
       if (sh.type === 'ige' && from) from.struckAt = s.time; // (a kill arms the mast cells too: the IgE's strikes so often kill what they mark)
       // complement marks what it hits, so everything hurts it more while the marks last
       if (sh.type === 'cmp' && p.hp > 0) markWithComplement(s, p, sh.nodeId, s.perks.dmg.cmp * sh.power * (sh.hold ?? 1), sh.level);
-      if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.22, kind: 'nick', a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx), w: share, ...(blow?.good ? { good: true } : {}) }); } // where it struck (a kill has its own splat)
+      if (p.hp > 0) { const iq = pathogenPos(p); s.rings.push({ x: iq.x, y: iq.y, r: 9, t: 0, dur: 0.36, kind: 'nick', by: sh.type, on: p.id, a: Math.atan2(iq.y - sh.sy, iq.x - sh.sx), w: share, ...(blow?.good ? { good: true } : {}) }); } // where it struck (a kill has its own splat)
       if (p.hp <= 0) creditKill(s, sh.nodeId, p);
       // the shop's IgM splash: a share of the hit lands on every other pathogen close by on the vessel
       if (sh.type === 'igm' && s.perks.igmSplash) splash(s, sh, p, dmg * s.perks.igmSplash, SPLASH_RADIUS);

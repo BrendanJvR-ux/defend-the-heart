@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { CONFIG, LEVELS, NODE_TYPES } from '../src/config';
 import * as M from '../src/level';
 import * as P from '../src/placement';
+import { NODE_ROOM } from '../src/stage';
 import { newGame, placeNode, buildCheck, sellNode, cancelNode, moveNode, moveCheck, moveCost, startWave, waveSpawns, levelUpNode, hitDamage, boostOf, nodeAt, resumeGame, step, STEP, igeLife, type State, type Spawn } from '../src/sim';
 import { snapshot } from '../src/career';
 import { act, beginRecording, finishRecording, startPlayback, playTo } from '../src/replay';
@@ -54,10 +55,23 @@ describe('free placement', () => {
     const s = bare(), [a] = along(s, 'left', 1); build(s, [a]);
     const at = M.siteById(a), near = M.wallsOf('left').find((w) => w.id !== a && M.dist(w, at) < P.minSpacing())!, e = s.energy;
     expect(placeNode(s, near.id, 'igm')).toBe(false); expect(s.energy).toBe(e); expect(s.nodes.length).toBe(1);
-    expect(P.minSpacing()).toBeCloseTo(1.3 * C.nodeDiameter);
+    expect(P.minSpacing()).toBeCloseTo(1.7 * C.nodeDiameter);
+  });
+  it('two nodes as near as they may stand do not overlap, fully evolved and with all they wear', () => {
+    expect(P.minSpacing()).toBeGreaterThanOrEqual(2 * NODE_ROOM);
+  });
+  it('a node stands back from its vessel, off the pathogens in it, wherever there is room; nearer only where there is not', () => {
+    for (let i = 0; i < LEVELS.length; i++) {
+      M.loadLevel(i); const all = M.ENTRY_IDS.flatMap((e) => M.wallsOf(e)), back = all.filter((w) => M.dist(w, w.anchor) >= 66 - 1e-6);
+      expect(back.length / all.length, LEVELS[i].id).toBeGreaterThan(0.75); for (const w of all) expect(M.dist(w, w.anchor)).toBeGreaterThanOrEqual(52 - 1e-6);
+    }
+  });
+  it('nodes of an older save that stand nearer than that now are kept where they are', () => {
+    const s = bare(), w = M.wallsOf('left').filter((x) => x.side === 1 && x.at > 200), a = w[0], b = w.find((x) => M.dist(x, a) >= 78 && M.dist(x, a) < 90)!; build(s, [a.id]);
+    s.nodes.push({ ...s.nodes[0], id: s.nextId++, site: b.id }); s.wave = 2; const r = resumeGame(JSON.parse(JSON.stringify(snapshot(s)))); expect(r.nodes.map((n) => n.site)).toEqual([a.id, b.id]);
   });
   it('an old place by its old name still stands, beside the same vessel', () => {
-    for (let i = 0; i < LEVELS.length; i++) { M.loadLevel(i); for (const x of M.SITES) { expect(M.siteById(x.id)).toBe(x); expect(x.vessel in M.VESSELS).toBe(true); } for (const [k, a] of M.SITES.entries()) for (const b of M.SITES.slice(k + 1)) expect(M.dist(a, b), `${LEVELS[i].id} ${a.id} ${b.id}`).toBeGreaterThanOrEqual(P.minSpacing() - 0.01); }
+    for (let i = 0; i < LEVELS.length; i++) { M.loadLevel(i); for (const x of M.SITES) { expect(M.siteById(x.id)).toBe(x); expect(x.vessel in M.VESSELS).toBe(true); } for (const [k, a] of M.SITES.entries()) for (const b of M.SITES.slice(k + 1)) expect(M.dist(a, b), `${LEVELS[i].id} ${a.id} ${b.id}`).toBeGreaterThanOrEqual(76); }
   });
 });
 
@@ -116,7 +130,7 @@ describe('immune congestion', () => {
   it('takes from an attacker its damage alone, once, and gives it back when the crowd thins', () => {
     const s = bare(), ids = along(s, 'left', 6); build(s, [ids[0]]); const n = s.nodes[0], full = hitDamage(s, n, 'saureus'), crowd = () => P.crowdOf(s, n);
     build(s, ids.slice(1));
-    expect(hitDamage(s, n, 'saureus')).toBeCloseTo(full * P.crowdShare(crowd())); expect(crowd()).toBeGreaterThan(3);
+    expect(hitDamage(s, n, 'saureus')).toBeCloseTo(full * P.crowdShare(crowd())); expect(crowd()).toBeGreaterThanOrEqual(3); expect(P.crowdShare(4)).toBeLessThan(1);
     step(s, STEP); step(s, STEP); expect(hitDamage(s, n, 'saureus')).toBeCloseTo(full * P.crowdShare(crowd()));
     s.nodes = [n]; expect(hitDamage(s, n, 'saureus')).toBeCloseTo(full);
   });

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
 import { newGame, placeNode, nodeAt, startWave, step, resumeGame, type State } from '../src/sim';
-import { SAVE_KEY, BACKUP_KEY, freshCareer, loadCareer, saveCareer, snapshot, onOrganEnd, unlockedCount, goldFor, buy, perksOf, UPGRADES, NO_PERKS, organBacteria, recordEndless, endlessOpen, exportCareer, importCareer, type KV } from '../src/career';
+import { type Fell, SAVE_KEY, BACKUP_KEY, freshCareer, loadCareer, saveCareer, snapshot, onOrganEnd, unlockedCount, goldFor, buy, perksOf, UPGRADES, NO_PERKS, organBacteria, recordEndless, endlessOpen, exportCareer, importCareer, type KV } from '../src/career';
 
 /** An in-memory store standing in for localStorage. */
 function memory(init: Record<string, string> = {}): KV & { data: Record<string, string> } {
@@ -278,7 +278,24 @@ describe('Career: endless leaderboard', () => {
     expect(next.nodes.length).toBe(M.ENTRY_IDS.length + 1); // the free IgMs, and the extra starting node
     const t = newGame(4, undefined, undefined, 5); t.wave = 3; t.phase = 'defeat'; t.goldEarned = 2 * CONFIG.endless.goldPerWave;
     expect(onOrganEnd(c, t, '2026-11-24T09:00:00Z')).toBe(2 * CONFIG.endless.goldPerWave); // the waves it survived still pay
-    expect(c.endless.normal).toEqual([{ stages: 4, waves: 2, date: '2026-11-24' }]); expect(c.run).toBeNull();
+    expect(c.endless.normal).toEqual([{ stages: 4, waves: 2, date: '2026-11-24', falls: 1 }]);
+  });
+  it('a stage lost is not the end of the run: that same organ waits to be begun again, after a reload too', () => {
+    const c = freshCareer(), t = newGame(4, undefined, undefined, 5, 77); t.wave = 3; t.phase = 'defeat'; t.adapt = { igm: 20 }; onOrganEnd(c, t, '2026-12-27T09:00:00Z');
+    expect(c.run).toMatchObject({ level: 4, stage: 5, wave: 1, nodes: [], vary: 77, adapt: { igm: 20 }, fell: { n: 1, stages: 4, waves: 2 } });
+    const kv = memory({}); saveCareer(kv, c); const back = loadCareer(kv), s = resumeGame(back.run!);
+    expect([s.level, s.stage, s.wave, s.heartHp, s.endless, s.vary]).toEqual([4, 5, 1, LEVELS[4].hp, true, 77]); expect(s.adapt).toEqual({ igm: 20 }); expect(s.fell?.n).toBe(1);
+    expect(s.energy).toBe(newGame(4, undefined, undefined, 5, 77).energy); expect(s.nodes.length).toBe(newGame(4, undefined, undefined, 5, 77).nodes.length);
+    expect(resumeGame(snapshot(s)).fell).toEqual(s.fell); // (and is still known mid-stage)
+    s.phase = 'victory'; onOrganEnd(c, s); expect(c.run).toMatchObject({ stage: 6, fell: { n: 1 } });
+  });
+  it('one run keeps one place on the board, its furthest, with how often it fell', () => {
+    const c = freshCareer(); recordEndless(c, 2, 0, '2026-12-01');
+    const fall = (stage: number, wave: number, fell?: Fell) => { const s = newGame(stage - 1, undefined, undefined, stage); s.wave = wave; s.phase = 'defeat'; if (fell) s.fell = fell; onOrganEnd(c, s, '2026-12-27'); return c.run!.fell!; };
+    let f = fall(4, 5); f = fall(4, 2, f); expect(c.endless.normal).toEqual([{ stages: 3, waves: 4, date: '2026-12-27', falls: 2 }, { stages: 2, waves: 0, date: '2026-12-01' }]);
+    f = fall(6, 1, f); expect(c.endless.normal!.map((r) => [r.stages, r.waves, r.falls])).toEqual([[5, 0, 3], [2, 0, undefined]]);
+    const kv = memory({}); saveCareer(kv, c); expect(loadCareer(kv).endless).toEqual(c.endless);
+    recordEndless(c, 5, 0, '2026-12-28'); expect(c.endless.normal![0].falls).toBeUndefined(); // (as far without a fall stands higher)
   });
   it('a game saved in the old one-organ endless (no stage) is not continued', () => {
     const c = loadCareer(memory({ [SAVE_KEY]: JSON.stringify({ version: 1, run: { level: 2, wave: 9, heartHp: 10, energy: 50, no: 80, nodes: [], endless: true } }) }));

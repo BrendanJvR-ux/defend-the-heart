@@ -868,7 +868,7 @@ const playing = (g: State) => !g.attack && (g.phase === 'prep' || g.phase === 'c
 /** A run worth asking about before it is thrown away: past the first wave, or with something built for it. */
 const runInProgress = () => playing(ownGame()) && somethingToLose(ownGame());
 /** Would another game end a run: one in progress, or an endless one between its stages? */
-const endsRun = () => { const g = ownGame(); return runInProgress() || (!!g.endless && (g.stage > 1 || g.phase === 'victory') && g.phase !== 'defeat'); };
+const endsRun = () => { const g = ownGame(); return runInProgress() || (!!g.endless && (g.stage > 1 || g.phase === 'victory')); };
 /** Another game comes on the screen: whatever was open over the last one is put away. */
 function clearTheTable() { closeSite(); dropKind(); closeInspect(); view.target = null; lastSig = ''; overlaySig = ''; organTagFor = ''; }
 /** The game just begun goes on the screen, running. */
@@ -990,10 +990,10 @@ function closeEndlessRun() {
   // the waves it survived on this stage still pay (a stage-cleared screen has paid them already)
   if (s.phase !== 'victory') { career.gold += s.goldEarned; s.goldEarned = 0; }
   // at a stage-cleared screen the run has cleared this stage too (the next is saved, waiting)
-  if (s.phase === 'victory') recordEndless(career, s.stage, 0, new Date().toISOString());
-  else recordEndless(career, s.stage - 1, Math.max(0, s.wave - 1), new Date().toISOString());
-  // (a run left before its first wave was played is no run: it is not rated)
-  if (!(s.stage === 1 && s.wave <= 1 && s.phase === 'prep')) rateEndless(s.phase === 'victory' ? s.stage : s.stage - 1);
+  if (s.phase === 'victory') recordEndless(career, s.stage, 0, new Date().toISOString(), s.fell);
+  else recordEndless(career, s.stage - 1, Math.max(0, s.wave - 1), new Date().toISOString(), s.fell);
+  // (a run left before its first wave was played is no run: it is not rated; one that has fallen was rated where it first fell)
+  if (!s.fell && !(s.stage === 1 && s.wave <= 1 && s.phase === 'prep')) rateEndless(s.phase === 'victory' ? s.stage : s.stage - 1);
   career.run = null; saveNow();
 }
 
@@ -1594,9 +1594,17 @@ function startDaily(confirmed = false, date = today(), v2 = true) {
 function nextStage() {
   if (!s.endless || s.phase !== 'victory') return;
   const k = s.stage + 1, sp = s.speed, learnt = adaptAfter(s);
-  s = newGame(stageLevel(k), myPerks(undefined, false, { level: stageLevel(k) }), undefined, k); s.speed = sp; s.adapt = learnt;
+  const fell = s.fell; s = newGame(stageLevel(k), myPerks(undefined, false, { level: stageLevel(k) }), undefined, k); s.speed = sp; s.adapt = learnt; if (fell) s.fell = fell;
   closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
   toast(`Stage ${k}: the ${organWord(s.level)}. Longer vessels, with more wall to build along.`);
+}
+
+/** Endless: the organ the run fell on is begun again from its first wave (saved so when it fell); the run goes on. */
+function stageAgain() {
+  const r = career.run; if (!s.endless || s.phase !== 'defeat' || !r?.stage) return;
+  const sp = s.speed; note('restarts', 'organ'); s = resumeGame(r, runPerks(r)); s.speed = sp;
+  closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
+  toast(`Stage ${s.stage} again: the ${organWord(s.level)} is at full health.`);
 }
 
 /** Play an organ from its first wave, asking first where that costs something: a run it ends, the patient a new run is
@@ -1698,7 +1706,7 @@ function autosave() {
     if (s.phase === 'victory' && career.assist === s.level) delete career.assist; // (help lasts until the organ is cleared)
     // the ranking: the day's first result of the Daily Outbreak, and an endless run where it falls
     if (s.daily) { const d = dailyOfSave(s.daily, s.dailyV === 2), won = s.phase === 'victory'; rate(s, `daily:${s.daily}`, { date: new Date().toISOString(), kind: 'daily', won, eff: won ? s.heartHp / levelDef(s).hp : 0, opp: dailyOpp(dailyRating(d)), vs: s.daily }); }
-    else if (s.endless && s.phase === 'defeat') rateEndless(s.stage - 1);
+    else if (s.endless && s.phase === 'defeat' && !s.fell) rateEndless(s.stage - 1); // (once a run, where it first falls)
     { const rp = finishRecording(s); if (rp) keepReplay(rp); }
     saveNow(); lastSig = '';
     if (recording() && !tut) { recordOrganEnd(telemetry, s); note('waves', s.phase === 'victory' ? 'cleared' : 'lost'); saveTelemetryNow(); }
@@ -2093,9 +2101,9 @@ function renderMenu(again = false) {
     h = organsHtml(career, unlocked, loadoutHtml());
   } else if (menuPage.page === 'endless') {
     const E = CONFIG.endless, board = career.endless[career.difficulty] ?? [], open = endlessOpen(career);
-    h = `<h2>Endless</h2><p class="sub">Organ after organ, from the heart and round again, each one a stage. Every stage cleared, the vessels wind longer, with more wall to build along, pathogens come tougher and more of them, and bosses turn up at random, more as you go. Each organ starts at full health. ${Math.round(E.goldPerWave * CONFIG.difficulty[career.difficulty].gold)} gold for every wave survived.</p>
+    h = `<h2>Endless</h2><p class="sub">Organ after organ, from the heart and round again, each one a stage. Every stage cleared, the vessels wind longer, with more wall to build along, pathogens come tougher and more of them, and bosses turn up at random, more as you go. Each organ starts at full health; fall, and you try that organ again. A run is ranked once, where it first falls. ${Math.round(E.goldPerWave * CONFIG.difficulty[career.difficulty].gold)} gold for every wave survived.</p>
       <section class="card"><h3>Your best · ${esc(CONFIG.difficulty[career.difficulty].name)} <span class="count">${board.length ? `${board[0].stages} stage${board[0].stages === 1 ? '' : 's'}` : 'no runs yet'}</span></h3>
-        ${board.length ? `<ol class="board">${board.map((r, k) => `<li><b>${r.stages}</b> stage${r.stages === 1 ? '' : 's'}${r.waves ? `, ${r.waves} wave${r.waves === 1 ? '' : 's'} into the next` : ''} <small>${esc(r.date)}</small>${k === 0 ? ' <span class="bossTag">BEST</span>' : ''}</li>`).join('')}</ol>` : ''}</section>
+        ${board.length ? `<ol class="board">${board.map((r, k) => `<li><b>${r.stages}</b> stage${r.stages === 1 ? '' : 's'}${r.waves ? `, ${r.waves} wave${r.waves === 1 ? '' : 's'} into the next` : ''} <small>${esc(r.date)}${r.falls ? ` · fell ${r.falls === 1 ? 'once' : `${r.falls} times`}` : ''}</small>${k === 0 ? ' <span class="bossTag">BEST</span>' : ''}</li>`).join('')}</ol>` : ''}</section>
       ${open ? loadoutHtml() : ''}${backRow(`<button data-menu="playEndless" class="primary" ${open ? '' : 'disabled'}>${open ? 'Start an endless run' : 'Complete the career first'}</button>`)}`;
   } else if (menuPage.page === 'feedback') {
     const pick = menuPage.rating;
@@ -2408,6 +2416,7 @@ overlay.addEventListener('click', (e) => {
   }
   if (a?.dataset.act === 'endlessBoard') openMenu({ page: 'endless' });
   if (a?.dataset.act === 'nextStage') nextStage();
+  if (a?.dataset.act === 'stageAgain') stageAgain();
   if (a?.dataset.act === 'shareOrgan') shareOrgan();
   if (a?.dataset.act === 'shareOrganImage') shareOrgan(true);
   if (a?.dataset.act === 'endlessStart') playEndless(true);
@@ -3327,13 +3336,13 @@ function renderOverlay() {
     const more = `<button data-act="restart">Play again</button> <button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`;
     overlay.innerHTML = `<div class="plate"><p class="kicker">Level ${s.level + 1} complete</p><div class="flourish"></div><h2>The ${esc(org)} ${plural} safe</h2><p class="starRow" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}" style="animation-delay:${0.35 + i * 0.3}s">★</span>`).join('')}</p>${lastStarsGained ? `<p class="newBest"><b>+${lastStarsGained} ★</b> · ${starsOf(career)} in all</p>` : ''}${lastBests.length ? `<p class="newBest"><span class="bossTag">New best</span> ${lastBests.map((b) => b.kind === 'health' ? `most health left: ${b.now} (was ${b.was})` : `fewest leaks: ${b.now} (was ${b.was})`).join(' · ')}</p>` : ''}<p>${esc(L.organ)} health ${s.heartHp}/${L.hp} · ${destroyed(s.killed)}</p>${ahead}${sealNames.length ? `<p class="sealsWon"><b>Seal${sealNames.length === 1 ? '' : 's'} earned:</b> ${sealNames.map(esc).join(', ')}${lastSeals.includes('stewardship') ? ' (the Burst treatment is unlocked)' : ''}</p>` : ''}${heartOpensHtml()}${db.html}${resistNote()}${spreadNoteHtml(lastSpread)}${feedbackAskHtml()}${next >= 0 ? endActions(`<button data-act="level" data-level="${next}" class="primary">Next organ</button>`, more, db.labAt) : endlessOpen(career) ? endActions('<button data-act="endlessStart" class="primary">Start endless</button>', more, db.labAt) : endActions('<button data-act="restart" class="primary">Play again</button>', `<button data-act="atlasPage">Atlas page</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt)}</div>`;
   } else if (s.phase === 'defeat' && s.endless) {
-    // an endless run ends here: how far it got, and where that puts it on the board
+    // an endless run falls: how far it got, where that puts it on the board, and the same organ again
     const stages = s.stage - 1, board = career.endless[career.difficulty] ?? [], best = board[0]?.stages ?? stages;
     overlay.hidden = false; overlay.className = 'defeat';
     overlay.innerHTML = `<div class="plate"><p class="kicker">Endless · fell on stage ${s.stage}, the ${esc(org)}</p><h2>${stages} stage${stages === 1 ? '' : 's'} cleared</h2>
-      <p>${lastPlace === 1 ? '<b>A new best!</b>' : lastPlace ? `<b>#${lastPlace}</b> on your ${esc(CONFIG.difficulty[career.difficulty].name.toLowerCase())} board (best: ${best} stages).` : `Not in your top ${CONFIG.endless.boardSize} (best: ${best} stages).`}</p>${ratingLine(s)}
+      <p>${lastPlace === 1 && !(s.fell && stages <= s.fell.stages) ? '<b>A new best!</b>' : lastPlace ? `<b>#${lastPlace}</b> on your ${esc(CONFIG.difficulty[career.difficulty].name.toLowerCase())} board (best: ${best} stages).` : `Not in your top ${CONFIG.endless.boardSize} (best: ${best} stages).`}</p>${ratingLine(s)}
       ${defeatAdvice()}
-      ${(() => { const db = debriefHtml(`<b>+${lastPaid}</b> <small>for the waves survived</small>`); return db.html + endActions('<button data-act="restart" class="primary">Again</button>', `<button data-act="endlessBoard">Leaderboard</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt); })()}</div>`;
+      ${(() => { const db = debriefHtml(`<b>+${lastPaid}</b> <small>for the waves survived</small>`); return db.html + endActions(`<button data-act="stageAgain" class="primary">Try the ${esc(org)} again</button>`, `<button data-act="restart">New run</button> <button data-act="endlessBoard">Leaderboard</button> ${replayBtn()}${shareOnly()}<button data-act="mainMenu">Main menu</button>`, db.labAt); })()}</div>`;
   } else if (s.phase === 'victory' && s.endless) {
     lastSig = '';
     const k = s.stage + 1, nl = stageLevel(k);

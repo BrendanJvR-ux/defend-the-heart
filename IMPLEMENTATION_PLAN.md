@@ -482,3 +482,7 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 ## A weaker Immune Net, dearer crowding, and every pathogen harming nodes (2026-12-27)
 
 Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
+
+## Nodes further apart, new hits, the gallbladder back, and a fall in Endless (2026-12-27)
+
+Built, tested and committed on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.

@@ -302,10 +302,11 @@ function toWalls(old: Site[]): Site[] {
   const out: Site[] = [], gap = CONFIG.placement.spacing * CONFIG.placement.nodeDiameter;
   for (const x of old) {
     let best: Site | null = null, bd = Infinity;
-    for (const w of wallsOf(entryOf(x.vessel))) {
+    // (where a stretch has no room left for one more at the full spacing, a little nearer: no name is ever lost)
+    for (let room = gap; !best && room > 0; room -= 12) for (const w of wallsOf(entryOf(x.vessel))) {
       if (w.vessel !== x.vessel || w.stem !== x.stem) continue;
       const d = dist(w, x) + (w.side === x.side ? 0 : 40);
-      if (d < bd && out.every((o) => dist(o, w) >= gap)) { bd = d; best = w; }
+      if (d < bd && out.every((o) => dist(o, w) >= room)) { bd = d; best = w; }
     }
     if (best) out.push({ ...best, id: x.id, index: x.index });
   }

@@ -694,6 +694,8 @@ export interface RunSave {
   feverUsed?: boolean;
   /** Endless: what killed pathogens in the run's earlier stages (the infection adapts to it). */
   adapt?: Partial<Record<NodeType | 'cell', number>>;
+  /** Endless: the run has fallen before, and began that organ again. */
+  fell?: Fell;
   /** The optional rules: research cards chosen on this organ (in order), the three on offer, and the challenges taken on. */
   research?: string[]; offer?: string[]; challenges?: string[];
   /** The laboratory: what is left of the organ's own aid in this game (reserve, repairs, second chances, the rally),
@@ -807,7 +809,10 @@ export function favouriteNode(T: Totals): NodeType | null {
 
 /** One endless run on the leaderboard: stages (organs) cleared, waves into the stage it fell on, and the date, so a
  *  board reads as a history. */
-export interface EndlessRun { stages: number; waves: number; date: string }
+export interface EndlessRun { stages: number; waves: number; date: string; /** How often it fell and began that organ again (absent: never). */ falls?: number }
+/** An endless run that has fallen and goes on: how often, and the place it holds on the board. */
+export interface Fell { n: number; stages: number; waves: number; date: string }
+export const validFell = (f: unknown): Fell | undefined => { const x = f as Fell; return x && typeof x === 'object' && [x.n, x.stages, x.waves].every((n) => Number.isInteger(n) && n >= 0) && x.n > 0 && typeof x.date === 'string' ? { n: x.n, stages: x.stages, waves: x.waves, date: x.date.slice(0, 10) } : undefined; };
 
 /** Where things are kept. localStorage, or a stand-in in tests. */
 export type { KV };
@@ -997,7 +1002,7 @@ function parse(raw: string): Career | null {
     const runs = (o.endless as Record<string, unknown>)[d];
     if (!Array.isArray(runs)) continue;
     const ok = (r: EndlessRun) => !!r && Number.isInteger(r.stages) && r.stages >= 0 && Number.isInteger(r.waves) && r.waves >= 0 && typeof r.date === 'string';
-    c.endless[d] = runs.filter(ok).map((r) => ({ stages: r.stages, waves: r.waves, date: r.date.slice(0, 10) })).sort(byDistance).slice(0, CONFIG.endless.boardSize);
+    c.endless[d] = runs.filter(ok).map((r) => ({ stages: r.stages, waves: r.waves, date: r.date.slice(0, 10), ...(Number.isInteger(r.falls) && r.falls! > 0 ? { falls: r.falls } : {}) })).sort(byDistance).slice(0, CONFIG.endless.boardSize);
   }
   return c;
 }
@@ -1028,7 +1033,7 @@ function validRun(r: unknown): r is RunSave {
 }
 
 /** Furthest first: more stages, then more waves into the next. */
-const byDistance = (a: EndlessRun, b: EndlessRun) => b.stages - a.stages || b.waves - a.waves;
+const byDistance = (a: Omit<EndlessRun, 'date'>, b: Omit<EndlessRun, 'date'>) => b.stages - a.stages || b.waves - a.waves || (a.falls ?? 0) - (b.falls ?? 0);
 
 // ── Tries: the next organ to clear has three; the third failing ends the run ──
 export const TRIES = 3;
@@ -1097,6 +1102,7 @@ export function snapshot(s: State): RunSave {
     ...(s.strain ? { strain: s.strain } : {}),
     ...(s.feverUsed ? { feverUsed: true } : {}),
     ...(s.adapt && Object.keys(s.adapt).length ? { adapt: { ...s.adapt } } : {}),
+    ...(s.fell ? { fell: { ...s.fell } } : {}),
     ...(s.research?.length ? { research: [...s.research] } : {}),
     ...(s.offer?.length ? { offer: [...s.offer] } : {}),
     ...(s.challenges?.length ? { challenges: [...s.challenges] } : {}),
@@ -1108,11 +1114,13 @@ export function snapshot(s: State): RunSave {
 }
 
 /** Put a finished endless run on its difficulty's board (kept to the best `boardSize`). Returns its place (1 = best),
- *  or 0 if it didn't make the board. */
-export function recordEndless(c: Career, stages: number, waves: number, date: string): number {
-  const run = { stages, waves, date: date.slice(0, 10) };
+ *  or 0 if it didn't make the board. `fell`: the run has fallen before (`n` times by now) and holds a place already:
+ *  it keeps one place, its furthest. */
+export function recordEndless(c: Career, stages: number, waves: number, date: string, fell?: Fell, falls = fell?.n ?? 0): number {
+  const had = c.endless[c.difficulty] ?? [], old = fell ? had.find((r) => r.stages === fell.stages && r.waves === fell.waves && (r.falls ?? 0) === fell.n) : undefined;
+  let run: EndlessRun = { stages, waves, date: date.slice(0, 10) }; if (fell && byDistance(fell, run) < 0) run = { stages: fell.stages, waves: fell.waves, date: fell.date }; if (falls) run.falls = falls;
   // a stable sort with the new run last: on a tie, the earlier run stays ahead
-  const board = [...(c.endless[c.difficulty] ?? []), run].sort(byDistance);
+  const board = [...had.filter((r) => r !== old), run].sort(byDistance);
   c.endless[c.difficulty] = board.slice(0, CONFIG.endless.boardSize);
   return c.endless[c.difficulty]!.indexOf(run) + 1;
 }
@@ -1122,7 +1130,7 @@ export let lastPlace = 0;
 
 /** An organ was won or lost: record it, pay the gold earned for every wave cleared (and a bonus for a win) and end the
  *  run. Returns the gold paid. In endless, a stage won pays its waves and the run goes on (the caller starts the next
- *  stage); a stage lost pays its waves and ends the run, which goes on the leaderboard. */
+ *  stage); a stage lost pays its waves and puts the run on the leaderboard, and that same organ waits to be begun again. */
 /** Gold the last failed organ cost (0 after a win, or an endless run). */
 export let lastGoldLost = 0;
 /** Games whose end has been settled with a career (kept beside the game, not in it: a game's state stays exactly what
@@ -1165,12 +1173,15 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
       // is a bare marker on purpose (no nodes, no record of play, no aid, no doctrine): `resumeGame` knows it by that
       // (`stageNotBegun`) and starts the stage as a new organ starts, under the research and doctrine held then
       const k = s.stage + 1, next = LEVELS[(k - 1) % LEVELS.length];
-      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}), adapt: adaptAfter(s) };
+      c.run = { level: (k - 1) % LEVELS.length, wave: 1, heartHp: next.hp, energy: Math.round(next.startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: k, ...(s.vary ? { vary: s.vary + k } : {}), adapt: adaptAfter(s), ...(s.fell ? { fell: s.fell } : {}) };
       tally(c, s, paid);
       return paid;
     }
-    lastPlace = recordEndless(c, s.stage - 1, Math.max(0, s.wave - 1), date);
-    c.run = null;
+    // it falls, and may begin this same organ again: saved as this stage's start (a bare marker, as above), against
+    // the same waves and an infection adapted as it was when the stage began
+    const n = (s.fell?.n ?? 0) + 1, here = { stages: s.stage - 1, waves: Math.max(0, s.wave - 1), date: date.slice(0, 10) }, best = s.fell && byDistance(s.fell, here) < 0 ? s.fell : here;
+    lastPlace = recordEndless(c, here.stages, here.waves, date, s.fell, n);
+    c.run = { level: s.level, wave: 1, heartHp: LEVELS[s.level].hp, energy: Math.round(LEVELS[s.level].startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: s.stage, ...(s.vary ? { vary: s.vary } : {}), ...(s.adapt ? { adapt: { ...s.adapt } } : {}), fell: { ...best, n } };
     tally(c, s, paid);
     return paid;
   }

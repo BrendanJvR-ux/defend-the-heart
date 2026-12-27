@@ -28,7 +28,7 @@ describe('the preview of a place', () => {
   });
   it('and warned of one node ahead', () => { const s = bare(); fill(s, 'left', 3, 185); expect(preview(s, next(s, 'left', 185), 'igm').text).toMatch(/one more/i); });
   it('amber in a crowd: the efficiency it would have there', () => {
-    const s = bare(); fill(s, 'left', 4); const w = next(s, 'left'), p = preview(s, w, 'igm'), c = P.crowdAt(s, w);
+    const s = bare(); for (const x of M.wallsOf('left').filter((q) => q.at > 260 && q.at < 460)) if (s.nodes.length < 3 && !P.tooNear(s, x)) placeNode(s, x.id, 'igm'); const w = M.wallsOf('left').find((q) => !P.tooNear(s, q) && P.crowdAt(s, q) >= 4)!, p = preview(s, w, 'igm'), c = P.crowdAt(s, w);
     expect(p.tone).toBe('warn'); expect(p.text).toContain(`Local efficiency: ${Math.round(P.crowdShare(c) * 100)}%`); expect(p.text).toContain(`${c} nodes concentrated in this area.`);
   });
   it('and before it is one: the next node this close costs strength; then who loses, and down to what', () => {

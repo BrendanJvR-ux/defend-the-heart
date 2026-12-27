@@ -204,7 +204,7 @@ describe('The laboratory and the game around it (src/main.ts, read as text)', ()
     const perks = src.slice(src.indexOf('const runPerks = (r: RunSave)'), src.indexOf('function perksAfterResearch()'));
     expect(perks).toContain('doctrine: runDoctrine(r)'); expect(perks).not.toContain('r.doctrine ??');
     // the page's five ways back into a saved game (the page loading, Retry wave, Continue, a One Body organ, a save imported) all take those perks
-    expect(count(src, 'resumeGame(')).toBe(4); expect([...src.matchAll(/resumeGame\(([\w.]+), runPerks\(\1\)\)/g)]).toHaveLength(4); // (five before One Body, One Life's own resume went with the mode)
+    expect(count(src, 'resumeGame(')).toBe(5); expect([...src.matchAll(/resumeGame\(([\w.]+), runPerks\(\1\)\)/g)]).toHaveLength(5); // (the fifth: an endless organ begun again after a fall, 2026-12-27) (five before One Body, One Life's own resume went with the mode)
   });
   it('what is asked before gold is spent or handed back is brought into view: it opened below the fold of its room', () => {
     const draw = src.match(/\nfunction renderLab\([^]*?\n\}/)![0];
@@ -271,7 +271,7 @@ describe('Replays of games played with research and a doctrine', () => {
     return s;
   }
   const researched = () => { const c = all(); wearDoctrine(c, 'fortress'); return c; };
-  it('the rules stamp is that of the weaker Immune Net, dearer crowding and node scrapes, 2026-12-27 (1lol6tf with free placement the same day; izkkq5 with the weaker IgA of the same day; 1pdisxj with the harder early game of 2026-12-26; 110g2cz with the evolved forms\' abilities and fifteen texts put right, 2026-12-25; 11p98km before those texts; vfmp7o with the harder rules of 2026-12-23; 1f7a2cr at the release candidate; beg31k before One Body, One Life\'s numbers left CONFIG)', () => { expect(RULES).toBe('1k5ocbh'); });
+  it('the rules stamp is that of nodes further apart, worn quicker by bacteria, 2026-12-27 (1k5ocbh with the weaker Immune Net the same day; 1lol6tf with free placement the same day; izkkq5 with the weaker IgA of the same day; 1pdisxj with the harder early game of 2026-12-26; 110g2cz with the evolved forms\' abilities and fifteen texts put right, 2026-12-25; 11p98km before those texts; vfmp7o with the harder rules of 2026-12-23; 1f7a2cr at the release candidate; beg31k before One Body, One Life\'s numbers left CONFIG)', () => { expect(RULES).toBe('1ncmxk1'); });
   for (const level of [0, 4]) it(`a game with every research and a doctrine plays back exactly (organ ${level + 1})`, () => {
     const perks = perksOf(researched(), {}, true, { level });
     expect(perks.doctrine).toBe('fortress'); expect(perks.reserve).toBeGreaterThan(0);

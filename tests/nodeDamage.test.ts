@@ -71,8 +71,8 @@ describe('Every other pathogen scrapes the nodes it passes', () => {
     expect(n.wear).toBeCloseTo(CONFIG.nodeScrape.dps * 10, 1); expect(n.off).toBeFalsy(); expect(CONFIG.nodeScrape.dps).toBeLessThan(CONFIG.virusDrain.dps);
     const far = beside('saureus', 400); tick(far.s, 2); expect(far.n.wear ?? 0).toBe(0);
   });
-  it('one walking past at its own pace takes about 1 of the node\'s 100', () => {
-    const { s, n } = beside('saureus', 160), p = s.pathogens[s.pathogens.length - 1]; p.slow = 1; p.slowT = 0; tick(s, 14); expect(n.wear).toBeGreaterThan(0.5); expect(n.wear).toBeLessThan(1.5);
+  it('one walking past at its own pace takes about 1 of the node\'s 100, seven tenths more than it did', () => {
+    const { s, n } = beside('saureus', 160), p = s.pathogens[s.pathogens.length - 1]; p.slow = 1; p.slowT = 0; tick(s, 14); expect(n.wear).toBeGreaterThan(0.75); expect(n.wear).toBeLessThan(1.6);
   });
   it('a copy a mimic makes does none', () => {
     const { s, n } = beside('saureus'); s.pathogens[s.pathogens.length - 1].decoy = true; s.nodes = [n]; n.off = true; n.knocked = true; tick(s, 2); expect(n.wear ?? 0).toBe(0);
