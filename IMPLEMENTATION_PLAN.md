@@ -481,4 +481,4 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 
 ## A weaker Immune Net, dearer crowding, and every pathogen harming nodes (2026-12-27)
 
-Built and tested on 2026-12-27, not committed: see DEVELOPMENT_PROGRESS.md under the same heading.
+Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.

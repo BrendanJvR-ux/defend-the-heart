@@ -1820,4 +1820,6 @@ Asked for: the Immune Net much weaker; nodes losing more attack damage when conc
 
 Balance lab, 48 careers: finished 60% (54% before; near-identical settings gave 60 to 63%). First try: heart 92, lungs 71, liver 92, kidney 97, spleen 94, marrow 53, stomach 65, lymph node 100, skin 84, knee 66, eye 86. 1343 tests passed (1342 in one run; the 40-match attack balance test ran out of time beside the others on a busy machine, and passed alone).
 
-Looked at in Chrome: one net on a file of eight staph took three; a crowd's slips and the preview at computer and phone size; a node worn by staph going by. Not on a real phone, nor by a person. Not committed, not released.
+Looked at in Chrome: one net on a file of eight staph took three; a crowd's slips and the preview at computer and phone size; a node worn by staph going by. Not on a real phone, nor by a person.
+
+Released on 2026-12-27: main 258687e, gh-pages d0b12a5, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md).
