@@ -1944,4 +1944,8 @@ overcrowding and inflammation feedback. No rule or balance to change, nothing to
   playing. Whether the tones read well to an ear was not judged: sounds were tested as events, not listened to.
 - **Pictures** kept in `release/polish-pass/` (not in git): a boss wave and a fight before and after, inflamed
   vessels on a computer and a phone, the slip, the Field Guide's table, the warmth, a worn node's ground.
-- **Committed on 2026-12-27; not pushed, not deployed.**
+- **Released.** Committed, then released on 2026-12-27 (main eb4e96a, gh-pages bdfe570): 1469 tests passed in the
+  release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone
+  size in Chrome and in Apple's engine, and How to play's line and the Field Guide's table read there in Chrome at
+  1440×900 (a career begun by real clicks), no errors. The itch.io ZIP made anew and tried the same ways (nothing
+  uploaded; no page address in it yet).

@@ -493,6 +493,6 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 
 ## The polish pass: combat feel, a living battlefield, vessel inflammation (2026-12-27)
 
-Built, tested and committed on 2026-12-27 (not pushed, not deployed): see DEVELOPMENT_PROGRESS.md under the same
-heading. Left for later, if wanted: the condition bands at 75/50/25 (it would change the rules stamp), a check on a
-real phone and in Safari and Firefox, and the tones judged by ear.
+Built, tested, committed and released on 2026-12-27 (main eb4e96a, gh-pages bdfe570): see DEVELOPMENT_PROGRESS.md
+under the same heading. Left for later, if wanted: the condition bands at 75/50/25 (it would change the rules stamp), a
+check on a real phone and in Safari and Firefox, and the tones judged by ear.

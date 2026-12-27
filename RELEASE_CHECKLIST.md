@@ -1217,7 +1217,7 @@ package.json, .gitignore.
 - [ ] The itch.io page made and tried as a draft (owner).
 - [ ] Played by a person, on a real phone.
 
-## The polish pass: combat feel, a living battlefield, vessel inflammation (2026-12-27; committed, not pushed, not deployed)
+## The polish pass: combat feel, a living battlefield, vessel inflammation (2026-12-27; released)
 
 - [x] No rule changed: src/config.ts untouched, rules stamp 11hjva8; the same scripted games in 2ab1ac5 and in this tree come out the same, byte for byte.
 - [x] Every test passed (1469), types clean.
@@ -1230,4 +1230,4 @@ package.json, .gitignore.
 - [x] A production build (into a scratch folder; dist/ left alone): no development hook in it; a first game played by touch in Chrome and in Apple's engine, no errors.
 - [ ] Not tested: a real phone, Safari and Firefox themselves, a person playing, the sounds by ear.
 - [x] Committed on 2026-12-27 (1469 tests passed in the run just before it).
-- [ ] Pushed and deployed, when asked.
+- [x] Released on 2026-12-27 (main eb4e96a, gh-pages bdfe570): 1469 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, and How to play's line and the Field Guide's table read there in Chrome, no errors. The itch.io ZIP made anew and tried the same ways (nothing uploaded; no page address in it yet).
