@@ -127,11 +127,11 @@ describe('What stands on the map in every frame', () => {
     let t = 1; const bare = scene(false), full = scene(true), empty = pens((ctx) => draw(ctx, bare, view, t += 1 / 60)), nodes = pens((ctx) => draw(ctx, full, view, t += 1 / 60));
     expect((nodes - empty) / 20, 'for one node at its third form').toBeLessThan(24);
   });
-  it('the free sites are one shape in a wave, and so are the tethers of all sites', () => {
+  it('no mark stands where no node does (the build sites are gone), and the tethers of the nodes are one shape', () => {
     let t = 1; const s = scene(false); s.nodes = scene(true).nodes.slice(0, 6); expect(M.SITES.length, 'the liver has many sites').toBeGreaterThan(15);
     const inks: string[] = []; pens((ctx) => draw(ctx, s, view, t += 1 / 60), inks);
     const by = (ink: string) => inks.filter((x) => x === ink).length;
-    expect({ freeTethers: by('rgba(42,30,24,0.22)'), nodeTethers: by('rgba(42,30,24,0.55)'), freeSites: by('rgba(42,30,24,0.18)') }).toEqual({ freeTethers: 1, nodeTethers: 1, freeSites: 1 });
+    expect({ freeTethers: by('rgba(42,30,24,0.22)'), nodeTethers: by('rgba(42,30,24,0.55)'), freeSites: by('rgba(42,30,24,0.18)') }).toEqual({ freeTethers: 0, nodeTethers: 1, freeSites: 0 });
   });
   it('the wall round a bacterium is one shape, however many of its bricks stand', () => {
     const type = (Object.keys(CONFIG.pathogens) as PathogenType[]).find((k) => CONFIG.pathogens[k].walled && !CONFIG.pathogens[k].boss)!, foe = (hits: number) => { const s = scene(false); s.pathogens = [{ id: 7, type, vessel: M.VESSEL_IDS[0], s: 300, hp: 10, maxHp: 10, speed: 0, hit: 0, slowT: 0, wallHits: hits }] as unknown as State['pathogens']; return s; };

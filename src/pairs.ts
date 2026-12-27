@@ -1,4 +1,5 @@
-// Whether two defences on one vessel can really work together there. Standing on the same vessel is not enough: an
+// Whether two defences can really work together on a vessel. Standing on the same one is neither needed (a node hits
+// whatever is in its reach, on any vessel) nor enough: an
 // immune combination needs a stretch of it that both reach, on every branch the vessel divides into. The coming wave's
 // card (src/wavePanel.ts) says so, and the simulated players of the balance lab build by it.
 import { CONFIG, type NodeType, type VesselId } from './config';
@@ -20,7 +21,7 @@ const STRETCH = 60, STEP = 12, PACE = 30;
 
 /** How much of vessel `entry` a pair covers with these nodes: every branch ('all'), some ('part') or nothing ('none'). */
 export function pairCover(s: State, id: ComboId, entry: VesselId, nodes: readonly LymphNode[] = s.nodes): 'all' | 'part' | 'none' {
-  const need = NEEDS[id], mine = nodes.filter((n) => M.entryOf(n.vessel) === entry), a = mine.filter((n) => n.type === need.node), pair = need.with in CONFIG.nodes, b = pair ? mine.filter((n) => n.type === need.with) : [];
+  const need = NEEDS[id], mine = nodes, a = mine.filter((n) => n.type === need.node), pair = need.with in CONFIG.nodes, b = pair ? mine.filter((n) => n.type === need.with) : [];
   if (!a.length || (pair && !b.length)) return 'none';
   const last = pair ? CMP.last * PACE : 0;
   const reach = (ns: LymphNode[], q: { x: number; y: number }) => ns.some((n) => M.dist(M.siteById(n.site), q) <= nodeRange(s, n));

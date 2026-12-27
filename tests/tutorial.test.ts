@@ -49,7 +49,7 @@ describe('Tutorial: the guided first wave', () => {
     tutorialNext(t); tutorialNext(t);
     const lead = M.VESSELS[s.spawns.length ? s.spawns[0].vessel : 'left'];
     expect(tutorialText(t, s)!.body.toLowerCase()).toContain(lead.name.toLowerCase());
-    expect(tutorialText(t, s)!.body).toContain('+');
+    expect(tutorialText(t, s)!.body).toMatch(/inside the ring/);
   });
   it('skips the send step if the wave ends first', () => {
     const s = newGame(0); const t = startTutorial(s); t.step = 'send';

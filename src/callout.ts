@@ -81,7 +81,7 @@ export const organBox = (f: Frame, ring: { rx: number; ry: number }, weight: num
 /** The organ's weight for a card about one site: the card stands beside its site, on the side away from the organ, and
  *  goes no more than about 250 pixels farther to leave all of the organ in sight. */
 export const OFF_ORGAN = 0.02;
-/** What of the map a card over it should leave in sight: the vessels, the sites, and the organ three times over: it is
+/** What of the map a card over it should leave in sight: the vessels, the wall beside them, and the organ three times over: it is
  *  what the player watches. `only`: just these vessels and the organ, for a card about one of them. */
 export function playCircles(f: Frame, ring: { rx: number; ry: number }, only?: readonly VesselId[]): Circle[] {
   const k = f.scale, out: Circle[] = [];

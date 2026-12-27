@@ -4,13 +4,15 @@
 import { CONFIG, igaHold, type BacteriumType, type NodeType } from './config';
 import {
   CMP, PRIORITIES, boostOf, boostersOf, broken, cancelCheck, hitDamage, igdBoost, igeLife, levelUpCheck, levelUpPrice, nodeHp, nodeLevel, nodeRange,
-  prioritiesFor, repairCheck, repairPrice, selectableTargets, sellCheck, sellValue, type LymphNode, type State,
+  prioritiesFor, moveCheck, moveCost, repairCheck, repairPrice, selectableTargets, sellCheck, sellValue, type LymphNode, type State,
 } from './sim';
 import { EVOLUTION, EVOLVED, MAX_LEVEL, abilitiesOf, formKnown, fullNameOf, nodeTitle } from './evolution';
 import { markingsHtml, roleBeside } from './evolutionUi';
 import { formIcon, icon } from './icons';
 import { iggSkin, type IggSkin } from './nodeArt';
 import { esc } from './text';
+import { crowdOf, crowdShare, specialOf, SPECIAL } from './placement';
+import { strengthRows } from './placeInfo';
 
 export interface CardView {
   /** The vessel the node stands on, by name. */
@@ -98,6 +100,13 @@ export function nodeCardHtml(s: State, n: LymphNode, v: CardView): string {
   const by = n.off ? [] : boostersOf(s, n);
   if (by.length) { const b = boostOf(s, n); notes.push(`<p class="notice boostNote">+${pc(b)} from ${by.length === 1 ? 'an IgD' : `${by.length} IgDs`} near it${b >= CONFIG.evolve.igd.cap ? ' (the most they can add)' : ''}, counted above.</p>`); }
 
+  const crowd = crowdOf(s, n), special = specialOf(s, n);
+  if (special) notes.push(`<p class="notice boostNote"><b>${SPECIAL[special].name}</b>: ${SPECIAL[special].gain}${special === 'germinal' && n.matured ? ` (${pc(n.matured)} so far)` : ''}.</p>`);
+  if (crowdShare(crowd) < 1) notes.push(`<p class="notice crowdNote"><b>Local efficiency: ${pc(crowdShare(crowd))}</b> ${crowd} nodes concentrated in this area.</p>`);
+  // its strength, line by line, where anything adds to it or takes from it
+  const rows = strengthRows(s, n);
+  if (rows.length) notes.push(`<details class="ncSum" data-v="ncSum"><summary>${esc(rows[rows.length - 1].label)} <b>${esc(rows[rows.length - 1].value)}</b></summary><ul class="facts">${rows.map((r, i) => `<li class="${i === rows.length - 1 ? 'total' : r.k < 1 && i ? 'warn' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></li>`).join('')}</ul></details>`);
+
   // which pathogen in its reach it goes for
   const can = prioritiesFor(t), at = n.priority ?? 'first', picks = PRIORITIES.filter((p) => can.includes(p.id));
   const now = Math.max(0, picks.findIndex((p) => p.id === at)), turn = (by: number, mark: string) => { const p = picks[(now + by + picks.length) % picks.length]; return `<button data-act="prio" data-prio="${p.id}" aria-label="Fire at: ${esc(p.label)}">${mark}</button>`; };
@@ -120,6 +129,7 @@ export function nodeCardHtml(s: State, n: LymphNode, v: CardView): string {
   const repair = prep && n.wear ? `<button data-act="repair" ${rp.ok ? '' : 'disabled'} title="${esc(rp.reason)}">Repair · ${repairPrice(s, n)} energy${rp.ok ? '' : `<small>${esc(rp.reason)}</small>`}</button>` : '';
   const rid = cancelCheck(s, n.site).ok ? `<button data-act="cancel" class="danger" title="Everything paid for it comes back">Cancel<small>+${n.paid} energy</small></button>`
     : sellCheck(s, n.site).ok ? `<button data-act="sell" class="danger" title="Half of what it cost comes back">Sell<small>+${sellValue(n)} energy</small></button>` : '';
-  const last = `<div class="ncLast"><p>${deeds} ${markingsHtml(n)}${prep ? '' : ' It can be changed between waves.'}</p>${rid}</div>`;
+  const mv = moveCheck(s, n.site), price = moveCost(s, n), move = prep ? `<button data-act="move" ${mv.ok ? '' : 'disabled'} title="${esc(mv.reason || 'It keeps its form, health and record')}">Move<small>${price ? `${price} energy` : 'free'}</small></button>` : '';
+  const last = `<div class="ncLast"><p>${deeds} ${markingsHtml(n)}${prep ? '' : ' It can be changed between waves.'}</p>${move}${rid}</div>`;
   return `<button class="x" data-act="close" aria-label="Close">×</button><div class="ncNow">${head}${figs}${ability(TRAIT[t], false)}${abilitiesOf(t, lv).map((a) => ability(a)).join('')}</div><div class="ncDo">${aim}${notes.join('')}${repair}${fires}${evolve}${last}</div>`;
 }

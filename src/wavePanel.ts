@@ -109,7 +109,7 @@ export interface KindRow { type: NodeType; name: string; title: string; cost: nu
  *  `picked`: the kind in hand. */
 export function kindsHtml(rows: KindRow[], picked: NodeType | null, pic: (t: NodeType) => string): string {
   const list = rows.map((x) => `<li><button data-act="pickKind" data-type="${x.type}" class="kind${picked === x.type ? ' on' : ''}${x.why ? ' dear' : ''}" aria-pressed="${picked === x.type}" ${x.why ? 'aria-disabled="true"' : ''} title="${esc(x.why || x.blurb)}"><img alt="" src="${pic(x.type)}" width="34" height="26"><span><b>${esc(x.name)}</b> <i>${esc(x.title)}</i>${x.fresh ? ' <em class="newTag">new</em>' : ''}</span><span class="cost">${x.cost}</span></button></li>`).join('');
-  return `<h3>Lymph nodes${picked ? ' <span class="count">now click a +</span>' : ''}</h3><ul class="kinds">${list}</ul>`;
+  return `<h3>Lymph nodes${picked ? ' <span class="count">now place it</span>' : ''}</h3><ul class="kinds">${list}</ul>`;
 }
 /** The same kinds on a touch screen, where none can be pointed at first: each with a line on what it does, or on what
  *  stands in its way (that it costs more than the `energy` in hand, its price says). */

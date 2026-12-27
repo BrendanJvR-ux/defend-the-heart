@@ -3,7 +3,7 @@
 // storm's cost, cells lost, kills by node, sites left empty); nothing is guessed, and when the records show no
 // weakness it says what worked instead. Pure: main.ts draws it.
 import { CONFIG, LEVELS, NODE_TYPES, type NodeType, type PathogenType, type VesselId } from './config';
-import { nodeCost, isVirus, type State } from './sim';
+import { nodeCost, isVirus, unguarded, type State } from './sim';
 import { UPGRADES, AFTER, NEEDS, DEPT_OF, deptOpen, type Career, type UpgradeId } from './career';
 import { standing, effectAt, type Stand } from './lab';
 import { fullNameOf } from './evolution';
@@ -48,9 +48,10 @@ export function findings(s: State): Finding[] {
   const cellsDown = (st.cellsLost ?? 0) + st.infections;
   if (cellsDown >= 3) out.push({ id: 'cells', said: `Your immune cells struggled to survive: ${plural(st.cellsLost ?? 0, 'white cell')} lost${st.infections ? `, ${st.infections} taken over` : ''}.`, want: ['whiteLevel', 'chemotaxis', 'cells'] });
   // resources: the organ fell (or nearly) with sites standing empty and not the energy to fill one
-  const sites = M.SITES.length, empty = sites - s.nodes.length, cheapest = Math.min(...NODE_TYPES.filter((t) => (CONFIG.nodes[t].from ?? 0) <= s.level).map((t) => nodeCost(s, t)));
-  if ((!won || s.heartHp <= L.hp * 0.35) && empty >= Math.max(2, Math.ceil(sites / 3)) && s.energy < cheapest)
-    out.push({ id: 'resources', said: `Your defence lacked resources: ${empty} of ${sites} build sites stood empty, with not the energy for one more node.`, want: ['startEnergy', 'metabolism', 'germinal', 'cheapFirst'] });
+  // (a vessel is guarded once something reaches it: src/sim.ts)
+  const bare = unguarded(s), cheapest = Math.min(...NODE_TYPES.filter((t) => (CONFIG.nodes[t].from ?? 0) <= s.level).map((t) => nodeCost(s, t)));
+  if ((!won || s.heartHp <= L.hp * 0.35) && bare.length >= 1 && s.energy < cheapest)
+    out.push({ id: 'resources', said: `Your defence lacked resources: ${bare.length === 1 ? `nothing guarded the ${M.entryDef(bare[0]).name.toLowerCase()}` : `${bare.length} vessels stood unguarded`}, with not the energy for one more node.`, want: ['startEnergy', 'metabolism', 'germinal', 'cheapFirst'] });
   // breaches in general: a real share of the organ's health went to them
   if (leaked >= 2 && (!won || leaked >= L.hp * 0.35)) out.push({ id: 'breaches', said: `Breaches took ${leaked} of the ${L.organ.toLowerCase()}'s ${L.hp} health.`, want: ['reserve', 'repair', 'second', 'affinity'] });
   // nothing got through at all

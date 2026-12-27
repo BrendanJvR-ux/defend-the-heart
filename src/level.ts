@@ -4,7 +4,8 @@
 // loadLevel() swaps the whole map; the exports are live bindings, so importers always see
 // the current organ.
 import { pointAt as pathPointAt, projectOnSegment, dist, type Vec } from './geometry';
-import { LEVELS, WORLD, OUTER_SITES, type LevelDef, type VesselId } from './config';
+import { CONFIG, LEVELS, WORLD, OUTER_SITES, type LevelDef, type VesselId } from './config';
+import { organShow, ringRoom, SITE_ROOM } from './ring';
 
 export const W = WORLD.w;
 export const H = WORLD.h;
@@ -52,10 +53,12 @@ function scaleFor(wind: number): number {
   return (lo + hi) / 2;
 }
 
-/** A place a lymph node can stand: beside one section of one vessel, guarding that vessel. */
+/** A place a lymph node can stand: against one wall of one vessel. Anywhere along either wall with room will do
+ *  (`wallsOf`); its id says where: the vessel, how far along it (px) and the side, "left@412L". */
 export interface Site { id: string; vessel: VesselId; index: number; x: number; y: number; anchor: Vec; stem: boolean;
   /** How far along its route (as pathogens measure it) the site's anchor lies, and as a share of the route. */
-  at: number; frac: number }
+  at: number; frac: number;
+  /** The side of the vessel it stands on, going with the blood (1: left in the id, -1: right). */ side: 1 | -1 }
 
 export let LEVEL_INDEX = 0;
 export let LEVEL: LevelDef = LEVELS[0];
@@ -218,7 +221,7 @@ function makeSites(): Site[] {
             for (const o of VESSEL_IDS) clear = Math.min(clear, nearestOnVessel(VESSELS[o], p).d - (entryOf(o) === entryOf(v) ? 50 : 70));
             for (const s of out) clear = Math.min(clear, dist(p, s) - 64);
             const score = clear - Math.abs(extra) * 0.5;
-            if (clear > 0 && score > bestScore) { bestScore = score; best = { id, vessel: v, index, x: p.x, y: p.y, anchor: { x: on.x, y: on.y }, stem, at: d, frac: f }; }
+            if (clear > 0 && score > bestScore) { bestScore = score; best = { id, vessel: v, index, x: p.x, y: p.y, anchor: { x: on.x, y: on.y }, stem, at: d, frac: f, side: side as 1 | -1 }; }
           }
         }
         if (best) { out.push(best); return true; }
@@ -234,8 +237,84 @@ function makeSites(): Site[] {
   return out.sort((a, b) => a.index - b.index || VESSEL_IDS.indexOf(a.vessel) - VESSEL_IDS.indexOf(b.vessel));
 }
 
+// ── The walls: every place a node can stand ──
+/** The places nodes stood at before free placement (100 px from the vessel's middle). The organ is drawn as large as they
+ *  leave room for, as it always was; and how large that is. */
+export let SPOTS: Site[] = [];
+export let SHOW = 1;
+/** Every vessel's middle line, filed by the square of the map it passes (cleared with the map). */
+let lanes: Map<number, number[]> | null = null;
+const CELL = 64, cellOf = (x: number, y: number) => Math.floor(x / CELL) * 1000 + Math.floor(y / CELL);
+/** Is a point nearer than `r` (64 at most) to any vessel's middle? */
+function inLumen(p: Vec, r: number): boolean {
+  if (!lanes) { lanes = new Map(); for (const v of VESSEL_IDS) { const V = VESSELS[v]; for (let i = 0; i < V.cx.length; i++) { const k = cellOf(V.cx[i], V.cy[i]), a = lanes.get(k); if (a) a.push(V.cx[i], V.cy[i]); else lanes.set(k, [V.cx[i], V.cy[i]]); } } }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const a = lanes.get(cellOf(p.x + i * CELL, p.y + j * CELL)); if (!a) continue;
+    for (let k = 0; k < a.length; k += 2) if ((a[k] - p.x) ** 2 + (a[k + 1] - p.y) ** 2 < r * r) return true;
+  }
+  return false;
+}
+let WALLS: Record<VesselId, Site[]> = {};
+let walls = new Map<string, Site | null>();
+const keptOf = new WeakMap<LevelDef, Map<string, { walls: Record<VesselId, Site[]>; byId: Map<string, Site | null>; sites: Site[] }>>();
+/** The place against the wall of route `v`, `at` px along it, on one side: null where there is no room for a node (in a
+ *  lumen, this vessel's or another's; in or at the organ; off the map; where a vessel enters or ends). On a fork's
+ *  shared stem only the first branch has places, so a stem is one vessel. */
+function wallAt(v: VesselId, at: number, side: 1 | -1): Site | null {
+  const ves = VESSELS[v], P = CONFIG.placement, K = P.clear;
+  if (!ves || at < 0 || at < Math.min(K.entry, ves.length / 3) || at > ves.length - K.end) return null;
+  const forked = isFinite(ves.fork), stem = forked && at <= ves.fork;
+  if (stem && routesOf(entryOf(v))[0] !== v) return null;
+  const q = pointAt(ves, at), nx = -Math.sin(q.angle) * side, ny = Math.cos(q.angle) * side;
+  for (const off of P.offsets) {
+    const p = { x: q.x + nx * off, y: q.y + ny * off };
+    if (p.x < K.edge || p.y < K.edge || p.x > W - K.edge || p.y > H - K.edge || organClearance(p) < K.organ || ringRoom(LEVEL, SHOW, [p]) < SITE_ROOM) continue;
+    if (inLumen(p, K.lumen)) continue;
+    return { id: `${v}@${at}${side === 1 ? 'L' : 'R'}`, vessel: v, index: at >= ves.ext ? 0 : -1, x: p.x, y: p.y, anchor: { x: q.x, y: q.y }, stem, at, frac: at / ves.length, side };
+  }
+  return null;
+}
+/** Every place along one vessel, as it enters the map (both branches of a fork, its stem once), a step of 4 px apart.
+ *  Worked out once for a map. */
+export function wallsOf(entry: VesselId): Site[] {
+  return WALLS[entry] ??= routesOf(entry).flatMap((v) => {
+    const out: Site[] = [];
+    for (let at = 0; at <= VESSELS[v].length; at += STEP) for (const side of [1, -1] as const) { const w = siteById(`${v}@${at}${side === 1 ? 'L' : 'R'}`); if (w) out.push(w); }
+    return out;
+  });
+}
+/** A place by its id: one along a wall, or one of the named ones (SITES) that saves, replays and shared defences from
+ *  before free placement use. Undefined if there is no such place on this map. */
+export function siteById(id: string): Site {
+  const named = marks?.get(id); if (named) return named;
+  let w = walls.get(id);
+  if (w === undefined) {
+    const m = /^(\w+)@(\d{1,5})([LR])$/.exec(id), at = Number(m?.[2]);
+    w = m && at % STEP === 0 && String(at) === m[2] && Object.hasOwn(VESSELS, m[1]) ? wallAt(m[1], at, m[3] === 'L' ? 1 : -1) : null;
+    if (walls.size < 20000) walls.set(id, w);
+  }
+  return w!;
+}
+let marks: Map<string, Site> | null = null;
+/** The named places brought in to the walls: each to the nearest place on its own route with room beside the others. They
+ *  are where the free nodes start, what the tutorial points at, and what an older save's nodes stand on: not a limit. */
+function toWalls(old: Site[]): Site[] {
+  const out: Site[] = [], gap = CONFIG.placement.spacing * CONFIG.placement.nodeDiameter;
+  for (const x of old) {
+    let best: Site | null = null, bd = Infinity;
+    for (const w of wallsOf(entryOf(x.vessel))) {
+      if (w.vessel !== x.vessel || w.stem !== x.stem) continue;
+      const d = dist(w, x) + (w.side === x.side ? 0 : 40);
+      if (d < bd && out.every((o) => dist(o, w) >= gap)) { bd = d; best = w; }
+    }
+    if (best) out.push({ ...best, id: x.id, index: x.index });
+  }
+  marks = new Map(out.map((x) => [x.id, x]));
+  return out;
+}
+
 /** Switch the map to another organ. `wind`: how many times longer than its corner points each route runs (endless
- *  stages wind more); `extraSites`: how many more build sites each vessel gets (endless stages). */
+ *  stages wind more); `extraSites`: how many more named places each vessel has (endless stages: a node may stand anywhere, but older games name these). */
 export function loadLevel(index: number, opts: { wind?: number; extraSites?: number } = {}) {
   const wind = opts.wind ?? BASE_WIND;
   WIND = drawnWind(wind);
@@ -256,6 +335,13 @@ export function loadLevel(index: number, opts: { wind?: number; extraSites?: num
     const ves = VESSELS[x.vessel], near = nearestOnVessel(ves, x), q = pointAt(ves, near.s);
     return { ...x, anchor: { x: q.x, y: q.y }, at: near.s, frac: near.s / ves.length };
   });
+  // (the places along the walls are worked out once for a map, and kept for the last few)
+  SPOTS = SITES; SHOW = organShow(LEVEL, SPOTS); lanes = null;
+  let kept = keptOf.get(LEVEL); if (!kept) keptOf.set(LEVEL, (kept = new Map()));
+  const key = `${wind}:${opts.extraSites ?? 0}`, had = kept.get(key);
+  WALLS = had?.walls ?? {}; walls = had?.byId ?? new Map(); marks = null;
+  if (had) { SITES = had.sites; marks = new Map(SITES.map((x) => [x.id, x])); }
+  else { SITES = toWalls(SITES); kept.set(key, { walls: WALLS, byId: walls, sites: SITES }); if (kept.size > 4) kept.delete(kept.keys().next().value!); }
   GUT = LEVEL.gut ? makeGut(LEVEL.gut.courses) : null;
 }
 
@@ -317,7 +403,6 @@ function buildVessels() {
 }
 loadLevel(0);
 
-export const siteById = (id: string) => SITES.find((s) => s.id === id)!;
 
 /** The zoomed-out map adds an outer stretch to every route: the organ's rules (its acid, its filtration, jumps and
  *  wounds) keep to the stretch the organ always had. Its length, the point a share `f` of the way along it, and how
@@ -343,11 +428,11 @@ export function entryLength(level: number, entry: VesselId): number {
   return lengths.get(key)!;
 }
 
-/** A site's place along its route, for lists: "site 2 of 5, far out". */
+/** A suggested place along its route, for the list a keyboard can use: "place 2 of 5, far out". */
 export function siteLabel(site: Site): string {
   const mine = SITES.filter((x) => x.vessel === site.vessel).sort((a, b) => a.at - b.at), n = mine.length, pos = mine.indexOf(site) + 1;
   const where = site.frac <= 0.34 ? 'far out' : site.frac <= 0.67 ? 'midway' : 'near the organ';
-  return `site ${pos} of ${n}, ${where}`;
+  return `place ${pos} of ${n}, ${where}`;
 }
 
 export { dist };

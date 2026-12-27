@@ -654,7 +654,9 @@ export interface RunSave {
   level: number; wave: number; heartHp: number; energy: number;
   /** (Old saves: NO, no longer used.) */
   no?: number;
-  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; kills?: number; bossKills?: number; lastStand?: number; mvp?: number; boostDealt?: number; dealt?: number; priority?: Priority; cost?: number; level?: 2 | 3; levelPaid?: number; paid?: number; discounted?: boolean; wear?: number }[];
+  /** What a vascular overload's rounding has left over on each vessel (hundredths of a pathogen). */
+  overCarry?: Record<string, number>;
+  nodes: { site: string; type: NodeType; targets: BacteriumType[]; wavesFought: number; /** Grown in a germinal centre: the share of its next evolution already paid. */ matured?: number; kills?: number; bossKills?: number; lastStand?: number; mvp?: number; boostDealt?: number; dealt?: number; priority?: Priority; cost?: number; level?: 2 | 3; levelPaid?: number; paid?: number; discounted?: boolean; wear?: number }[];
   /** Lymph vessels from an older version (no longer built; ignored). */
   lymph?: [string, string][];
   /** This game's shuffle of the vessels the pathogens take (absent: as listed). */
@@ -1080,7 +1082,8 @@ export function unlockedCount(c: Career): number {
 export function snapshot(s: State): RunSave {
   return {
     level: s.level, wave: s.wave, heartHp: s.heartHp, energy: s.energy,
-    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.bossKills ? { bossKills: n.bossKills } : {}), ...(n.lastStand ? { lastStand: n.lastStand } : {}), ...(n.mvp ? { mvp: n.mvp } : {}), ...(n.boostDealt ? { boostDealt: Math.round(n.boostDealt) } : {}), ...(n.dealt ? { dealt: Math.round(n.dealt) } : {}), ...(n.priority ? { priority: n.priority } : {}), ...(n.cost ? { cost: n.cost } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}), ...(n.wear ? { wear: Math.round(n.wear) } : {}) })),
+    nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, targets: [...n.targets], wavesFought: n.wavesFought, ...(n.kills ? { kills: n.kills } : {}), ...(n.bossKills ? { bossKills: n.bossKills } : {}), ...(n.lastStand ? { lastStand: n.lastStand } : {}), ...(n.mvp ? { mvp: n.mvp } : {}), ...(n.boostDealt ? { boostDealt: Math.round(n.boostDealt) } : {}), ...(n.dealt ? { dealt: Math.round(n.dealt) } : {}), ...(n.priority ? { priority: n.priority } : {}), ...(n.cost ? { cost: n.cost } : {}), ...(n.level ? { level: n.level, levelPaid: n.levelPaid ?? 0 } : {}), ...(n.paid != null ? { paid: n.paid, discounted: !!n.discounted } : {}), ...(n.wear ? { wear: Math.round(n.wear) } : {}), ...(n.matured ? { matured: n.matured } : {}) })),
+    ...(s.overCarry && Object.values(s.overCarry).some(Boolean) ? { overCarry: { ...s.overCarry } } : {}),
     borrowed: [...s.borrowed],
     bile: s.bile.map((p) => ({ x: p.x, y: p.y })),
     freeNodes: true,

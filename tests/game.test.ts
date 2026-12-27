@@ -388,14 +388,14 @@ describe('Defend the Heart: organ levels', () => {
       for (const w of LEVELS[i].waves) for (const g of w.groups) { expect(M.ENTRY_IDS).toContain(g.vessel); used.add(g.vessel); }
       expect([...used].sort()).toEqual([...M.ENTRY_IDS].sort());
       // sites stay on the map and off the organ
-      for (const x of M.SITES) { expect(map.organClearance(x)).toBeGreaterThan(60); expect(x.x).toBeGreaterThan(40); expect(x.y).toBeLessThan(M.H - 40); expect(x.x).toBeLessThan(M.W - 40); expect(x.y).toBeGreaterThan(40); }
+      for (const x of M.SITES) { expect(map.organClearance(x)).toBeGreaterThan(CONFIG.placement.clear.organ); expect(x.x).toBeGreaterThan(40); expect(x.y).toBeLessThan(M.H - 40); expect(x.x).toBeLessThan(M.W - 40); expect(x.y).toBeGreaterThan(40); }
     }
   });
 
   it('every site has a readable position label', () => {
     LEVELS.forEach((_, i) => {
       newGame(i);
-      for (const x of M.SITES) expect(M.siteLabel(x), x.id).toMatch(/^site \d+ of \d+, (far out|midway|near the organ)$/);
+      for (const x of M.SITES) expect(M.siteLabel(x), x.id).toMatch(/^place \d+ of \d+, (far out|midway|near the organ)$/);
     });
   });
 

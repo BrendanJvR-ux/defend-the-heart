@@ -150,6 +150,8 @@ export interface NodeStats {
   blurb: string;
 }
 
+/** The special places beside a vessel: what each gives is CONFIG.placement.special. */
+export type SpecialKind = 'junction' | 'reservoir' | 'germinal' | 'network' | 'niche';
 export interface WaveGroup { type: PathogenType; vessel: VesselId; count: number; start: number; interval: number }
 export interface WaveDef { title: string; hint: string; groups: WaveGroup[] }
 
@@ -167,6 +169,58 @@ export const CONFIG = {
   duelIncome: { ramp: 1.7, organs: { heart: 0.79, lungs: 1.45 } as Record<string, number> },
 
   vesselRestWidth: 30,
+
+  /** Where nodes may stand and what it does to them (src/placement.ts): every number of it is here. Lengths are map
+   *  px; a node counts as a disc of `nodeDiameter`, whatever its picture or its form. */
+  placement: {
+    /** The rules' own number: raised when they change shape (a replay's stamp is taken from all of CONFIG). */
+    version: 1,
+    nodeDiameter: 60,
+    /** The least distance between two nodes, in diameters. */
+    spacing: 1.3,
+    /** How far from a vessel's middle a node stands: the first of these with room (further out in a tight bend). */
+    offsets: [52, 60, 70],
+    /** How near the pointer (or a finger) must be to a wall for a node to snap to it. */
+    snap: 90, snapTouch: 130,
+    /** Room kept clear: from any lumen's middle, the organ's edge, the map's edge, and where a vessel enters and ends. */
+    clear: { lumen: 46, organ: 34, edge: 46, entry: 90, end: 46 },
+    /** Vascular overload: this many nodes on one vessel bring this many percent more pathogens up it (never added up). */
+    overload: [{ from: 5, pct: 10 }, { from: 9, pct: 20 }],
+    /** Immune congestion: nodes within `radius` diameters of a node (itself counted), and the share of its strength left. */
+    congestion: { radius: 3, steps: [{ from: 4, share: 0.95 }, { from: 5, share: 0.85 }, { from: 6, share: 0.75 }] },
+    /** Moving a node between waves: a share of what its kind costs to build. */
+    moveCost: 0.2,
+    /** The special places: how near one a node must stand, and what each gives. */
+    special: { reach: 34, junction: { rate: 1.15 }, reservoir: { damage: 1.2 }, germinal: { perWave: 0.25, most: 0.5 }, network: { range: 1.15 }, niche: { cost: 0.8 } },
+    /** The vessels' own shape: slowing works this much better where one is narrow; pathogens go this much faster where one is wide. */
+    narrow: 1.1, dilated: 1.1,
+    /** The organ in danger: at this share of its health or less, nodes this near it hit this much harder. */
+    lastStand: { health: 0.25, near: 170, damage: 1.1 },
+    /** Passing troubles: the reach of each, its seconds of warning, how long it lasts, and the strength left to nodes in it. */
+    inflamed: { reach: 150, warn: 4, lasts: 8, share: 0.8, fromWave: 3 },
+    biofilm: { reach: 120, warn: 1.5, lasts: 7, every: 14, share: 0.8 },
+    storm: { warn: 2, lasts: 4, every: 12, crowd: 4, share: 0.75 },
+    /** A hijacker at a crowd of nodes: it marks one for `warn` s, then stuns it; not the same node again for `rest` s, nor any for `every` s. */
+    hijack: { crowd: 4, reach: 120, warn: 1.4, stun: 2.5, rest: 12, every: 4 },
+    /** A jumping virus crouches this long before it leaps; past `crowd` nodes ahead it may leap this far on instead, never beyond `limit` of the way in. */
+    leap: { warn: 0.6, crowd: 3, ahead: 170, chance: 0.5, limit: 0.75 },
+    /** Limits on what adds up: passing troubles, wear and congestion together leave at least `floor` of a node's
+     *  strength; support, place and last stand together add at most up to `bonus`. */
+    limits: { floor: 0.5, bonus: 2 },
+    /** Each organ's special places (a share of the way along the organ's own stretch, and the side), its narrow and wide
+     *  stretches, and whether its vessels inflame. */
+    organs: {
+      liver: { special: [['reservoir', 'arteryLower', 0.3, 1], ['junction', 'upperLeft', 0.4, -1], ['network', 'lowerRight', 0.35, 1]] },
+      kidney: { special: [['junction', 'leftUpper', 0.35, 1], ['niche', 'rightUpper', 0.35, -1]], shape: [['narrow', 'leftUpper', 0.2, 0.45], ['narrow', 'rightUpper', 0.2, 0.45]] },
+      spleen: { special: [['germinal', 'leftUpper', 0.3, -1], ['junction', 'lowerRightInner', 0.3, 1], ['network', 'upperLeft', 0.35, 1]], shape: [['dilated', 'rightUpper', 0.2, 0.45]] },
+      marrow: { special: [['niche', 'topMid', 0.35, 1], ['reservoir', 'bottomMid', 0.35, -1]], shape: [['narrow', 'topLeftOuter', 0.15, 0.4]] },
+      stomach: { special: [['reservoir', 'right', 0.3, 1], ['junction', 'leftLower', 0.3, -1], ['niche', 'top', 0.4, 1]], shape: [['dilated', 'leftLower', 0.15, 0.4]], inflames: true },
+      lymphnode: { special: [['germinal', 'top', 0.35, 1], ['network', 'leftUpper', 0.3, 1], ['junction', 'rightUpper', 0.3, -1], ['reservoir', 'bottomRight', 0.4, 1]] },
+      skin: { special: [['network', 'topMid', 0.35, 1], ['niche', 'bottomMid', 0.35, -1]], shape: [['narrow', 'leftUpper', 0.2, 0.45], ['dilated', 'bottomMid', 0.2, 0.5]], inflames: true },
+      knee: { special: [['junction', 'leftUpper', 0.4, 1], ['reservoir', 'lowerRightUpper', 0.35, -1]], shape: [['narrow', 'upperRightInner', 0.2, 0.45], ['dilated', 'leftUpper', 0.15, 0.4]], inflames: true },
+      eye: { special: [['germinal', 'topLeftInner', 0.3, 1], ['network', 'topRightInner', 0.3, -1], ['reservoir', 'leftLower', 0.35, 1], ['niche', 'bottomRight', 0.4, 1]], shape: [['narrow', 'leftLower', 0.2, 0.45], ['dilated', 'rightUpper', 0.2, 0.45]], inflames: true },
+    } as Record<string, { special?: [SpecialKind, string, number, 1 | -1][]; shape?: ['narrow' | 'dilated', string, number, number][]; inflames?: boolean }>,
+  },
 
   nodes: {
     igm: { name: 'IgM lymph node', short: 'IgM', role: 'guardian', cost: 70, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
@@ -302,7 +356,7 @@ export const CONFIG = {
   iggRetarget: 20,
   /** Endless (once the career is complete, every organ cleared): organ after organ, from the heart round again, each a stage. Every stage
    *  cleared, the vessels wind `windGrowth` longer (up to `maxWind` times their corner points), every `sitesEvery`
-   *  stages each vessel gets another build site, pathogens have `hpGrowth` more health and come `countGrowth` more
+   *  stages each vessel's list of suggested places has one more, pathogens have `hpGrowth` more health and come `countGrowth` more
    *  in every group, and bosses turn up at random: `bosses` of them in the first stage, one more every `bossEvery`.
    *  Every wave survived pays `goldPerWave`; each difficulty keeps your best `boardSize` runs. */
   endless: { income: 1.3, energyGrowth: 0.2, windGrowth: 0.08, maxWind: 1.9, sitesEvery: 2, hpGrowth: 0.06, countGrowth: 0.04, bosses: 1, bossEvery: 2, goldPerWave: 6, boardSize: 10,
@@ -635,7 +689,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    toughness: 0.575, earlyToughness: 1.365,
+    toughness: 0.65, earlyToughness: 1.21, // (0.575 and 1.365 until nodes could stand anywhere, 2026-12-27: waves 1 to 5 as they were, the capsules' waves tougher)
     hp: 20, startEnergy: 200, cells: 1, income: 0.55,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -652,8 +706,8 @@ export const LEVELS: LevelDef[] = [
     waves: [
       {
         title: 'First infection',
-        hint: 'Staph is coming: the map marks the vessel. Step 1: click a + beside that vessel and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click their vessel to send a white cell up it to meet them (it costs energy). A few more come up a second vessel later: send another up that one.',
-        groups: [{ type: 'saureus', vessel: 'left', count: 5, start: 1, interval: 3.4 }, { type: 'saureus', vessel: 'lower', count: 2, start: 14, interval: 3.4 }],
+        hint: 'Staph is coming: the map marks the vessel. Step 1: click beside that vessel, close to its wall, and place an IgM. Step 2: start the wave. Step 3: when the bacteria are on their way in, click their vessel to send a white cell up it to meet them (it costs energy). A few more come up a second vessel later: send another up that one.',
+        groups: [{ type: 'saureus', vessel: 'left', count: 6, start: 1, interval: 3.4 }, { type: 'saureus', vessel: 'lower', count: 3, start: 14, interval: 3.4 }],
       },
       { title: 'Two vessels', hint: 'Staph up two vessels at once. One node cannot guard both: send a white cell up the vessel your node does not cover.',
         groups: [g('saureus', 'left', 4, 1, 3.4), g('saureus', 'lower', 4, 6, 3.4)] },
@@ -805,7 +859,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 14% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    toughness: 0.88, earlyToughness: 1.3,
+    toughness: 0.92, earlyToughness: 1.28, // (0.88 and 1.3 until nodes could stand anywhere, 2026-12-27: they reach more)
     hp: 20, startEnergy: 170, cells: 1, income: 1.6, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
@@ -913,7 +967,7 @@ export const LEVELS: LevelDef[] = [
     feature: 'Stronger white cells every wave',
     handicap: { text: 'Brittle bone: IgE burns out a wave sooner.', igeLife: -1 },
     iggPerTarget: { mtb: 3 },
-    hp: 24, startEnergy: 200, cells: 1, income: 1.36, toughness: 0.63, // (0.9 until 2026-12-26, before the capsules)
+    hp: 24, startEnergy: 200, cells: 1, income: 1.36, toughness: 0.93, // (0.63 until nodes could stand anywhere, 2026-12-27: they reach more)
     cellBoost: { perWave: 0.25 },
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -963,7 +1017,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Acid: on the last third of every vessel, pathogens lose 2 health a second. H. pylori feeds on it and gains health there instead.',
     feature: 'Acid; H. pylori feeds on it',
     handicap: { text: 'Churning: cells cost 15% more energy.', cellCost: 1.15 },
-    toughness: 1.02, bossToughness: 0.88,
+    toughness: 1.14, bossToughness: 0.96, // (1.02 and 0.88 until nodes could stand anywhere)
     hp: 28, startEnergy: 180, cells: 1, income: 1.35,
     acid: { fraction: 0.33, dps: 3, every: 6, width: 1.3, proofHeal: 7, proofGuard: 0.5 },
     map: {
@@ -1075,7 +1129,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Open wounds: pathogens enter through cuts, partway along their vessels, not from the edge of the map. The cuts move every wave.',
     feature: 'Pathogens enter through wounds',
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
-    toughness: 0.7, bossToughness: 0.88,
+    toughness: 0.67, bossToughness: 0.84, // (0.7 and 0.88 until nodes could stand anywhere)
     hp: 20, startEnergy: 200, cells: 1, income: 0.87,
     wounds: { from: 0.2, to: 0.5 },
     map: {
@@ -1106,7 +1160,7 @@ export const LEVELS: LevelDef[] = [
       ],
     },
     waves: [
-      { title: 'A graze', hint: 'Pathogens come in through cuts, partway along the vessels, not from the edge of the map: guard the inner sites too.',
+      { title: 'A graze', hint: 'Pathogens come in through cuts, partway along the vessels, not from the edge of the map: guard their inner stretches too.',
         groups: [g('saureus', 'left', 4, 1, 2.8), g('spyogenes', 'bottomRight', 3, 4, 2.8), g('virus', 'topMid', 4, 8, 0.35)] },
       { title: 'Burn wound', hint: 'Pseudomonas, the burn-ward bacterium: tough, and quick through wounds.',
         groups: [g('paeruginosa', 'right', 7, 1, 3), g('saureus', 'left', 7, 3, 2.8), g('spyogenes', 'bottomMid', 6, 6, 3), g('paeruginosa', 'topMid', 4, 10, 3), g('virus', 'bottomRight', 9, 10, 0.3)] },
@@ -1125,7 +1179,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'A septic joint: every bacterium that reaches the knee settles in the joint fluid and costs 1 health at the end of every wave after. Your white cells crawl here: the joint has little blood supply.',
     feature: 'Bacteria settle in the joint',
     handicap: { text: 'Poor blood supply: white cells move 30% slower.', cellSpeed: 0.7 },
-    toughness: 0.75, bossToughness: 0.92,
+    toughness: 0.75, bossToughness: 0.8, // (0.92 until nodes could stand anywhere)
     hp: 20, startEnergy: 180, cells: 1, income: 1.05,
     septic: { perWave: 1 },
     map: {
@@ -1178,7 +1232,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Immune privilege: no white cells, neutrophils, basophils or lymphocytes come to the eye, only mast cells. Your lymph nodes defend it, and antibiotic eye drops cost half.',
     feature: 'No white cells: nodes alone',
     handicap: { text: 'Blurred: lymph nodes fire 10% slower.', cooldown: 1.1 },
-    toughness: 0.65, // (0.98 until 2026-12-23: no white cells come here, and its bacteria divide now)
+    toughness: 0.76, // (0.65 until nodes could stand anywhere; 0.98 until 2026-12-23: no white cells come here, and its bacteria divide now)
     hp: 22, startEnergy: 180, cells: 0, income: 1.08, abxCost: 0.5,
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],

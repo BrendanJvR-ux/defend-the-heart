@@ -23,11 +23,13 @@ export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, ke
   return `<h2>How to play</h2>
     <div class="howto">
       <p class="goal">${pics.bug('saureus', 34)}<span>Pathogens come up the vessels towards the organ in the middle, and each one that reaches it costs health. <b>Build between waves, send cells during them</b>, and keep the organ alive through its last wave, the boss.</span></p>
-      ${fold('Between waves: build', `<p>A tag at each vessel's mouth shows what the next wave sends up it; a red one means nothing you have there can reach it. Some waves are hidden: only their vessels are marked.</p>
-        <p>Click a <b>+</b> beside a vessel and choose a lymph node, or pick one in the panel first. It fires at what comes up its own vessel. Building costs <b>energy</b>, which kills and cleared waves bring in.</p>
+      ${fold('Between waves: build', `<p>A tag at each vessel's mouth shows what the next wave sends up it; red means nothing you have reaches it. Some waves are hidden: only their vessels are marked.</p>
+        <p>Click beside a vessel, anywhere along its wall, and choose a lymph node. It fires at anything in its reach, on any vessel. Building costs <b>energy</b>, which kills and cleared waves bring in.</p>
         ${rules(
-          rule('Evolve', 'a node twice on an organ. Each form is stronger and learns something of its own: the node\'s card says exactly what.'),
-          rule('Change your mind:', 'a node placed since the last wave is cancelled for all it cost, an older one sold for half.'),
+          rule('Evolve', 'a node twice on an organ: each form is stronger and learns something of its own.'),
+          rule('Change your mind:', 'a node placed since the last wave is moved free or cancelled for all it cost; an older one sells for half.'),
+          rule('Move', `a node between waves for ${pc(CONFIG.placement.moveCost)} of its price: it keeps all it has learnt.`),
+          rule('Spread them out:', `${CONFIG.placement.overload[0].from} nodes on one vessel bring ${CONFIG.placement.overload[0].pct}% more pathogens up it, ${CONFIG.placement.overload[1].from} bring ${CONFIG.placement.overload[1].pct}%, and ${CONFIG.placement.congestion.steps[0].from} close together each work less well.`),
           rule('Repair', `what pathogens have worn down, for up to ${pc(CONFIG.nodeHealth.repair)} of its price. Nothing heals by itself, and a broken node is silent.`))}`, true)}
       ${fold(`The ${NUMBER[NODE_TYPES.length]} lymph nodes`, `<ul class="key">${nodes}</ul>
         ${rules(rule('Aim an IgG', `at one bacterium: ×${CONFIG.iggMatch.target} on it, ×${CONFIG.iggMatch.other} on any other. At most ${NUMBER[CONFIG.iggPerTarget]} may aim at the same one. Staph is always known; any other is borrowed for the organ, ${CONFIG.borrowTargetEnergy} energy.`))}`)}

@@ -94,7 +94,7 @@ export function guideEntry(t: PathogenType): GuideEntry {
     : st.walled && st.walled.hits < 5 ? `Its clot halves only the first ${st.walled.hits} hits: let quick, light ones (IgA, IgG) strip it before the heavy ones land.`
     : st.walled ? 'Its wall soaks up most of every hit until enough antibodies land: many fast-firing nodes, or a neutrophil, break it.'
     : st.frenzy ? 'Each hit speeds it up: slow it with IgA where it enters and finish it fast with IgE.'
-    : st.jumps ? 'It leaps to another vessel partway in: guard the inner sites of more than one vessel.'
+    : st.jumps ? 'It leaps to another vessel partway in: guard the inner stretch of more than one vessel.'
     : st.dormant ? 'It comes back healed: keep enough on its vessel to finish it after it wakes.'
     : tx ? `IgG aimed at ${species} hits it twice as hard; IgG aimed at anything else hits it half as hard.`
     : 'Fast and fragile: IgM and IgE finish it in a hit or two, and IgA slows the group so they land.';

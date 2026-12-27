@@ -3,9 +3,9 @@
 // plays the same game again. Pure: no page, no randomness. Highlights are found by playing a replay through once.
 import { reinforce, useAbility, ATTACK, MUTATIONS } from './attack';
 import { CONFIG, LEVELS } from './config';
-import { loadLevel, SITES } from './level';
+import { loadLevel, siteById } from './level';
 import {
-  step, STEP, stageMap, placeNode, retargetNode, levelUpNode, borrowTarget, cancelNode, sellNode, repairNode, buyUnit, sendUnit,
+  step, STEP, stageMap, placeNode, retargetNode, levelUpNode, borrowTarget, cancelNode, sellNode, moveNode, repairNode, buyUnit, sendUnit,
   feverUp, deployAntibiotic, setPriority, startWave, type State,
 } from './sim';
 import { chooseCard, toggleChallenge } from './experiments';
@@ -13,7 +13,7 @@ import type { Perks } from './career';
 
 /** Every way the player changes a game, by name: the replay calls the same function with the same arguments. */
 const OPS = {
-  place: placeNode, retarget: retargetNode, level: levelUpNode, borrow: borrowTarget, cancel: cancelNode, sell: sellNode,
+  place: placeNode, retarget: retargetNode, level: levelUpNode, borrow: borrowTarget, cancel: cancelNode, sell: sellNode, move: moveNode,
   repair: repairNode, buy: buyUnit, send: sendUnit, fever: feverUp, abx: deployAntibiotic, priority: setPriority,
   start: startWave, card: chooseCard, challenge: toggleChallenge,
   // a duel's attacker, during the wave
@@ -85,7 +85,7 @@ export function startPlayback(r: Replay): Playback {
   loadLevel(r.level, r.stage ? stageMap(r.stage) : {});
   const s = JSON.parse(r.start) as State;
   // (a replay recorded when vessels had more places to build: a node on a place that is gone cannot be shown)
-  s.nodes = s.nodes.filter((n) => SITES.some((x) => x.id === n.site));
+  s.nodes = s.nodes.filter((n) => !!siteById(n.site));
   return { r, s, next: 0 };
 }
 /** The actions due now, applied (an action stamped with step n came just before step n + 1). */

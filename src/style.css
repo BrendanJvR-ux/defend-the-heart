@@ -1984,3 +1984,31 @@ body.shell.compact .planTime :is(.bar b, .ticks u) { font-size: 11px; }
 #app :is(.agroup select, #panel select) { -webkit-appearance: none; appearance: none; padding-right: 24px; background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 12px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 7px center / 5px 5px no-repeat, var(--paper); }
 /* (Safari on a phone magnifies the whole page when a field smaller than this is touched, and leaves it so) */
 @media (pointer: coarse) { #app :is(input[type="text"], textarea, select) { font-size: 16px; } }
+
+/* ── Free placement: the slip beside a node in hand, the vessel's card, and strength line by line ── */
+.popover.placeSlip { width: 236px; padding: 7px 11px 8px; font-size: 13px; pointer-events: none; border-left-width: 5px; z-index: 21; }
+.placeSlip h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 3px; font-size: 15px; line-height: 1.15; }
+.placeSlip h3 b { flex: none; color: var(--ink); font-size: 13px; }
+.placeSlip p { margin: 2px 0; line-height: 1.25; color: var(--ink); }
+.placeSlip.good { border-left-color: #55723a; } .placeSlip.warn { border-left-color: #a96b17; } .placeSlip.bad { border-left-color: #93291f; } .placeSlip.synergy { border-left-color: #34657f; }
+.placeSlip p.good, .rcap p.good { color: #3f5a28; } .placeSlip p.warn, #popover.radial .rcap p.warn { color: #80500c; } .placeSlip p.bad { color: #93291f; font-weight: 700; } .placeSlip p.synergy, #popover.radial .rcap p.synergy { color: #234f68; }
+.popover.placeSlip.touch { pointer-events: auto; }
+.slipDo { display: flex; gap: 8px; margin-top: 7px; } .slipDo button { flex: 1; min-height: 44px; font-size: 15px; }
+.popover.vesselCard { width: 262px; } .popover.vesselCard:focus { outline: none; } .popover.vesselCard h3 { margin-right: 28px; font-variant: small-caps; letter-spacing: 0.03em; }
+.vesselCard .facts, .ncSum .facts { list-style: none; margin: 4px 0; padding: 0; }
+.vesselCard .facts li, .ncSum .facts li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px solid rgba(35, 26, 20, 0.15); font-variant-numeric: tabular-nums; }
+.vesselCard .facts li.warn b, .ncSum .facts li.warn b { color: #93291f; } .ncSum .facts li.total { border-bottom: 0; border-top: 1.5px solid rgba(35, 26, 20, 0.5); font-weight: 700; }
+.ncSum { margin: 5px 0; font-size: 13px; } .ncSum summary { cursor: pointer; min-height: 24px; } .ncSum summary b { float: right; }
+.ncLast button small { display: block; font-size: 11px; line-height: 1.1; }
+.notice.crowdNote, .notice.overload { background: rgba(214, 160, 74, 0.22); border-color: #a96b17; } .notice.overload.danger { background: var(--wash-red); border-color: var(--red-dark); }
+@media (pointer: coarse) { .ncSum summary { min-height: 36px; line-height: 36px; } }
+body.shell.compact #app .popover.placeSlip { width: 218px; padding: 5px 9px 7px; font-size: 12.5px; }
+.placing { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 18px; text-align: left; } .placing h4 { margin: 6px 0 0; color: var(--red-dark); } .placing p { margin: 2px 0; font-size: 13px; }
+.placing .facts { list-style: none; margin: 2px 0; padding: 0; } .placing .facts li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid rgba(35, 26, 20, 0.15); padding: 2px 0; font-size: 13.5px; } .placing small { color: var(--soft); font-size: 12px; }
+/* (with a node in hand a finger drags it, not the page; and on a phone the notes over the map make way for it) */
+body.placing #board { touch-action: none; }
+body.shell.compact.placing :is(#waveHint, #tip, #organTag, #toast) { visibility: hidden; pointer-events: none; }
+.slipDo button { white-space: nowrap; }
+body.shell.compact #app .nodeCard .ncLast { flex-wrap: wrap; } body.shell.compact #app .nodeCard .ncLast p { flex: 1 0 100%; } body.shell.compact #app .nodeCard .ncLast button { flex: 1; }
+.specialsHead { text-align: left; color: var(--red-dark); margin: 10px 0 2px; } .specialsHead small { font-weight: 400; color: var(--soft); }
+ul.specials { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 4px 16px; text-align: left; } ul.specials li { display: flex; align-items: center; gap: 8px; } ul.specials small, ul.specials b { display: block; text-align: left; }

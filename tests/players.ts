@@ -9,9 +9,11 @@ import {
   newGame, covers, startWave, step, STEP, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, nodeHp, repairCheck, repairNode,
   type State, type Pathogen,
 } from '../src/sim';
-import { guarding, danger, blindBuild, levelUp } from '../src/defender';
+import { danger, blindBuild, levelUp, bestPlace, enough, guardsOn, guards } from '../src/defender';
 import { launchAttack, attackOutcome, aiAttackerTick, type AttackGroup, type Learnt, type Defence } from '../src/attack';
-export { guarding, danger, blindBuild };
+export { danger, blindBuild };
+/** The named places (where nodes stood before free placement) that guard route r: its own, and its fork's shared stem's. */
+export const guarding = (r: VesselId) => M.SITES.filter((x) => x.vessel === r || (x.stem && M.entryOf(x.vessel) === M.entryOf(r)));
 
 /** Is a hijacker (it infects a white cell it touches) on route v? The careful player keeps its white cells away. */
 const hijacked = (s: State, v: VesselId) => s.pathogens.some((p) => p.hp > 0 && covers(v, p) && CONFIG.pathogens[p.type].infects);
@@ -86,7 +88,7 @@ export function sensibleBuild(s: State) {
   const n = s.wave;
   const ranked = [...M.VESSEL_IDS].sort((a, b) => threat(n, b, s) - threat(n, a, s));
   // spend energy round-robin on the threatened vessels: the least defended first, then the busiest
-  const guards = (v: VesselId) => s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site)).length;
+  const guards = (v: VesselId) => guardsOn(s, v);
   const order = ranked.filter((v) => threat(n, v, s) > 0).sort((a, b) => guards(a) - guards(b) || threat(n, b, s) - threat(n, a, s));
   for (let guard = 0; guard < 3; guard++) { // at most three rounds: a sensible player keeps energy for later waves
     let placed = false;
@@ -94,16 +96,14 @@ export function sensibleBuild(s: State) {
       const types = new Set(spawnsFor(n, v, s).map((x) => x.type));
       const aim = bestAim(s, n, v);
       const want: NodeType = aim && !nodeOn(s, v, 'igg') ? 'igg' : (types.has('virus') || types.has('hijacker')) && !nodeOn(s, v, 'iga') ? 'iga' : 'igm';
-      // the organ's own sites before the far outer ones; a fork's stem sites first (they guard both branches), then the one furthest in
-      const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
-      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
+      const site = enough(s, v) ? undefined : bestPlace(s, v, want);
       // an IgG it may not aim (two already aim at that bacterium) becomes an IgM
       if (site && (placeNode(s, site.id, want, want === 'igg' ? aim! : undefined) || (want === 'igg' && placeNode(s, site.id, 'igm')))) placed = true;
     }
     if (!placed) break;
   }
   // nowhere left to build on the threatened vessels: grow what is there
-  if (order.every((v) => guarding(v).every((x) => nodeAt(s, x.id)))) levelUp(s);
+  if (order.every((v) => enough(s, v))) levelUp(s);
 }
 /** The IgG aim (one target) from the unlocked targets that does the most to this vessel's wave — or null when IgG
  *  would do no better on average than an IgM's ×1. */
@@ -115,7 +115,7 @@ export function bestAim(s: State, n: number, v: VesselId): BacteriumType[] | nul
   const best = options.sort((a, b) => score(b) - score(a))[0];
   return best && score(best) > 1.4 ? best : null;
 }
-export const nodeOn = (s: State, v: VesselId, t: NodeType) => s.nodes.some((x) => guarding(v).some((g) => g.id === x.site) && x.type === t);
+export const nodeOn = (s: State, v: VesselId, t: NodeType) => s.nodes.some((x) => guards(M.siteById(x.site), v) && x.type === t);
 export const noBuild = () => {};
 /** A clumsy new player: spends all energy on IgM, on the first free sites in list order. */
 export function clumsyBuild(s: State) {

@@ -10,11 +10,11 @@ import { CONFIG, LEVELS, type Drug, type LevelDef, type BacteriumType, type Boss
 import { drawBoss, bossMark, BOSS_RING, BOSS_MOMENTS } from './bosses';
 import { attackOf } from './bossAi';
 import { EVENTS, eventOn } from './experiments';
-import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, alongOwn, gutCourses, type Vec, type Vessel } from './level';
+import { W, H, HEART, LEVEL, VESSELS, VESSEL_IDS, ENTRY_IDS, SPOTS, pointAt, entryOf, forkAt, routesOf, organClearance, siteById, alongOwn, gutCourses, type Site, type Vec, type Vessel } from './level';
 import { drawBacterium, FOE_WASH } from './bacteria';
 import { hidden, wallLeft, nodeHp, broken, latchTarget, trampleNext, pathogenPos } from './sim';
 import { organCacheKey, organImageScale, ORGAN_SPAN } from './organCache';
-import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeAt, nodeLevel, levelUpPrice, nodeRange, surging, nextBreath, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife, blazing, bleeding, type LymphNode } from './sim';
+import { type State, type Pathogen, type Floater, CMP, type Unit, type Spawn, acidOn, cellPos, mastPos, nodeLevel, levelUpPrice, nodeRange, surging, nextBreath, gallbladderAt, beatShape, FX, waveSpawns, totalWaves, unguarded, waveHidden, resistanceOf, boostOf, boostersOf, isVirus, igeLife, blazing, bleeding, type LymphNode } from './sim';
 import { drawLungs, drawLiver, drawKidney, drawSpleen, drawGut, drawIntestine, drawMarrow, drawStomach, drawLymphNode, drawSkin, drawEye, drawKnee } from './organs';
 import { inkify, inkSprite, inkedSoFar, hatchPattern, keptPath, seeded, struck } from './ink';
 import { NODE_COLORS, drawNodeIcon, iggSkin } from './nodeArt';
@@ -30,6 +30,8 @@ import { Viewport, roundOut, covers, type Rect } from './viewport';
 import { paintTissue, tissuePalette } from './tissueWorld';
 import { VESSEL_LOOKS, AURAS, PAPERS } from './looks';
 import { touchScreen } from './text';
+import { strengthOf, troublesOf, specialAt, crowdShare, crowdOf } from './placement';
+import { drawSpecials, drawStretches, drawGhostUnder, crowdMark, drawTroubles, drawPathogenAims, type GhostLook } from './placeArt';
 
 /** The view of the map on the canvas: the one mapping between the map's coordinates and the screen (viewport.ts).
  *  The page lays it out (main.ts); everything drawn, every click and every card beside the map goes through it. */
@@ -67,10 +69,14 @@ export interface View {
   planTags?: { vessel: VesselId; n: number; swarm: boolean; open: boolean; kinds?: { type: PathogenType; n: number; swarm: boolean }[] }[] | null;
   /** Planning an attack: the planned pathogens where they would be now in the preview, and routes just arrived. */
   planGhosts?: { ghosts: { type: PathogenType; route: VesselId; s: number; group: number }[]; arrived: VesselId[] } | null;
-  /** Choosing a node for an empty site: the one pointed at in the build list, shown faintly there with its reach. */
-  ghost?: { site: string; type: NodeType } | null;
-  /** A kind of node picked up in the panel, waiting for its place: every free one shows itself. */
-  pick?: NodeType | null;
+  /** The node being placed or moved, shown faintly at its place, and what standing there would do (src/placeInfo.ts). */
+  ghost?: (GhostLook & { type: NodeType; level?: 1 | 2 | 3; targets?: BacteriumType[] }) | null;
+  /** A kind of node in hand, waiting for its place; `moving`: the place of the node being moved (it is that one). */
+  pick?: NodeType | null; moving?: string | null;
+  /** The place by the wall under the pointer, with nothing in hand; and the vessel whose card is open. */
+  hoverPlace?: Site | null; vesselOpen?: VesselId | null;
+  /** What the lesson on screen speaks of: circled in pencil. */
+  showing?: readonly { x: number; y: number }[];
   /** The coming wave's pathogens in the order they come, and the cells the player can send: their pictures are made
    *  while the player builds. */
   coming?: { types: PathogenType[]; units: Unit[] } | null;
@@ -451,7 +457,7 @@ function drawAura(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 /** Is a vessel drawn as it rests (so its body can come from the cached layer)? */
-const lit = (s: State, v: VesselId, view: View) => (view.hoverVessel === v && (s.phase === 'combat' || !!view.planTags)) || !!view.planTags?.some((x) => x.open && routesOf(x.vessel).includes(v));
+const lit = (s: State, v: VesselId, view: View) => (view.hoverVessel === v && (s.phase === 'combat' || !!view.planTags)) || (!!view.vesselOpen && routesOf(view.vesselOpen).includes(v)) || !!view.planTags?.some((x) => x.open && routesOf(x.vessel).includes(v));
 const atRest = (s: State, v: VesselId, view: View) => !lit(s, v, view);
 
 /** The map at rest (the organ's tissue with every vessel's body on it), painted once and kept as a picture of the
@@ -1201,7 +1207,7 @@ function layWaveLabels(ctx: CanvasRenderingContext2D, s: State): WaveLabel[] {
     const row = layKinds(ctx, hide ? [] : [...g.kinds].slice(0, 3).map(([type, n]) => ({ type, n }))), w = (hide ? 52 : row.w) + (danger ? 24 : 0);
     return { mouth, row, w, danger, fresh: previewNew.includes(entryOf(g.vessel)), caps: g.caps };
   });
-  const boxes = layLabels(labels.map((l) => ({ at: l.mouth, w: l.w, h: LABEL.h })), SITES.map((x) => ({ x: x.x, y: x.y, r: NODE_ROOM })));
+  const boxes = layLabels(labels.map((l) => ({ at: l.mouth, w: l.w, h: LABEL.h })), s.nodes.map((n) => siteById(n.site)).map((x) => ({ x: x.x, y: x.y, r: NODE_ROOM })));
   return labels.map((l, i) => ({ ...l, box: boxes[i] }));
 }
 /** Where on the map the tags of the wave to come are, for the notes laid over it to keep clear of. */
@@ -1786,8 +1792,8 @@ export function organCondition(s: State): Condition { return conditionOf(s.heart
  *  worked out once for each organ and set of sites. */
 let showFor: { L: LevelDef; n: number; x: number; k: number } | null = null;
 export function organScale(): number {
-  const x = SITES[0]?.x ?? 0;
-  if (!showFor || showFor.L !== LEVEL || showFor.n !== SITES.length || showFor.x !== x) showFor = { L: LEVEL, n: SITES.length, x, k: organShow(LEVEL, SITES) };
+  const x = SPOTS[0]?.x ?? 0;
+  if (!showFor || showFor.L !== LEVEL || showFor.n !== SPOTS.length || showFor.x !== x) showFor = { L: LEVEL, n: SPOTS.length, x, k: organShow(LEVEL, SPOTS) };
   return showFor.k;
 }
 /** The share of health the organ is drawn at: it follows the real figure over a moment (quicker when hurt than when
@@ -2250,40 +2256,36 @@ function drawNodeWear(ctx: CanvasRenderingContext2D, s: State, view: View, node:
     ctx.save(); ctx.strokeStyle = brk ? 'rgba(138,42,26,0.9)' : 'rgba(90,40,120,0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
     mapWord(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + (worn(node) ? 53 : 42), ink, 16, true);
-  } else if ((node.power ?? 1) < 1) mapWord(ctx, `${Math.round((node.power ?? 1) * 100)}%`, site.x, site.y + 42, INK_RED, 16, true);
+  } else {
+    // what it is down to, when a pathogen's doing (always) or its crowd's (while it is pointed at) holds it back
+    const k = strengthOf(s, node), hot = view.hoverSite === node.site || view.selectedSite === node.site;
+    if ((node.power ?? 1) < 1 || (k < 0.999 && (hot || !!s.troubles?.length && troublesOf(s, node).length))) mapWord(ctx, `${Math.round(k * 100)}%`, site.x, site.y + 42, INK_RED, 16, true);
+  }
 }
-/** The build sites from the top of the map down: where nodes stand close, the lower one is drawn over the upper, as in
- *  any picture. (Sorted once for each map.) */
-let sitesOf: object | null = null, sitesDown: typeof SITES = [];
+/** The nodes from the top of the map down: where they stand close, the lower one is drawn over the upper, as in any
+ *  picture. No place is marked but the special ones: a node may stand anywhere along a wall. */
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
-  if (sitesOf !== SITES) { sitesOf = SITES; sitesDown = [...SITES].sort((a, b) => a.y - b.y); }
+  const nodes = s.nodes.map((node) => ({ node, site: siteById(node.site) })).sort((a, b) => a.site.y - b.site.y), g = s.phase === 'prep' ? view.ghost : null, w = CONFIG.vesselRestWidth * VESSEL_DRAW;
+  drawSpecials(ctx, s, view.hoverPlace);
   drawNodeAuras(ctx, s, view, t);
   const dread = drawNodeThreats(ctx, s, t);
-  // under all of them: the tether of each to the stretch of vessel it guards, and how far a node reaches
-  const free = sitesDown.filter((x) => !nodeAt(s, x.id));
-  ctx.lineWidth = 2.4;
-  for (const built of [false, true]) {
-    ctx.strokeStyle = built ? 'rgba(42,30,24,0.55)' : 'rgba(42,30,24,0.22)'; ctx.setLineDash(built ? [] : [4, 5]); ctx.beginPath();
-    for (const site of sitesDown) if (free.includes(site) !== built) { ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); }
-    ctx.stroke();
+  // under all of them: the tether of each to the vessel it stands on, and how far a node reaches
+  ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.beginPath();
+  for (const { site } of nodes) { ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); }
+  ctx.stroke();
+  for (const { node, site } of nodes) {
+    const hot = view.hoverSite === node.site || view.selectedSite === node.site;
+    if (!(hot || (s.phase === 'prep' && !g))) continue; // (with a node in hand only its own reach is shown)
+    ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
+    ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   }
-  ctx.setLineDash([]);
-  // (in a wave a free site is no more than a faint ring)
-  if (s.phase !== 'prep' && free.length) {
-    ctx.strokeStyle = 'rgba(42,30,24,0.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.beginPath();
-    for (const site of free) oval(ctx, site.x, site.y, 18, 18, 0);
-    ctx.stroke(); ctx.setLineDash([]);
-  }
-  for (const site of sitesDown) {
-    const node = nodeAt(s, site.id), hot = view.hoverSite === site.id || view.selectedSite === site.id;
-    if (node && (hot || s.phase === 'prep')) {
-      ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
-      ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-    }
-  }
-  for (const site of sitesDown) {
-    const node = nodeAt(s, site.id), hot = view.hoverSite === site.id || view.selectedSite === site.id;
-    if (node) {
+  // with nothing in hand, the spot under the pointer: a faint pencilled ring, there only while it is pointed at
+  if (s.phase === 'prep' && !view.pick && view.hoverPlace && !view.selectedSite) { const q = view.hoverPlace; ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.placement.nodeDiameter / 2, 0, Math.PI * 2); ctx.moveTo(q.x, q.y); ctx.lineTo(q.anchor.x, q.anchor.y); ctx.stroke(); ctx.setLineDash([]); }
+  if (view.showing?.length) { ctx.strokeStyle = '#6d4408'; ctx.lineWidth = 3.4; ctx.setLineDash([10, 6]); for (const q of view.showing) { ctx.beginPath(); ctx.ellipse(q.x, q.y, 52 + (motion.reduced ? 0 : 3 * Math.sin(t * 2.4)), 46 + (motion.reduced ? 0 : 3 * Math.sin(t * 2.4)), -0.2, 0, Math.PI * 2); ctx.stroke(); } ctx.setLineDash([]); }
+  if (g && siteById(g.site)) drawGhostUnder(ctx, s, g, CONFIG.nodes[g.type].range * (g.type === 'igd' ? 1 : s.perks.range ?? 1) * CONFIG.nodeLevels.range[(g.level ?? 1) - 1] * (specialAt(siteById(g.site)) === 'network' ? CONFIG.placement.special.network.range : 1), w);
+  for (const { node, site } of nodes) {
+      if (view.moving === node.site) ctx.globalAlpha = 0.3;
+      crowdMark(ctx, site.x, site.y, crowdShare(crowdOf(s, node)));
       if (node.off) ctx.globalAlpha = 0.4;
       // it kicks back from the way it fired, and settles (still with reduced motion)
       // (and it trembles as a blow comes near)
@@ -2312,23 +2314,10 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
         ctx.strokeStyle = '#c9a03f'; ctx.lineWidth = 3.2; ctx.stroke();
         ctx.restore();
       }
-    } else if (s.phase === 'prep' && view.ghost?.site === site.id) {
-      // a preview of the node about to be placed: its reach, dashed, and the node itself, faint
-      const g = view.ghost, reach = CONFIG.nodes[g.type].range;
-      ctx.fillStyle = 'rgba(74,184,216,0.08)'; ctx.strokeStyle = 'rgba(30,106,138,0.7)'; ctx.lineWidth = 2.2; ctx.setLineDash([8, 7]);
-      ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      ctx.globalAlpha = 0.55; drawNodeIcon(ctx, g.type, site.x, site.y, 1.05 * figure, 0, 1, 'classic', false); ctx.globalAlpha = 1;
-    } else if (s.phase === 'prep') {
-      const k = 0.5 + 0.5 * Math.sin(t * 3 + site.index);
-      if (view.pick) { ctx.strokeStyle = `rgba(201,160,63,${motion.reduced ? 0.9 : 0.55 + 0.45 * k})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(site.x, site.y, 35, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.fillStyle = hot ? 'rgba(74,184,216,0.25)' : 'rgba(255,255,255,0.55)';
-      ctx.strokeStyle = hot ? '#1e6a8a' : `rgba(42,30,24,${0.4 + 0.25 * k})`; ctx.lineWidth = 2.4; ctx.setLineDash([6, 5]);
-      ctx.beginPath(); ctx.arc(site.x, site.y, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = hot ? '#1e6a8a' : 'rgba(42,30,24,0.6)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(site.x - 9, site.y); ctx.lineTo(site.x + 9, site.y); ctx.moveTo(site.x, site.y - 9); ctx.lineTo(site.x, site.y + 9); ctx.stroke();
-    }
   }
-  for (const site of sitesDown) { const node = nodeAt(s, site.id); if (node) drawNodeWear(ctx, s, view, node, site, t); }
+  // the node in hand itself, faint, at its place
+  if (g) { const q = siteById(g.site); if (q) { ctx.globalAlpha = g.tone === 'bad' ? 0.4 : 0.68; drawNodeIcon(ctx, g.type, q.x, q.y, 1.05 * formScale(g.level ?? 1) * figure, 0, g.level ?? 1, g.targets ? iggSkin({ type: g.type, targets: g.targets }) : 'classic', false); ctx.globalAlpha = 1; } }
+  for (const { node, site } of nodes) drawNodeWear(ctx, s, view, node, site, t);
 }
 
 const FOE_INK = { gap: 1.8, lw: 0.3, wash: FOE_WASH };
@@ -2939,6 +2928,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   drawDrift(ctx, dt, t, motion.reduced ? 0 : beatShape(s.fx.beat));
   frameLooks = updateLooks(s, dt);
   for (const v of VESSEL_IDS) drawVessel(ctx, s, v, view, t, flowT);
+  drawStretches(ctx, CONFIG.vesselRestWidth * VESSEL_DRAW);
   for (const v of VESSEL_IDS) if (isFinite(forkAt(v)) && routesOf(entryOf(v))[0] === v) drawJunction(ctx, s, v);
   drawQuietVessels(ctx, s);
   drawTreatment(ctx, s, view, t);
@@ -2969,6 +2959,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.restore();
   }
   // (planning an attack: no sites, since the defender builds only once it launches)
+  drawTroubles(ctx, s, t, motion.reduced, CONFIG.vesselRestWidth * VESSEL_DRAW);
   if (!view.planTags) drawSites(ctx, s, view, t);
   drawOrgan(ctx, s, t);
   // a leak's bruise on the organ, and the gold bloom of a wave cleared (battleFx.ts)
@@ -3044,6 +3035,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
 
   drawStains(ctx, s);
   drawFxUnder(ctx, s);
+  drawPathogenAims(ctx, s, shownPos, motion.reduced, t);
   drawBossArrivals(ctx, s, motion.reduced); // a boss coming in (battleFx.ts)
   drawStrikesUnder(ctx, s);
   noteArrivals(s, t);
@@ -3065,7 +3057,7 @@ function drawScene(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     // (what is measured in the game's own units is drawn before the body is enlarged: an infected cell's line to the
     // lymph node it is after, and the reach of a rallying kind)
     if (p.goalSite) {
-      const site = SITES.find((x) => x.id === p.goalSite);
+      const site = siteById(p.goalSite);
       if (site) { ctx.save(); ctx.strokeStyle = 'rgba(138,42,184,0.8)'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 6]); ctx.lineDashOffset = motion.reduced ? 0 : -t * 16; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(site.x, site.y); ctx.stroke(); ctx.restore(); }
     }
     if (CONFIG.pathogens[p.type].rallies && !hidden(s, p)) rallyHalo(ctx, q.x, q.y, CONFIG.pathogens[p.type].rallies!.radius, motion.reduced ? 0 : t);

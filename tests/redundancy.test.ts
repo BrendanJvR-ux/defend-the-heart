@@ -59,7 +59,7 @@ describe('The list of nodes in the panel', () => {
   it('the kind in hand is marked, and the list\'s own heading says what to do with it, so no row moves under the pointer', () => {
     const h = kindsHtml([row({}), row({ type: 'iga', name: 'IgA', title: 'Binder' })], 'iga', pic);
     expect([...h.matchAll(/data-type="(\w+)"[^>]*aria-pressed="true"/g)].map((m) => m[1])).toEqual(['iga']);
-    expect(h).toMatch(/^<h3>Lymph nodes <span class="count">[^<]*\+<\/span><\/h3><ul/); expect(kindsHtml([row({})], null, pic)).toMatch(/^<h3>Lymph nodes<\/h3><ul/);
+    expect(h).toMatch(/^<h3>Lymph nodes <span class="count">now place it<\/span><\/h3><ul/); expect(kindsHtml([row({})], null, pic)).toMatch(/^<h3>Lymph nodes<\/h3><ul/);
   });
   it('one that cannot be paid for says why, and can still be pressed to hear it', () => {
     const h = kindsHtml([row({ why: 'Costs 30 energy: you have 10.' })], null, pic);
@@ -399,7 +399,7 @@ describe('One place for each subject', () => {
 describe('How to play', () => {
   const page = howToPlayHtml(), text = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), words = text.split(' ').length;
   it('is a page to read, not a book: the goal in sight, the rest folded by subject', () => {
-    expect(words).toBeLessThan(1130); // (1100 until capsules came, 2026-12-26: a rule every player needs)
+    expect(words).toBeLessThan(1150); // (1130 until nodes could stand anywhere, 2026-12-27: moving, and spreading them out; 1100 until capsules came, 2026-12-26: a rule every player needs)
     expect([...page.matchAll(/<details/g)].length).toBeGreaterThanOrEqual(5);
     expect(page.slice(0, page.indexOf('<details'))).toMatch(/health/);
   });

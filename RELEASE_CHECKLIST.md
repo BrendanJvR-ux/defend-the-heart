@@ -1179,3 +1179,14 @@ package.json, .gitignore.
 - [x] Committed.
 - [x] Released on 2026-12-27 (main 8f18b10, gh-pages 491535b): all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew, unpacked and played the same way in Chrome (nothing uploaded).
 - [ ] Played by a person.
+
+## Nodes anywhere along the vessels (2026-12-27)
+
+- [x] Rules, tests, balance lab, eight placing styles: DEVELOPMENT_PROGRESS.md, same heading.
+- [x] Looked at in Chrome at computer size (preview in four colours, card, move, vessel card, tutorial, Field Guide, wave troubles) and by touch at five phone sizes; placing by touch in Apple's engine at one phone size.
+- [x] On one phone size in Chrome: first game, duels both ways and their replay, Infect's planner, Daily Outbreak, endless, endings.
+- [x] A save made by the released version opens whole and plays on. The production build plays by touch in both engines.
+- [~] Whole suite: 1333 passed, one timed out under load and passed alone.
+- [ ] Balance concerns to decide: few evolved nodes win most (81% of organs); the knee is harder than before (first try 53%, was 78%) and the stomach easier (57%, was 31%); the weakest simulated players still never pass the lungs on Normal.
+- [x] Committed on 2026-12-27.
+- [ ] Released. [ ] itch.io ZIP made anew. [ ] Played by a person, on a real phone.

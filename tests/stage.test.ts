@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { LEVELS, CONFIG, type PathogenType } from '../src/config';
-import { loadLevel, SITES, LEVEL, VESSEL_IDS, ENTRY_IDS, VESSELS, pointAt, routesOf } from '../src/level';
+import { loadLevel, SITES, SPOTS, LEVEL, VESSEL_IDS, ENTRY_IDS, VESSELS, pointAt, routesOf, wallsOf } from '../src/level';
 import { pathogenAt } from '../src/inspect';
 import { organShow, beadRing, ringRoom, intoFootprint, SITE_ROOM, shownPos, shownSize, classOf, drawOrder, PATHOGEN_SHOW, SPREAD_MAX, figureScale, labelScale, labelSpot, NODE_ROOM, noteBeside, once, type Box } from '../src/stage';
 import { newGame, pathogenPos, step, STEP, gallbladderAt, type Pathogen, type State } from '../src/sim';
@@ -13,26 +13,26 @@ import { act } from '../src/replay';
 import { causeOf, noteKill, stepStreak, freshStreak, tierOf, TIERS, WINDOW, CALLOUT, SYNERGY, type Cause } from '../src/spectacle';
 
 describe('the organ drawn larger than its footprint', () => {
-  it('every organ grows (the heart by a third), and every build site keeps its room from the ring of beads', () => {
+  it('every organ grows (the heart by a third), and every place against a wall keeps its room from the ring of beads', () => {
     LEVELS.forEach((_, i) => {
       loadLevel(i);
-      const k = organShow(LEVEL, SITES);
+      const k = organShow(LEVEL, SPOTS);
       expect(k, LEVEL.id).toBeGreaterThanOrEqual(1.06);
       expect(k, LEVEL.id).toBeLessThanOrEqual(LEVEL.id === 'heart' ? 1.35 : 1.25);
-      expect(ringRoom(LEVEL, k, SITES), LEVEL.id).toBeGreaterThanOrEqual(SITE_ROOM);
+      expect(ringRoom(LEVEL, k, ENTRY_IDS.flatMap(wallsOf)), LEVEL.id).toBeGreaterThanOrEqual(SITE_ROOM);
       // 12% to 80% more of the picture than before
       expect(k * k).toBeGreaterThanOrEqual(1.12);
     });
     loadLevel(0);
-    expect(organShow(LEVEL, SITES)).toBe(1.34);
+    expect(organShow(LEVEL, SPOTS)).toBe(1.34);
   });
   it('an endless stage with more sites still leaves each its room', () => {
     LEVELS.forEach((_, i) => {
       for (const extra of [3, 6, 9]) {
         loadLevel(i, { extraSites: extra });
-        const k = organShow(LEVEL, SITES);
+        const k = organShow(LEVEL, SPOTS);
         expect(k, `${LEVEL.id} +${extra}`).toBeGreaterThanOrEqual(1);
-        expect(ringRoom(LEVEL, k, SITES), `${LEVEL.id} +${extra}`).toBeGreaterThanOrEqual(SITE_ROOM);
+        expect(ringRoom(LEVEL, k, ENTRY_IDS.flatMap(wallsOf)), `${LEVEL.id} +${extra}`).toBeGreaterThanOrEqual(SITE_ROOM);
       }
     });
     loadLevel(0);
@@ -40,7 +40,7 @@ describe('the organ drawn larger than its footprint', () => {
   it('the ring of beads stands outside the drawn organ, and nothing of the game moves: the vessels end where they did', () => {
     LEVELS.forEach((_, i) => {
       loadLevel(i);
-      const k = organShow(LEVEL, SITES), ring = beadRing(LEVEL, k);
+      const k = organShow(LEVEL, SPOTS), ring = beadRing(LEVEL, k);
       if (LEVEL.id !== 'heart') { expect(ring.rx).toBeGreaterThan(LEVEL.map.rx * k); expect(ring.ry).toBeGreaterThan(LEVEL.map.ry * k); }
       // (the larger drawing covers no more than the last stretch of a vessel: its end is never deeper than 45 units in)
       for (const v of VESSEL_IDS) {
@@ -260,7 +260,7 @@ describe('The gallbladder', () => {
   });
   it('the note is written on the organ, so that it covers no vessel, however large the words are drawn', () => {
     loadLevel(g);
-    const k = organShow(LEVEL, SITES), { rx, ry } = beadRing(LEVEL, k), c = LEVEL.map.center, at = gallbladderAt(g);
+    const k = organShow(LEVEL, SPOTS), { rx, ry } = beadRing(LEVEL, k), c = LEVEL.map.center, at = gallbladderAt(g);
     for (const label of [1, 1.08, 1.23, 1.65, 1.8]) for (const [size, ...words] of [[19, 'gallbladder', 'bursts at 12'], [22, 'gallbladder', 'bursts in 3 hits!']] as [number, ...string[]][]) {
       const lines = noteBeside({ x: c.x + (at.x - c.x) * k, y: c.y + (at.y - c.y) * k }, words, label, size);
       expect(lines.map((l) => l.text)).toEqual(words);

@@ -2,7 +2,7 @@ import './style.css';
 import { defeatTips, heartTip, type HeartTipId } from './advice';
 import { revealed, HEART_FEVER_WAVE, HEART_ACTIVATION_WAVE } from './reveal';
 import { cardById, withResearch, CHALLENGES, CHALLENGE_IDS, challengeCheck, challengeGold, EVENTS, eventOn, type EventKind, type ChallengeId } from './experiments';
-import { CONFIG, LEVELS, NODE_TYPES, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId, organTitle, organWord, organMany } from './config';
+import { CONFIG, LEVELS, NODE_TYPES, DIFFICULTIES, DRUGS, type Drug, type BacteriumType, type Difficulty, type NodeType, type SpecialKind, type PathogenType, type VesselId, organTitle, organWord, organMany } from './config';
 import * as map from './level';
 import { W, H, siteById, nearestOnVessel, dist, loadLevel } from './level';
 import {
@@ -65,7 +65,11 @@ import { act, beginRecording, finishRecording, startPlayback, stepPlayback, play
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { pairCover } from './pairs';
 import { type ComboId } from './synergy';
-import { soakOf } from './sim';
+import { soakOf, nodeLevel, moveCheck, moveCost, roomCheck } from './sim';
+import { drawSpecial } from './placeArt';
+import { nodesOn, reached, crowdOf, stretches, snap as snapTo, specials, SPECIAL, overloaded, countsOf, projected } from './placement';
+import { placingHtml, PLACE_LESSONS, preview as previewPlace, vesselFacts, overloadLine, type Preview } from './placeInfo';
+import { bestPlace } from './defender';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, placeKindsHtml, type KindRow, waveEndHtml, guideLine } from './wavePanel';
 import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
@@ -290,8 +294,8 @@ function resize() {
 // (a canvas is cleared when its size changes: draw it again at once, so a window being dragged never shows it blank)
 new ResizeObserver(() => { if (resize() && booted) refresh(performance.now()); }).observe(canvas);
 
-function toMap(e: PointerEvent) {
-  const r = canvas.getBoundingClientRect(), q = vp.toWorld(e.clientX - r.left, e.clientY - r.top);
+function toMap(e: PointerEvent, up = 0) { // (`up`: that many screen pixels above the pointer)
+  const r = canvas.getBoundingClientRect(), q = vp.toWorld(e.clientX - r.left, e.clientY - r.top - up);
   // (through the camera: while it leans in on a combination, a click still lands where the player points)
   return screenToMap(q.x, q.y);
 }
@@ -373,10 +377,71 @@ function openOrgan() {
 }
 let organCardOpen = false;
 
+/** The node under a point on the map. */
 function siteAt(p: { x: number; y: number }): string | null {
-  let best: string | null = null, bd = view.touch ? Math.max(64, px(30)) : 40; // (a finger needs a bigger target)
-  for (const site of map.SITES) { const d = dist(p, site); if (d < bd) { bd = d; best = site.id; } }
+  let best: string | null = null, bd = view.touch ? Math.max(46, px(24)) : 40; // (a finger needs a bigger target)
+  for (const n of s.nodes) { const d = dist(p, siteById(n.site)); if (d < bd) { bd = d; best = n.site; } }
   return best;
+}
+/** With nothing in hand: the place beside a wall that a press here would build on (outside the vessel itself: that opens its card). */
+function placeAt(p: { x: number; y: number }): map.Site | null {
+  if (s.phase !== 'prep' || map.VESSEL_IDS.some((v) => nearestOnVessel(map.VESSELS[v], p).d < 24)) return null;
+  const q = snapTo(s, p, { reach: view.touch ? Math.max(44, px(26)) : 40 });
+  return q && !q.near ? q.site : null;
+}
+// ── A node in hand: its preview follows the pointer (or a finger, a little above it), and says what it would do there ──
+/** What is told of the place being previewed: a slip beside it, with the way to confirm or put back on a touch screen. */
+const placeSlip = document.createElement('div'); placeSlip.id = 'placeSlip'; placeSlip.className = 'popover placeSlip'; placeSlip.hidden = true; placeSlip.setAttribute('role', 'status'); placeSlip.tabIndex = -1; popover.after(placeSlip);
+const movingNode = () => (view.moving ? nodeAt(s, view.moving) : undefined);
+let slipSig = '';
+/** Show a node of this kind at a place (none: put the preview away). */
+function showGhost(site: map.Site | null, type: NodeType | null = view.pick ?? null) {
+  if (!site || !type) { view.ghost = null; renderSlip(null); return; }
+  const n = movingNode(), q = previewPlace(s, site, type, n);
+  view.ghost = { site: site.id, type, tone: q.tone, partners: q.partners, crowds: q.crowds, near: q.near, ...(n ? { level: nodeLevel(n), targets: n.targets } : {}) };
+  renderSlip(view.pick ? q : null);
+}
+/** The vessels near a place, for a card that should leave them in sight. */
+const reachCircles = (site: map.Site) => map.VESSEL_IDS.flatMap((v) => { const V = map.VESSELS[v], out: Circle[] = []; for (let d = 0; d <= V.length; d += 40) { const p = map.pointAt(V, d); if (dist(p, site) < 260) out.push({ ...vp.toScreen(p.x, p.y), r: 30 * vp.scale, weight: 0.25 }); } return out; });
+/** `q`: the place previewed (only while a node is in hand: the build menu says the same itself). */
+function renderSlip(q: Preview | null) {
+  document.body.classList.toggle('placing', !!view.pick);
+  setHidden(placeSlip, !q); if (!q) { slipSig = ''; return; }
+  const move = !!view.moving, sig = `${q.site.id}${view.pick}${q.text}${q.cost}${view.touch}`;
+  if (sig === slipSig) return; slipSig = sig;
+  const word = q.ok ? (move ? 'Move' : 'Place') : 'Not here', lines = q.lines.slice(0, layout === 'compact' ? 3 : 6).map((l) => `<p class="${l.tone}">${esc(l.text)}</p>`).join('');
+  placeSlip.className = `popover placeSlip ${q.tone}${view.touch ? ' touch' : ''}`;
+  setHtml(placeSlip, `<h3>${move ? 'Move' : 'Place'} ${esc(CONFIG.nodes[view.pick!].short)} <b>${q.cost ? `${q.cost} energy` : 'free'}</b></h3>${lines}${view.touch ? `<div class="slipDo"><button data-slip="yes" class="primary" ${q.ok ? '' : 'disabled'}>${word}</button><button data-slip="no">Cancel</button></div>` : ''}`);
+  layBeside(placeSlip, vp.toScreen(q.site.x, q.site.y), [organBox(vp.to, organRing(), 0.5), ...s.nodes.map((n) => siteById(n.site)).concat(q.site).map((x) => ({ ...vp.toScreen(x.x, x.y), r: 40 * vp.scale, weight: 0.4 })), ...reachCircles(q.site)], undefined, 44 * vp.scale + 12);
+}
+placeSlip.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-slip]'); if (!b || b.disabled) return; if (b.dataset.slip === 'yes' && view.ghost) setDown(view.ghost.site); else dropKind(true); });
+/** The preview, moved to a point on the map. */
+function aimGhost(p: { x: number; y: number }) { const q = snapTo(s, p, { touch: view.touch, but: movingNode() }); if (q) showGhost(q.site); else if (!view.touch) showGhost(null); } // (a finger off the walls leaves it where it was)
+/** With nothing in hand, a special place pointed at says what it is and gives. */
+function tellSpecial(p: { x: number; y: number } | null) {
+  const x = p && specials().find((q) => dist(q.site, p) < 32); if (!x) { renderSlip(null); return; }
+  const sig = `special:${x.site.id}`; if (sig === slipSig) return;
+  renderSlip(null); slipSig = sig; placeSlip.className = 'popover placeSlip'; setHidden(placeSlip, false);
+  setHtml(placeSlip, `<h3>${esc(SPECIAL[x.kind].name)}</h3><p>A node here: ${esc(SPECIAL[x.kind].gain)}. It helps one.</p>`);
+  layBeside(placeSlip, vp.toScreen(x.site.x, x.site.y), [organBox(vp.to, organRing(), OFF_ORGAN)], undefined, 34 * vp.scale + 10);
+}
+/** The arrow keys walk a node in hand along the walls: left and right along the vessel, up and down to its other side and
+ *  on to the next one. */
+function stepGhost(dir: 'left' | 'right' | 'up' | 'down') {
+  const rows = map.VESSEL_IDS.flatMap((v) => ([1, -1] as const).map((side) => map.wallsOf(map.entryOf(v)).filter((w) => w.vessel === v && w.side === side))).filter((r) => r.length), now = view.ghost ? siteById(view.ghost.site) : null;
+  let i = now ? rows.findIndex((r) => r[0].vessel === now.vessel && r[0].side === now.side) : 0; if (i < 0) i = 0;
+  if (!now) { showGhost(rows[i][Math.floor(rows[i].length / 2)]); return; }
+  if (dir === 'up' || dir === 'down') { const row = rows[(i + (dir === 'down' ? 1 : rows.length - 1)) % rows.length]; showGhost(row.reduce((a, b) => (Math.abs(b.frac - now.frac) < Math.abs(a.frac - now.frac) ? b : a))); }
+  else { const row = rows[i], to = now.at + (dir === 'right' ? 24 : -24), on = row.filter((w) => (dir === 'right' ? w.at > now.at : w.at < now.at)); if (on.length) showGhost(on.reduce((a, b) => (Math.abs(b.at - to) < Math.abs(a.at - to) ? b : a))); }
+  notices.say(placeSlip.textContent ?? '');
+}
+/** A vessel looked at between waves: what stands on it, what comes up it, what its shape does. */
+function openVessel(v: VesselId) {
+  const e = map.entryOf(v), f = vesselFacts(s, e), hide = waveHidden(s), row = (a: string, b: string, cls = '') => `<li${cls ? ` class="${cls}"` : ''}><span>${a}</span><b>${b}</b></li>`;
+  closeSite(); view.vesselOpen = e; popoverIs('vesselCard');
+  popover.innerHTML = `<button class="x" data-act="close" aria-label="Close">×</button><h3>${esc(f.name)}</h3><ul class="facts">${row('Nodes', String(f.nodes))}${hide || (s.attack && !s.plan) ? '' : row('Incoming pathogens', String(f.incoming))}${row('Vascular overload', f.pct ? `+${f.pct}%` : 'none', f.pct ? 'warn' : '')}${f.more && !hide ? row('Additional pathogens', `+${f.more}`, 'warn') : ''}</ul>${f.notes.map((x) => `<p class="sub">${esc(x)}</p>`).join('')}`;
+  const q = map.pointAt(map.VESSELS[v], map.alongOwn(v, 0.35)); popover.hidden = false; layBeside(popover, vp.toScreen(q.x, q.y), [organBox(vp.to, organRing(), OFF_ORGAN)], undefined, 40);
+  popover.setAttribute('aria-label', f.name); popover.focus({ preventScroll: true });
 }
 
 /** A click on a vessel (on the map or its key) with no cell chosen: send a waiting white cell up it. */
@@ -432,7 +497,7 @@ const MULT_LINE = `×${CONFIG.iggMatch.target} on its target, ×${CONFIG.iggMatc
 
 /** What the one popover over the map holds now, as its class: a site's ring of kinds to build, a placed node's card, the
  *  IgG target list, the organ's card, a vessel of an attack being planned, or (touch) the list of kinds. */
-function popoverIs(kind: '' | 'radial' | 'wide' | 'kindsCard' | 'nodeCard' | 'organCard' | 'planPop') { popover.className = kind ? `popover ${kind}` : 'popover'; }
+function popoverIs(kind: '' | 'radial' | 'wide' | 'kindsCard' | 'nodeCard' | 'organCard' | 'vesselCard' | 'planPop') { popover.className = kind ? `popover ${kind}` : 'popover'; }
 const cardView = (v: VesselId) => ({ vessel: vesselName(v), found: progress.forms, narrow: layout === 'compact' });
 /** The ring was opened with a key from the panel's list of places: the list has the focus again when it closes. */
 let fromList = false;
@@ -470,14 +535,15 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
       const a = -Math.PI / 2 + (i / n) * Math.PI * 2, x = 104 + Math.cos(a) * R, y = 104 + Math.sin(a) * R;
       const combos = comboPreview(t, id), ready = combos.some((m) => m.ready);
       const blurb = t === 'ige' ? st.blurb.replace('two waves', `${igeLife(s)} wave${igeLife(s) === 1 ? '' : 's'}`) : st.blurb;
-      const info = `<h4>${esc(nodeFullName(t, 1))} <i class="role">${esc(roleBeside(t))}</i> · ${nodeCost(s, t)} energy</h4><p>${esc(blurb)}</p>${combos.map((m) => `<p class="cmb">${m.ready ? '<b>Ready here:</b> ' : ''}${esc(m.text)}</p>`).join('')}${c.ok ? '' : `<p class="why">${esc(c.reason)}</p>`}`;
+      const here = previewPlace(s, site, t).lines.filter((l) => l.tone === 'warn' || l.tone === 'synergy').slice(0, 3);
+      const info = `<h4>${esc(nodeFullName(t, 1))} <i class="role">${esc(roleBeside(t))}</i> · ${nodeCost(s, t)} energy</h4><p>${esc(blurb)}</p>${here.map((l) => `<p class="${l.tone}">${esc(l.text)}</p>`).join('')}${combos.map((m) => `<p class="cmb">${m.ready ? '<b>Ready here:</b> ' : ''}${esc(m.text)}</p>`).join('')}${c.ok ? '' : `<p class="why">${esc(c.reason)}</p>`}`;
       return `<button data-act="build" data-type="${t}" class="rbtn${ready ? ' combo' : ''}" style="left:${x}px;top:${y}px" ${c.ok ? '' : 'aria-disabled="true" data-off="1"'} aria-label="${esc(`${nodeFullName(t, 1)}, ${st.role}, ${nodeCost(s, t)} energy${c.ok ? '' : `: ${c.reason}`}`)}" data-info="${esc(info)}"><img alt="" src="${nodeIcon(t)}">${newTag(t)}<span class="rc">${nodeCost(s, t)}</span></button>`;
     }).join('');
     const intro = `<h4>Place a lymph node</h4><p>Beside the ${esc(vesselName(site.vessel).toLowerCase())}.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} Point at a kind to see its reach.</p>${firstHeart() ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
     popover.innerHTML = `<span class="ring" aria-hidden="true"></span>${btns}<button class="x rx" data-act="close" aria-label="Close">×</button><div class="rcap" role="status" data-intro="${esc(intro)}">${intro}</div>`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
-    if (view.touch && !view.ghost) { const first = shown().nodes.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) view.ghost = { site: id, type: first }; }
+    if (view.touch && !view.ghost) { const first = shown().nodes.find((t) => (t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t)).ok); if (first) showGhost(site, first); }
     popover.innerHTML = `${x}<h3>Place a lymph node</h3><p class="sub">Beside the ${esc(vesselName(site.vessel).toLowerCase())}.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} <span class="undo">You can cancel it, for all of it back, until the wave starts.</span></p>
       ${placeKindsHtml(kindRows().map((x) => {
         // IgG still needs a target, picked (or borrowed) in the next step: open while any target can take it
@@ -493,6 +559,12 @@ function popWidth(z: number, w = 0) {
   const most = vp.safe().w - 12; if (z > 1 && popover.offsetWidth * z > most) setStyle(popover, 'width', `${Math.floor(most / z)}px`);
 }
 /** Shows the site's popover beside it, kept wholly inside the map (in the map's own coordinates: a zoomed map scrolls). */
+/** A special place's picture, for the Field Guide. */
+const specialPics = new Map<SpecialKind, string>();
+function specialIcon(k: SpecialKind): string {
+  if (!specialPics.has(k)) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; x.translate(64, 64); x.scale(1.9, 1.9); drawSpecial(x, k); specialPics.set(k, c.toDataURL()); }
+  return specialPics.get(k)!;
+}
 function placePopover(site: ReturnType<typeof siteById>, byKey = false) {
   popover.hidden = false;
   const a = vp.safe(), side = layout === 'compact' && /nodeCard|kindsCard/.test(popover.className); // (on a phone, a column at the side)
@@ -524,18 +596,28 @@ function placePopover(site: ReturnType<typeof siteById>, byKey = false) {
 function pickKind(t: NodeType, why: string, byKey = false) {
   if (s.phase !== 'prep') return;
   if (kindRows().find((x) => x.type === t)?.why) { toast(why); return; }
-  closeSite(); view.pick = view.pick === t ? null : t; lastSig = '';
-  if (view.pick && layout === 'compact' && !byKey) { panelPeek = false; toast(`${nodeFullName(t, 1)}: now click a + beside a vessel.`); } // (the panel gives the map back)
-  else notices.say(view.pick ? `${nodeFullName(t, 1)} in hand: choose a place for it. Escape puts it back.` : `${nodeFullName(t, 1)} put back.`);
+  const was = view.pick; closeSite(); dropKind(); view.pick = was === t ? null : t; renderSlip(null); lastSig = '';
+  if (view.pick && layout === 'compact' && !byKey) { panelPeek = false; toast(`${nodeFullName(t, 1)}: tap beside a vessel to try a place.`); } // (the panel gives the map back)
+  else notices.say(view.pick ? `${nodeFullName(t, 1)} in hand: place it anywhere along a vessel's wall. The arrow keys move it, Enter places it, Escape puts it back.` : `${nodeFullName(t, 1)} put back.`);
+  if (view.pick && byKey) { const v = unguarded(s)[0] ?? map.ENTRY_IDS[0]; showGhost(bestPlace(s, map.routesOf(v)[0], t, true) ?? null); }
 }
-function dropKind() { if (view.pick) { view.pick = null; view.ghost = null; lastSig = ''; } }
+/** A placed node taken in hand, to stand somewhere else: nothing is paid until it is set down. */
+function takeUp(id: string) {
+  const n = nodeAt(s, id), c = moveCheck(s, id); if (!n || !c.ok) { toast(c.reason); return; }
+  closeSite(); dropKind(); view.pick = n.type; view.moving = id; lastSig = ''; showGhost(null);
+  notices.say(`${fullNameOf(n)} in hand: choose its new place. ${moveCost(s, n) ? `Moving costs ${moveCost(s, n)} energy.` : 'Moving it is free: it was placed since the last wave.'} Escape leaves it where it is.`);
+  if (view.touch) toast('Tap beside a vessel to try a new place.');
+}
+/** `told`: the player put it back (rather than set it down). */
+function dropKind(told = false) { if (view.pick) { if (told) notices.say(view.moving ? 'Left where it was.' : 'Put back: nothing spent.'); view.pick = null; view.moving = null; view.ghost = null; renderSlip(null); dragFrom = null; lastSig = ''; } }
 /** The wave starts, and what was open for building is put away. */
 function startTheWave() { if (s.phase === 'prep' && act(s, 'start')) { closeSite(); dropKind(); lastSig = ''; } }
 /** The kind in hand, set down on this place (an IgG's target is chosen next). */
 function setDown(id: string, byKey = false) {
-  const t = view.pick!, c = t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
+  const t = view.pick!, from = view.moving, c = from ? moveCheck(s, from, id) : t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
   if (!c.ok) { toast(c.reason); return; }
   dropKind();
+  if (from) { const n = nodeAt(s, from)!, price = moveCost(s, n); if (act(s, 'move', from, id)) { sfx.coin(); saveBuild(); notices.say(`${fullNameOf(n)} moved${price ? `, for ${price} energy` : ''}.`); } return; }
   if (t === 'igg') openSite(id, 'aim');
   else if (act(s, 'place', id, t)) {
     saveBuild(); notices.say(`${nodeFullName(t, 1)} placed.`);
@@ -559,7 +641,7 @@ function closeSite() {
     if (fromList) panel.querySelector<HTMLElement>(`[data-act="site"][data-site="${view.selectedSite}"]`)?.focus({ preventScroll: true });
   }
   fromList = false;
-  popover.hidden = true; setStyle(popover, 'width', ''); view.selectedSite = null; view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popoverIs('');
+  popover.hidden = true; setStyle(popover, 'width', ''); view.selectedSite = null; view.vesselOpen = null; if (!view.pick) view.ghost = null; view.popMode = 'main'; organCardOpen = false; planVessel = null; popoverIs('');
 }
 // pointing at an organ (or a replay of one) on the Organs page inks it ahead of time, so opening it doesn't pause
 let preloadedLast = -1;
@@ -591,14 +673,14 @@ function comboPreview(t: NodeType, site: string): { text: string; ready: boolean
 popover.addEventListener('pointerover', (e) => {
   ringCaption((e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null);
   const b = (e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null;
-  if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) view.ghost = { site: view.selectedSite, type: b.dataset.type as NodeType };
+  if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) showGhost(siteById(view.selectedSite), b.dataset.type as NodeType);
 });
 popover.addEventListener('focusin', (e) => {
   ringCaption((e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null);
   const b = (e.target as HTMLElement).closest('[data-act="build"]') as HTMLElement | null;
-  if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) view.ghost = { site: view.selectedSite, type: b.dataset.type as NodeType };
+  if (b && view.selectedSite && !nodeAt(s, view.selectedSite)) showGhost(siteById(view.selectedSite), b.dataset.type as NodeType);
 });
-popover.addEventListener('pointerleave', () => { view.ghost = null; ringCaption(null); });
+popover.addEventListener('pointerleave', () => { if (!view.pick) view.ghost = null; ringCaption(null); });
 popover.addEventListener('click', (e) => {
   if (planVessel) {
     const m = (e.target as HTMLElement).closest('[data-menu],[data-act]') as HTMLButtonElement | null;
@@ -614,6 +696,7 @@ popover.addEventListener('click', (e) => {
   if (what === 'close') closeSite();
   else if (what === 'back') openSite(id, 'main');
   else if (what === 'toreaim') openSite(id, 'reaim');
+  else if (what === 'move') takeUp(id);
   else if (what === 'levelUp') {
     const paid = act(s, 'level', id);
     if (paid) { sfx.coin(); notices.say(`Evolved: ${fullNameOf(nodeAt(s, id)!)}, for ${paid} energy.`); lastSig = ''; openSite(id, 'main'); }
@@ -632,6 +715,8 @@ popover.addEventListener('click', (e) => {
   } else if (what === 'build') {
     const type = el.dataset.type as NodeType;
     if (el.dataset.off) { const c = type === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, type); toast(c.reason); return; }
+    // (by touch a kind is first shown at the place, and confirmed or moved about there)
+    if (view.touch) { closeSite(); view.pick = type; lastSig = ''; showGhost(siteById(id)); return; }
     if (type === 'igg') { openSite(id, 'aim'); return; }
     if (act(s, 'place', id, type)) { notices.say(`${nodeFullName(type, 1)} placed.`); closeSite(); lastSig = ''; }
   } else if (what === 'aim') {
@@ -655,7 +740,7 @@ let swallowTap = false;
 document.addEventListener('pointerdown', (e) => {
   const t = e.target as Node;
   const openPop = !popover.hidden && !popover.contains(t) ? 'site' : !inspectEl.hidden && !inspectEl.contains(t) ? 'inspect' : null;
-  if (!openPop || menuPage || tut) return;
+  if (!openPop || menuPage || tut || placeSlip.contains(t)) return;
   if (openPop === 'site') closeSite(); else closeInspect();
   swallowTap = t === canvas;
 }, { capture: true });
@@ -664,7 +749,12 @@ document.addEventListener('pointerdown', (e) => {
 const overMap = () => (inShell() ? [$('bossBar'), $('waveHint'), toastEl, organTag].filter((el) => el && !el.hidden && el.offsetWidth > 0) : []);
 const cardAt = (x: number, y: number) => overMap().find((el) => { const r = el.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; }) ?? null;
 function peekCards(x: number, y: number) { const at = x < 0 ? null : cardAt(x, y); for (const el of [$('bossBar'), $('waveHint'), toastEl, organTag]) el?.classList.toggle('peek', el === at); }
+// right click puts back what is in hand
+canvas.addEventListener('contextmenu', (e) => { if (view.pick || view.touch) { e.preventDefault(); if (!view.touch) dropKind(true); } });
+/** A finger dragging a node in hand: where it went down (the preview then keeps above it, in sight). */
+let dragFrom: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) return;
   if (swallowTap) { swallowTap = false; return; }
   if (watching) return; // a replay is watched, not played
   const p = toMap(e);
@@ -687,11 +777,17 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (s.phase === 'prep') {
+    if (view.pick) { // a node in hand: a click sets it down; a tap tries the place (its slip confirms)
+      aimGhost(p); if (view.touch) dragFrom = { x: e.clientX, y: e.clientY }; else if (view.ghost) setDown(view.ghost.site);
+      return;
+    }
     const site = siteAt(p);
-    if (site) { if (view.pick && !nodeAt(s, site)) setDown(site); else openSite(site); return; }
+    const at = placeAt(p);
+    if (site && !(at && dist(p, at) < dist(p, siteById(site)))) { openSite(site); return; } // (between a node and a free place beside it: the nearer)
     closeSite();
+    if (at) { openSite(at.id); return; }
     if (onOrgan(p)) { openOrgan(); return; }
-    if (vesselAt(p)) toast('Cells go up the vessels during a wave: start it, then click a vessel.');
+    const v = vesselAt(p); if (v) openVessel(v);
   } else if (s.phase === 'combat' && view.target) {
     const v = vesselAt(p);
     if (v) commitTarget(v);
@@ -715,11 +811,16 @@ canvas.addEventListener('pointermove', (e) => {
   view.hoverSite = siteAt(p);
   view.hoverVessel = s.phase === 'combat' || planning() ? vesselAt(p) : null;
   if (inAttack()) view.hoverSite = null;
-  if (view.pick) view.ghost = view.hoverSite && !nodeAt(s, view.hoverSite) ? { site: view.hoverSite, type: view.pick } : null;
-  canvas.style.cursor = (s.phase === 'prep' && view.hoverSite) || view.hoverVessel ? 'pointer' : 'default';
+  view.hoverPlace = !view.touch && !view.pick && !view.hoverSite && !inAttack() && !planning() ? placeAt(p) : null;
+  if (view.pick && s.phase === 'prep') {
+    if (!view.touch) aimGhost(p);
+    else if (dragFrom) { const lift = Math.min(58, Math.hypot(e.clientX - dragFrom.x, e.clientY - dragFrom.y)); if (lift > 8) aimGhost(toMap(e, lift)); }
+  }
+  if (!view.pick && !view.touch) tellSpecial(popover.hidden && !planning() ? p : null);
+  canvas.style.cursor = view.pick ? 'crosshair' : (s.phase === 'prep' && (view.hoverSite || view.hoverPlace)) || view.hoverVessel ? 'pointer' : 'default';
 });
-canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; endHold(); peekCards(-1, -1); });
-for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, endHold);
+canvas.addEventListener('pointerleave', () => { view.hoverVessel = null; view.hoverSite = null; view.hoverPlace = null; dragFrom = null; if (view.pick && !view.touch) showGhost(null); endHold(); peekCards(-1, -1); });
+for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { endHold(); dragFrom = null; });
 window.addEventListener('keyup', endHold);
 window.addEventListener('blur', endHold);
 
@@ -1079,7 +1180,7 @@ function settleAttack() {
   recordAttack(match, attack.draft.groups, out === 'won' ? 'won' : 'held');
   // the ranking takes the match, once, when it is decided: each attack adds how much of the organ's health it took
   if (duelPending?.m !== match) duelPending = { m: match, effs: [] };
-  duelPending.effs.push(out === 'won' ? 1 : 1 - Math.max(0, attack.state.heartHp) / levelDef(attack.state).hp);
+  duelPending.effs.push(out === 'won' ? 1 : 1 - Math.min(levelDef(attack.state).hp, Math.max(0, attack.state.heartHp) + (attack.state.duel?.overHarm ?? 0)) / levelDef(attack.state).hp); // (what an overload's extra pathogens took is not the attacker's doing)
   if (matchWinner(match)) rateDuelMatch(attack.state, matchWinner(match) === 'attacker');
   const w = matchWinner(match), sc = matchScore(match);
   if (w) recordDuel({ date: new Date().toISOString(), kind: match.defence ? 'attack-code' : 'attack-ai', level: match.level, won: w === 'attacker', score: `${sc.attacker}–${sc.defender}`, ...(match.code ? { code: match.code } : {}) });
@@ -1495,7 +1596,7 @@ function nextStage() {
   const k = s.stage + 1, sp = s.speed, learnt = adaptAfter(s);
   s = newGame(stageLevel(k), myPerks(undefined, false, { level: stageLevel(k) }), undefined, k); s.speed = sp; s.adapt = learnt;
   closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
-  toast(`Stage ${k}: the ${organWord(s.level)}. Longer vessels${map.SITES.length ? `, ${map.SITES.length} build sites` : ''}.`);
+  toast(`Stage ${k}: the ${organWord(s.level)}. Longer vessels, with more wall to build along.`);
 }
 
 /** Play an organ from its first wave, asking first where that costs something: a run it ends, the patient a new run is
@@ -1925,7 +2026,7 @@ function renderMenu(again = false) {
         <button data-menu="infect" class="${mm.show.infect ? '' : 'locked'}" ${mm.show.infect ? '' : 'disabled'}>Infect a Friend${mm.fresh.infect ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.infect ? 'send an outbreak as a link, and get their revenge back' : lock('infect')}</small></button>
       </div>${backRow()}`;
   } else if (menuPage.page === 'guide') {
-    h = guideHtml(progress, defendersHtml(progress.forms, revealed(firstHeart(), s.wave).nodes) + combosCollectionHtml() + featsHtml(progress.feats));
+    h = guideHtml(progress, defendersHtml(progress.forms, revealed(firstHeart(), s.wave).nodes) + placingHtml(specialIcon) + combosCollectionHtml() + featsHtml(progress.feats));
   } else if (menuPage.page === 'guideEntry') {
     h = guideEntryHtml(progress, menuPage.type);
   } else if (menuPage.page === 'atlas') {
@@ -1992,7 +2093,7 @@ function renderMenu(again = false) {
     h = organsHtml(career, unlocked, loadoutHtml());
   } else if (menuPage.page === 'endless') {
     const E = CONFIG.endless, board = career.endless[career.difficulty] ?? [], open = endlessOpen(career);
-    h = `<h2>Endless</h2><p class="sub">Organ after organ, from the heart and round again, each one a stage. Every stage cleared, the vessels wind longer, every ${E.sitesEvery} stages each vessel gets another build site, pathogens come tougher and more of them, and bosses turn up at random, more as you go. Each organ starts at full health. ${Math.round(E.goldPerWave * CONFIG.difficulty[career.difficulty].gold)} gold for every wave survived.</p>
+    h = `<h2>Endless</h2><p class="sub">Organ after organ, from the heart and round again, each one a stage. Every stage cleared, the vessels wind longer, with more wall to build along, pathogens come tougher and more of them, and bosses turn up at random, more as you go. Each organ starts at full health. ${Math.round(E.goldPerWave * CONFIG.difficulty[career.difficulty].gold)} gold for every wave survived.</p>
       <section class="card"><h3>Your best · ${esc(CONFIG.difficulty[career.difficulty].name)} <span class="count">${board.length ? `${board[0].stages} stage${board[0].stages === 1 ? '' : 's'}` : 'no runs yet'}</span></h3>
         ${board.length ? `<ol class="board">${board.map((r, k) => `<li><b>${r.stages}</b> stage${r.stages === 1 ? '' : 's'}${r.waves ? `, ${r.waves} wave${r.waves === 1 ? '' : 's'} into the next` : ''} <small>${esc(r.date)}</small>${k === 0 ? ' <span class="bossTag">BEST</span>' : ''}</li>`).join('')}</ol>` : ''}</section>
       ${open ? loadoutHtml() : ''}${backRow(`<button data-menu="playEndless" class="primary" ${open ? '' : 'disabled'}>${open ? 'Start an endless run' : 'Complete the career first'}</button>`)}`;
@@ -2615,7 +2716,9 @@ window.addEventListener('keydown', (e) => {
   else if (unit && s.phase === 'combat') { if (view.target === unit) cancelTarget(); else startTarget(unit, true); }
   else if (e.key === 'Escape' && view.target) cancelTarget();
   // Esc closes a pathogen's details first, then steps back from the IgG target list, then closes the build menu
-  else if (e.key === 'Escape' && view.pick) dropKind();
+  else if (e.key === 'Escape' && view.pick) dropKind(true);
+  else if (view.pick && popover.hidden && e.key.startsWith('Arrow')) { e.preventDefault(); stepGhost(e.key.slice(5).toLowerCase() as 'left'); }
+  else if (view.pick && view.ghost && popover.hidden && e.key === 'Enter' && !(e.target as HTMLElement).closest?.('#panel [data-act="site"], #placeSlip')) { e.preventDefault(); setDown(view.ghost.site, true); }
   else if (e.key === 'Escape') { if (view.inspectId != null) closeInspect(); else if (view.selectedSite && view.popMode !== 'main') openSite(view.selectedSite, 'main'); else if (!popover.hidden) closeSite(); else menuByKey(); }
   // the details key steps through the pathogens on the map, the one nearest the organ first, showing each one's details
   else if (k === K.inspect && s.phase === 'combat') {
@@ -2703,7 +2806,7 @@ function renderPanel() {
   let h = '';
   if (s.phase === 'prep') {
     const c = canStartWave(s);
-    const empties = map.SITES.filter((x) => !nodeAt(s, x.id));
+    const empties = map.SITES.filter((x) => roomCheck(s, x.id).ok); // (a few good places, for the keyboard: a node may stand anywhere along a wall)
     // Start wave first, where it is seen without scrolling; then what comes, what stands in its way, and what to build
     // (the wave's number is in the top bar and on the button, its name on its own card: here only what those don't say)
     const more = [s.endless ? `Stage ${s.stage}` : '', triesCount() ? `<b>${triesText()}</b>` : '', assisted() ? '<b class="assistTag">with help</b>' : ''].filter(Boolean).join(' · ');
@@ -2716,6 +2819,7 @@ function renderPanel() {
       ${adaptHtml()}
       ${(() => { const sp = !s.endless && !s.daily ? s.perks.sepsis?.[levelDef(s).id] ?? 0 : 0; return sp ? `<p class="notice danger">Infection has spread here from neighbouring organs: its pathogens are <b>${Math.round(sp * 100)}% tougher</b>. Clearing it cures it.</p>` : ''; })()}
       ${(() => { const bare = unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
+      ${overloadHtml()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card nodesCard">${kindsHtml(kindRows(), view.pick ?? null, nodeIcon)}
         ${cellPricesHtml()}
@@ -2738,6 +2842,11 @@ function renderPanel() {
 /** The kinds of node to build from, each at the price the ring asks for it. */
 const kindRows = (): KindRow[] => shown().nodes.map((t) => { const cost = nodeCost(s, t); return { type: t, name: nodeClass(t), title: nodeTitle(t, 1), cost, blurb: CONFIG.nodes[t].blurb, fresh: shown().fresh.has(t), why: cost > s.energy ? `Costs ${cost} energy: you have ${s.energy}.` : '' }; });
 let byListOpen = false;
+/** The vessels with too many nodes on them, and what that brings up each in the coming wave. */
+function overloadHtml(): string {
+  const hide = waveHidden(s), over = Object.entries(projected(s)).filter(([, q]) => q.pct);
+  return over.map(([v, q]) => `<p class="notice overload${q.pct >= 20 ? ' danger' : ''}"><b>${esc(vesselName(v))}, ${q.nodes} nodes.</b> ${overloadLine(q.pct)}${q.more && !hide ? ` ${q.base + q.more} instead of ${q.base}; the extra pay no energy.` : !q.base && !hide ? ' None come up it this time.' : ''}</p>`).join('');
+}
 /** How much of a vessel a pair covers (src/pairs.ts), worked out once for each set of nodes: the card asks every frame. */
 let coverOf = { key: '', seen: new Map<string, 'all' | 'part' | 'none'>() };
 function pairCovers(id: ComboId, v: VesselId) {
@@ -2747,10 +2856,12 @@ function pairCovers(id: ComboId, v: VesselId) {
   if (!c) coverOf.seen.set(at, (c = pairCover(s, id, v, live)));
   return c;
 }
+/** Each working node under every vessel it guards: its own, and any other it reaches a good stretch of. */
+const nodesByVessel = () => s.nodes.filter((n) => !broken(n)).flatMap((n) => { const q = siteById(n.site), own = map.entryOf(q.vessel), got = reached(q, nodeRange(s, n)); return map.ENTRY_IDS.filter((e) => e === own || (got[e] ?? 0) >= 60).map((entry) => ({ type: n.type, entry })); });
 /** The combinations this build can set off now (for the first-hour tip). */
 function readyCombos() {
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
-  return comboStatus(s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) })), cells, known.nodes, {}, pairCovers).filter((c) => c.ready);
+  return comboStatus(nodesByVessel(), cells, known.nodes, {}, pairCovers).filter((c) => c.ready);
 }
 /** The wave card at the head of the panel (src/wavePanel.ts): its own slot, refreshed every frame but rewritten only
  *  when what it shows changes. Its fold stays as the player left it. */
@@ -2760,8 +2871,8 @@ let comingKey = '', comingList: Spawn[] = [];
 function comingSpawns(): Spawn[] {
   if (s.phase === 'combat') return s.spawns;
   if (s.phase !== 'prep' || s.wave > totalWaves(s) || (s.attack && !s.plan)) return [];
-  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}`;
-  if (key !== comingKey) { comingKey = key; comingList = s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary); }
+  const key = `${s.level}:${s.wave}:${s.stage}:${s.vary}:${s.perks.mode}:${s.plan ? JSON.stringify(s.plan) : ''}:${Object.values(countsOf(s)).join()}`;
+  if (key !== comingKey) { comingKey = key; comingList = overloaded(s.plan ?? waveSpawns(s.wave, s.level, s.stage, s.perks.mode, s.vary), countsOf(s), s.overCarry).spawns; } // (with what an overloaded vessel brings on top)
   return comingList;
 }
 /** The top bar's wave: its track to the boss, and the next wave's (or this wave's still to come) commonest pathogens. */
@@ -2894,10 +3005,10 @@ function placeOnPhone(others: Circle[]) {
   const i = vp.insets, tags = [...bossTags(s), ...waveTags(s)].map((b) => mapBox(vp.to, b)), own = `${s.level}:${s.stage}:${s.wave}`;
   const at = (bs: Circle[]) => bs.map((b) => [b.x, b.y, b.r, b.ry ?? 0].map(Math.round).join()).join(';');
   phoneNotes.place(`${own}|${s.phase}|${map.VESSEL_IDS.length}|${vp.bw}|${vp.bh}|${i.top}|${i.right}|${i.left}|${settings.text}|${s.nodes.map((n) => n.site).join()}|${at(tags)}|${at(others)}`, () => {
-    const a = vp.safe(), area = { ...a, h: a.h - Math.max(0, windowEdge('bottom') - i.bottom) }, built = new Set(s.nodes.map((n) => n.site)), c = canvas.getBoundingClientRect();
+    const a = vp.safe(), area = { ...a, h: a.h - Math.max(0, windowEdge('bottom') - i.bottom) }, c = canvas.getBoundingClientRect();
     // (which vessels stay quiet is told only where the coming wave is)
     const busy = s.phase === 'prep' && !waveHidden(s) ? new Set(comingSpawns().map((x) => map.entryOf(x.vessel))) : null, live = (v: VesselId) => !busy?.size || busy.has(map.entryOf(v));
-    const spots = (on: boolean) => map.SITES.filter((x) => live(x.vessel) === on).map((x) => ({ ...frameToScreen(vp.to, x.x, x.y), r: built.has(x.id) ? 19 : 12 }));
+    const spots = (on: boolean) => s.nodes.map((n) => siteById(n.site)).filter((x) => live(x.vessel) === on).map((x) => ({ ...frameToScreen(vp.to, x.x, x.y), r: 19 }));
     return { area, x: c.left, y: c.top, soft: playCircles(vp.to, organRing()), course: courses(vp.to), quiet: spots(false), hard: [...spots(true), ...entrances(vp.to, area), ...tags, ...others.map((b) => ({ ...b, weight: 5 }))] };
   });
   if (!$('waveHint').hidden && phoneNotes.formOf($('waveHint')) !== '' && phoneNotes.formOf($('waveHint')) !== 'narrow') adviceLeft = own;
@@ -2941,7 +3052,7 @@ function waveCard(): string {
   const set = s.phase === 'prep' && inDefend() ? defend!.outbreak : null, head = set && outbreakHead(set, inInfectDefence() ? infectDefence!.thread : undefined); // (an outbreak somebody drew up says whose it is, and when each of its groups comes)
   const all = roster(spawns, s.phase === 'combat').map((a) => ({ ...a, up: up.get(a.type), ...(set ? { when: outbreakWhen(set, a.type) } : {}) }));
   const known = shown(), cells = UNITS.filter((u) => unitAllowed(s, u) && known.units.includes(u));
-  const nodes = s.nodes.filter((n) => !broken(n)).map((n) => ({ type: n.type, entry: map.entryOf(map.siteById(n.site).vessel) }));
+  const nodes = nodesByVessel();
   return waveCardHtml({
     title: s.attack ? head?.title ?? '' : def.title.replace(/^Stage \d+: /, ''), hint: head?.hint ?? (s.attack || tut ? '' : forTouch(def.hint ?? '')), inWave: s.phase === 'combat',
     coming: hide ? null : all, bosses: s.attack ? [] : all.filter((a) => a.boss), comingCount: spawns.length,
@@ -3063,7 +3174,7 @@ function renderHud() {
   if (s.phase === 'prep' && s.spent.length && spentToasted !== s.wave) {
     spentToasted = s.wave;
     if (view.selectedSite && s.spent.some((x) => x.site === view.selectedSite)) closeSite();
-    toast(s.spent.length === 1 ? `IgE spent: the site beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their sites are free again.`);
+    toast(s.spent.length === 1 ? `IgE spent: its place beside the ${vesselName(siteById(s.spent[0].site).vessel).toLowerCase()} is free again.` : `${s.spent.length} IgE nodes spent: their places are free again.`);
   }
   setHtml($('btnPause'), pauseHtml(watching ? watching.paused : s.paused));
   setAttr($('btnPause'), 'aria-label', (watching ? watching.paused : s.paused) ? 'Resume' : 'Pause');
@@ -3324,11 +3435,21 @@ let tipDoneAt = '';
 /** The moment the standing tip came in, and for how long it has stood (seconds). */
 let tipCame = '', tipStood = 0;
 const TIP_READ = 8;
+/** What the tip on screen circles on the map. */
+function tipShows() { const t = tipShown && !tipEl.hidden ? TIPS.find((x) => x.id === tipShown) : null; view.showing = t?.show?.() ?? []; }
 const tipMoment = () => `${s.level}:${s.stage}:${s.wave}:${s.phase}`;
 /** A boss on the map that your cells can reach. */
 const bossMet = () => s.pathogens.find((p) => p.hp > 0 && p.s > 0 && CONFIG.pathogens[p.type].boss && !CONFIG.pathogens[p.type].ignoresCells);
 /** `done`: what it teaches has been done already, so it goes, or never comes. */
-const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: string; body: string | (() => string) }[] = [
+const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: string; body: string | (() => string); /** Points on the map it speaks of: circled while it stands. */ show?: () => { x: number; y: number }[] }[] = [
+  // where nodes stand: told before it costs anything
+  { id: 'overloadSoon', when: () => s.phase === 'prep' && !s.attack && map.ENTRY_IDS.some((v) => nodesOn(s, v) >= 3), title: 'Spread your nodes',
+    body: `A vessel with ${CONFIG.placement.overload[0].from} nodes or more on it is overloaded: ${CONFIG.placement.overload[0].pct}% more pathogens come up it every wave, and ${CONFIG.placement.overload[1].pct}% more from ${CONFIG.placement.overload[1].from}. Up to ${CONFIG.placement.overload[0].from - 1} cost nothing. Click a vessel between waves to see how it stands.` },
+  { id: 'crowdSoon', when: () => s.phase === 'prep' && !s.attack && s.nodes.some((n) => crowdOf(s, n) >= 3), title: 'Nodes need room',
+    body: () => { const C = CONFIG.placement.congestion.steps, p = (k: number) => `${Math.round(k * 100)}%`; return `Three nodes close together work at full strength. A fourth brings each of them down to ${p(C[0].share)}, a fifth to ${p(C[1].share)}, more to ${p(C[2].share)}. A preview shows it before you pay.`; },
+    show: () => s.nodes.filter((n) => crowdOf(s, n) >= 3).map((n) => siteById(n.site)) },
+  ...PLACE_LESSONS.map((x) => ({ id: `place-${x.organ}`, when: () => s.phase === 'prep' && !s.attack && !s.endless && levelDef(s).id === x.organ, title: x.title, body: x.body,
+    show: () => (x.show === 'special' ? specials().map((q) => q.site) : x.show ? stretches().filter((q) => q.kind === x.show).map((q) => map.pointAt(map.VESSELS[q.vessel], (q.from + q.to) / 2)) : []) })),
   // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: so send a white cell up the other (it costs energy: keep some back).' },
@@ -3375,16 +3496,18 @@ const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: stri
     body: 'Besides white cells: a neutrophil eats a bacterium, a lymphocyte kills viruses, a basophil makes everything hit what it clings to harder, and a mast cell bursts among whatever it meets. Pick one in the cells bar during a wave, then a vessel.' },
   { id: 'hiv', when: () => s.phase === 'prep' && levelDef(s).id === 'lymphnode' && s.wave === levelDef(s).waves.length, title: 'HIV is coming',
     body: `The last wave sends HIV up every vessel. None of your cells can touch it, and every ${CONFIG.pathogens.hiv.latches!.every} s each one seizes the nearest lymph node: hurt for good, and silent until it seizes the next or dies. Kill it far out, with IgM and IgE.` },
+  { id: 'moveNode', when: () => s.phase === 'prep' && !s.attack && s.wave >= 5 && s.nodes.some((n) => n.paid == null), title: 'Nodes can move',
+    body: `Between waves, click a node and Move it anywhere along the walls, for ${Math.round(CONFIG.placement.moveCost * 100)}% of its price. It keeps its form, its health and its record.` },
   // (levelling up comes after the newer things a fresh organ brings)
   { id: 'levelsEnergy', when: () => s.phase === 'prep' && !s.endless && !(s.level === 0 && s.wave < 4) && s.nodes.some((n) => levelUpCheck(s, n.site).ok), done: () => s.nodes.some((n) => (n.level ?? 1) > 1), title: 'Evolve your lymph nodes',
-    body: 'Energy can make a node stronger for the rest of this organ. Between waves, click a node and Evolve: each of its two later forms has its own shape and name, hits harder and learns something new, and its card says exactly what. A gold arrow marks the nodes you can afford to evolve. With so few sites to build on, evolving is how a defence grows.' },
+    body: 'Energy can make a node stronger for the rest of this organ. Between waves, click a node and Evolve: each of its two later forms has its own shape and name, hits harder and learns something new, and its card says exactly what. A gold arrow marks the nodes you can afford to evolve. Crowding more nodes onto a vessel brings more pathogens up it: evolving is how a defence grows.' },
 ];
 /** A tip is known once it is dismissed, once what it teaches is done, or once it has stood long enough to be read. */
 function tipKnown(id: string) {
   if (!career.tips.includes(id)) { career.tips.push(id); saveNow(); }
   if (tipShown === id) tipGoes();
 }
-function tipGoes() { tipShown = null; tipEl.hidden = true; tipDoneAt = tipMoment(); }
+function tipGoes() { tipShown = null; view.showing = []; tipEl.hidden = true; tipDoneAt = tipMoment(); }
 function tips(dt: number) {
   // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)
   // (on a phone the panel or a card, opened over the map, has no room beside it, and a cell in the hand is told about there: the tip waits)
@@ -3395,6 +3518,7 @@ function tips(dt: number) {
   for (const x of TIPS) if (x.done && !career.tips.includes(x.id) && x.done()) tipKnown(x.id);
   // (one leaves with the build phase or the wave it came in: it comes again another time if it had no time to be read)
   if (tipShown && tipMoment() !== tipCame) { const id = tipShown; if (tipStood >= TIP_READ) tipKnown(id); else tipGoes(); tipDoneAt = ''; }
+  tipShows();
   if (tipShown) { tipStood += dt; setHidden(tipEl, false); placeTip(); return; }
   placeTip();
   // one new tip a build phase or wave at most, so a new player is not handed a stack of them at once

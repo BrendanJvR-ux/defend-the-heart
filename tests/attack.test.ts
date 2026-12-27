@@ -113,9 +113,9 @@ describe('attack mode: the AI defender', () => {
 });
 
 describe('attack mode: a strong attack can win', () => {
-  it('a mixed attack (a hijacker swarm to take the white cell, Salmonella up two other vessels just behind it) wins on the heart (at the full budget: the rules, whatever the tuning)', () => fullBudget(() => {
+  it('a mixed attack (a hijacker swarm to take the white cell, staph massed up another vessel just behind it) wins on the heart (at the full budget: the rules, whatever the tuning)', () => fullBudget(() => {
     const v = vessels(0); // left, right, lower, upper
-    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 12, delay: 0 }, { type: 'salmonella', vessel: v[0], count: 9, delay: 2 }, { type: 'salmonella', vessel: v[2], count: 1, delay: 2 }];
+    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[0], count: 10, delay: 0 }, { type: 'saureus', vessel: v[3], count: 10, delay: 1 }];
     expect(checkPlan(0, plan).ok).toBe(true);
     expect(simulateAttack(0, plan)!.outcome).toBe('won');
     // the same budget in small groups, too few to swarm, is held
@@ -154,7 +154,7 @@ describe('attack mode: a match is the best of three', () => {
       const m = freshMatch(i), first = launchAttack(i, plan, m)!;
       recordAttack(m, plan, 'won');
       const second = launchAttack(i, plan, m)!;
-      const on = (s: typeof first) => s.nodes.filter((n) => M.entryOf(M.SITES.find((x) => x.id === n.site)!.vessel) === v).length;
+      const on = (s: typeof first) => s.nodes.filter((n) => M.entryOf(M.siteById(n.site).vessel) === v).length;
       expect(on(second), LEVELS[i].id).toBeGreaterThan(on(first));
       expect(second.energy).toBeLessThan(first.energy + 40);
     }

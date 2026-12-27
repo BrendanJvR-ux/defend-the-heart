@@ -96,9 +96,9 @@ describe('saves from earlier versions load, keep everything and play on', () => 
       expect(rp).toBeTruthy(); expect(sameRules(rp!)).toBe(false);
       const p = startPlayback(rp!);
       playTo(p, Infinity);
-      // (it plays to its recorded end; the heart has had ten waves since, so a heart replay may stop between two)
+      // (it plays to its recorded end; the heart has had ten waves since, and nodes reach more, so it may stop between two or in one)
       expect(playbackOver(p)).toBe(true);
-      expect(['victory', 'defeat', 'prep']).toContain(p.s.phase);
+      expect(['victory', 'defeat', 'prep', 'combat']).toContain(p.s.phase);
     }
   });
   it('a replay recorded under today\'s rules is stamped with them and plays back to the same end, also from a file', { timeout: 60000 }, () => {

@@ -6,13 +6,13 @@ import { chooseCard } from '../../src/experiments';
 import { CONFIG, LEVELS, type BacteriumType, type NodeType, type VesselId } from '../../src/config';
 import * as M from '../../src/level';
 import {
-  type State, newGame, startWave, step, placeNode as place, nodeAt, covers, waveSpawns, waveHidden, hasTarget, aimedAt, iggLimit, aliveCells, abxAvailable, abxCheck,
+  type State, newGame, startWave, step, placeNode as place, covers, waveSpawns, waveHidden, hasTarget, aimedAt, iggLimit, aliveCells, abxAvailable, abxCheck,
   deployAntibiotic, levelUpNode, isVirus, boostersOf, sendUnit as send, type Unit,
 } from '../../src/sim';
 import { revealed } from '../../src/reveal';
 import { freshCareer, perksOf, buy, onOrganEnd, organBacteria, type UpgradeId, type Career } from '../../src/career';
-import { guarding } from '../players';
-import { borrowTargets } from '../../src/defender';
+import { borrowTargets, bestPlace, enough, guardsOn, placesOn, worth as worthOf } from '../../src/defender';
+import * as Place from '../../src/placement';
 import { bossHelp, repairWorn } from '../players';
 
 /** How a simulated player plays. `u` is its skill, 0 (new) to 1 (strong); the rest follow from it, with some noise. */
@@ -79,7 +79,7 @@ function build(s: State, k: Skill, r: () => number) {
   s.energy -= kept;
   const purse = k.combos ? Math.min(s.energy, cellPurse(s)) : 0; s.energy -= purse;
   if (k.planner) { planBuild(s, k, r); s.energy += kept + purse; return; }
-  const guards = (v: VesselId) => s.nodes.filter((x) => guarding(v).some((g) => g.id === x.site)).length;
+  const guards = (v: VesselId) => guardsOn(s, v);
   const bugs = organBacteria(s.level);
   borrowTargets(s, bugs);
   const L = LEVELS[s.level], kinds = L.waves.flatMap((w) => w.groups.map((g) => g.type));
@@ -91,15 +91,13 @@ function build(s: State, k: Skill, r: () => number) {
   for (let round = 0; round < 2; round++) {
     let placed = false;
     for (const v of [...M.VESSEL_IDS].sort((a, b) => guards(a) - guards(b))) {
-      // the organ's own sites before the far outer ones; a fork's stem sites first (they guard both branches), then the one furthest in
-      const covers = (x: M.Site) => (x.stem ? M.routesOf(M.entryOf(x.vessel)).length : 1);
-      const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.index - a.index)[0];
-      if (!site) continue;
+      if (enough(s, v)) continue;
       const aims = bugs.filter((b) => hasTarget(s, b) && aimedAt(s, b) < iggLimit(s, b));
       let want: NodeType = guards(v) % 3 === 2 ? 'iga' : aims.length ? 'igg' : 'igm';
       if (want !== 'igm' && r() < k.slips) want = 'igm';
       // complement in place of a plain IgM against thin-walled bacteria
       if (k.newer && want === 'igm' && thin && guards(v) >= 1 && !has(v, 'cmp')) want = 'cmp';
+      const site = bestPlace(s, v, want); if (!site) continue;
       if (placeNode(s, site.id, want, want === 'igg' ? [aims[0] as BacteriumType] : undefined) || placeNode(s, site.id, 'igm')) placed = true;
     }
     if (!placed) break;
@@ -108,13 +106,13 @@ function build(s: State, k: Skill, r: () => number) {
   // comes, at its innermost free site
   if (k.newer) for (const v of M.VESSEL_IDS) {
     if (!viral(v) || has(v, 'ifn')) continue;
-    const site = guarding(v).filter((x) => !nodeAt(s, x.id)).sort((a, b) => b.index - a.index)[0];
+    const site = bestPlace(s, v, 'ifn');
     if (site) placeNode(s, site.id, 'ifn');
   }
   // one IgD, where it reaches the most nodes (on any vessel), once there are enough to be worth it
   if (k.newer && !s.nodes.some((x) => x.type === 'igd')) {
     const reach = CONFIG.nodes.igd.range, n = (x: M.Site) => s.nodes.filter((o) => M.dist(M.siteById(o.site), x) <= reach).length;
-    const best = M.SITES.filter((x) => !nodeAt(s, x.id)).sort((a, b) => n(b) - n(a))[0];
+    const best = M.ENTRY_IDS.map((e) => bestPlace(s, M.routesOf(e)[0], 'igd', true)).filter((x) => !!x).sort((a, b) => n(b!) - n(a!))[0];
     if (best && n(best) >= 3) placeNode(s, best.id, 'igd');
   }
   s.energy += kept + purse;
@@ -156,8 +154,8 @@ function planBuild(s: State, k: Skill, r: () => number) {
     let want: NodeType = bug && t.bacteria * 5 > t.viruses && open(s, 'igg') ? 'igg' : 'igm';
     // (the pair where the wave's card would call it ready: both reaching the same stretch, on every branch)
     if (k.combos && t.bacteria >= 2 && !(['agglut', 'cascade', 'net'] as const).some((id) => (id !== 'net' || shown(s).units.includes('neutrophil')) && pairCover(s, id, e) === 'all')) {
-      const kinds: NodeType[] = open(s, 'cmp') ? ['cmp', 'igm'] : shown(s).units.includes('neutrophil') ? ['iga'] : [], free = M.SITES.filter((x) => M.entryOf(x.vessel) === e && x.index >= 0 && !nodeAt(s, x.id));
-      const hit = kinds.flatMap((type) => free.map((x) => ({ type, x }))).find(({ type, x }) => (type === 'iga' ? (['net'] as const) : (['agglut', 'cascade'] as const)).some((id) => pairCover(s, id, e, [...s.nodes, { ...PROBE, site: x.id, vessel: x.vessel, type }]) === 'all'));
+      const kinds: NodeType[] = open(s, 'cmp') ? ['cmp', 'igm'] : shown(s).units.includes('neutrophil') ? ['iga'] : [], free = placesOn(e).filter((x) => x.index >= 0 && x.at % 40 === 0 && !Place.tooNear(s, x));
+      const hit = kinds.flatMap((type) => free.map((x) => ({ type, x, w: worthOf(s, x, type) })).sort((a, b) => b.w - a.w)).find(({ type, x }) => (type === 'iga' ? (['net'] as const) : (['agglut', 'cascade'] as const)).some((id) => pairCover(s, id, e, [...s.nodes, { ...PROBE, site: x.id, vessel: x.vessel, type }]) === 'all'));
       if (hit && r() >= k.slips) { if (placeNode(s, hit.x.id, hit.type)) continue; if (hit.type !== 'igm') { skip.add(e); continue; } }
     }
     if (hurts && k.combos && t.bacteria >= 2 && open(s, 'cmp') && !has('cmp')) want = 'cmp';
@@ -165,7 +163,8 @@ function planBuild(s: State, k: Skill, r: () => number) {
     else if (hurts && k.combos && t.viruses >= 6 && open(s, 'ifn') && !has('ifn')) want = 'ifn';
     else if (hurts >= 2 && open(s, 'iga') && mine.filter((y) => y.type === 'iga').length * 3 < mine.length) want = 'iga';
     if (r() < k.slips) want = 'igm';
-    const covers = (x: M.Site) => (x.stem ? 2 : 1), site = M.SITES.filter((x) => M.entryOf(x.vessel) === e && !nodeAt(s, x.id)).sort((a, b) => Number(b.index >= 0) - Number(a.index >= 0) || covers(b) - covers(a) || b.at - a.at)[0];
+    // (a careful player stops short of the overload while what stands can still be evolved)
+    const site = mine.length >= 8 || (k.levels && enough(s, e) && mine.some((y) => (y.level ?? 1) < 2)) ? undefined : bestPlace(s, e in M.VESSELS ? e : M.routesOf(e)[0], want, true);
     if (!site || !(placeNode(s, site.id, want, want === 'igg' ? [bug!] : undefined) || (want !== 'igm' && want !== 'igg' && placeNode(s, site.id, 'iga')))) skip.add(e);
   }
 }

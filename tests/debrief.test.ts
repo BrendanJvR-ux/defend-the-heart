@@ -54,12 +54,11 @@ describe('the debrief: what the run showed', () => {
     for (let i = 0; i < 60 * 90 && !(s.stats.cellsLost ?? 0) && s.phase === 'combat'; i++) step(s, STEP);
     expect(s.stats.cellsLost).toBe(1);
   });
-  it('a lost organ with sites standing empty and no energy for a node lacked resources', () => {
-    const s = run(); s.leaks.byType = {}; // (five nodes on the heart's sites, no energy)
-    expect(M.SITES.length - s.nodes.length).toBeGreaterThanOrEqual(Math.ceil(M.SITES.length / 3));
+  it('a lost organ with a vessel nothing guarded and no energy for a node lacked resources', () => {
+    const s = run(); s.leaks.byType = {}; s.nodes = []; // (no energy)
     expect(ids(s)).toContain('resources');
     expect(findings(s).find((f) => f.id === 'resources')!.want[0]).toBe('startEnergy');
-    const flush = run(); flush.energy = 900;
+    const flush = run(); flush.nodes = []; flush.energy = 900;
     expect(ids(flush)).not.toContain('resources');
   });
   it('breaches that took a real share of the health point at the organ\'s own aid', () => {

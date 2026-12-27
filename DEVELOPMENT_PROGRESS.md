@@ -1764,3 +1764,29 @@ The owner's wish: "weaken the slow of the iga". What it hits keeps 55% of its sp
 The weaker slow alone made the heart a little easier: what is slowed hard bunches up and arrives together, so with less of it fewer slipped past in wave 9. A scripted player who knows every wave and uses no combination kept 12 of 20 health instead of 8 (sixteen seeds). So the heart's `toughness` went from 0.56 to 0.575 with `earlyToughness` 1.4 → 1.365 (waves 1 to 5 as they were, the capsules' waves about 3% tougher): with it that player no longer wins the heart at all (none of 16, probed with `earlyToughness` still 1.4), and 96 players of mixed skill who use combinations win it at the first try 85% of the time (80% with the old slow).
 
 Measured with the finished rules, 48 simulated careers on Normal, before and after. With combinations: finished 67% and 67%, plays per finished career 17.3 and 17.9; first try heart 83% and 94%, lungs 71% and 71%, liver 79% and 83%, marrow 67% and 52%, skin 91% and 78%, eye 72% and 81%, the rest within 6 points. Without: none finished before or after; the heart ever cleared 31% and 25%, at the first try never. With 48 careers a difference of 10 to 15 points can be chance. Not played by a person.
+
+## Nodes anywhere along the vessels (2026-12-27)
+
+The owner's brief: free placement in place of fixed sites, with overload and congestion so that spreading out matters. Built on the existing engine; no new dependency, no picture file.
+
+**The rules** (every number in `CONFIG.placement`; the rules in src/placement.ts, their words in src/placeInfo.ts, their drawing in src/placeArt.ts)
+- A node stands anywhere along a vessel's wall, on either side, 52 to 70 px from its middle, and never in a lumen, in the organ, at an entry or an end, off the map or within 1.3 node diameters (78 px) of another. It fires at everything in reach, on any vessel. The "+" marks and their rings are gone.
+- Vascular overload: 5 to 8 nodes on a vessel bring 10% more pathogens up it, 9 or more 20%. A fork is one vessel. What is left over by rounding is carried to the next wave. Bosses and what divides or is summoned are never added to; the extra pay no energy. Settled at the start of a wave.
+- Immune congestion: 4, 5, 6 or more nodes within 3 diameters work at 95, 85, 75%: damage, or a support node's main effect, never reach or speed too.
+- Special places from the liver on (two to four an organ), narrow, wide and inflamed stretches, a last stand beside an organ below a quarter of its health. Hijackers stun a crowded node, biofilm colonies lay slime, a cytokine storm gathers over the thickest crowd, jumping viruses may leap on past a crowd: each is told first, passes, and leaves a node at least 50% of its strength.
+- Moving a node between waves costs 20% of its price (nothing if it was placed since the last wave) and keeps all it is.
+- **Germinal centre:** the game has no evolution experience, so "+25% evolution progress" became: each wave fought there pays a quarter of the node's next evolution, up to half.
+
+**Placing:** pick a kind, see it on the wall with its reach, the stretches it covers, what it costs and what it changes (green, amber, red, blue), confirm. Mouse, keyboard (arrows, Enter, Escape) and touch (Place and Cancel buttons; dragging carries it above the finger).
+
+**Saves and replays:** old place names still resolve, to the wall beside the same vessel. A save made by the released version with twelve nodes opened with all of them, their forms, energy, gold and cleared organs, and played on. Rules stamp `izkkq5` → `16ngwqb`: older replays still play, marked as recorded under other rules.
+
+**Balance.** Free nodes reach more than the old sites did, so the untouched waves had become easier (marrow won at the first try 100% instead of 52%, stomach 81% instead of 31%). Changed openly in src/config.ts, by organ toughness: heart 0.575 → 0.65 (early 1.365 → 1.21) and two more staph in its first wave, kidney 0.88 → 0.92 (early 1.3 → 1.28), marrow 0.63 → 0.93, stomach 1.02 → 1.14 (boss 0.88 → 0.96), skin 0.7 → 0.67 (boss 0.88 → 0.84), knee boss 0.92 → 0.8, eye 0.65 → 0.76.
+
+48 simulated careers on Normal that use combinations, released rules and finished rules: finished 67% and 54% (two near-identical settings gave 60% and 63%, so much of that is chance), plays per finished career 17.9 and 17.3; first try heart 94 and 90, lungs 71 and 75, liver 83 and 94, kidney 75 and 97, spleen 86 and 89, marrow 52 and 50, stomach 31 and 57, lymph node 91 and 97, skin 78 and 73, knee 78 and 53, eye 81 and 92. 24 careers without combinations (heart as finished, kidney one step earlier): none finished, none won the heart at the first try.
+
+**Eight ways of placing** (tests/balance/placeStyles.ts: the same hand, 4 games on each of the 11 organs, every research from the liver on). Organs won: few nodes, evolved 81%; synergy-heavy 54%; upstream 45%; spread evenly 40%; round the organ 27%; concentrated 18% (overloaded in 87% of its waves, nodes at 92%); a mixed reactive builder 11%; many cheap nodes 0%. Concentrating pays less than spreading, as intended. Few, evolved nodes are clearly the strongest: see the balance concerns in RELEASE_CHECKLIST.md.
+
+Tests: tests/placement.test.ts, tests/placeInfo.test.ts, tests/anatomy.test.ts (new); the tests that asked for "+" marks, empty sites or old wording were rewritten for the new rules. Last whole run: 1333 passed, 1 timed out while other programs loaded the Mac (the 40 simulated duels, limit 60 s); alone it passed in 12 s, attackers taking 43%. Rules cost about 15% more time than before (a scripted career 9.2 s against 8.1 s), a drawn frame 0.6 to 1.3 ms, within about 0.2 ms of the released version.
+
+Not done: played by a person; a real phone; Firefox. The development-only 3D prototype (src/three) still draws the old sites.

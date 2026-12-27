@@ -1,7 +1,7 @@
 // The guided first wave on the heart: ten steps, each waiting for the player. No DOM here: the screen
 // asks what to show (tutorialText, tutorialTarget) and whether time should stop (tutorialHolds).
-import { VESSELS, SITES, HEART, pointAt, type Vec } from './level';
-import { nodeAt, unitPrice, type State } from './sim';
+import { VESSELS, SITES, HEART, pointAt, siteById, type Vec } from './level';
+import { roomCheck, unitPrice, type State } from './sim';
 import { CONFIG, type VesselId } from './config';
 
 export type TutStep = 'welcome' | 'map' | 'build' | 'nodes' | 'start' | 'send' | 'more' | 'cells' | 'done';
@@ -88,8 +88,7 @@ export type TutTarget = { site?: string; at?: Vec; panel?: 'start' | 'cells' | '
 export function tutorialTarget(t: Tutorial, s: State): TutTarget | null {
   switch (t.step) {
     case 'build': {
-      const site = SITES.filter((x) => x.vessel === VESSEL && x.index >= 0 && !nodeAt(s, x.id)).sort((a, b) => a.index - b.index)[2]
-        ?? SITES.find((x) => !nodeAt(s, x.id));
+      const open = SITES.filter((x) => roomCheck(s, x.id).ok), site = open.filter((x) => x.vessel === VESSEL).sort((a, b) => Math.abs(a.frac - 0.4) - Math.abs(b.frac - 0.4))[0] ?? open[0];
       return site ? { site: site.id, at: { x: site.x, y: site.y } } : null;
     }
     case 'map': return { at: { x: HEART.x - 90, y: HEART.y } }; // (the callout keeps clear of the heart and its beads)
@@ -108,7 +107,7 @@ export function tutorialTarget(t: Tutorial, s: State): TutTarget | null {
 export function tutorialKeepClear(s: State, t?: Tutorial | null): { x: number; y: number; r: number }[] {
   const out = [{ x: HEART.x, y: HEART.y + 4, r: 185 }];
   const taught = t?.step === 'more' && t.other ? t.other : VESSEL; // (the second vessel, once the tutorial turns to it)
-  for (const x of SITES) if (x.vessel === taught && nodeAt(s, x.id)) out.push({ x: x.x, y: x.y, r: 30 });
+  for (const x of s.nodes.map((n) => siteById(n.site))) if (x.vessel === taught) out.push({ x: x.x, y: x.y, r: 30 });
   const v = VESSELS[taught];
   if (v) for (let d = 0; d <= v.length; d += 45) { const q = pointAt(v, d); out.push({ x: q.x, y: q.y, r: 26 }); }
   for (const p of s.pathogens) if (p.hp > 0 && VESSELS[p.vessel]) { const q = pointAt(VESSELS[p.vessel], p.s); out.push({ x: q.x, y: q.y, r: 30 }); }
@@ -121,8 +120,8 @@ export function tutorialText(t: Tutorial, s: State, opening = false): { title: s
   switch (t.step) {
     case 'welcome': return { title: 'Defend the heart', body: 'Pathogens travel up the vessels towards the heart. Each one that gets there costs it health. Your job: stop them.', button: 'Next' };
     case 'map': return { title: 'Reading the screen', body: 'The red dots round the heart are its health. Energy, at the top, pays for everything you build and send; every kill earns more.', button: 'Next' };
-    case 'build': return { title: 'Place a lymph node', body: `Click the glowing + beside the ${vesselWord(VESSEL)} and choose IgM. Lymph nodes fire antibodies at pathogens on their own vessel.` };
-    case 'nodes': if (opening) return { title: 'Your first lymph node', body: `IgM (${CONFIG.nodes.igm.cost} energy) hits anything on its vessel. New kinds open as the waves go on, each marked new. A node placed since the last wave can be cancelled for a full refund: click it.`, button: 'Next' };
+    case 'build': return { title: 'Place a lymph node', body: `Click beside the ${vesselWord(VESSEL)}, inside the ring, and choose IgM. A node can stand anywhere along a vessel's wall, with a little room between two; it fires at every pathogen in the ring round it.` };
+    case 'nodes': if (opening) return { title: 'Your first lymph node', body: `IgM (${CONFIG.nodes.igm.cost} energy) hits anything in its reach. New kinds open as the waves go on, each marked new. A node placed since the last wave can be cancelled for a full refund: click it.`, button: 'Next' };
       return { title: 'Choosing lymph nodes', body: `IgM (${CONFIG.nodes.igm.cost}) hits anything. IgA (${CONFIG.nodes.iga.cost}) slows fast viruses. IgG (${CONFIG.nodes.igg.cost}) is aimed at one bacterium and hits it twice as hard. IgE (${CONFIG.nodes.ige.cost}) hits hardest, but burns out after ${CONFIG.nodes.ige.burnsOutAfter} waves. Click any node to see its numbers.`, button: 'Next' };
     case 'start': return { title: 'Start the wave', body: 'Press Start wave when you are ready. Between waves you can always build more.' };
     case 'send': return tutorialHolds(t, s)

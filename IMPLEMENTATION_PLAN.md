@@ -470,3 +470,7 @@ Built, tested and committed on 2026-12-26 (the bolder look asked for afterwards 
 ## The IgA slows less (2026-12-27)
 
 Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading. The itch.io ZIP was made anew with it.
+
+## Nodes anywhere along the vessels (2026-12-27)
+
+Built, tested and committed on 2026-12-27, not released: see DEVELOPMENT_PROGRESS.md under the same heading.

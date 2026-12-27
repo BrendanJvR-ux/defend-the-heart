@@ -8,9 +8,10 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 
 ## How it plays
 
-- **Build between waves.** Tap a **+** site beside a vessel and choose a lymph node. A node fires at pathogens on its own vessel. Nodes cost **energy**, and kills and cleared waves earn more. A node placed since the last wave can be cancelled for a full refund; an older one can be sold for half. Before most waves, a tag on each vessel shows what is coming up it.
+- **Build between waves.** Choose a lymph node and stand it anywhere along a vessel's wall, on either side; the preview shows its reach, the vessels it covers and what it would cost you before you confirm. A node fires at every pathogen in its reach, on any vessel. Nodes cost **energy**, and kills and cleared waves earn more. A node placed since the last wave can be cancelled for a full refund; an older one can be sold for half. Before most waves, a tag on each vessel shows what is coming up it.
 - **Send cells during a wave.** Click a vessel (or press its key) to send a white cell up it. Every cell costs energy. Pick another kind first, from the squares beside the map, to send that instead.
-- **Grow your best nodes.** Each vessel has only a few sites. Evolve a node with energy into its second and third form (an IgM for 55, then 125: dear, so choose which), each with an ability of its own; aim IgG at the right bacterium; and set which pathogen each node fires at first.
+- **Spread them out.** Five nodes or more on one vessel bring 10% more pathogens up it, nine or more 20% (vascular overload). Four or more close together each work less well: 95%, 85%, then 75% (immune congestion). Later organs have special places by the walls that help the one node standing there, and narrow, wide and inflamed stretches. A node can be moved between waves for 20% of its price.
+- **Grow your best nodes.** Evolve a node with energy into its second and third form (an IgM for 55, then 125: dear, so choose which), each with an ability of its own; aim IgG at the right bacterium; and set which pathogen each node fires at first.
 - **Fever**, once an organ: for 6 s every pathogen slows and burns, at the cost of a tenth of the organ's health.
 - **Repair what is damaged.** Some pathogens damage nodes for good: *Pseudomonas*' toxin wears down nodes near it, HIV seizes them one at a time, the flesh-eating strep tramples them, and every virus drains a little from the nodes it passes. A damaged node shows a health bar below it, and can be repaired between waves for energy.
 
@@ -126,7 +127,8 @@ npm run build      # type-check and build into dist/
 |---|---|
 | `src/config.ts` | All tuning: nodes, cells, pathogens, difficulties, and every organ's map and waves. |
 | `src/sim.ts` | The game rules and simulation, with no DOM. It runs in fixed steps of 1/60 s, so speed and frame rate never change an outcome. |
-| `src/level.ts`, `src/geometry.ts` | An organ's routes and build sites. |
+| `src/level.ts`, `src/geometry.ts` | An organ's routes, and the places along their walls. |
+| `src/placement.ts`, `src/placeInfo.ts`, `src/placeArt.ts` | Free placement: where a node may stand, overload, congestion, special places and stretches; their words; their drawing. Its numbers are `CONFIG.placement`. |
 | `src/draw.ts`, `src/ink.ts`, `src/organs.ts`, `src/bacteria.ts`, `src/bosses.ts` | Drawing, and the pen-and-ink look. |
 | `src/career.ts`, `src/progress.ts` | The career, its save and permanent progress. |
 | `src/store.ts` | The one place that reads and writes the browser's storage. |

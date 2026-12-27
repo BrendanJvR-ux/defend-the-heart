@@ -9,9 +9,9 @@
 import { onMap, attackCombosTick, attackComboBreach, attackComboAbility, attackComboDivide } from './attackCombos';
 import { CONFIG, LEVELS, BACTERIA, NODE_TYPES, foundIn, type BacteriumType, type NodeType, type PathogenType, type VesselId } from './config';
 import { NO_PERKS, organBacteria, type Perks } from './career';
-import { routesOf, entryOf, VESSEL_IDS, SITES, entryLength, VESSELS } from './level';
-import { newGame, startWave, sendUnit, placeNode, borrowTarget, nodeAt, aliveCells, levelUpNode, nodeLevel, newPathogen, duelHooks, STEP, type Spawn, type State, type Duel, type Pathogen } from './sim';
-import { blindBuild, buildOn, guardsOn, danger } from './defender';
+import { routesOf, entryOf, VESSEL_IDS, siteById, entryLength, VESSELS } from './level';
+import { newGame, startWave, sendUnit, placeNode, borrowTarget, nodeAt, aliveCells, levelUpNode, nodeLevel, newPathogen, moveCost, roomCheck, duelHooks, STEP, type Spawn, type State, type Duel, type Pathogen } from './sim';
+import { blindBuild, buildOn, guardsOn, danger, enough, bestPlace, levelUp } from './defender';
 
 export interface AttackGroup {
   type: PathogenType;
@@ -247,10 +247,14 @@ export function defenderBuild(s: State, seen: Record<VesselId, number> = {}, lea
   spendRest(s);
 }
 
-/** What is left, too little for the node it wanted, goes on cheap IgAs at free sites (a fork's stem first). */
+/** What is left goes on evolving what stands, then (too little for that) on cheap IgAs on the vessels with room for one
+ *  more, the emptiest first: never past what brings an overload. */
 function spendRest(s: State) {
-  const free = SITES.filter((x) => !nodeAt(s, x.id)).sort((a, b) => Number(!!b.stem) - Number(!!a.stem));
-  for (const x of free) if (!placeNode(s, x.id, 'iga')) break;
+  if (VESSEL_IDS.every((v) => enough(s, v))) levelUp(s);
+  for (let i = 0; i < 40; i++) {
+    const v = VESSEL_IDS.filter((x) => !enough(s, x)).sort((a, b) => guardsOn(s, a) - guardsOn(s, b))[0], x = v && bestPlace(s, v, 'iga', true);
+    if (!x || !placeNode(s, x.id, 'iga')) break;
+  }
 }
 
 /** The defender's moves during the wave: its white cells (one a wave) go up the vessel in most danger, but only once
@@ -522,22 +526,27 @@ export const unb64 = (t: string): unknown => { try { return JSON.parse(decodeURI
 export const defenceOf = (s: State): Defence => ({ level: s.level, nodes: s.nodes.map((n) => ({ site: n.site, type: n.type, lv: nodeLevel(n), ...(n.type === 'igg' ? { targets: [...n.targets] } : {}) })), ...(s.borrowed.length ? { borrowed: [...s.borrowed] } : {}) });
 export const defenceCode = (d: Defence) => `D${DUEL_VERSION}.${b64([d.level, d.nodes.map((n) => [n.site, n.type, n.lv, ...(n.targets ? [n.targets] : [])]), ...(d.borrowed?.length ? [d.borrowed] : [])])}`;
 export const outbreakCode = (o: Outbreak) => `O${DUEL_VERSION}.${b64([o.level, o.cards, o.plan.map((g) => [g.type, g.vessel, g.count, g.delay])])}`;
-/** The organ with a shared defence built as the rules allow (its standard energy, its sites, node types and levels):
+/** The most nodes a shared defence may list (no organ has room, nor energy, for as many). */
+const DEFENCE_MAX = 60;
+/** The organ with a shared defence built as the rules allow (its standard energy, places with room, node types and levels):
  *  null if any of it could not have been built. */
 export function buildDefence(d: Defence): State | null {
-  if (!LEVELS[d.level] || !Array.isArray(d.nodes) || d.nodes.length > SITES.length) return null;
+  if (!LEVELS[d.level] || !Array.isArray(d.nodes) || d.nodes.length > DEFENCE_MAX) return null;
   const s = newGame(d.level, defenderPerks(d.level));
   const bug = (b: unknown): b is BacteriumType => (BACTERIA as string[]).includes(b as string);
   for (const b of d.borrowed ?? []) if (!bug(b) || !borrowTarget(s, b)) return null;
+  // a free IgM that does not stand where it began was moved or sold: moved (at its price) to an IgM of the defence's
+  const spare = s.nodes.filter((x) => !d.nodes.some((n) => n.site === x.site));
+  s.nodes = s.nodes.filter((x) => !spare.includes(x));
   for (const n of d.nodes) {
-    if (!SITES.some((x) => x.id === n.site) || !NODE_TYPES.includes(n.type) || ![1, 2, 3].includes(n.lv)) return null;
+    if (!siteById(n.site) || !NODE_TYPES.includes(n.type) || ![1, 2, 3].includes(n.lv)) return null;
     if (n.targets && (!Array.isArray(n.targets) || n.targets.length > 3 || !n.targets.every(bug))) return null;
+    const from = n.type === 'igm' && !nodeAt(s, n.site) ? spare.pop() : undefined;
+    if (from) { const price = moveCost(s, from); if (!roomCheck(s, n.site).ok || s.energy < price) return null; s.energy -= price; from.site = n.site; from.vessel = siteById(n.site).vessel; s.nodes.push(from); }
     const there = nodeAt(s, n.site);
     if (there ? there.type !== n.type : !placeNode(s, n.site, n.type, n.type === 'igg' ? n.targets : undefined)) return null;
     while (nodeLevel(nodeAt(s, n.site)!) < n.lv) if (!levelUpNode(s, n.site)) return null;
   }
-  // a free IgM the builder sold is not in the defence
-  s.nodes = s.nodes.filter((x) => d.nodes.some((n) => n.site === x.site));
   return s;
 }
 export function checkOutbreak(o: Outbreak): { ok: boolean; reason: string } {
