@@ -1177,4 +1177,5 @@ package.json, .gitignore.
 
 - [x] Rule, tests and the balance lab: DEVELOPMENT_PROGRESS.md, same heading.
 - [x] Committed.
-- [ ] Released, and the itch.io ZIP made anew.
+- [x] Released on 2026-12-27 (main 8f18b10, gh-pages 491535b): all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew, unpacked and played the same way in Chrome (nothing uploaded).
+- [ ] Played by a person.
