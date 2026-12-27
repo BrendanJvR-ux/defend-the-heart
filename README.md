@@ -23,7 +23,7 @@ It runs in the browser on desktop, tablet and phone (played sideways). It can be
 | **IgG** | sniper | 45 | Aimed at one bacterium: hits it twice as hard, every other bacterium half as hard, and barely touches viruses. |
 | **IgA** | slower | 40 | Slows what it hits. |
 | **IgE** | heavy hitter | 80 | Hits hard and far, but burns out after a few waves. |
-| **Interferon** | antiviral | 55 | A field that slows and burns viruses, keeps white cells from being hijacked, and shields the nodes in it from viruses draining them. Opens on the liver. |
+| **Interferon** | antiviral | 55 | A field that slows every virus and burns two at a time, keeps white cells from being hijacked, and shields the nodes in it from viruses draining them. Opens on the liver. |
 | **Complement** | amplifier | 50 | Marks what it hits so everything else hits it harder, most of all thin-walled bacteria. Opens on the lungs. |
 | **IgD** | booster | 45 | Makes the nodes near it hit harder. Opens on the kidney. |
 
@@ -41,7 +41,7 @@ Keep white cells away from hijacker viruses: an infected cell turns on your node
 
 **Boss attacks.** Every boss has a signature attack, telegraphed by a wind-up (it nearly stops and a red ring fills round it). Enough damage during the wind-up interrupts it, staggers it and pays a little energy.
 
-**Capsules.** From the heart's sixth wave, and from the second wave of every later organ, some bacteria come in a capsule that lets only 15% of the damage through (40% on Easy). Only an immune combination opens it, and opening one pays 6 energy. The map and the wave's card show which vessel they will come up, so a pair can be built there in time.
+**Capsules.** From the heart's sixth wave, and from the second wave of every later organ, some bacteria come in a capsule that lets only 15% of the damage through (40% on Easy). Only an immune combination opens it, and opening one pays 12 energy. The map and the wave's card show which vessel they will come up, so a pair can be built there in time.
 
 **Immune combinations.** Some nodes and cells work together, and set off a named effect when you pair them: Complement Cascade (IgG on complement-marked pathogens), Immune Net (a neutrophil on IgA-slowed bacteria), Antiviral Cascade (a lymphocyte's kill in an interferon field), Mass Degranulation (a mast cell by an IgE-struck pathogen) and Agglutination (IgM on complement-marked clumps). Combinations and fever raise **immune activation**: past its first line everything hits harder; past the red line a cytokine storm hits harder still but costs the organ health. Kills close together build a combo.
 
@@ -51,7 +51,7 @@ Every organ has its own twist and a slight disadvantage, and ends with a boss. E
 
 | # | Organ | Health | Waves | Twist | Disadvantage |
 |---|---|---|---|---|---|
-| 1 | Heart | 20 | 6 + boss | The first organ: a guided tutorial, and one new idea each wave. | Racing pulse: pathogens move 5% faster. |
+| 1 | Heart | 20 | 9 + boss | The first organ: a guided tutorial, and one new idea each wave. | Racing pulse: pathogens move 5% faster. |
 | 2 | Lungs | 20 | 5 + boss | Breathing: every few seconds everything in the vessels surges forward. | Mucus: nodes reach 5% less. |
 | 3 | Liver | 24 | 5 + boss | Gut bacteria from the portal vein, and *E. coli* breaking out of the gut behind the map. It regrows after each wave, but at half health the gallbladder bursts and destroys two nodes. | Fatty liver: every node costs 5 more. |
 | 4 | Kidney | 20 | 5 + boss | Filtration slows pathogens near the kidney; each wave comes tougher. | Stagnant blood: a pathogen left alive for 20 s splits off another. |

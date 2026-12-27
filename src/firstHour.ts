@@ -80,3 +80,8 @@ export function feedbackLine(f: Feedback): string {
   const label = RATINGS.find((r) => r.id === f.rating)?.label ?? f.rating;
   return `${f.date} after ${f.organs} organ${f.organs === 1 ? '' : 's'}: ${label}${f.text.trim() ? ` · "${f.text.trim().replace(/\s+/g, ' ')}"` : ''}`;
 }
+/** Feedback as a message to paste somewhere (the game's own page, say): the words, how far, the kind of device, the build. */
+export function feedbackMessage(f: Feedback, on: { build: string; touch: boolean }): string {
+  const label = RATINGS.find((r) => r.id === f.rating)?.label ?? f.rating, text = f.text.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+  return [`Defend the Heart: ${label}`, text, `(${f.organs ? `${f.organs} organ${f.organs === 1 ? '' : 's'} cleared` : 'no organ cleared yet'}, on a ${on.touch ? 'touch screen' : 'computer'}, build ${on.build})`].filter(Boolean).join('\n');
+}

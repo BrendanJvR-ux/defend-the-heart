@@ -39,7 +39,7 @@ export function figuresOf(s: State, node: LymphNode, form: 1 | 2 | 3 = nodeLevel
     return [fig('boost', `+${pc(igdBoost(s, n))}`, 'damage lent', 'Lends'), fig('boosts', String(lifts), lifts === 1 ? 'node lifted' : 'nodes lifted', 'Nodes'), reach];
   }
   const hit = hitDamage(s, n, t === 'igg' ? n.targets[0] ?? 'saureus' : 'virus'), damage = num(hit);
-  if (t === 'ifn') return [fig('damage', damage, 'a second, to viruses', 'Damage a second'), fig('slow', pc(CONFIG.evolve.ifn.slow[form - 1]), 'their speed', 'Virus speed'), reach];
+  if (t === 'ifn') return [fig('damage', damage, 'a second, to two viruses', 'Damage a second'), fig('slow', pc(CONFIG.evolve.ifn.slow[form - 1]), 'their speed', 'Virus speed'), reach];
   const out = [fig('damage', damage, t === 'igg' ? 'on its target' : 'damage', 'Damage'), fig('every', `${st.cooldown} s`, 'between shots', 'Every')];
   if (t === 'iga') { const h = igaHold(form, s.perks), sec = `${Math.round(h.sec * 10) / 10}\u00a0s`; out.push(fig('slow', pc(h.to), `speed, for\u00a0${sec}`, 'Slows to', `${pc(h.to)} for ${sec}`)); }
   if (t === 'ige') { const left = igeLife(s, n) - n.wavesFought; out.push(fig('waves', String(left), left === 1 ? 'wave left' : 'waves left', 'Waves left')); }
@@ -63,7 +63,7 @@ const TRAIT: Record<NodeType, { name: string; text: string }> = {
   igg: { name: 'Aimed', text: `Does ${times(M.target)} damage to its target, ${times(M.other)} to other bacteria, ${times(M.nonBacterium)} to viruses.` },
   iga: { name: 'Sticky', text: 'Slows whatever it strikes, which then splits later, too.' },
   ige: { name: 'Heavy', text: 'Hits hardest and furthest, then burns out for good.' },
-  ifn: { name: 'Field', text: 'Fires nothing: it slows and burns every virus in its reach. White cells in it cannot be hijacked, nor nodes drained.' },
+  ifn: { name: 'Field', text: 'Slows every virus in reach, burns two at a time. White cells in it cannot be hijacked, nor nodes drained.' },
   cmp: { name: 'Marks', text: `Each hit marks its target, up to ${CMP.max} times. A mark makes all damage to it higher: in full if it is thin-walled, ${share(CMP.thick / CMP.thin)} if thick-walled, ${share(CMP.virus / CMP.thin)} for a virus.` },
   igd: { name: 'Booster', text: `Fires nothing: it lifts every other node in its reach, on any vessel. Several add up, to +${pc(CONFIG.evolve.igd.cap)}.` },
 };
@@ -72,7 +72,7 @@ export function kindLine(s: State, t: NodeType): string {
   const waves = igeLife(s);
   const lines: Record<NodeType, string> = {
     igm: TRAIT.igm.text, igg: 'Double on its target, little else.', iga: 'Slows what it hits; it splits later.',
-    ige: `Hits hardest; lasts ${waves} wave${waves === 1 ? '' : 's'}.`, ifn: 'Slows and burns viruses in reach.',
+    ige: `Hits hardest; lasts ${waves} wave${waves === 1 ? '' : 's'}.`, ifn: 'Slows viruses, burns two at a time.',
     cmp: 'Marks a target: all hits hurt more.', igd: 'Lifts the other nodes in its reach.',
   };
   return lines[t];

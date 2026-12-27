@@ -26,7 +26,7 @@ export function nodeFit(t: PathogenType): string {
   const tx = CONFIG.pathogens[t].taxon, slows = `interferon only slows it a little (to ${Math.round(IFN_BACTERIA_SLOW * 100)}%)`;
   if (tx?.gram === '-') return `Complement suits it: thin-walled, so each mark makes everything hit it ${pctMark(CMP.thin)}% harder; put it beside your strongest nodes on its vessel. ${slows[0].toUpperCase() + slows.slice(1)}.`;
   if (tx) return `Complement's marks add only ${pctMark(CMP.thick)}% each (thick-walled), and ${slows}.`;
-  if (isVirus(t) || t === 'infected') return `Interferon suits it: its field burns and slows it. Complement's marks add only ${pctMark(CMP.virus)}% each.`;
+  if (isVirus(t) || t === 'infected') return `Interferon suits it: its field slows them all and burns two at a time. Complement's marks add only ${pctMark(CMP.virus)}% each.`;
   return `Complement's marks add only ${pctMark(CMP.virus)}% each, and ${slows}.`;
 }
 

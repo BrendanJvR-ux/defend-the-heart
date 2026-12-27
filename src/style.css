@@ -27,6 +27,7 @@ body {
   background-attachment: fixed;
 }
 button { font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px 12px; min-height: 40px; cursor: pointer; box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.8); }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); padding: 6px 12px; min-height: 40px; cursor: pointer; box-shadow: 2px 2px 0 rgba(35, 26, 20, 0.8); }
 button:hover:not([disabled]) { background: var(--hatch), var(--paper); }
 button:active:not([disabled]) { transform: translate(2px, 2px); box-shadow: none; }
 button[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; border-style: dashed; }
@@ -995,7 +996,7 @@ body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduc
 .feedbackAsk { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 10px; font-size: 14px; } .feedbackAsk p { margin: 0; } .feedbackAsk button { min-height: 32px; padding: 2px 12px; font-size: 14px; }
 .assistOn { font-style: italic; color: #2f5a2a; }
 .ratings button[aria-pressed="true"] { outline: 2px solid var(--ink); }
-#fbText { width: 100%; box-sizing: border-box; font: inherit; margin: 6px 0 10px; }
+#fbText, #fbMessage { width: 100%; box-sizing: border-box; font: inherit; margin: 6px 0 10px; }
 
 /* Playing the infection: the defender's gold, cells bar and immune meter go; the top bar shows your budget, infection
    and pathogens instead (main.ts attackerHud). */

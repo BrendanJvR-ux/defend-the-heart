@@ -115,8 +115,8 @@ describe('attack mode: the AI defender', () => {
 describe('attack mode: a strong attack can win', () => {
   it('a mixed attack (a hijacker swarm to take the white cell, staph massed up another vessel just behind it) wins on the heart (at the full budget: the rules, whatever the tuning)', () => fullBudget(() => {
     const v = vessels(0); // left, right, lower, upper
-    // (ten of each up the left and upper vessels until 2026-12-27: with nodes standing further apart that is held with 4 health left)
-    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[0], count: 14, delay: 0 }, { type: 'saureus', vessel: v[2], count: 8, delay: 1 }];
+    // (ten of each up the left and upper vessels until 2026-12-27: with nodes standing further apart that is held with 4 health left; then 14 and 8 up the left and lower, until the hijackers grew tougher and dearer the same day)
+    const plan: AttackGroup[] = [{ type: 'hijacker', vessel: v[1], count: 8, delay: 0 }, { type: 'saureus', vessel: v[2], count: 10, delay: 1 }];
     expect(checkPlan(0, plan).ok).toBe(true);
     expect(simulateAttack(0, plan)!.outcome).toBe('won');
     // the same budget in small groups, too few to swarm, is held

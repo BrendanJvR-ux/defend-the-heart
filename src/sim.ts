@@ -893,6 +893,7 @@ function fields(s: State, dt: number) {
     const site = siteById(n.site), lv = nodeLevel(n), reach = nodeRange(s, n);
     const dps = hitDamage(s, n, 'virus');
     const slow = CONFIG.evolve.ifn.slow[lv - 1];
+    const burning: Pathogen[] = [];
     n.cd -= dt; if (n.cd <= 0) { n.cd = FX.rippleEvery; strike(s, 'ripple', n.id, 0, site.x, site.y, site.x, site.y, { r: reach, lv }); }
     for (const p of s.pathogens) {
       if (p.hp <= 0 || p.s <= 0 || hidden(s, p)) continue;
@@ -905,7 +906,11 @@ function fields(s: State, dt: number) {
         p.cordoned = true; const q = pathogenPos(p), F = CONFIG.evolve.ifn, dur = CONFIG.pathogens[p.type].boss ? F.bossHold : F.hold;
         if (holdStill(p, HOLD, dur)) strike(s, 'cordon', n.id, p.id, site.x, site.y, q.x, q.y, { lv, dur });
       }
-      { const h0 = p.hp; hurt(s, p, dps * dt, false, 'node', 'ifn'); creditBoost(s, n, h0 - Math.max(0, p.hp)); }
+      burning.push(p);
+    }
+    // it burns only the few furthest along at a time (every one of them at once, 25 viruses took 25 times its damage)
+    for (const p of burning.sort((a, b) => b.s - a.s || a.id - b.id).slice(0, CONFIG.evolve.ifn.burns)) {
+      const h0 = p.hp; hurt(s, p, dps * dt, false, 'node', 'ifn'); creditBoost(s, n, h0 - Math.max(0, p.hp));
       if (p.hp <= 0) creditKill(s, n.id, p);
     }
   }

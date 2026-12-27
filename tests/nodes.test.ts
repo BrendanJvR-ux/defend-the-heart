@@ -18,6 +18,25 @@ describe('The newer nodes unlock one an organ', () => {
 });
 
 describe('Interferon', () => {
+  // (until 2026-12-27 it burned every virus in its field at once, each at full strength: one node, 55 energy, stopped 25 alone)
+  const alone = (level: number, form: 1 | 2 | 3, count: number) => {
+    const s = newGame(level); s.nodes = []; s.energy = 999; const v = M.VESSEL_IDS[0]; placeNode(s, siteOn(s, v).id, 'ifn'); if (form > 1) s.nodes[0].level = form as 2 | 3;
+    startWave(s); quiet(s); for (let i = 0; i < count; i++) mk(s, 'virus', v, -i * CONFIG.pathogens.virus.speed * 0.4);
+    const had = s.heartHp; for (let k = 0; k < 60 * 60 && s.pathogens.length; k++) step(s, 1 / 60); return had - s.heartHp;
+  };
+  it('one on its own no longer stops 25 viruses: at least ten get past, fewer the more it has evolved; a handful it still stops', () => {
+    for (const level of [2, 3]) {
+      const past = ([1, 2, 3] as const).map((f) => alone(level, f, 25)); console.log('interferon alone against 25:', LEVELS[level].id, past.join(', '));
+      expect(past[0]).toBeGreaterThanOrEqual(10); expect(past[1]).toBeGreaterThanOrEqual(5); expect(past[1]).toBeLessThanOrEqual(past[0]); expect(past[2]).toBeLessThanOrEqual(past[1]);
+      expect(alone(level, 1, 5)).toBe(0);
+    }
+  });
+  it('it burns the few viruses furthest along, and slows them all', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 999; const v = M.VESSEL_IDS[0], site = siteOn(s, v); placeNode(s, site.id, 'ifn'); startWave(s); quiet(s);
+    const at = M.SITES.find((x) => x.id === site.id)!.at, all = Array.from({ length: 6 }, (_, i) => { const p = mk(s, 'virus', v, at - i * 8); p.hp = p.maxHp = 1000; return p; });
+    run(s, 0.5); const n = CONFIG.evolve.ifn.burns;
+    expect(all.map((p) => p.hp < 1000)).toEqual(all.map((_, i) => i < n)); for (const p of all) expect(p.slow).toBeCloseTo(0.6);
+  });
   it('slows and burns the viruses in its field, only slows bacteria a little, and keeps white cells there from being hijacked', () => {
     const s = newGame(3); s.nodes = []; s.energy = 999;
     const v = M.VESSEL_IDS[0], site = siteOn(s, v);

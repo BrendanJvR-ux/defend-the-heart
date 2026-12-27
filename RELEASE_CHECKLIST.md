@@ -1209,3 +1209,10 @@ package.json, .gitignore.
 - [x] Every test passed (1353), types clean; an endless fall, hits in a played wave and placing by touch seen in headless Chrome, no errors.
 - [x] Released on 2026-12-27 (main 3997f14, gh-pages 8c57754): 1353 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded).
 - [ ] Not tested: a real phone, a person playing.
+
+## Tougher viruses, harder early waves, easy feedback and the itch.io page kit (2026-12-27)
+
+- [x] Every test passed (1357); the feedback step seen at desktop and phone size, no errors.
+- [ ] Committed and released.
+- [ ] The itch.io page made and tried as a draft (owner).
+- [ ] Played by a person, on a real phone.

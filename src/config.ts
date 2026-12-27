@@ -231,7 +231,7 @@ export const CONFIG = {
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs: complement first (the pair for capsules that needs no cell), then interferon, IgD ──
     ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 2, kind: 'field', cost: 55, damage: 6, cooldown: 1, range: 155, shotSpeed: 1,
-      blurb: 'Fires nothing: a field. Viruses in it slow to 60% and lose 6 health a second, white cells in it cannot be hijacked, and lymph nodes in it are shielded from viruses draining them. Bacteria in it only slow a little, to 85%.' },
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60%, the leading two lose 6 health a second, white cells in it cannot be hijacked, and nodes in it are shielded from viruses. Bacteria in it only slow a little, to 85%.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 1, cost: 50, damage: 3, cooldown: 0.6, range: 180, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 420, shotSpeed: 1,
@@ -338,7 +338,7 @@ export const CONFIG = {
    *  IgA: its slow also takes `strands` more pathogens, the nearest within `radius` of its target.
    *  IgE: from form 2 each hit does `burst` of its damage to every pathogen within `radius` of its target; `waves` are added
    *  to its life; form 3 strikes `blaze` times as fast in its last wave.
-   *  Interferon: `slow` is the speed it leaves viruses; no virus a form 2 field has touched splits again, and nothing in it
+   *  Interferon: `slow` is the speed it leaves viruses; `burns` is how many of them it burns at a time, those furthest along; no virus a form 2 field has touched splits again, and nothing in it
    *  sheds viruses; form 3 holds each virus still for `hold` s as it enters (a boss `bossHold`).
    *  Complement: `marks` left by each hit; a full set from form 3 opens a pore, and the pathogen loses `bleed` of its full
    *  health a second (a boss `bossBleed`) while the marks last.
@@ -349,7 +349,7 @@ export const CONFIG = {
     igg: { per: 0.12, max: 0.6, finish: 1 / 3, bossFinish: 0.1 },
     iga: { strands: [0, 1, 99], radius: 60 },
     ige: { burst: 0.3, radius: 60, waves: [0, 1, 2], blaze: 2 },
-    ifn: { slow: [0.6, 0.5, 0.45], hold: 1.2, bossHold: 0.5 },
+    ifn: { slow: [0.6, 0.5, 0.45], burns: 2, hold: 1.2, bossHold: 0.5 },
     cmp: { marks: [1, 2, 2], bleed: 0.03, bossBleed: 0.01 },
     igd: { boost: [0.2, 0.2, 0.25], cap: 0.6, beat: 8 },
   },
@@ -507,11 +507,11 @@ export const CONFIG = {
       divides: { after: 6, hp: 0.5 }, ability: 'Fast divider: 6 s after it enters, it splits off a second E. coli at half health.' },
     kpneumo: { name: 'Klebsiella pneumoniae', plural: 'Klebsiella', short: 'slimy coat', hp: 70, speed: 30, heartDamage: 3, contactDps: 3, bounty: 7, taxon: { gram: '-', shape: 'rod', species: 'kpneumo' },
       regen: 1.5, ability: 'Mucus coat: it heals 1.5 health a second.' },
-    virus: { name: 'Virus', plural: 'Viruses', hp: 11, speed: 74, heartDamage: 1, contactDps: 2, bounty: 2,
+    virus: { name: 'Virus', plural: 'Viruses', hp: 14, speed: 74, heartDamage: 1, contactDps: 2, bounty: 2,
       resists: { cell: 0.5 }, ability: 'Tiny: white cells do only half damage to it.' },
-    jumper: { name: 'Jumping virus', plural: 'Jumping viruses', hp: 15, speed: 64, heartDamage: 1, contactDps: 2, bounty: 3, jumps: { at: 0.35 },
+    jumper: { name: 'Jumping virus', plural: 'Jumping viruses', hp: 19, speed: 64, heartDamage: 1, contactDps: 2, bounty: 3, jumps: { at: 0.35 },
       ability: 'Jumps: a third of the way in, it leaps once to another vessel.' },
-    hijacker: { name: 'Hijacker virus', plural: 'Hijacker viruses', hp: 18, speed: 58, heartDamage: 1, contactDps: 0, bounty: 4, infects: true,
+    hijacker: { name: 'Hijacker virus', plural: 'Hijacker viruses', hp: 23, speed: 58, heartDamage: 1, contactDps: 0, bounty: 4, infects: true,
       ability: 'Hijacks: it gets inside a white cell it touches and turns it against you.' },
     infected: { name: 'Infected white cell', plural: 'Infected white cells', hp: 55, speed: 46, heartDamage: 3, contactDps: 4, bounty: 6,
       ability: 'Goes for your lymph nodes: it knocks out the first one it reaches.' },
@@ -693,7 +693,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    toughness: 0.65, earlyToughness: 1.21, // (0.575 and 1.365 until nodes could stand anywhere, 2026-12-27: waves 1 to 5 as they were, the capsules' waves tougher)
+    toughness: 0.52, earlyToughness: 1.9, // (0.65 and 1.21 until later on 2026-12-27: waves 1 to 5 a quarter tougher, the later ones gentler as viruses grew tougher)
     hp: 20, startEnergy: 200, cells: 1, income: 0.55,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -741,7 +741,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward.',
     feature: 'Breathing surges',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    toughness: 0.53, earlyToughness: 1.7, bossToughness: 0.61,
+    toughness: 0.53, earlyToughness: 2.04, bossToughness: 0.61,
     hp: 20, startEnergy: 180, cells: 1, income: 0.94,
     surge: { every: 6, length: 1.4, factor: 2.2 }, intoOrgan: true,
     map: {
@@ -794,7 +794,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The portal vein brings a long column of gut bacteria, and during a wave E. coli breaks out of the gut behind the map, at random times, onto the vessels it runs under. But the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
-    toughness: 0.763, earlyToughness: 1.3,
+    toughness: 0.763, earlyToughness: 1.56,
     hp: 24, startEnergy: 240, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
     // the small bowel, looping behind the map: under the portal vein, the lower vessel and the artery along the
     // bottom, down the left past the bile duct and across the top under the upper vessels; E. coli leaks out of it
@@ -863,7 +863,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Filtration: pathogens crawl through the last stretch of every vessel, so nodes near the kidney get extra time. Each wave, the pathogens come 14% tougher.',
     feature: 'Filtration; tougher every wave',
     handicap: { text: 'Stagnant blood: every 20 s a pathogen survives, it splits off another at half health (twice at most; not bosses).', multiply: { every: 20, hp: 0.5, times: 2 } },
-    toughness: 0.92, earlyToughness: 1.28, // (0.88 and 1.3 until nodes could stand anywhere, 2026-12-27: they reach more)
+    toughness: 0.92, earlyToughness: 1.54, // (0.88 and 1.3 until nodes could stand anywhere, 2026-12-27: they reach more)
     hp: 20, startEnergy: 170, cells: 1, income: 1.6, waveHpGrowth: 0.14,
     filtration: { fraction: 0.28, factor: 0.6 },
     map: {
@@ -1070,7 +1070,7 @@ export const LEVELS: LevelDef[] = [
       { title: 'Gastritis', hint: 'H. pylori, Salmonella in quick runs, staph, hijackers and jumpers, spread over every vessel. The swarm comes next.',
         groups: [g('hpylori', 'top', 3, 1, 3.2), g('salmonella', 'left', 10, 2, 1.6), g('saureus', 'bottomLeft', 10, 4, 2.8), g('hpylori', 'bottomRight', 3, 5, 3.2), g('salmonella', 'topLeft', 8, 8, 1.6), g('hijacker', 'right', 8, 10, 1), g('jumper', 'topRight', 14, 14, 0.4)] },
       { title: 'Boss: the burrowing swarm', hint: 'A swarm of H. pylori comes up one vessel first, then one up every other vessel. It is acid-proof, and every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel. Guard every vessel, and hit it hard while it is out.',
-        groups: [g('burrower', 'topLeft', 1, 2, 1), g('hpylori', 'bottomLeft', 3, 4, 3), g('hpylori', 'topRight', 3, 8, 3), g('salmonella', 'bottomRight', 10, 6, 1.6), g('salmonella', 'right', 9, 10, 1.6), g('virus', 'right', 25, 12, 0.3)] },
+        groups: [g('burrower', 'topLeft', 1, 2, 1), g('hpylori', 'bottomLeft', 3, 4, 3), g('hpylori', 'topRight', 3, 8, 3), g('salmonella', 'bottomRight', 10, 6, 1.6), g('salmonella', 'right', 9, 10, 1.6), g('virus', 'right', 17, 12, 0.3)] },
     ],
   },
   {

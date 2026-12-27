@@ -71,7 +71,8 @@ import { nodesOn, reached, crowdOf, stretches, snap as snapTo, specials, SPECIAL
 import { placingHtml, PLACE_LESSONS, preview as previewPlace, vesselFacts, overloadLine, type Preview } from './placeInfo';
 import { bestPlace } from './defender';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, placeKindsHtml, type KindRow, waveEndHtml, guideLine } from './wavePanel';
-import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, FEEDBACK_CHARS, type Rating } from './firstHour';
+import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, feedbackMessage, FEEDBACK_CHARS, type Rating } from './firstHour';
+import { VERSION } from './version';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
 import { RATING, KIND_WORDS, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
 import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, friendName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
@@ -1001,6 +1002,15 @@ function closeEndlessRun() {
 /** The address a shared link leads to: the page's own, or the one the build was given (VITE_SITE_URL: an itch.io
  *  page, say, whose game runs in a frame at another address). */
 const siteLink = () => (import.meta.env.VITE_SITE_URL as string | undefined) || location.origin + location.pathname;
+/** The game's own page elsewhere (an itch.io page, with its comments), where the build was given one. */
+const GAME_PAGE = (import.meta.env.VITE_SITE_URL as string | undefined) ?? '';
+/** Copy what stands in a text box: the clipboard, or the browser's older way (a frame on another site may refuse the first). */
+async function copyBox(t: HTMLTextAreaElement | null): Promise<boolean> {
+  if (!t) return false; t.focus(); t.select();
+  try { await navigator.clipboard.writeText(t.value); return true; } catch { /* refused, or none here */ }
+  try { t.focus(); t.select(); return document.execCommand('copy'); } catch { return false; }
+}
+const copyFeedback = () => { void copyBox(document.getElementById('fbMessage') as HTMLTextAreaElement | null).then((ok) => toast(ok ? 'Copied: now paste it.' : 'Select the text and copy it.')); };
 /** Share text as the device allows: its share sheet, else the clipboard, else a box to copy it from. */
 async function shareOut(text: string) {
   try { if (navigator.share) { await navigator.share({ text }); note('shares', 'share sheet', true); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
@@ -1718,7 +1728,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; /** The harder replay asked for. */ mode?: Difficulty } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'stats' } | { page: 'replays' } | { page: 'share'; text: string } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating };
+type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; /** The harder replay asked for. */ mode?: Difficulty } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'stats' } | { page: 'replays' } | { page: 'share'; text: string } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating; sent?: string };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -2107,11 +2117,14 @@ function renderMenu(again = false) {
       ${open ? loadoutHtml() : ''}${backRow(`<button data-menu="playEndless" class="primary" ${open ? '' : 'disabled'}>${open ? 'Start an endless run' : 'Complete the career first'}</button>`)}`;
   } else if (menuPage.page === 'feedback') {
     const pick = menuPage.rating;
-    h = `<h2>How is it going?</h2><p class="sub">A quick word on how the game feels helps make it better. It is kept with your play data in this browser and never sent: copy it from Play data to send it on.</p>
+    if (menuPage.sent) h = `<h2>Thank you</h2><p class="sub">${GAME_PAGE ? 'Now paste it as a comment on the game\'s page.' : 'Now paste it to whoever gave you the game.'} Nothing is sent by itself.</p>
+      <textarea id="fbMessage" readonly rows="6" aria-label="Your feedback">${esc(menuPage.sent)}</textarea>
+      <div class="menuButtons"><button data-menu="fbCopy">Copy it again</button></div>${backRow(GAME_PAGE ? `<a class="btn" href="${esc(GAME_PAGE)}" target="_blank" rel="noopener">Open the game's page</a>` : '', 'Done')}`;
+    else h = `<h2>How is it going?</h2><p class="sub">A quick word on how the game feels helps make it better. It is never sent by itself: this copies it, for you to paste.</p>
       <div class="menuButtons ratings">${RATINGS.map((r) => `<button data-menu="fbRate" data-rating="${r.id}" class="${pick === r.id ? 'primary' : ''}" aria-pressed="${pick === r.id}">${esc(r.label)}</button>`).join('')}</div>
       <label class="sub" for="fbText">Anything to add? What was confusing, too hard, or the most fun?</label>
       <textarea id="fbText" maxlength="${FEEDBACK_CHARS}" rows="4">${esc(fbDraft)}</textarea>
-      ${backRow(`<button data-menu="fbSave" class="primary" ${pick ? '' : 'disabled'}>Save${pick ? '' : '<small>choose one above first</small>'}</button>`, 'Not now')}`;
+      ${backRow(`<button data-menu="fbSave" class="primary" ${pick ? '' : 'disabled'}>Copy my feedback${pick ? '' : '<small>choose one above first</small>'}</button>`, 'Not now')}`;
   } else if (menuPage.page === 'shop') {
     refreshContracts(career);
     h = labHtml(labCtx(), lab);
@@ -2552,11 +2565,12 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'fbSave' && menuPage?.page === 'feedback' && menuPage.rating) {
     // (the player's own words, kept even with recording off: they chose to give them)
     const text = (document.getElementById('fbText') as HTMLTextAreaElement | null)?.value ?? '';
-    telemetry.feedback = addFeedback(telemetry.feedback ?? [], { date: today(), rating: menuPage.rating, text, organs: career.cleared.filter(Boolean).length });
+    const f = { date: today(), rating: menuPage.rating, text, organs: career.cleared.filter(Boolean).length };
+    telemetry.feedback = addFeedback(telemetry.feedback ?? [], f);
     saveTelemetry(store, telemetry); fbDraft = ''; // (saved even with recording off)
-    toast('Thank you: saved with your play data. Copy it from here to send it on.');
-    clearAsked = false; openMenu({ page: 'telemetry' });
+    openMenu({ page: 'feedback', sent: feedbackMessage(f, { build: VERSION, touch: view.touch }) }); copyFeedback();
   }
+  else if (a === 'fbCopy') copyFeedback();
   else if (a === 'copyTelemetry') {
     const t = menuEl.querySelector<HTMLTextAreaElement>('#telemetryText')!;
     t.select();
@@ -3244,7 +3258,7 @@ const shareOnly = () => (!watching && (s.phase === 'victory' || s.phase === 'def
 function endActions(first: string, more: string, labAt?: UpgradeId): string {
   const infect = infectShown() ? '<button data-act="infectPage">Infect a Friend</button>' : '';
   return `<div class="endFoot"><div class="endActions">${first}<button data-act="lab"${labAt ? ` data-up="${labAt}"` : ''}${canBuy() ? ' class="badge"' : ''}>Research Laboratory</button>${infect}</div>
-    <details class="more"><summary>More</summary><div>${more}</div></details></div>`;
+    <details class="more"><summary>More</summary><div>${more} <button data-act="feedback">Give feedback</button></div></details></div>`;
 }
 /** The debrief of the organ just ended (src/debrief.ts): the gold, what did the most work, what did the most harm, what
  *  is new in the laboratory, and the research recommended for the weakness the game really showed. `earned`: the gold

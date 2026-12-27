@@ -1849,3 +1849,24 @@ close; better impact animation; the gallbladder's picture back; a fall in an end
 - **Seen on screen** (headless Chrome): an endless fall, reload, second try and new run; a played wave with hits and worn
   nodes at 1440×900 and 844×390; placing by touch at one phone size. Not tested: a real phone, a person playing.
 - **Released on 2026-12-27** (main 3997f14, gh-pages 8c57754): 1353 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded).
+
+## Tougher viruses, harder early waves, easy feedback and the itch.io page kit (2026-12-27)
+
+Asked for: of the launch advice, points 3 (feedback) and 4 (the itch.io page); the early waves are still too easy; viruses
+stronger, since one interferon stopped 25 alone.
+
+- **Interferon.** Its field burned every virus in it at once, each at full strength, so 25 viruses took 25 times its
+  damage. It still slows them all; it now burns the two furthest along (`CONFIG.evolve.ifn.burns`). One of the first form
+  alone against 25: 17 get past on the liver, 13 on the kidney (0 before); the third form still stops nearly all.
+- **Viruses**: virus 11 → 14 health, jumping virus 15 → 19, hijacker 18 → 23. Their price in a duel rises with it.
+- **Early waves**: the heart's waves 1 to 5 are 26% tougher (`toughness` 0.52, `earlyToughness` 1.9), its later ones
+  start from a lower figure since its viruses are tougher; the first wave of the lungs, liver and kidney 20% tougher.
+- **Stomach**: its last wave's one group of 25 viruses is 17: with the weaker interferon it had become a wall (92 losses).
+- **Feedback**: "Give feedback" stands under More on every organ's end screen, lost or won (it was asked only after three
+  organs). One press keeps it and copies a message to paste; with VITE_SITE_URL a button opens the game's page.
+- **Page kit** in `release/itch-page/` (not in git): PAGE.md, cover, banner, five screenshots, a combo GIF. Made by
+  .claude/qa-harness/itchpage from the game itself. Nothing uploaded.
+- **Balance, 48 simulated careers**: 54% finish (60% before); first try: heart 48% (65%), kidney 78% (92%), stomach 36%
+  (35%), knee 67% (66%). Weak players still never pass the lungs. Duels: attackers take 48%.
+- **Tests**: 1357 passed (two heavy ones timed out in the full run and passed alone). Rules stamp 11hjva8.
+- **Not tested**: a real phone, a person playing, the page on itch.io itself.

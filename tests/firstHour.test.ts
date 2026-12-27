@@ -1,6 +1,6 @@
 // A new player's first hour: the main menu opening up, help after a loss, and the feedback card.
 import { describe, it, expect } from 'vitest';
-import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
+import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, assistOffered, assistEnergy, ASSIST, shouldAskFeedback, FEEDBACK_AFTER, readFeedback, addFeedback, feedbackMessage, feedbackLine, FEEDBACK_KEEP, FEEDBACK_CHARS } from '../src/firstHour';
 import { readFileSync } from 'node:fs';
 import { freshCareer, saveCareer, loadCareer, snapshot, onOrganEnd, perksOf, type Career, type KV } from '../src/career';
 import { newGame, startWave, step, STEP } from '../src/sim';
@@ -149,6 +149,16 @@ describe('the feedback card', () => {
     for (let i = 0; i < 12; i++) list = addFeedback(list, { date: `2026-12-${String(i + 1).padStart(2, '0')}`, rating: 'good', text: 'x'.repeat(900), organs: 3 });
     expect(list.length).toBe(FEEDBACK_KEEP); expect(list[0].date).toBe('2026-12-03'); expect(list[0].text.length).toBe(FEEDBACK_CHARS);
     expect(readFeedback([{ date: '2026-12-01', rating: 'nope', text: '' }, 7, null])).toEqual([]);
+  });
+  it('makes a message ready to paste as a comment: the words, how far, the kind of device and the build, nothing else', () => {
+    const m = feedbackMessage({ date: '2026-12-27', rating: 'hard', text: '  The lungs,\nwave 2  ', organs: 1 }, { build: 'abc123', touch: true });
+    expect(m).toBe('Defend the Heart: Too hard\nThe lungs,\nwave 2\n(1 organ cleared, on a touch screen, build abc123)');
+    expect(feedbackMessage({ date: '2026-12-27', rating: 'love', text: '', organs: 0 }, { build: 'b', touch: false })).toBe('Defend the Heart: Loving it\n(no organ cleared yet, on a computer, build b)');
+  });
+  it('one press keeps it and copies it; the page then shows it, with a way to the game\'s own page when the build has one; every end screen leads there', () => {
+    const main = readFileSync('src/main.ts', 'utf8');
+    expect(main).toMatch(/data-menu="fbSave"[^>]*>Copy my feedback/); expect(main).toMatch(/if \(menuPage\.sent\)/); expect(main).toContain('GAME_PAGE ? `<a class="btn" href="${esc(GAME_PAGE)}" target="_blank" rel="noopener">');
+    expect(main.match(/function endActions[^]*?\n}/)![0]).toContain('data-act="feedback"');
   });
   it('is saved with the play data and in its text, to copy and send', () => {
     const kv = memory(), t = freshTelemetry('2026-12-17');
