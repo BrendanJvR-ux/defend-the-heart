@@ -466,3 +466,7 @@ Built and tested, released to the game's own site on 2026-12-26 (gh-pages 8952d0
 ## An IgG looks made for its bacterium (2026-12-26)
 
 Built, tested and committed on 2026-12-26 (the bolder look asked for afterwards too), released the same day with the harder early game: see DEVELOPMENT_PROGRESS.md under the same heading. No picture file was added.
+
+## The IgA slows less (2026-12-27)
+
+Built, tested and committed, not released: see DEVELOPMENT_PROGRESS.md under the same heading. The itch.io ZIP has the stronger slow.

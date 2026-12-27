@@ -172,7 +172,7 @@ export const CONFIG = {
     igm: { name: 'IgM lymph node', short: 'IgM', role: 'guardian', cost: 70, damage: 10, cooldown: 0.9, range: 175, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
     igg: { name: 'IgG lymph node', short: 'IgG', role: 'sniper', cost: 45, damage: 10, cooldown: 0.8, range: 175, shotSpeed: 560,
       blurb: 'Cheap and aimed at one bacterium you pick: double damage on it, but half on every other bacterium and almost nothing on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.4, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike (it splits later, too), buying your other nodes time. Good against fast viruses.' },
+    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 175, shotSpeed: 560, slow: 0.55, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike (it splits later, too), buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 230, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs: complement first (the pair for capsules that needs no cell), then interferon, IgD ──
@@ -635,7 +635,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    toughness: 0.56, earlyToughness: 1.4,
+    toughness: 0.575, earlyToughness: 1.365,
     hp: 20, startEnergy: 200, cells: 1, income: 0.55,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],

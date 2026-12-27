@@ -189,7 +189,7 @@ describe('Holding still', () => {
     expect(s.stats.combos?.agglut).toBe(1);
     s.nodes.filter((n) => n.type === 'igm').forEach((n) => { n.cd = 1e9; });
     run(s, CONFIG.synergy.agglut.for + 0.3); const from = foes[0].s; run(s, 1);
-    // (slowed by the IgA to two-fifths of its speed, not held at a twelfth of it)
+    // (slowed by the IgA to a little over half its speed, not held at a twelfth of it)
     expect(foes[0].s - from).toBeGreaterThan(CONFIG.pathogens.ecoli.speed * CONFIG.nodes.iga.slow! * 0.8);
   });
 });

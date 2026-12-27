@@ -294,6 +294,11 @@ describe('Node levels, bought with energy', () => {
     expect(three.time).toBeGreaterThan(one.time * 1.3);
     expect(three.hurt).toBeLessThanOrEqual(one.hurt * 1.01 + 0.5);
   });
+  it('an IgA slows by less than half at first and never by more than two thirds: it buys time, it does not stop anything', async () => {
+    const { igaHold } = await import('../src/config');
+    expect(igaHold(1).to).toBeGreaterThan(0.5); expect(igaHold(3).to).toBeGreaterThanOrEqual(1 / 3);
+    for (const f of [2, 3]) expect(igaHold(f).to, `form ${f} still slows harder`).toBeLessThan(igaHold(f - 1).to * 0.9);
+  });
   it('kills no longer raise a node\'s level, and a bought level survives a reload', async () => {
     const { levelUpNode, nodeLevel, nodeAt: at, placeNode: place } = await import('../src/sim');
     const s = newGame(0); s.energy = 500; const site = M.SITES.find((x) => !at(s, x.id))!; place(s, site.id, 'igm');

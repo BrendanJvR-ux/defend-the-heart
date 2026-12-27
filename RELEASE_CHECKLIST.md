@@ -1172,3 +1172,9 @@ package.json, .gitignore.
 - [x] Built, tested and looked at in Chrome and Apple's engine: DEVELOPMENT_PROGRESS.md, same heading.
 - [x] Committed: the first, quieter look, then the bolder one the owner asked for.
 - [x] Released on 2026-12-26, together with the harder early game.
+
+## The IgA slows less (2026-12-27)
+
+- [x] Rule, tests and the balance lab: DEVELOPMENT_PROGRESS.md, same heading.
+- [x] Committed.
+- [ ] Released, and the itch.io ZIP made anew.

@@ -1756,3 +1756,11 @@ The owner's wish: "give each igg a unique look". With the painted pictures every
 Tests: tests/pictures.test.ts (twelve dyes, none close to another; the arms' ends clear of the letter and inside the picture). Looked at in Chrome (computer window and one phone size) and in Apple's engine: all twelve in three forms, the lungs with ten of them; the aiming list and a node's card in Chrome.
 
 Released on 2026-12-26 together with the harder early game: main f1f58dc, gh-pages 8952d0b, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md).
+
+## The IgA slows less (2026-12-27)
+
+The owner's wish: "weaken the slow of the iga". What it hits keeps 55% of its speed instead of 40% (its second form 44% instead of 32%, its third 34% instead of 25%); how long the slow lasts, its damage, price and reach are as they were. One number, `slow` in CONFIG.nodes.iga; the node's card and the evolution's text read it. It holds everywhere the IgA stands, duels too. Rules stamp `1pdisxj` → `izkkq5`: older replays still play, marked as recorded under other rules; saves go on.
+
+The weaker slow alone made the heart a little easier: what is slowed hard bunches up and arrives together, so with less of it fewer slipped past in wave 9. A scripted player who knows every wave and uses no combination kept 12 of 20 health instead of 8 (sixteen seeds). So the heart's `toughness` went from 0.56 to 0.575 with `earlyToughness` 1.4 → 1.365 (waves 1 to 5 as they were, the capsules' waves about 3% tougher): with it that player no longer wins the heart at all (none of 16, probed with `earlyToughness` still 1.4), and 96 players of mixed skill who use combinations win it at the first try 85% of the time (80% with the old slow).
+
+Measured with the finished rules, 48 simulated careers on Normal, before and after. With combinations: finished 67% and 67%, plays per finished career 17.3 and 17.9; first try heart 83% and 94%, lungs 71% and 71%, liver 79% and 83%, marrow 67% and 52%, skin 91% and 78%, eye 72% and 81%, the rest within 6 points. Without: none finished before or after; the heart ever cleared 31% and 25%, at the first try never. With 48 careers a difference of 10 to 15 points can be chance. Not played by a person.
