@@ -1870,3 +1870,4 @@ stronger, since one interferon stopped 25 alone.
   (35%), knee 67% (66%). Weak players still never pass the lungs. Duels: attackers take 48%.
 - **Tests**: 1357 passed (two heavy ones timed out in the full run and passed alone). Rules stamp 11hjva8.
 - **Not tested**: a real phone, a person playing, the page on itch.io itself.
+- **Released.** Released on 2026-12-27 (main 2ab1ac5, gh-pages c4d4a69): 1357 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded; no page address in it yet).

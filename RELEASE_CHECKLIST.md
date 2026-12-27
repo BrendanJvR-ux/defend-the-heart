@@ -1213,6 +1213,6 @@ package.json, .gitignore.
 ## Tougher viruses, harder early waves, easy feedback and the itch.io page kit (2026-12-27)
 
 - [x] Every test passed (1357); the feedback step seen at desktop and phone size, no errors.
-- [ ] Committed and released.
+- [x] Committed and released on 2026-12-27 (main 2ab1ac5, gh-pages c4d4a69): 1357 tests passed in the release's run, all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew and played the same way in Chrome (nothing uploaded; no page address in it yet).
 - [ ] The itch.io page made and tried as a draft (owner).
 - [ ] Played by a person, on a real phone.

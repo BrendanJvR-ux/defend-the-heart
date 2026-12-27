@@ -489,4 +489,4 @@ Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md
 
 ## Tougher viruses, harder early waves, easy feedback and the itch.io page kit (2026-12-27)
 
-Built, tested and committed on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
+Built, tested, committed and released on 2026-12-27: see DEVELOPMENT_PROGRESS.md under the same heading.
