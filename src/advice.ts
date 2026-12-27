@@ -58,7 +58,7 @@ export function heartTip(id: HeartTipId, s: State, coming: readonly Spawn[], ent
       : `Fast viruses next. An IgA (${price} energy) is quick and light, and every hit slows what it strikes, so your other nodes can land theirs. Put one beside ${either(to)}, where the viruses come in.` };
   }
   if (id === 'heart4') return { done: s.nodes.some((n) => nodeLevel(n) > 1),
-    body: `Two fronts this time. Sites are few, so make nodes stronger: click one and Evolve (a gold arrow marks the ones you can afford). Press Pause (or press ${pauseKey}) whenever you need to think.` };
+    body: `Two fronts this time. Energy is short and crowded nodes grow weak, so make the ones you have stronger: click one and Evolve (a gold arrow marks the ones you can afford). Press Pause (or press ${pauseKey}) whenever you need to think.` };
   if (id === 'heart5') return { done: igg.some((n) => n.targets.includes('saureus')), body: igg.length
     ? 'Your IgG is the sniper, but it is aimed at another bacterium: click it and re-aim it at staph, which it then hits twice as hard as an IgM. Staph\'s trick: a clot shield halves its first 2 antibody hits.'
     : `Place an IgG (${CONFIG.nodes.igg.cost} energy), the sniper, and aim it at staph: it hits staph twice as hard as an IgM, other bacteria half as hard, and barely touches viruses. Staph's trick: a clot shield halves its first 2 antibody hits.` };

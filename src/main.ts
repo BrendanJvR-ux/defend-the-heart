@@ -386,7 +386,7 @@ function siteAt(p: { x: number; y: number }): string | null {
 /** With nothing in hand: the place beside a wall that a press here would build on (outside the vessel itself: that opens its card). */
 function placeAt(p: { x: number; y: number }): map.Site | null {
   if (s.phase !== 'prep' || map.VESSEL_IDS.some((v) => nearestOnVessel(map.VESSELS[v], p).d < 24)) return null;
-  const q = snapTo(s, p, { reach: view.touch ? Math.max(44, px(26)) : 40 });
+  const q = snapTo(s, p, { reach: view.touch ? Math.max(56, px(32)) : 64 });
   return q && !q.near ? q.site : null;
 }
 // ── A node in hand: its preview follows the pointer (or a finger, a little above it), and says what it would do there ──
@@ -398,7 +398,7 @@ let slipSig = '';
 function showGhost(site: map.Site | null, type: NodeType | null = view.pick ?? null) {
   if (!site || !type) { view.ghost = null; renderSlip(null); return; }
   const n = movingNode(), q = previewPlace(s, site, type, n);
-  view.ghost = { site: site.id, type, tone: q.tone, partners: q.partners, crowds: q.crowds, near: q.near, ...(n ? { level: nodeLevel(n), targets: n.targets } : {}) };
+  view.ghost = { site: site.id, type, tone: q.tone, partners: q.partners, crowds: q.crowds, near: q.near, share: q.share, but: n, ...(n ? { level: nodeLevel(n), targets: n.targets } : {}) };
   renderSlip(view.pick ? q : null);
 }
 /** The vessels near a place, for a card that should leave them in sight. */

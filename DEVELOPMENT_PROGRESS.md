@@ -1792,3 +1792,15 @@ Tests: tests/placement.test.ts, tests/placeInfo.test.ts, tests/anatomy.test.ts (
 Not done: played by a person; a real phone; Firefox. The development-only 3D prototype (src/three) still draws the old sites.
 
 Released on 2026-12-27: main f904fe0, gh-pages 5ba247a, and in the itch.io ZIP (details in RELEASE_CHECKLIST.md). All 1334 tests passed in the release's run.
+
+## Plainer placing, and what crowding costs shown on the map (2026-12-27)
+
+Asked for: placing more obvious (darker lines), the cursor allowed further away, the penalties of nodes too close together shown.
+
+- With a node in hand, every wall it can stand along carries a bold dark line; amber where it would cost strength (its own or a neighbour's), broken red where another node is too close (`roomAlong` in src/placement.ts, `drawWalls` in src/placeArt.ts). The spot, its reach and its tether are drawn heavier.
+- A node snaps from 140 px (was 90), by finger 190 (was 130); with nothing in hand a press builds from 64 px (was 40). From further off, a taken place gives the free one beside it.
+- Each node that has lost strength wears a slip with the loss (−5%, −15%, −25%), between waves and in them; with a node in hand the slips show what it would cost each, itself included, and "too close" where it is refused. The preview names the loss, and warns one node ahead.
+- The hint of the heart's fourth wave no longer says that sites are few.
+- No rule of the fight changed; the snapping distances are in CONFIG, so the rules stamp did (16ngwqb -> 1lol6tf) and a replay made before today's change is labelled as from earlier rules.
+
+1339 tests passed. Looked at in Chrome at 1440 x 900 (heart, skin) and at 844 x 390 by touch; placing by touch in Chrome and in Apple's engine at one phone size. Not on a real phone.

@@ -30,8 +30,8 @@ import { Viewport, roundOut, covers, type Rect } from './viewport';
 import { paintTissue, tissuePalette } from './tissueWorld';
 import { VESSEL_LOOKS, AURAS, PAPERS } from './looks';
 import { touchScreen } from './text';
-import { strengthOf, troublesOf, specialAt, crowdShare, crowdOf } from './placement';
-import { drawSpecials, drawStretches, drawGhostUnder, crowdMark, drawTroubles, drawPathogenAims, type GhostLook } from './placeArt';
+import { strengthOf, specialAt, crowdShare, crowdOf } from './placement';
+import { drawSpecials, drawStretches, drawGhostUnder, drawWalls, lossTag, crowdMark, drawTroubles, drawPathogenAims, type GhostLook } from './placeArt';
 
 /** The view of the map on the canvas: the one mapping between the map's coordinates and the screen (viewport.ts).
  *  The page lays it out (main.ts); everything drawn, every click and every card beside the map goes through it. */
@@ -2257,11 +2257,12 @@ function drawNodeWear(ctx: CanvasRenderingContext2D, s: State, view: View, node:
     ctx.beginPath(); ctx.moveTo(site.x - 26, site.y - 20); ctx.lineTo(site.x + 26, site.y + 20); ctx.moveTo(site.x + 26, site.y - 20); ctx.lineTo(site.x - 26, site.y + 20); ctx.stroke(); ctx.restore();
     mapWord(ctx, brk ? 'broken' : seizer ? 'seized' : (node.stunT ?? 0) > 0 ? `out ${Math.ceil(node.stunT!)} s` : 'off', site.x, site.y + (worn(node) ? 53 : 42), ink, 16, true);
   } else {
-    // what it is down to, when a pathogen's doing (always) or its crowd's (while it is pointed at) holds it back
-    const k = strengthOf(s, node), hot = view.hoverSite === node.site || view.selectedSite === node.site;
-    if ((node.power ?? 1) < 1 || (k < 0.999 && (hot || !!s.troubles?.length && troublesOf(s, node).length))) mapWord(ctx, `${Math.round(k * 100)}%`, site.x, site.y + 42, INK_RED, 16, true);
+    // the strength it has lost, to a pathogen or to the crowd it stands in (with a node in hand: what it would lose)
+    const then = s.phase === 'prep' ? view.ghost?.crowds.find((c) => c.id === node.id)?.share : undefined, k = then ? strengthOf(s, node) / crowdShare(crowdOf(s, node)) * then : strengthOf(s, node);
+    if (k < 0.999) lossTag(ctx, site.x, site.y + (worn(node) ? 58 : 50), lost(k), 17 * label);
   }
 }
+const lost = (k: number) => `−${Math.round((1 - k) * 100)}%`;
 /** The nodes from the top of the map down: where they stand close, the lower one is drawn over the upper, as in any
  *  picture. No place is marked but the special ones: a node may stand anywhere along a wall. */
 function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: number) {
@@ -2279,9 +2280,10 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
     ctx.fillStyle = 'rgba(42,30,24,0.05)'; ctx.strokeStyle = hot ? 'rgba(42,30,24,0.6)' : 'rgba(42,30,24,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 7]);
     ctx.beginPath(); ctx.arc(site.x, site.y, nodeRange(s, node), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   }
-  // with nothing in hand, the spot under the pointer: a faint pencilled ring, there only while it is pointed at
-  if (s.phase === 'prep' && !view.pick && view.hoverPlace && !view.selectedSite) { const q = view.hoverPlace; ctx.strokeStyle = 'rgba(42,30,24,0.5)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.placement.nodeDiameter / 2, 0, Math.PI * 2); ctx.moveTo(q.x, q.y); ctx.lineTo(q.anchor.x, q.anchor.y); ctx.stroke(); ctx.setLineDash([]); }
+  // with nothing in hand, the spot under the pointer: a dashed ring, there only while it is pointed at
+  if (s.phase === 'prep' && !view.pick && view.hoverPlace && !view.selectedSite) { const q = view.hoverPlace; ctx.strokeStyle = 'rgba(42,30,24,0.85)'; ctx.lineWidth = 2.8; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.arc(q.x, q.y, CONFIG.placement.nodeDiameter / 2, 0, Math.PI * 2); ctx.moveTo(q.x, q.y); ctx.lineTo(q.anchor.x, q.anchor.y); ctx.stroke(); ctx.setLineDash([]); }
   if (view.showing?.length) { ctx.strokeStyle = '#6d4408'; ctx.lineWidth = 3.4; ctx.setLineDash([10, 6]); for (const q of view.showing) { ctx.beginPath(); ctx.ellipse(q.x, q.y, 52 + (motion.reduced ? 0 : 3 * Math.sin(t * 2.4)), 46 + (motion.reduced ? 0 : 3 * Math.sin(t * 2.4)), -0.2, 0, Math.PI * 2); ctx.stroke(); } ctx.setLineDash([]); }
+  if (s.phase === 'prep' && view.pick) drawWalls(ctx, s, view.moving ? s.nodes.find((n) => n.site === view.moving) : undefined);
   if (g && siteById(g.site)) drawGhostUnder(ctx, s, g, CONFIG.nodes[g.type].range * (g.type === 'igd' ? 1 : s.perks.range ?? 1) * CONFIG.nodeLevels.range[(g.level ?? 1) - 1] * (specialAt(siteById(g.site)) === 'network' ? CONFIG.placement.special.network.range : 1), w);
   for (const { node, site } of nodes) {
       if (view.moving === node.site) ctx.globalAlpha = 0.3;
@@ -2318,6 +2320,8 @@ function drawSites(ctx: CanvasRenderingContext2D, s: State, view: View, t: numbe
   // the node in hand itself, faint, at its place
   if (g) { const q = siteById(g.site); if (q) { ctx.globalAlpha = g.tone === 'bad' ? 0.4 : 0.68; drawNodeIcon(ctx, g.type, q.x, q.y, 1.05 * formScale(g.level ?? 1) * figure, 0, g.level ?? 1, g.targets ? iggSkin({ type: g.type, targets: g.targets }) : 'classic', false); ctx.globalAlpha = 1; } }
   for (const { node, site } of nodes) drawNodeWear(ctx, s, view, node, site, t);
+  // what the place in hand would cost, on the nodes it would cost it: itself, and those round it
+  if (g) { const q = siteById(g.site); if (q && g.near != null) lossTag(ctx, q.x, q.y + 54, 'too close', 18 * label); else if (q && g.share < 1) lossTag(ctx, q.x, q.y + 54, lost(g.share), 18 * label); }
 }
 
 const FOE_INK = { gap: 1.8, lw: 0.3, wash: FOE_WASH };

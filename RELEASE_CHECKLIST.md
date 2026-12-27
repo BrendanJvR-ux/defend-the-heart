@@ -1191,3 +1191,8 @@ package.json, .gitignore.
 - [x] Committed on 2026-12-27.
 - [x] Released on 2026-12-27 (main f904fe0, gh-pages 5ba247a): all 27 live files the same as the build; a first game started on the live site by touch at one phone size in Chrome and in Apple's engine, no errors. The itch.io ZIP made anew, unpacked and played the same way in Chrome (nothing uploaded).
 - [ ] Played by a person, on a real phone.
+
+## Plainer placing, and what crowding costs shown on the map (2026-12-27)
+
+- [x] Tests (1339 passed), looked at in Chrome at computer and phone size, placed by touch in two engines.
+- [ ] Committed. [ ] Released. [ ] Played by a person.

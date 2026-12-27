@@ -31,6 +31,11 @@ describe('the preview of a place', () => {
     const s = bare(); fill(s, 'left', 4); const w = next(s, 'left'), p = preview(s, w, 'igm'), c = P.crowdAt(s, w);
     expect(p.tone).toBe('warn'); expect(p.text).toContain(`Local efficiency: ${Math.round(P.crowdShare(c) * 100)}%`); expect(p.text).toContain(`${c} nodes concentrated in this area.`);
   });
+  it('and before it is one: the next node this close costs strength; then who loses, and down to what', () => {
+    const s = bare(); fill(s, 'left', 2); expect(preview(s, next(s, 'left'), 'igm').text).toContain('One more this close and nodes here lose 5% strength.');
+    fill(s, 'left', 3); const w = next(s, 'left'), p = preview(s, w, 'igm'), low = Math.min(...P.weakened(s, w).map((x) => x.share));
+    expect(p.crowds).toEqual(P.weakened(s, w)); expect(p.share).toBe(P.crowdShare(P.crowdAt(s, w))); expect(p.text).toMatch(new RegExp(`Too close together: .*lose strength too, down to ${low * 100}%`));
+  });
   it('blue beside an IgD, and it names the nodes it helps', () => {
     const s = bare(4), e = M.ENTRY_IDS[0]; expect(placeNode(s, next(s, e).id, 'igd')).toBe(true); const p = preview(s, next(s, e), 'igm');
     expect(p.tone).toBe('synergy'); expect(p.partners).toEqual([s.nodes[0].id]); expect(p.text).toMatch(/IgD/);

@@ -181,7 +181,7 @@ export const CONFIG = {
     /** How far from a vessel's middle a node stands: the first of these with room (further out in a tight bend). */
     offsets: [52, 60, 70],
     /** How near the pointer (or a finger) must be to a wall for a node to snap to it. */
-    snap: 90, snapTouch: 130,
+    snap: 140, snapTouch: 190, // (90 and 130 until 2026-12-27)
     /** Room kept clear: from any lumen's middle, the organ's edge, the map's edge, and where a vessel enters and ends. */
     clear: { lumen: 46, organ: 34, edge: 46, entry: 90, end: 46 },
     /** Vascular overload: this many nodes on one vessel bring this many percent more pathogens up it (never added up). */

@@ -32,6 +32,15 @@ describe('free placement', () => {
       }
     }
   });
+  it('is found from well away: 130 px from a wall by pointer, further by finger, and not from beyond', () => {
+    const s = bare(), all = M.ENTRY_IDS.flatMap((e) => M.wallsOf(e)), off = (d: number) => { for (let x = 0; x < M.W; x += 10) for (let y = 0; y < M.H; y += 10) { const n = Math.min(...all.map((w) => Math.hypot(w.x - x, w.y - y))); if (Math.abs(n - d) < 3) return { x, y }; } return null; };
+    const p = off(130)!, q = off(175)!; expect(P.snap(s, p)).not.toBeNull(); expect(P.snap(s, q)).toBeNull(); expect(P.snap(s, q, { touch: true })).not.toBeNull();
+  });
+  it('from further off, a wall whose nearest place is taken gives the free one beside it; right on a node it is refused', () => {
+    const s = bare(), w = M.wallsOf('left').find((x) => x.at > 300 && x.side === 1)!; build(s, [w.id]); const n = M.siteById(s.nodes[0].site), away = Math.atan2(n.y - n.anchor.y, n.x - n.anchor.x);
+    const q = P.snap(s, { x: n.x + Math.cos(away) * 70, y: n.y + Math.sin(away) * 70 })!; expect(q.near).toBeUndefined(); expect(M.dist(q.site, n)).toBeGreaterThanOrEqual(P.minSpacing() - 1e-6);
+    expect(P.snap(s, n)!.near).toBe(s.nodes[0]);
+  });
   it('snaps to the nearest wall, and says what it is: the vessel, how far along it and the side', () => {
     const s = bare(), w = M.wallsOf('left')[40], q = P.snap(s, { x: w.x + 3, y: w.y - 2 })!;
     expect(M.dist(q.site, w)).toBeLessThan(8); expect(q.site.vessel).toBe('left'); expect(q.site.id).toMatch(/^left@\d+[LR]$/);
@@ -91,6 +100,18 @@ describe('vascular overload', () => {
 });
 
 describe('immune congestion', () => {
+  it('along the walls: free, where one more would weaken a node, and where there is no room', () => {
+    const s = bare(), kinds = () => new Set(P.roomAlong(s).map((z) => z.kind)), n = () => P.roomAlong(s).reduce((k, z) => k + z.sites.length, 0), all = M.ENTRY_IDS.reduce((k, e) => k + M.wallsOf(e).length, 0);
+    expect([...kinds()]).toEqual(['free']); expect(n()).toBe(all);
+    const ids = along(s, 'left', 3); build(s, ids); expect(kinds()).toEqual(new Set(['free', 'crowd', 'near'])); expect(n()).toBe(all);
+    for (const z of P.roomAlong(s)) for (const w of z.sites) {
+      expect(!!P.tooNear(s, w)).toBe(z.kind === 'near'); if (z.kind !== 'near') expect(P.crowdShare(P.crowdAt(s, w)) < 1 || P.weakened(s, w).length > 0).toBe(z.kind === 'crowd');
+    }
+  });
+  it('names each node one more would weaken, and what it would be left with', () => {
+    const s = bare(), ids = along(s, 'left', 4); build(s, ids.slice(0, 3)); const w = M.siteById(ids[3]), was = P.weakened(s, w); expect(was.length).toBeGreaterThan(0);
+    build(s, [ids[3]]); for (const x of was) expect(P.crowdShare(P.crowdOf(s, s.nodes.find((n) => n.id === x.id)!))).toBe(x.share);
+  });
   it('follows the table and stops at 75%', () => expect([1, 3, 4, 5, 6, 12].map(P.crowdShare)).toEqual([1, 1, 0.95, 0.85, 0.75, 0.75]));
   it('takes from an attacker its damage alone, once, and gives it back when the crowd thins', () => {
     const s = bare(), ids = along(s, 'left', 6); build(s, [ids[0]]); const n = s.nodes[0], full = hitDamage(s, n, 'saureus'), crowd = () => P.crowdOf(s, n);

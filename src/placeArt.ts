@@ -4,7 +4,7 @@ import { CONFIG, type SpecialKind, type VesselId } from './config';
 import * as M from './level';
 import * as P from './placement';
 import type { Tone } from './placeInfo';
-import { type State, type Pathogen } from './sim';
+import type { LymphNode, State, Pathogen } from './sim';
 
 type Ctx = CanvasRenderingContext2D;
 const INK = '#231a14', TAU = Math.PI * 2;
@@ -94,29 +94,60 @@ function inReach(site: M.Site, r: number): Path2D {
   for (const v of M.VESSEL_IDS) { const V = M.VESSELS[v]; let on = false; for (let i = 0; i < V.cx.length; i += 2) { const near = (V.cx[i] - site.x) ** 2 + (V.cy[i] - site.y) ** 2 <= r * r; if (near) { if (on) path.lineTo(V.cx[i], V.cy[i]); else path.moveTo(V.cx[i], V.cy[i]); } on = near; } }
   lane = { key, path }; return path;
 }
-export interface GhostLook { site: string; tone: Tone; partners: number[]; crowds: number[]; near?: number }
+export interface GhostLook { site: string; tone: Tone; partners: number[]; crowds: { id: number; share: number }[]; near?: number; /** The share of its strength it would have there. */ share: number; /** The node being moved, if it is one. */ but?: LymphNode }
+let walls: { key: string; paths: Record<P.Room['kind'], Path2D> } | null = null;
+/** With a node in hand, the walls it can stand along: a bold dark line, amber where it would be in a crowd that costs
+ *  strength, broken and red where another node stands too close. Worked out again only when the nodes change. */
+export function drawWalls(ctx: Ctx, s: State, but?: LymphNode) {
+  const key = `${M.LEVEL_INDEX}:${but?.id ?? ''}:${s.nodes.map((n) => n.site).join()}`;
+  if (walls?.key !== key) {
+    const paths = { free: new Path2D(), crowd: new Path2D(), near: new Path2D() };
+    for (const z of P.roomAlong(s, but)) {
+      // (inside a tight bend the places fold back on themselves: the line goes straight past those)
+      const path = paths[z.kind]; let last = z.sites[0]; path.moveTo(last.x, last.y); path.lineTo(last.x + 0.1, last.y);
+      for (const w of z.sites) if ((w.x - last.x) * (w.anchor.x - last.anchor.x) + (w.y - last.y) * (w.anchor.y - last.anchor.y) > 0) { path.lineTo(w.x, w.y); last = w; }
+    }
+    walls = { key, paths };
+  }
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [kind, ink, lw] of [['near', '#93291f', 3], ['crowd', '#a35f0c', 4.4], ['free', '#2a1e18', 4.4]] as const) {
+    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(253,246,228,0.8)'; ctx.lineWidth = lw + 4; ctx.stroke(walls.paths[kind]);
+    if (kind === 'near') ctx.setLineDash([3, 8]); ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke(walls.paths[kind]);
+  }
+  ctx.restore();
+}
 /** Everything of a preview but the node itself: its reach, the vessel in it, the nodes it helps (blue), crowds (amber)
  *  or stands too near (red, with the room that one needs). */
 export function drawGhostUnder(ctx: Ctx, s: State, g: GhostLook, reach: number, w: number) {
   const site = M.siteById(g.site), T = TONE[g.tone]; if (!site) return;
   ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   ctx.fillStyle = `rgba(${T.wash},0.09)`; ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, TAU); ctx.fill();
-  ctx.strokeStyle = `rgba(${T.wash},0.42)`; ctx.lineWidth = w + 8; ctx.stroke(inReach(site, reach));
-  ctx.strokeStyle = T.ink; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.8; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = `rgba(${T.wash},0.5)`; ctx.lineWidth = w + 8; ctx.stroke(inReach(site, reach));
+  ctx.strokeStyle = T.ink; ctx.globalAlpha = 0.95; ctx.lineWidth = 3.2; ctx.setLineDash([12, 7]); ctx.beginPath(); ctx.arc(site.x, site.y, reach, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   // the wash it stands on, and the line to its vessel
   ctx.globalAlpha = 1; const wash = ctx.createRadialGradient(site.x, site.y, 10, site.x, site.y, 46); wash.addColorStop(0, `rgba(${T.wash},0.6)`); wash.addColorStop(1, `rgba(${T.wash},0)`); ctx.fillStyle = wash; ctx.beginPath(); ctx.arc(site.x, site.y, 46, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(42,30,24,0.55)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); ctx.stroke();
-  const ring = (id: number, tone: Tone, r = 42) => { const n = s.nodes.find((x) => x.id === id); if (!n) return; const q = M.siteById(n.site), K = TONE[tone]; ctx.fillStyle = `rgba(${K.wash},0.22)`; ctx.strokeStyle = K.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.fill(); ctx.stroke(); if (tone === 'synergy') { ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]); } };
-  for (const id of g.crowds) ring(id, 'warn');
+  ctx.strokeStyle = '#2a1e18'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(site.anchor.x, site.anchor.y); ctx.stroke();
+  // the spot itself, ringed
+  ctx.strokeStyle = 'rgba(253,246,228,0.85)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(site.x, site.y, 40, 0, TAU); ctx.stroke(); ctx.strokeStyle = T.ink; ctx.lineWidth = 3.4; ctx.stroke();
+  // when it would be in a crowd: a line to each node it is counted with
+  if (g.share < 1) { ctx.strokeStyle = TONE.warn.ink; ctx.lineWidth = 2.6; ctx.setLineDash([7, 6]); ctx.beginPath(); for (const n of s.nodes) { const q = M.siteById(n.site); if (n !== g.but && M.dist(q, site) <= P.crowdRadius()) { ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); } } ctx.stroke(); ctx.setLineDash([]); }
+  const ring = (id: number, tone: Tone, r = 42) => { const n = s.nodes.find((x) => x.id === id); if (!n) return; const q = M.siteById(n.site), K = TONE[tone]; ctx.fillStyle = `rgba(${K.wash},0.22)`; ctx.strokeStyle = K.ink; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.fill(); ctx.stroke(); if (tone === 'synergy') { ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(site.x, site.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]); } };
+  for (const c of g.crowds) ring(c.id, 'warn');
   for (const id of g.partners) ring(id, 'synergy', 46);
   if (g.near != null) ring(g.near, 'bad', P.minSpacing());
   ctx.restore();
+}
+/** The strength a node has lost (or would lose), on a slip under it: plain to see, in burgundy ink. `size`: the lettering. */
+export function lossTag(ctx: Ctx, x: number, y: number, text: string, size: number) {
+  ctx.save(); ctx.font = `700 ${size}px Palatino, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + size * 0.8, h = size * 1.35; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 5);
+  ctx.fillStyle = '#fbeedd'; ctx.fill(); ctx.strokeStyle = '#7d2430'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = '#7d2430'; ctx.fillText(text, x, y + size * 0.06); ctx.restore();
 }
 /** A node in a crowd wears a short arc of amber (burgundy at its worst) under it, longer the more it has lost. */
 export function crowdMark(ctx: Ctx, x: number, y: number, share: number) {
   if (share >= 1) return;
   const half = 0.35 + (1 - share) * 3; ctx.save(); ctx.lineCap = 'round';
-  for (const [ink, lw] of [['rgba(253,246,228,0.8)', 6], [share <= 0.75 ? '#7d2430' : '#b57a1e', 3]] as const) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, 47, Math.PI / 2 - half, Math.PI / 2 + half); ctx.stroke(); }
+  for (const [ink, lw] of [['rgba(253,246,228,0.85)', 8], [share <= 0.75 ? '#7d2430' : '#a35f0c', 4.4]] as const) { ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, 47, Math.PI / 2 - half, Math.PI / 2 + half); ctx.stroke(); }
   ctx.restore();
 }
 

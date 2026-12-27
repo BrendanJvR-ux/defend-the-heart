@@ -17,10 +17,10 @@ export const crowdRadius = () => C.congestion.radius * C.nodeDiameter;
 export const tooNear = (s: State, site: M.Site, but?: LymphNode): LymphNode | undefined =>
   s.nodes.find((n) => n !== but && M.dist(M.siteById(n.site), site) < minSpacing() - 1e-6);
 /** The place a node would snap to from a point on the map: the nearest wall in reach with room for it. When every place in
- *  reach is too near a node, the nearest is given all the same, with that node (it is shown as refused). A special place
+ *  easy reach is too near a node, the nearest is given all the same, with that node (it is shown as refused). A special place
  *  draws the pointer in from a little further. */
 export function snap(s: State, p: Vec, opt: { touch?: boolean; but?: LymphNode; /** How near a wall's place must be (px), if not the usual. */ reach?: number } = {}): { site: M.Site; near?: LymphNode } | null {
-  const reach = opt.reach ?? (opt.touch ? C.snapTouch : C.snap); let best: M.Site | null = null, bd = reach, free: M.Site | null = null, fd = Math.min(reach, minSpacing() * 0.75);
+  const reach = opt.reach ?? (opt.touch ? C.snapTouch : C.snap); let best: M.Site | null = null, bd = reach, free: M.Site | null = null, fd = reach;
   const others = s.nodes.filter((n) => n !== opt.but).map((n) => M.siteById(n.site)), gap = minSpacing() - 1e-6;
   for (const e of M.ENTRY_IDS) for (const w of M.wallsOf(e)) {
     const d = Math.hypot(w.x - p.x, w.y - p.y);
@@ -28,6 +28,7 @@ export function snap(s: State, p: Vec, opt: { touch?: boolean; but?: LymphNode; 
     if (d < fd && others.every((o) => M.dist(o, w) >= gap)) { fd = d; free = w; }
   }
   if (!best) return null;
+  if (fd > bd + minSpacing() * 0.75) free = null; // (pointed right at a node: it is that place that is meant, and refused)
   const at = free ?? best;
   if (free) for (const sp of specials()) if (M.dist(sp.site, p) < C.special.reach && others.every((o) => M.dist(o, sp.site) >= gap)) return { site: sp.site };
   return free ? { site: at } : { site: at, near: tooNear(s, at, opt.but) };
@@ -58,6 +59,22 @@ export const crowdOf = (s: State, n: LymphNode) => layout(s).crowd.get(n) ?? 1;
 export const crowdShare = (count: number) => C.congestion.steps.reduce((k, x) => (count >= x.from ? x.share : k), 1);
 /** The crowd round a place if a node stood there (`but`: the node that would move to it). */
 export const crowdAt = (s: State, site: Vec, but?: LymphNode) => 1 + s.nodes.filter((n) => n !== but && M.dist(M.siteById(n.site), site) <= crowdRadius()).length;
+/** The nodes round a place that one more there would weaken, and the share of its strength each would be left with. */
+export const weakened = (s: State, site: Vec, but?: LymphNode): { id: number; share: number }[] => s.nodes.flatMap((n) => {
+  const at = M.siteById(n.site), now = crowdOf(s, n); if (n === but || M.dist(at, site) > crowdRadius()) return [];
+  const share = crowdShare(now + (but && M.dist(M.siteById(but.site), at) <= crowdRadius() ? 0 : 1)); return share < crowdShare(now) ? [{ id: n.id, share }] : [];
+});
+export interface Room { kind: 'free' | 'crowd' | 'near'; sites: M.Site[] }
+/** The walls, cut into stretches by what a node there would meet: room, a crowd that costs it or others strength, or no
+ *  room at all (`but`: the node that would move). */
+export function roomAlong(s: State, but?: LymphNode): Room[] {
+  const out: Room[] = [], last = new Map<string, Room>();
+  for (const e of M.ENTRY_IDS) for (const w of M.wallsOf(e)) {
+    const kind = tooNear(s, w, but) ? 'near' : crowdShare(crowdAt(s, w, but)) < 1 || weakened(s, w, but).length ? 'crowd' : 'free', row = `${w.vessel}${w.side}`, on = last.get(row), z = on?.sites[on.sites.length - 1];
+    if (on && z && on.kind === kind && M.dist(z, w) < 40) on.sites.push(w); else { const n: Room = { kind, sites: [w] }; out.push(n); last.set(row, n); }
+  }
+  return out;
+}
 
 // ── Vascular overload ──
 /** The nodes on one vessel as it enters the map: both walls, both branches of its fork, every kind counted once. */

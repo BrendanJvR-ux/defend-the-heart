@@ -15,7 +15,9 @@ export interface Preview {
   /** What to say of it, most important first; `text`: all of it together. */
   lines: { text: string; tone: Tone | '' }[]; text: string;
   /** The nodes it would work with (ids), those it would crowd, and the one it stands too near. */
-  partners: number[]; crowds: number[]; near?: number;
+  partners: number[]; crowds: { id: number; share: number }[]; near?: number;
+  /** The share of its strength it would have there, and how many would stand close together, itself counted. */
+  share: number; crowd: number;
 }
 /** The kinds that make each other stronger on one stretch, whichever is placed second. */
 const PAIRS: [NodeType, NodeType, string][] = [['igg', 'cmp', 'its hits bite harder on what complement marks'], ['igm', 'cmp', 'together they open capsules'], ['iga', 'igm', 'what the IgA slows stays longer in reach'], ['iga', 'igg', 'what the IgA slows stays longer in reach'], ['iga', 'ige', 'what the IgA slows stays longer in reach']];
@@ -26,11 +28,12 @@ export function preview(s: State, site: M.Site, type: NodeType, moving?: LymphNo
   const lines: Preview['lines'] = [], say = (text: string, tone: Tone | '' = '') => { lines.push({ text, tone }); };
   const cost = moving ? moveCost(s, moving) : nodeCost(s, type), e = M.entryOf(site.vessel), name = M.entryDef(e).name;
   const near = P.tooNear(s, site, moving), chk = moving ? moveCheck(s, moving.site, site.id) : type === 'igg' ? iggBuildCheck(s, site.id) : buildCheck(s, site.id, type);
-  const done = (tone: Tone, partners: number[] = [], crowds: number[] = []): Preview => ({ site, ok: chk.ok, tone, cost, lines, text: lines.map((l) => l.text).join(' '), partners, crowds, ...(near ? { near: near.id } : {}) });
+  const crowd = P.crowdAt(s, site, moving), share = P.crowdShare(crowd);
+  const done = (tone: Tone, partners: number[] = [], crowds: Preview['crowds'] = []): Preview => ({ share, crowd, site, ok: chk.ok, tone, cost, lines, text: lines.map((l) => l.text).join(' '), partners, crowds, ...(near ? { near: near.id } : {}) });
   if (!chk.ok) { say(roomCheck(s, site.id, moving).ok || near ? chk.reason : roomCheck(s, site.id, moving).reason, 'bad'); return done('bad'); }
 
   // what it brings on: more pathogens up this vessel, less from each node of a crowd
-  const from = moving ? M.entryOf(moving.vessel) : undefined, was = P.projected(s)[e], will = P.projected(s, e, from)[e], crowd = P.crowdAt(s, site, moving), share = P.crowdShare(crowd), before = moving ? P.crowdShare(P.crowdOf(s, moving)) : 1;
+  const from = moving ? M.entryOf(moving.vessel) : undefined, was = P.projected(s)[e], will = P.projected(s, e, from)[e], before = moving ? P.crowdShare(P.crowdOf(s, moving)) : 1;
   let warn = false;
   if (will.pct > was.pct) {
     warn = true; say(overloadLine(will.pct), 'warn');
@@ -38,8 +41,9 @@ export function preview(s: State, site: M.Site, type: NodeType, moving?: LymphNo
     else if (!will.base && !waveHidden(s)) say('None come up it in the next one, so nothing is added yet.');
   } else if (will.pct) { warn = true; say(`${name}: overloaded already (+${will.pct}% pathogens).`, 'warn'); }
   if (share < 1) { warn = true; say(`Local efficiency: ${before !== share && moving ? `${pct(before)} → ` : ''}${pct(share)}. ${crowd} nodes concentrated in this area.`, 'warn'); }
-  const crowds = s.nodes.filter((n) => n !== moving && M.dist(M.siteById(n.site), site) <= P.crowdRadius() && P.crowdShare(P.crowdOf(s, n) + (moving && M.dist(M.siteById(moving.site), M.siteById(n.site)) <= P.crowdRadius() ? 0 : 1)) < P.crowdShare(P.crowdOf(s, n))).map((n) => n.id);
-  if (crowds.length) { warn = true; say(`${crowds.length === 1 ? 'One node' : `${crowds.length} nodes`} near it would lose strength too.`, 'warn'); }
+  const crowds = P.weakened(s, site, moving), low = Math.min(...crowds.map((x) => x.share)), first = CONFIG.placement.congestion.steps[0];
+  if (crowds.length) { warn = true; say(`Too close together: ${crowds.length === 1 ? 'one node' : `${crowds.length} nodes`} near it would lose strength too, down to ${pct(low)}.`, 'warn'); }
+  else if (crowd === first.from - 1) say(`One more this close and nodes here lose ${pct(1 - first.share)} strength.`);
 
   // what it gains: an IgD, a partner in reach, a special place
   const range = (n: { type: NodeType }) => CONFIG.nodes[n.type].range * (n.type === 'igd' ? 1 : s.perks.range ?? 1), reach = type === 'igd' ? CONFIG.nodes.igd.range : range({ type });
