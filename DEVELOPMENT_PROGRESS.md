@@ -2024,8 +2024,20 @@ passing nodes by 20%".
   quarter more energy and one more white cell).
 - **Tests**: 1475 passed, types clean (1469 at the release; six new).
 - **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView), a person
-  playing; the cards in a browser.
+  playing; the cards in a browser before the release (at the release an IgA's card and How to play's line on the
+  interferon were read on the live site, below; a virus's line in the inspector, 1.2 a second, was not).
 - **Balance concerns and a recommendation**: RELEASE_CHECKLIST.md, under the same heading. Put to the owner, who
   answered "Keep 4.2" the same day: the IgA stays at 4.2, all four numbers stand as asked, and nothing was changed
   after the answer.
-- **Not committed, not released.**
+- **Released.** Committed, then released on 2026-12-28 (main 0c3047e, gh-pages 0ac1f61): 1475 tests passed in the
+  release's run, all 27 live files the same as the build. On the live site by touch, in Chrome and in Apple's engine,
+  no errors: a first game started at one phone size; and at two (the smallest Android, the iPhone SE) the title's
+  "the" drawn at 10.5 and 11.7 px, How to play saying of the interferon "the leading two lose 4.8 health a second",
+  and an IgA's card reading 4.2 damage. A first visit shows no "new" tag and offers no IgA before the heart's third
+  wave, so the check wrote tags into the Defend page's buttons as the game writes them (they stand in the line of
+  their names, inside their buttons, no finding; pictures looked at in both engines), and reached the IgA by marking
+  the heart cleared in its own browser's save. How to play's line on inflammation and the Field Guide's table read
+  there in Chrome at 1440×900 (a career begun by real clicks). The itch.io ZIP made anew and tried the same ways
+  (nothing uploaded; no page address in it yet). Before the commit, a run of the suite with its parts at once lost
+  four tests to time, none to an assertion, on a Mac at 6% battery with other work beside it; one part after another
+  all 1475 passed, and again in the release's run.

@@ -499,9 +499,9 @@ check on a real phone and in Safari and Firefox, and the tones judged by ear.
 
 ## A weaker IgA and interferon, heavier wear from passing pathogens, two phone fixes (2026-12-28)
 
-Built and tested on 2026-12-28, not committed: see DEVELOPMENT_PROGRESS.md under the same heading. The balance
-concerns were put to the owner, who decided the same day that the IgA stays at 4.2: all four numbers stand as asked
-(RELEASE_CHECKLIST.md, same heading). Open: the commit and the release, which wait for the owner's word. Left for
-later, if wanted: why the scripted player loses the first endless stage with the research a career has at the eye
-and clears four stages with the research it has at the knee (with the released numbers too; noticed in passing, not
-looked into).
+Built, tested, committed and released on 2026-12-28 (main 0c3047e, gh-pages 0ac1f61): see DEVELOPMENT_PROGRESS.md
+under the same heading. The balance concerns were put to the owner, who decided the same day that the IgA stays at
+4.2: all four numbers stand as asked (RELEASE_CHECKLIST.md, same heading). Left for later, if wanted: why the scripted
+player loses the first endless stage with the research a career has at the eye and clears four stages with the
+research it has at the knee (with the released numbers too; noticed in passing, not looked into); and a check on a
+real phone and in Safari and Firefox.
