@@ -5,6 +5,7 @@ import { playGame, prepSeen, type Skill } from './balance/population';
 import { CONFIG, LEVELS, type BacteriumType, type Difficulty, type NodeType, type PathogenType, type VesselId } from '../src/config';
 import * as M from '../src/level';
 import { NO_PERKS, perksOf, freshCareer, buy, onOrganEnd, UPGRADES, type Perks, type UpgradeId } from '../src/career';
+import { ASSIST, assistEnergy } from '../src/firstHour';
 import {
   newGame, covers, startWave, step, STEP, waveSpawns, placeNode, nodeAt, iggMultiplier, sendUnit, buyUnit, buyUnitCheck, unitPrice, aliveCells, nodeHp, repairCheck, repairNode,
   type State, type Pathogen,
@@ -157,12 +158,16 @@ export const organSpecies = (i: number) => [...new Set(LEVELS[i].waves.flatMap((
  *  the cheaper first node. (IgG targets are borrowed with energy on each organ: see blindBuild.) */
 /** `mode`: the difficulty. `spend`: during each wave the career also spends energy on white cells: one more whenever
  *  it has none waiting and a vessel without one is in danger. `levels`: between waves it
- *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. */
-export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleSend, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean; /** Played for combinations (PAIR_PLAYER) in place of `build` and `dilate`. */ pairs?: boolean } = {}) {
+ *  spends the gold left after its upgrades on levelling up nodes, the ones with the most kills first. `tries`: how many
+ *  times it takes an organ before it gives the career up (1 unless given): a lost run pays gold for its waves, and the
+ *  next try spends it in the shop first, as a player does. Each organ's entry is its last try, with how many it took.
+ *  (The game gives the next organ to clear three: career.ts TRIES.) `help`: from its second try at an organ it takes
+ *  the help the game offers after a loss (src/firstHour.ts ASSIST): a quarter more energy and one more white cell. */
+export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: State) => void = sensibleSend, opts: { mode?: Difficulty; spend?: boolean; levels?: boolean; /** Played for combinations (PAIR_PLAYER) in place of `build` and `dilate`. */ pairs?: boolean; tries?: number; help?: boolean } = {}) {
   const c = freshCareer(); const built: Record<NodeType, number> = { igm: 2, igg: 1, iga: 1, ige: 0, ifn: 0, cmp: 0, igd: 0 };
   c.difficulty = opts.mode ?? 'normal';
-  const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks }[] = [];
-  for (let i = 0; i < LEVELS.length; i++) {
+  const out: { level: number; phase: string; hp: number[]; goldBefore: number; bought: string[]; perks: Perks; tries: number }[] = [];
+  for (let i = 0, tries = 1; i < LEVELS.length; i++, tries++) {
     const goldBefore = c.gold, bought: string[] = [];
     // the cheap first levels of the newer shop first, then damage for what it builds most, then the rest
     const wish: UpgradeId[] = [
@@ -184,11 +189,16 @@ export function careerRun(build: (s: State) => void = blindBuild, dilate: (s: St
       const before = st.nodes.reduce((a, n) => a + (n.level ?? 1), 0); levelUp(st);
       for (let k = st.nodes.reduce((a, n) => a + (n.level ?? 1), 0) - before; k > 0; k--) bought.push('level');
     };
-    const { s, hp } = opts.pairs ? playPairs(newGame(i, perks)) : play((st) => { spend(st); build(st); level(st); }, dilate, 3, i, perks, undefined, spend);
+    let helped = !(opts.help && tries > 1);
+    const help = (st: State) => { if (helped || st.wave !== 1 || st.phase !== 'prep') return; helped = true; st.energy += assistEnergy(LEVELS[i].startEnergy); st.stock.white += ASSIST.white; };
+    const paired = () => { const g = newGame(i, perks); help(g); return playPairs(g); };
+    const { s, hp } = opts.pairs ? paired() : play((st) => { help(st); spend(st); build(st); level(st); }, dilate, 3, i, perks, undefined, spend);
     for (const n of s.nodes) built[n.type]++;
     onOrganEnd(c, s);
-    out.push({ level: i, phase: s.phase, hp, goldBefore, bought, perks });
-    if (s.phase !== 'victory') break;
+    out.push({ level: i, phase: s.phase, hp, goldBefore, bought, perks, tries });
+    if (s.phase === 'victory') tries = 0;
+    else if (tries < (opts.tries ?? 1)) { out.pop(); i--; } // (the same organ again, richer by what this run paid)
+    else break;
   }
   return out;
 }

@@ -1949,3 +1949,83 @@ overcrowding and inflammation feedback. No rule or balance to change, nothing to
   size in Chrome and in Apple's engine, and How to play's line and the Field Guide's table read there in Chrome at
   1440×900 (a career begun by real clicks), no errors. The itch.io ZIP made anew and tried the same ways (nothing
   uploaded; no page address in it yet).
+
+## A weaker IgA and interferon, heavier wear from passing pathogens, two phone fixes (2026-12-28)
+
+Asked for: "fix the two phone findings, reduce iga and interferon damage by 20%, increase damage pathogens do when
+passing nodes by 20%".
+
+- **The numbers, as asked** (src/config.ts): an IgA's hit 5.25 → 4.2; an interferon's burn 6 → 4.8 a second on each of
+  the two leading viruses (its blurb says so); what a virus drains from a node it passes 1 → 1.2 a second, and what
+  every other pathogen scrapes from one 0.17 → 0.204. "The damage pathogens do when passing nodes" was read as those
+  two general rules. Their reach (130) and the kinds' own tricks (the Pseudomonas toxin, HIV's latch, the flesh-eating
+  strep's trample) are as they were. The cards and the inspector take their figures from the same numbers (IgA
+  "Damage: 4.2", interferon "4.8 a second, to two viruses", a virus "1.2 a second, for good"): read from the modules,
+  not looked at in a browser. The rules stamp goes from 11hjva8 to x1hcr8, so replays and Daily Outbreak results
+  recorded under the released rules read as made under other rules, as after every change of numbers.
+- **The "new" tag on a phone held sideways** (the Defend and Infect pages; the audit's "“new” higher than its button"
+  at all four sizes). Two buttons to a row left the tag no place at a corner: on the top edge it lay over the row
+  above. A first fix, inside the corner, silenced the audit while the tag lay over its button's name by 1 to 2 px on
+  six of the thirteen sizes: seen in a picture, not by the audit, which now also counts words of one button that lie
+  over each other (`.claude/qa-harness/phone/page.js`, not in git). As built: the tag stands in the line of its
+  button's name and takes a line of its own where the line has no room (src/style.css, with `:has()`, which the
+  stylesheet used 29 times already; a browser without it keeps the tag in its corner). Wide windows and upright phones
+  are as they were.
+- **The title's small "the"** was 0.42 of the title: 10.1 px where the title is 24 px, on the smallest Android. It is
+  now never under 10.5 px.
+- **Seen in the browser** (headless Chrome, and Apple's engine through a WKWebView; by touch; no finding left): the
+  seven pages concerned at all thirteen phone sizes in Chrome and at four in Apple's engine, both again with the
+  largest text; all 30 menu pages at four sizes in Chrome; the nine played walks at four sizes in Chrome. Of three
+  runs of the walks the first failed 12 presses, made while the loading screen was still up ("covered by #loading");
+  the four walks concerned alone, and the whole run again, were clean. Pictures looked at: the Defend and Infect pages
+  on the smallest Android; the Defend page on the iPhone SE in Apple's engine, and on the smallest Android with larger
+  text; the title on the smallest Android in both engines.
+- **What the numbers cost, one scripted player** (tests/players.ts; on Normal unless said). Fresh, at the heart: the
+  player who builds for combinations won its first run with 14 of 20 in the release; now it loses at wave 7, and at
+  waves 6 to 8 with every starting energy tried from 15% less to 25% more. Each change alone: the IgA, lost at wave 8;
+  the virus drain, lost at wave 8; the interferon or the scrape, still 14. With what the lost run pays for (two
+  purchases) it wins the second try without a leak; the player who only builds nodes loses again. Careers within the
+  three tries the game gives an organ (organs cleared and health kept, release → now): Easy 11 and 227 → 11 and 204,
+  the skin at its third try; Normal 10 and 117 → 10 and 101, the heart at its second try, the eye lost three times in
+  both; Hard 5 and 19 → 2 and 18; Brutal none in both. On Easy, a player who never plays for combinations won all
+  eleven organs at first tries; now the kidney stops it, its three tries lost with the game's help taken. That is the
+  IgA alone: with the other three changes and the IgA as it was, it wins all eleven. Endless is not changed by the
+  numbers for the same research.
+- **What the numbers cost, 48 simulated careers** (on Normal, players who build for combinations; the lab gives an
+  organ eight tries and lets a career replay the organ before, where the game ends a run after three). The released
+  numbers measured again the same day gave the release's report to the last digit. Release → now: finished 54% → 38%,
+  plays per finished career 21.7 → 30.2. Won at the first try: heart 48 → 10, lungs 73 → 75, liver 92 → 89, kidney 78
+  → 44, spleen 80 → 63, marrow 59 → 50, stomach 36 → 32, lymph node 100 → 100, skin 66 → 48, knee 67 → 48, eye 62 →
+  32. Tries at the heart 1.5 → 3.2, at the kidney 1.6 → 3.3, at the knee 1.9 → 3.3. All as asked but one change taken
+  back (finished; plays per finished career; the heart won at the first try and its tries; the kidney at the first
+  try): the IgA as it was, 42%; 22.9; 40% and 2.4; 64%. The interferon as it was, 38%; 29.8; 10% and 3.2; 44%: as with
+  its cut. The wear as it was, 35%; 21.0; 52% and 1.5; 83%. So about four careers in ten finish whichever change is
+  taken back (the differences among them, 35 to 42% of 48 careers, are within chance; all are under the release's
+  54%). The wall at the heart and the kidney comes of the weaker IgA and the heavier wear together: either without the
+  other leaves the start about as it was. The interferon's cut costs these players nothing that can be measured. Half
+  steps, the rest as asked: the IgA a tenth weaker in place of a fifth (4.725), 38%; 28.8; 15% and 3.1; 42%: hardly
+  better than the full cut. The wear a tenth heavier in place of a fifth (1.1 and 0.187), 35%; 23.1; 38% and 2.0; 75%,
+  with the eye, the last organ, won at the first try by 17% and cleared by 74% (62% and 100% in the release, 32% and
+  95% as asked). The scripted players, measured with the IgA as it was, with the wear as it was and with the wear a
+  tenth heavier: the one who builds for combinations loses its first run at the heart on Normal in each (at wave 7 or
+  8), and the Easy player without combinations wins all eleven organs only with the IgA as it was. A first lab run of
+  the day left out `BALANCE_COMBOS=1`, the setting every population figure in these records was made with: its players
+  never use a combination and none finishes, with the released numbers too. Those figures are not used here; the
+  harness notes now say how the lab is run.
+- **Seven guarantees re-stated** in tests/game.test.ts to what is now measured, each with what it was. The first try
+  at the heart on Normal is lost by both scripted players, and the second is won by the one who plays for combinations
+  (two tests; that player won the first). It keeps half the heart through its first five waves at the first try and
+  until the boss at the second (until the boss at the first). The Easy career without combinations wins three organs
+  and is stopped at the kidney (the test asked for every organ up to the skin; it won all eleven). The difficulties
+  are in order within the three tries an organ has (were: at first tries). No organ is on a cliff, but for the skin at
+  10% less energy, and a 5% step between two wins costs at most three quarters of an organ's health (was three
+  fifths). Endless is measured with the research a three-try career has at the stomach (a first-tries career now ends
+  at the heart). For these, `careerRun` in tests/players.ts gained `tries` and `help` (the game's help after a loss: a
+  quarter more energy and one more white cell).
+- **Tests**: 1475 passed, types clean (1469 at the release; six new).
+- **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView), a person
+  playing; the cards in a browser.
+- **Balance concerns and a recommendation**: RELEASE_CHECKLIST.md, under the same heading. Put to the owner, who
+  answered "Keep 4.2" the same day: the IgA stays at 4.2, all four numbers stand as asked, and nothing was changed
+  after the answer.
+- **Not committed, not released.**

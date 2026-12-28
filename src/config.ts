@@ -226,12 +226,12 @@ export const CONFIG = {
     igm: { name: 'IgM lymph node', short: 'IgM', role: 'guardian', cost: 70, damage: 10, cooldown: 0.9, range: 180, shotSpeed: 520, blurb: 'The all-rounder: steady hits on any pathogen, bacteria and viruses alike.' },
     igg: { name: 'IgG lymph node', short: 'IgG', role: 'sniper', cost: 45, damage: 10, cooldown: 0.8, range: 180, shotSpeed: 560,
       blurb: 'Cheap and aimed at one bacterium you pick: double damage on it, but half on every other bacterium and almost nothing on viruses.' },
-    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 5.25, cooldown: 0.7, range: 180, shotSpeed: 560, slow: 0.55, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike (it splits later, too), buying your other nodes time. Good against fast viruses.' },
+    iga: { name: 'IgA lymph node', short: 'IgA', role: 'binder', cost: 40, damage: 4.2, cooldown: 0.7, range: 180, shotSpeed: 560, slow: 0.55, slowSeconds: 2.2, blurb: 'The cheapest: quick, light hits that slow whatever they strike (it splits later, too), buying your other nodes time. Good against fast viruses.' },
     ige: { name: 'IgE lymph node', short: 'IgE', role: 'heavy hitter', cost: 80, damage: 20, cooldown: 0.9, range: 234, shotSpeed: 440, burnsOutAfter: 2,
       blurb: 'The heavy hitter: double damage and the longest reach, but it burns out after two waves.' },
     // ── the newer three, unlocked one an organ from the lungs: complement first (the pair for capsules that needs no cell), then interferon, IgD ──
-    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 2, kind: 'field', cost: 55, damage: 6, cooldown: 1, range: 155, shotSpeed: 1,
-      blurb: 'Fires nothing: a field. Viruses in it slow to 60%, the leading two lose 6 health a second, white cells in it cannot be hijacked, and nodes in it are shielded from viruses. Bacteria in it only slow a little, to 85%.' },
+    ifn: { name: 'Interferon node', short: 'Interferon', role: 'antiviral', from: 2, kind: 'field', cost: 55, damage: 4.8, cooldown: 1, range: 155, shotSpeed: 1,
+      blurb: 'Fires nothing: a field. Viruses in it slow to 60%, the leading two lose 4.8 health a second, white cells in it cannot be hijacked, and nodes in it are shielded from viruses. Bacteria in it only slow a little, to 85%.' },
     cmp: { name: 'Complement node', short: 'Complement', role: 'weakener', from: 1, cost: 50, damage: 3, cooldown: 0.6, range: 180, shotSpeed: 600,
       blurb: 'Barely hurts on its own: each hit marks its target (up to 4 marks, lasting 3 s from the latest), and every mark makes everything hurt it 30% more if it is a thin-walled bacterium, 15% if thick-walled, 10% a virus. Build it beside your heavy hitters.' },
     igd: { name: 'IgD lymph node', short: 'IgD', role: 'booster', from: 3, kind: 'support', cost: 45, damage: 0, cooldown: 1, range: 420, shotSpeed: 1,
@@ -274,11 +274,11 @@ export const CONFIG = {
   freeCells: 0,
   /** Every virus (viral bosses too) drains the lymph nodes it passes close by: `dps` of a node's health a second within
    *  `reach` of it, for good, like Pseudomonas' toxin but slight. A node inside an interferon's field is shielded. */
-  virusDrain: { dps: 1, reach: 130 },
+  virusDrain: { dps: 1.2, reach: 130 },
   /** Every other pathogen scrapes the nodes it passes, more slightly still (they are slower, so near a node for longer):
    *  `dps` of a node's health a second within `reach`, for good. Those with a worse trick of their own (toxin, trampling)
    *  keep to that; an interferon is no shield from it. */
-  nodeScrape: { dps: 0.17, reach: 130 },
+  nodeScrape: { dps: 0.204, reach: 130 },
   /** How the organ shows its condition (drawn and heard only: nothing here changes how a game plays). `bands`: the
    *  shares of health where it turns stressed, damaged, severe and critical. `weakBeat`: how much weaker an irregular
    *  beat can be; `dropped`: the share of beats dropped at the most irregular. `fail`: seconds the failure takes before

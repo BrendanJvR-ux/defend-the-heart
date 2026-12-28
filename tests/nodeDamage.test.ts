@@ -71,11 +71,25 @@ describe('Every other pathogen scrapes the nodes it passes', () => {
     expect(n.wear).toBeCloseTo(CONFIG.nodeScrape.dps * 10, 1); expect(n.off).toBeFalsy(); expect(CONFIG.nodeScrape.dps).toBeLessThan(CONFIG.virusDrain.dps);
     const far = beside('saureus', 400); tick(far.s, 2); expect(far.n.wear ?? 0).toBe(0);
   });
-  it('one walking past at its own pace takes about 1 of the node\'s 100, seven tenths more than it did', () => {
+  it('one walking past at its own pace takes a little over 1 of the node\'s 100 (a fifth more since 2026-12-28)', () => {
     const { s, n } = beside('saureus', 160), p = s.pathogens[s.pathogens.length - 1]; p.slow = 1; p.slowT = 0; tick(s, 14); expect(n.wear).toBeGreaterThan(0.75); expect(n.wear).toBeLessThan(1.6);
   });
   it('a copy a mimic makes does none', () => {
     const { s, n } = beside('saureus'); s.pathogens[s.pathogens.length - 1].decoy = true; s.nodes = [n]; n.off = true; n.knocked = true; tick(s, 2); expect(n.wear ?? 0).toBe(0);
+  });
+});
+
+describe('Passing pathogens wear nodes a fifth more (2026-12-28)', () => {
+  it('a virus drains 1.2 of a node\'s health a second and every other pathogen scrapes 0.204: 1 and 0.17 before', () => {
+    expect(CONFIG.virusDrain.dps).toBeCloseTo(1.2, 10); expect(CONFIG.nodeScrape.dps).toBeCloseTo(0.204, 10);
+  });
+  it('in play: ten seconds beside a node cost it 12 from a virus and 2.04 from a bacterium', () => {
+    const v = beside('virus'); tick(v.s, 10); expect(v.n.wear).toBeCloseTo(12, 0);
+    const b = beside('saureus'); tick(b.s, 10); expect(b.n.wear).toBeCloseTo(2.04, 1);
+  });
+  it('how near they must pass is as it was, and the kinds with a worse trick of their own keep their own figures', () => {
+    expect(CONFIG.virusDrain.reach).toBe(130); expect(CONFIG.nodeScrape.reach).toBe(130);
+    expect(CONFIG.pathogens.paeruginosa.toxin!.dps).toBe(1.5); expect(CONFIG.pathogens.necrotizer.tramples!.hit).toBe(30);
   });
 });
 

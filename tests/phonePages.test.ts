@@ -34,6 +34,19 @@ describe('the pages on a phone held sideways', () => {
   it('the title has a tighter form for the lowest windows (280 px between a small phone\'s bars)', () => {
     expect(part).toMatch(/@media \(orientation: landscape\) and \(max-height: 320px\) \{[^@]*\.titleScreen[^@]*\.shelfBtn/);
   });
+  it('a "new" badge on a way to play stands in the line of its button\'s name: on the top edge it lay over the row above (the rows stand 5 px apart), and in the corner over the name itself on six of thirteen phones', () => {
+    // no corner is left to it on a phone: two buttons to a row there, and the name reaches the corner
+    expect(css).not.toMatch(/\.menuButtons \.newMode \{[^}]*\b(top|right):/);
+    // the button lays its name and the badge in one row, which wraps where there is no room; the line under them keeps a row of its own
+    expect(says('.menuButtons button:has(> .newMode)', 'flex-flow')).toBe('row wrap');
+    expect(says('.menuButtons button:has(> .newMode)', 'align-content')).toBe('center');
+    expect(says('.menuButtons button:has(> .newMode) > small', 'flex')).toBe('0 0 100%');
+    expect(says('.menuButtons button:has(> .newMode) > .newMode', 'position')).toBe('static');
+    expect(parseFloat(says('.menuButtons button:has(> .newMode) > .newMode', 'font-size')!)).toBeGreaterThanOrEqual(10.5);
+  });
+  it('the title\'s small "the" is never under 10.5 px, however low the window (it was 0.42 of a 24 px title: 10.1 px)', () => {
+    expect(css).toMatch(/\.logoThe \{[^}]*font-size: max\(0\.42em, 10\.5px\)/);
+  });
   it('no words of a page are smaller than 10.5 px there', () => {
     for (const [, sel, size] of part.matchAll(/([^{};\n]+) \{[^}]*?font-size: ([\d.]+)px/g)) expect(+size, sel).toBeGreaterThanOrEqual(10.5);
   });

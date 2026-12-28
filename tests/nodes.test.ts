@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
-import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, hitDamage, hurt, type State } from '../src/sim';
+import { newGame, startWave, step, buildCheck, iggBuildCheck, borrowTarget, placeNode, nodeAt, boostOf, boostersOf, IFN_BACTERIA_SLOW, shielded, sendUnit, CMP, hitDamage, hurt, bonusOf, type State } from '../src/sim';
 import { quiet, mk } from './players';
 
 const run = (s: State, sec: number) => { for (let k = 0; k < sec * 30; k++) step(s, 1 / 30); };
@@ -30,6 +30,13 @@ describe('Interferon', () => {
       expect(past[0]).toBeGreaterThanOrEqual(10); expect(past[1]).toBeGreaterThanOrEqual(5); expect(past[1]).toBeLessThanOrEqual(past[0]); expect(past[2]).toBeLessThanOrEqual(past[1]);
       expect(alone(level, 1, 5)).toBe(0);
     }
+  });
+  it('it burns each of the leading two for 4.8 a second: a fifth less than the 6 it did until 2026-12-28', () => {
+    const s = newGame(3); s.nodes = []; s.energy = 999; const v = M.VESSEL_IDS[0], site = siteOn(s, v); placeNode(s, site.id, 'ifn'); startWave(s); quiet(s);
+    const n = s.nodes[0], at = M.SITES.find((x) => x.id === site.id)!.at, two = [0, 8].map((d) => { const p = mk(s, 'virus', v, at - d); p.hp = p.maxHp = 1000; return p; });
+    expect(hitDamage(s, n, 'virus') / bonusOf(s, n)).toBeCloseTo(4.8, 6);
+    run(s, 1); for (const p of two) expect(1000 - p.hp).toBeCloseTo(4.8 * bonusOf(s, n), 1);
+    expect(CONFIG.nodes.ifn.blurb).toContain('the leading two lose 4.8 health a second');
   });
   it('it burns the few viruses furthest along, and slows them all', () => {
     const s = newGame(3); s.nodes = []; s.energy = 999; const v = M.VESSEL_IDS[0], site = siteOn(s, v); placeNode(s, site.id, 'ifn'); startWave(s); quiet(s);

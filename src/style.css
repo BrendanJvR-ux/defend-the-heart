@@ -563,8 +563,6 @@ em.gram.pos { color: #5a2a8a; } em.gram.neg { color: #b23a5a; }
   .menuButtons:not(.attackOrgans) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .menuButtons button { min-height: 40px; padding: 2px 6px; font-size: 14px; line-height: 1.15; }
   .menuButtons button small { font-size: 10.5px; }
-  /* a mode's "new" tag sits on the button's top edge, clear of its name (two to a row leaves no room beside it) */
-  .menuButtons .newMode { top: -6px; right: 4px; z-index: 1; padding: 0 4px; font-size: 9px; line-height: 1.25; }
   #menu .kicker { font-size: 11px; }
 }
 /* the shortest phones: the menu drops its tagline and a little padding, so its choices need less scrolling */
@@ -767,7 +765,7 @@ body.shell:is(.text-large, .text-larger):not(.compact) .titleScreen > * { zoom: 
 .logoTitle { margin: 0; line-height: 0.95; font-weight: 700; font-variant: small-caps; letter-spacing: 0.04em; color: var(--burgundy); font-size: clamp(34px, 5.6vw, 80px);
   text-shadow: 0 1px 0 rgba(255, 248, 232, 0.9), 0 -1px 0 rgba(40, 10, 10, 0.35), 2px 3px 0 rgba(110, 31, 42, 0.18), 4px 6px 10px rgba(60, 20, 10, 0.18); }
 .logoWord { display: inline-block; position: relative; }
-.logoThe { display: inline-block; font-style: italic; font-variant: normal; font-weight: 400; font-size: 0.42em; letter-spacing: 0.02em; margin: 0 0.25em; vertical-align: 0.55em; color: var(--walnut); }
+.logoThe { display: inline-block; font-style: italic; font-variant: normal; font-weight: 400; font-size: max(0.42em, 10.5px); letter-spacing: 0.02em; margin: 0 0.25em; vertical-align: 0.55em; color: var(--walnut); }
 .logoHeart { position: absolute; width: 0.34em; height: 0.34em; right: -0.32em; top: -0.12em; }
 .logoHeart path { fill: #b8343a; stroke: var(--walnut); stroke-width: 1.8; }
 @media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .logoHeart { animation: logoBeat 0.94s ease-in-out infinite; transform-origin: 50% 60%; } }
@@ -1907,7 +1905,12 @@ body.shell.compact.panel-forced #app #panel { top: calc(var(--col-h, 110px) + 8p
   #menu .backRow button { min-height: 40px; }
   #menu .plate { scroll-padding-bottom: 56px; }
   body.title #menu .plate h2 { font-size: 25px; line-height: 1.1; margin: 0 0 3px; }
-  .menuButtons .newMode { top: -8px; font-size: 10.5px; }
+  /* a mode's "new" tag stands in the line of its name. At a corner it had no place two to a row: on the top edge it
+     lay over the row above, and inside it lay over the name on the narrower phones. Where the line has no room for
+     both, the tag takes a line of its own; either way it stays in its button and off its name */
+  .menuButtons button:has(> .newMode) { flex-flow: row wrap; align-content: center; column-gap: 5px; }
+  .menuButtons button:has(> .newMode) > small { flex: 0 0 100%; }
+  .menuButtons button:has(> .newMode) > .newMode { position: static; padding: 0 4px; font-size: 10.5px; line-height: 1.2; }
   .choice3 button { min-height: 38px; } .howto summary { min-height: 40px; } .atlasCard small { font-size: 11px; }
   #replayFile { min-height: 38px; } #replayFile::file-selector-button { min-height: 34px; margin-right: 8px; padding: 2px 12px; font: 700 13px var(--serif); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: var(--sketch-sm); }
   #menu p a { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
