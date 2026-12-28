@@ -508,8 +508,8 @@ real phone and in Safari and Firefox.
 
 ## Less energy from kills, tougher bosses, harder first three organs, a pen over the painted sprites (2026-12-28)
 
-Built and tested on 2026-12-28; not committed, not released: see DEVELOPMENT_PROGRESS.md under the same heading. The
-numbers are as the owner asked (about 35% each). The balance concern (RELEASE_CHECKLIST.md, same heading: no simulated
-player wins the heart on Normal with them; gentler steps were measured for the choice) was put to the owner, who
-decided the same day to keep all three at 35%. Left for later, if wanted: the owner's verdict on how the brushed
-sprites look; a check on a real phone and in Safari and Firefox.
+Built, tested and committed on 2026-12-28, released on 2026-12-29 (main c69ff82, gh-pages dbb70a3): see
+DEVELOPMENT_PROGRESS.md under the same heading. The numbers are as the owner asked (about 35% each). The balance
+concern (RELEASE_CHECKLIST.md, same heading: no simulated player wins the heart on Normal with them; gentler steps
+were measured for the choice) was put to the owner, who decided the same day to keep all three at 35%. Left for later,
+if wanted: the owner's verdict on how the brushed sprites look; a check on a real phone and in Safari and Firefox.

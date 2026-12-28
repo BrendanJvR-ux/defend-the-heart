@@ -2048,7 +2048,7 @@ Asked for: "make stage 1,2,3 harder. reduce the amount of energy gained from kil
 tougher", and while that was being built: "also, brush over the new sprites, it needs to blend in better with the old
 visuals". Asked which stages were meant, the owner answered "Both" (the career's first three organs and endless stages
 1 to 3); asked how big a step each of the three changes should be, "About 35%" (about 20% was recommended). Built and
-tested; not committed, not released.
+tested, committed on 2026-12-28 and released on 2026-12-29 (the last point below).
 
 - **Less energy from kills** (`CONFIG.killEnergy` 0.65; src/sim.ts `killPay`). A kill pays 65% of what it paid: every
   pathogen's and every boss's, in every mode (the career, Endless, the Daily Outbreak, a duel's defence). The energy
@@ -2179,13 +2179,32 @@ tested; not committed, not released.
   as it was (the health of what is not a boss, the other organs' toughness, the organs' paintings, a game continued
   from a save). Two tests ended by time, not by an assertion, in a run made beside the lab (tests/speed.test.ts "A
   place for a label on the map", tests/attack.test.ts the 40-match balance); alone on a quiet Mac both passed.
-- **Not tested**: a person playing these numbers (the owner has not yet); a real phone, Safari or Firefox themselves
-  (Apple's engine only through a WKWebView); the production build (none was made: dist/ and the itch.io ZIP hold the
-  released game); a wave started before its pictures are made; how a kill that pays nothing by itself reads to a
-  player (it shows no "+1": one kill in three on the heart).
+- **Not tested**: a person playing these numbers (the owner had not when they decided); a real phone, Safari or
+  Firefox themselves (Apple's engine only through a WKWebView); a wave started before its pictures are made; how a
+  kill that pays nothing by itself reads to a player (it shows no "+1": one kill in three on the heart). On the
+  production build, in a browser: a boss's health and a pathogen's own (a card needs a moving pathogen touched, which
+  the release's check cannot do without a development hook; the built files hold the numbers and the live site serves
+  those files byte for byte, below).
 - **Balance concerns and a recommendation**: RELEASE_CHECKLIST.md, under the same heading. In short: with all three at
   35%, no player that can be simulated wins the heart on Normal, the organ and the difficulty a new career begins
   with. Nothing was softened: the tree holds the numbers as asked. Put to the owner the same day with the gentler
   steps measured (asked how strong the kill-energy cut and the harder first three organs should be, with "Soften to
   10%" and "Keep 35%" to choose from), who answered "Keep 35%": all three changes stand as asked, and nothing was
   changed after the answer.
+- **Released.** Committed on 2026-12-28 (main c69ff82), released on 2026-12-29 (gh-pages dbb70a3), on the owner's
+  "Ship it". Before the commit the suite, one part after another, passed 1502 and lost one test to time
+  (tests/attack.test.ts, the 40-match balance, at its 60 s) while another program held a whole processor; alone it
+  passed in 17 s. The first deploy, started at 15:41, published nothing: the Mac's lid was closed a minute into its
+  test run, the run went on in the Mac's short maintenance wakes for two and a half hours, 13 tests ran out of time
+  (none failed an assertion), and the script stopped before the build, leaving the site and the repository as they
+  were. The second, after midnight with the Mac awake and on its charger: all 1503 passed in the release's run (94 s,
+  four workers), and all 27 live files are the same as the build. The built files hold the numbers (killEnergy .65;
+  the staph colony 587, the Pandemic 1215). On the live site by touch, at two phone sizes (the iPhone 14, the iPhone
+  SE), in Chrome and in Apple's engine, no errors: a first career's heart on Normal, two IgM placed, wave 1 fought.
+  The energy in the top bar rose 1, 2, 2, 2 and so on (16 kills, 31 energy: 1.95 a kill); the same game on the release
+  before, built from 0c3047e and played the same way, rose 3, 3, 3 (17 kills, 51 energy). The painted staph and nodes
+  stand there with the pen over them (a picture of each engine looked at). That game is the check's, not a player's:
+  two nodes at whatever sites its touches found, no cell sent; it loses the heart in wave 1 in both releases. First
+  visits (a node placed, a wave started) at two phone sizes (the iPhone 14, the smallest Android) in both engines; How
+  to play's line on inflammation and the Field Guide's table in Chrome at 1440×900. The itch.io ZIP made anew and
+  tried the same ways (this release's check at one phone size; nothing uploaded; no page address in it yet).
