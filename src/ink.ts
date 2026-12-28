@@ -54,6 +54,9 @@ export interface InkOpts {
   form?: number;
   /** Lighten a dark drawing so its average tone is about this (never darkens). */
   level?: number;
+  /** A pen line this many units wide just inside the picture's outline (never less than a pixel): a painted picture
+   *  has a pale edge there, where a drawing made in code has its line. */
+  contour?: number;
 }
 
 // hatch layers: direction across the lines, and how dark the drawing must be for each to appear
@@ -71,13 +74,36 @@ export function inkify(c: HTMLCanvasElement, o: InkOpts) {
   const w = c.width, h = c.height;
   if (!w || !h) return;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  const im = g.getImageData(0, 0, w, h), d = im.data;
+  const im = g.getImageData(0, 0, w, h);
+  inkPixels(im.data, w, h, o);
+  g.putImageData(im, 0, 0);
+}
+/** How dark the pen line round a picture is. */
+const LINE = 0.85;
+/** Where that line goes: 2 for each pixel within `ring` pixels of where the picture ends (a clear pixel, or the
+ *  picture's side), 1 for most of a pixel further in, where the line thins out. Found from the outline's own pixels,
+ *  each marking the few round it: searching round every pixel of a boss took as long again as the rest of the pen. */
+function outline(d: Uint8ClampedArray, w: number, h: number, ring: number): Uint8Array {
+  const near = new Uint8Array(w * h), reach = Math.ceil(ring + 0.3), ox: number[] = [], oy: number[] = [], ov: number[] = [];
+  for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) { const k = Math.hypot(a, b); if (k <= ring + 0.3) { ox.push(a); oy.push(b); ov.push(k <= ring - 0.5 ? 2 : 1); } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const j = y * w + x;
+    if (d[j * 4 + 3] < 40) continue;
+    // on the outline: a pixel of the picture with a clear one beside it, or at the picture's side
+    if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && d[(j - 1) * 4 + 3] >= 40 && d[(j + 1) * 4 + 3] >= 40 && d[(j - w) * 4 + 3] >= 40 && d[(j + w) * 4 + 3] >= 40) continue;
+    for (let i = 0; i < ox.length; i++) { const sx = x + ox[i], sy = y + oy[i]; if (sx >= 0 && sy >= 0 && sx < w && sy < h && near[sy * w + sx] < ov[i]) near[sy * w + sx] = ov[i]; }
+  }
+  return near;
+}
+/** The same on bare pixels (RGBA, `w` by `h`). */
+export function inkPixels(d: Uint8ClampedArray, w: number, h: number, o: InkOpts) {
   const px = o.px, gap = Math.max(2.2, (o.gap ?? 3.4) * px), lw = Math.max(0.45, (o.lw ?? 0.42) * px);
   const wash = o.wash ?? 0.42, edges = o.edges ?? true, eK = Math.min(2, px);
   let shift = o.tone ?? 0;
   const seg = Math.max(4, 9 * px), wobF = (0.06 / px) * (1024 / (Math.PI * 2)), wobA = 0.6 * px, reach = lw + 0.6;
   const cell = Math.max(2, Math.round(2.4 * px));
   const fo = o.form ? Math.round(o.form * px * Math.SQRT1_2) : 0, f2 = fo >> 1, f4 = fo >> 2;
+  const near = o.contour ? outline(d, w, h, Math.max(1, o.contour * px)) : null;
   const L = new Float32Array(w * h);
   // brightness as seen over paper, so faint or soft-edged parts count as pale, not as their full colour
   const PL = (0.3 * PAPER_RGB[0] + 0.59 * PAPER_RGB[1] + 0.11 * PAPER_RGB[2]) / 255;
@@ -125,13 +151,14 @@ export function inkify(c: HTMLCanvasElement, o: InkOpts) {
       }
       // stipple in the half-tones before the hatching starts
       if (tone > 0.14 && tone < 0.5 && x % cell === 0 && y % cell === 0 && hash((x / cell) | 0, (y / cell) | 0, 7) < (tone - 0.12) * 0.55 && ink < 0.75) ink = 0.75;
+      // the pen line round the whole picture
+      if (near && ink < LINE) { const v = near[y * w + x]; if (v) { const k = v > 1 ? LINE : LINE * 0.45; if (k > ink) ink = k; } }
       const a = 1 - ink;
       d[j] = (pr + (d[j] - pr) * wash) * a + INK_RGB[0] * ink;
       d[j + 1] = (pg + (d[j + 1] - pg) * wash) * a + INK_RGB[1] * ink;
       d[j + 2] = (pb + (d[j + 2] - pb) * wash) * a + INK_RGB[2] * ink;
     }
   }
-  g.putImageData(im, 0, 0);
 }
 
 /** Inked pictures, kept and reused. */
@@ -152,7 +179,7 @@ export function inked(key: string, px: number, w: number, h: number, draw: (x: C
   c.width = Math.ceil(w * at); c.height = Math.ceil(h * at);
   const x = c.getContext('2d', { willReadFrequently: true })!;
   x.scale(at, at); x.translate(w / 2, h / 2); draw(x);
-  if (o) inkify(c, { px: at, ...o }); // (null: a painted picture, already in ink and watercolour)
+  if (o) inkify(c, { px: at, ...o }); // (null: laid down as it is)
   post?.(c, at);
   SPRITES.set(`${key}@${at}`, c);
   inkedSoFar++;

@@ -2041,3 +2041,151 @@ passing nodes by 20%".
   (nothing uploaded; no page address in it yet). Before the commit, a run of the suite with its parts at once lost
   four tests to time, none to an assertion, on a Mac at 6% battery with other work beside it; one part after another
   all 1475 passed, and again in the release's run.
+
+## Less energy from kills, tougher bosses, harder first three organs, a pen over the painted sprites (2026-12-28)
+
+Asked for: "make stage 1,2,3 harder. reduce the amount of energy gained from killing pathogen. make all bosses
+tougher", and while that was being built: "also, brush over the new sprites, it needs to blend in better with the old
+visuals". Asked which stages were meant, the owner answered "Both" (the career's first three organs and endless stages
+1 to 3); asked how big a step each of the three changes should be, "About 35%" (about 20% was recommended). Built and
+tested; not committed, not released.
+
+- **Less energy from kills** (`CONFIG.killEnergy` 0.65; src/sim.ts `killPay`). A kill pays 65% of what it paid: every
+  pathogen's and every boss's, in every mode (the career, Endless, the Daily Outbreak, a duel's defence). The energy
+  on screen stays a whole number: a kill's pay is counted in hundredths, and what does not make a whole energy waits
+  for the next kill (`State.energyCents`). Each kill rounded by itself would have cost the heart 57% of its kill
+  energy, where most kills paid 1; as built, a kill that paid 1 pays 2 in every three, and every organ's pathogens,
+  all killed, pay 35% less to the energy: heart 633 → 411, lungs 813 → 528, liver 1183 → 768, kidney 1494 → 971,
+  spleen 1284 → 834, marrow 1725 → 1121, stomach 2280 → 1482, lymph node 1927 → 1252, skin 1681 → 1092, knee 1579 →
+  1026, eye 1475 → 958 (Normal, no research). The energy for clearing a wave, the starting energy and a capsule's pay
+  are as they were, so all the energy of a game falls by 20% on the heart (1088 → 866), 23% on the lungs (1238 → 953)
+  and 24% on the liver (1710 → 1295). A pathogen's card says what its kill pays to a tenth ("+0.7"). A saved game does
+  not keep the part put by: a game continued, or a wave taken again, begins with none (less than one energy; a save of
+  the released game opens as it did). A replay keeps the whole state it began from, so it plays true.
+- **Tougher bosses** (src/config.ts). All nineteen have 35% more health, each to the nearest whole number: staph
+  colony 435 → 587, mother virus 485 → 655, meningococcus 460 → 621, hepatitis giant 600 → 810, blood hijacker 390 →
+  527, TB nodule 575 → 776, H. pylori swarm 715 → 965, flesh-eating strep 600 → 810, herpes virus 550 → 743, HIV 400 →
+  540, MRSA superbug 560 → 756, Trojan virus 470 → 635, biofilm colony 520 → 702, blood fluke 540 → 729, mimic strep
+  500 → 675, plague bacillus 520 → 702, cytokine storm 480 → 648, the Pandemic 900 → 1215, malaria parasite 645 → 871.
+  In every mode, a boss sent in a duel too. Speed, harm, attacks and what a boss's kill is worth before the cut are as
+  they were.
+- **Harder first three organs** (src/config.ts `FIRST_THREE` 1.35). "Harder" was read as more health: the pathogens of
+  the heart, the lungs and the liver have 35% more (`toughness` 0.52, 0.53 and 0.763, each × 1.35), on every wave and
+  difficulty. That is the career's first three levels and endless stages 1 to 3, as answered, and any other game on
+  those organs (a Daily Outbreak, a later endless stage that comes round to them). Counts, speeds, the waves
+  themselves, the starting energy and what each wave teaches are as they were; duels never used an organ's toughness
+  and do not now. Their bosses are 35% tougher once, as every boss is, not twice: `bossToughness` takes the organ's
+  step off again. Measured both ways, no scripted result differs; it can be made to stack with one number.
+- **The rules stamp** goes from x1hcr8 to ui8uy6: replays and Daily Outbreak results recorded under the released rules
+  read as made under other rules, as after every change of numbers.
+- **The painted sprites gone over in pen** (src/ink.ts `inkPixels` and `contour`, src/pictures.ts `BRUSH`, and the
+  three places a piece is cut out of a picture: src/draw.ts, src/nodeArt.ts). "The new sprites" was read as the
+  painted atlas of 2026-12-26 (the nodes, the pathogens, the bosses, the white cell and the neutrophil), "the old
+  visuals" as the plate's pen and ink: the map, the vessels, the three cells still drawn in code. Until now a painted
+  picture was laid on the plate as painted, with a pale edge round it, and stood out from the drawing like a sticker.
+  Now each goes through the game's own pen when it is first drawn, as every drawing made in code always has, held more
+  lightly (it keeps 88% of its colour where the drawings keep 60 to 78%, and is hatched only in its darkest places),
+  with one thing new: a pen line round the picture just inside its outline, where the pale edge was (0.8 of a unit,
+  never under a pixel). A piece cut out of a picture (a virus's core, the disc of a turning IgG's letter, the
+  bacterium an aimed IgG wears) gets no line at the cut. A node keeps its ivory rim and its shadow outside the line; a
+  struck picture washes pale and keeps its lines; the IgG's looks stay apart. The atlas files (src/art/) and the
+  eleven organ paintings are untouched, and the organs are drawn as painted. The line is found from the outline's own
+  pixels: a first version searched round every pixel and more than doubled a boss's pen pass (a test now counts the
+  looks); as built, the line adds about a tenth to a boss's pass at 364 px (12.5 → 13.6 ms) and a third to a node's at
+  296 px (5.6 → 7.5 ms), measured on a busy Mac.
+- **Seen in the browser** (headless Chrome on the dev server; pictures looked at, no errors in any): before and after
+  of the whole cast (the nodes in their three forms and the IgG's looks, the small pathogens, the nineteen bosses, the
+  two painted cells beside the three drawn in code); a fight on the heart at 1440×900 and at a phone's size by touch
+  (844×340 at 3×); the build panel between waves, the Field Guide and the title. Then in Apple's engine (a WKWebView)
+  and in Chrome at two phone sizes (iPhone 14, iPhone SE): a fight on the heart, and one on the liver with nodes at
+  their third form and its boss; the painted pictures were there and the two engines drew the same. A wave played on
+  the heart at 1440×900 for the kill's pay: the energy in the bar was whole at each of 59 looks (380 to 402 through 18
+  kills) while between 0 and 95 hundredths were put by, rewards of 1 and of 2 went up over the map, and a virus's card
+  read "+0.7 energy a kill". The neutrophil's line is greyer than the others' (it was painted with a soft edge); left
+  as it is. Five sheets of before and after were sent to the owner (.claude/previews/sprite-brush/, not in git); the
+  owner has not yet said how they look.
+- **Speed** (headless Chrome; the tree as it stands against the same tree with the released sprite code, so the two
+  play the same game, checked frame for frame, and differ only in the pen; each timed in turn by one clock, at an
+  iPhone 14's size with the processor slowed four times). What a frame costs the page, without → with the pen: the
+  heart's fifth wave 5.0 → 5.2 ms; the kidney's wave before its boss 15.4 → 13.8; the liver's 13.2 → 13.1 and 13.8 →
+  13.4; the stomach's 14.5 → 14.2 and 15.5 → 14.5; the heart's ninth 8.7 → 8.6 and 9.8 → 8.5; at 1440×900 unslowed,
+  the kidney's 7.6 → 6.6 and the stomach's 6.5 → 6.1. So nothing that can be measured: a picture is kept once it is
+  made. They are made while the player builds, one in each idle moment, as before (82 to 90 pictures on these organs,
+  the same in both builds), and the slow frames at the start of a wave are of the same order in both (the worst of a
+  run between 49 and 280 ms in either; the heart's fifth and tenth waves, the kidney's sixth and the liver's sixth,
+  twice each). One timing run stopped when the Mac fell asleep under it and was made again. Not measured: a wave
+  started before its pictures are made, where each is now inked as it is first needed (the released build laid it down
+  without a pen pass).
+- **What the numbers cost, scripted players** (tests/players.ts; on Normal unless said; "the release" is the
+  morning's). Fresh, at the heart: the player who builds for combinations lost its first run at wave 7 in the release
+  and won its second; now it falls in wave 5 at its first try and in wave 6 at its second and its third, each after
+  spending what the last earned, and at all eight tries with the game's help. The player who only builds nodes falls
+  in wave 4 each time. The capsules (from wave 6) no longer decide it: the teaching waves before them do. On Easy both
+  win the heart at the first try without a leak; a clumsy player (IgM only, opens late, never pulses), who won it on
+  Easy in the release, loses it in its fourth or fifth wave at each of three tries, and with the game's help. Careers
+  within the three tries an organ has (organs cleared and health kept, release → now): Easy 11 and 204 → 8 and 149,
+  each of the eight at its first try, the skin lost three times; Normal 10 and 101 → none, the heart lost three times;
+  Hard 2 and 18 → none; Brutal none in both. On Easy without combinations: three organs and stopped at the kidney, as
+  in the release. With eight tries and the game's help, as the lab plays: Normal three organs → none; Easy all eleven
+  in 13 plays → all eleven in 12. With every upgrade of the shop, first tries: on Normal the heart kept 15 of 20 → 8,
+  the lungs 20 of 20 → 9, the liver 7 of 24 → lost at wave 6; on Hard 19, 3 and 9 → all three lost (at waves 8, 5 and
+  6). Endless: with the research the released Normal career had at the stomach it cleared 4, 4 and 4 stages; now none,
+  falling on stage 1 at wave 5. With an Easy career's research at the stomach it clears 4, 6 and 8 stages on Easy and
+  one on Normal, falling on the lungs; with every upgrade of the shop, 8 and 2 stages on two seeds → none. Duels:
+  simulated attackers take 50% of 40 matches (48% with the released numbers).
+- **Each change alone** (the other two as released). The bosses: the heart as in the release (lost at the first try,
+  won at the second); careers Easy 8 organs and 150 health, the skin lost three times (all eleven with eight tries),
+  Normal 10 and 85, Hard 2 and 15; Endless 4, 3 and 4 stages. The kill cut: the heart lost at every try on Normal,
+  Hard and Brutal (and at all eight with help); Easy 8 and 152; Endless falls on stage 1. The first three organs: the
+  heart lost at every try on Normal, Hard and Brutal; Easy all eleven and 203; Endless one stage.
+- **What the numbers cost, 48 simulated careers** (on Normal, players who build for combinations; the lab gives an
+  organ eight tries, where the game ends a run after three). The released numbers, measured again first, gave the
+  morning's report: 38% finish, 30.2 plays to a finished career, the heart won at the first try by 10% and cleared by
+  all in 3.2 tries. As asked: none finishes, and none clears the heart in eight tries (377 of the 384 losses in waves
+  4 to 6). The bosses alone: 33% finish, 27.9 plays, the heart as in the release (10% and 3.2 tries): within chance of
+  the release. The kill cut alone: none finishes; 48% clear the heart, in 6.7 tries, and stick at the lungs (5), the
+  kidney (12) and later organs. The first three organs alone: none finishes; 13% clear the heart, in 7.8 tries, and
+  none of them the lungs.
+- **Gentler steps, measured for the owner's choice** (not built). All three at 20%: none of the 48 finishes; 21% clear
+  the heart, in 7.8 tries. Kills 10% less and the first three organs 10% harder, the bosses at 35%: 19% finish, 31.3
+  plays; the heart is won at the first try by none and cleared by 92% in 5.7 tries; the lungs won at the first try by
+  68%, the kidney by 44%; the stomach cleared by 57% in 5.2 tries. The scripted player on Normal loses the heart at
+  each of its three tries, and at all eight with help, with kills and the first three organs at 10% or at 15% and the
+  bosses at 35%, and with all three at 20% (it falls at waves 7, 7 and 6 at its first), and wins all eleven organs on
+  Easy at each (209, 211 and 215 health kept). With every upgrade of the shop, on Normal, at 10%: heart 20 of 20,
+  lungs 5, liver 24 of 24, and on Hard 20, lost at wave 6, 8; at 15%: 20, 7 and 24, on Hard 20, 7 and lost; at 20%:
+  20, 6 and 10, on Hard 20 and both others lost. Endless with the stomach's research: 4, 1 and 4 stages at 10%; 3, 2
+  and 2 at 15%; one each at 20%.
+- **Eight guarantees re-stated** in tests/game.test.ts to what is now measured, each with what it was. The heart on
+  Normal is not won within its three tries by either scripted player; both hold its first two waves and fall in the
+  fourth to the sixth; on Easy both win it at the first try without a leak (was: the first try lost by both, the
+  second won by the one who plays for combinations). On Easy such a player wins the heart at once and the lungs within
+  their three tries (the test was of Normal, where the heart took two). A clumsy player loses the heart on Easy at
+  each of three tries and with the game's help (won it). The player who builds for combinations keeps the whole heart
+  through three waves and loses it in the fifth; on Easy it keeps all of it to the end (kept half through five waves,
+  and until the boss at its second try). The difficulties are in order: Easy every organ up to the skin, no harder one
+  past the heart (Easy eleven, Normal at least nine, Hard at least one). Two organs are on a cliff: the Easy career's
+  lungs and kidney are lost with a tenth more starting energy, where this player builds another node first and is
+  overrun, and a 5% step between two wins costs up to nine tenths of an organ's health (none was on a cliff but the
+  skin with a tenth less; three quarters). Endless is measured with an Easy career's research at the stomach, on Easy
+  (at least four stages on the middle of three seeds) and on Normal (the first stage, and no more than on Easy), since
+  no career on Normal reaches the stomach (was: a Normal career's research, on Normal, four stages). The
+  meningococcus's pinned health, 460 → 621. The rules stamp pinned in tests/lab.test.ts and tests/labUi.test.ts was
+  re-stated with them. Still true as written: the Easy career without combinations (three organs, stopped at the
+  kidney) and the rest of the file.
+- **Tests**: Every test passed (1503: 1475 at the release, 28 new), types clean. New: tests/tougher.test.ts (16: the
+  kill's pay, the bosses, the first three organs) and tests/brush.test.ts (12: the pen on bare pixels, and that every
+  painted picture goes through it), written before the code and seen to fail, but for the few that pin what must stay
+  as it was (the health of what is not a boss, the other organs' toughness, the organs' paintings, a game continued
+  from a save). Two tests ended by time, not by an assertion, in a run made beside the lab (tests/speed.test.ts "A
+  place for a label on the map", tests/attack.test.ts the 40-match balance); alone on a quiet Mac both passed.
+- **Not tested**: a person playing these numbers (the owner has not yet); a real phone, Safari or Firefox themselves
+  (Apple's engine only through a WKWebView); the production build (none was made: dist/ and the itch.io ZIP hold the
+  released game); a wave started before its pictures are made; how a kill that pays nothing by itself reads to a
+  player (it shows no "+1": one kill in three on the heart).
+- **Balance concerns and a recommendation**: RELEASE_CHECKLIST.md, under the same heading. In short: with all three at
+  35%, no player that can be simulated wins the heart on Normal, the organ and the difficulty a new career begins
+  with. Nothing was softened: the tree holds the numbers as asked. Put to the owner the same day with the gentler
+  steps measured (asked how strong the kill-energy cut and the harder first three organs should be, with "Soften to
+  10%" and "Keep 35%" to choose from), who answered "Keep 35%": all three changes stand as asked, and nothing was
+  changed after the answer.

@@ -1,5 +1,5 @@
 // Drawing for Defend the Heart: a stylised anatomy plate, kept calm so the white cells stand out.
-import { painted, facing, spriteSpan, drawPicture, layPicture, drawOrganPicture, organPainted, ORGAN_ART } from './pictures';
+import { painted, facing, spriteSpan, drawPicture, layPicture, drawOrganPicture, organPainted, ORGAN_ART, BRUSH_CUT } from './pictures';
 import { drawOrganIdle, liverShift, EYE_LOOKS } from './organIdle';
 import { newVessels } from './routes';
 import { formScale, evolveScale } from './evolveAnim';
@@ -2431,7 +2431,7 @@ export function drawPathogen(ctx: CanvasRenderingContext2D, type: PathogenType, 
 function drawVirusCore(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, hit: number, scale: number) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(angle);
   if (painted('virus')) {
-    inkSprite(ctx, `pic:viruscore${hit > 0 ? 'hit' : ''}`, 17, (c) => { c.beginPath(); c.arc(0, 0, spriteSpan('virus') * 0.3, 0, Math.PI * 2); c.clip(); layPicture(c, 'virus', spriteSpan('virus')); }, null, 5, hit > 0 ? struck : undefined);
+    inkSprite(ctx, `pic:viruscore${hit > 0 ? 'hit' : ''}`, 17, (c) => { c.beginPath(); c.arc(0, 0, spriteSpan('virus') * 0.3, 0, Math.PI * 2); c.clip(); layPicture(c, 'virus', spriteSpan('virus')); }, BRUSH_CUT, 5, hit > 0 ? struck : undefined);
     ctx.restore(); return;
   }
   inkSprite(ctx, `viruscore${hit > 0 ? 'hit' : ''}`, 17, (c) => drawSmall(c, 'virus', 0, true), FOE_INK, 6, hit > 0 ? struck : undefined);

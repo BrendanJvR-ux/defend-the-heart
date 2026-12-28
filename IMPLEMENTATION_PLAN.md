@@ -505,3 +505,11 @@ under the same heading. The balance concerns were put to the owner, who decided 
 player loses the first endless stage with the research a career has at the eye and clears four stages with the
 research it has at the knee (with the released numbers too; noticed in passing, not looked into); and a check on a
 real phone and in Safari and Firefox.
+
+## Less energy from kills, tougher bosses, harder first three organs, a pen over the painted sprites (2026-12-28)
+
+Built and tested on 2026-12-28; not committed, not released: see DEVELOPMENT_PROGRESS.md under the same heading. The
+numbers are as the owner asked (about 35% each). The balance concern (RELEASE_CHECKLIST.md, same heading: no simulated
+player wins the heart on Normal with them; gentler steps were measured for the choice) was put to the owner, who
+decided the same day to keep all three at 35%. Left for later, if wanted: the owner's verdict on how the brushed
+sprites look; a check on a real phone and in Safari and Firefox.

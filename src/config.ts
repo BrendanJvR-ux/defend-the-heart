@@ -460,6 +460,11 @@ export const CONFIG = {
    *  starts `start` times later, so a wave comes as a long, staggered stream that nodes alone fall behind on (send cells).
    *  Each of them has `hp` of its health and pays `bounty` of its energy, so a wave's total is not far from before. */
   waveLength: { count: 1.5, interval: 1.3, start: 1.4, hp: 0.86, bounty: 0.7 },
+  /** Of the energy a kill would pay (its bounty × the organ's and the wave's income, a whole number), this share is
+   *  paid: every pathogen's and every boss's, in every mode. What is not a whole energy waits for the next kill
+   *  (sim.ts killPay; each kill rounded by itself, most of the heart's pathogens would pay nothing). (1 until
+   *  2026-12-28: the owner asked for about 35% less energy from kills.) */
+  killEnergy: 0.65,
   /** Failing an organ (not an endless run) costs this share of the gold held, after its cleared waves are paid, but
    *  never more than `defeatGoldCap`, so saving up for a dear upgrade isn't punished. */
   defeatGoldLoss: 0.1,
@@ -515,25 +520,25 @@ export const CONFIG = {
       ability: 'Hijacks: it gets inside a white cell it touches and turns it against you.' },
     infected: { name: 'Infected white cell', plural: 'Infected white cells', hp: 55, speed: 46, heartDamage: 3, contactDps: 4, bounty: 6,
       ability: 'Goes for your lymph nodes: it knocks out the first one it reaches.' },
-    colony: { name: 'Staph colony', plural: 'Staph colonies', hp: 435, speed: 30, heartDamage: 6, contactDps: 3, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
+    colony: { name: 'Staph colony', plural: 'Staph colonies', hp: 587, speed: 30, heartDamage: 6, contactDps: 3, bounty: 60, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
       splitInto: { type: 'saureus', count: 3, hpFactor: 0.5 }, blurb: 'A grape-bunch of staph. Burst it and three weakened staph spill out. IgG aimed at staph hits it twice as hard.' },
-    flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 485, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
+    flu: { name: 'Mother virus', plural: 'Mother viruses', hp: 655, speed: 20, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       sheds: { type: 'virus', every: 2.4 }, blurb: 'Releases a new virus every few seconds as it travels. Kill it fast: IgM and IgE do it best.' },
-    meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 460, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
+    meningo: { name: 'Meningococcus', plural: 'Meningococci', hp: 621, speed: 20, heartDamage: 7, contactDps: 9, bounty: 60, boss: true, taxon: { gram: '-', shape: 'coccus', species: 'nmening' },
       slowImmune: true, blebs: { every: 2.5 }, phase2: { text: 'septic shock: it races on, a fifth faster', speed: 1.2 }, blurb: 'A giant meningococcus. IgA cannot slow it, and every few seconds it sheds a decoy bleb that soaks up an antibody strike whole; IgG aimed at meningococci hits it twice as hard.' },
-    hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 600, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
+    hepatitis: { name: 'Hepatitis giant', plural: 'Hepatitis giants', hp: 810, speed: 17, heartDamage: 6, contactDps: 6, bounty: 60, boss: true,
       regen: 9, blurb: 'Heals itself as it travels. Damage must outpace its regrowth: IgM and IgE, not IgG.' },
-    sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 390, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
+    sepsis: { name: 'Blood hijacker', plural: 'Blood hijackers', hp: 527, speed: 19, heartDamage: 8, contactDps: 0, bounty: 60, boss: true,
       infects: true, infectsMany: true, blurb: 'A giant hijacker: it infects every white cell it touches and keeps going.' },
     mtb: { name: 'Mycobacterium tuberculosis', common: 'TB', plural: 'TB', short: 'waxy wall, slow and very tough', hp: 220, speed: 24, heartDamage: 1, contactDps: 4, bounty: 10, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       lodges: { perWave: 1 }, ability: 'Lodges: any that reaches the organ stays, and takes 1 health at the end of every wave after. A neutrophil takes only half its health: its waxy wall pulls free.' },
-    granuloma: { name: 'TB nodule', plural: 'TB nodules', hp: 575, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
+    granuloma: { name: 'TB nodule', plural: 'TB nodules', hp: 776, speed: 14, heartDamage: 8, contactDps: 4, bounty: 60, boss: true, taxon: { gram: '+', shape: 'rod', species: 'mtb' },
       walled: { hits: 40, factor: 0.25 }, phase2: { text: 'the nodule cracks open and TB spills out', spill: { type: 'mtb', count: 2, hpFactor: 0.5 } }, blurb: 'A granuloma: TB walled in by the body\'s own cells. Every antibody strike chips the wall; until it breaks, everything does a quarter damage. A neutrophil breaks it at once.' },
     hpylori: { name: 'Helicobacter pylori', plural: 'H. pylori', short: 'curved, acid-proof', hp: 90, speed: 28, heartDamage: 3, contactDps: 3, bounty: 8, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       lodges: { perWave: 1, only: 'stomach', cancer: true }, ability: 'Acid-proof: stomach acid heals it. One that reaches the stomach lodges there: a cancer, and 1 health lost at the end of every wave.' },
     salmonella: { name: 'Salmonella enterica', plural: 'Salmonella', short: 'fast, in groups', hp: 55, speed: 46, heartDamage: 2, contactDps: 3, bounty: 6, taxon: { gram: '-', shape: 'rod', species: 'salmonella' },
       sprint: { factor: 2, for: 2 }, ability: 'Bolts: the first hit it takes sends it racing at double speed for 2 s.' },
-    burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 715, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
+    burrower: { name: 'H. pylori swarm', plural: 'H. pylori swarms', hp: 965, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true, acidProof: true, onlyIn: 'stomach', taxon: { gram: '-', shape: 'rod', species: 'hpylori' },
       burrows: { every: 5, for: 1.6, speed: 3 }, phase2: { text: 'the swarm surges, a quarter faster', speed: 1.25 }, blurb: 'A swarm of H. pylori, untouched by acid. Every few seconds it burrows into the lining, where nothing can touch it, tunnels on three times as fast, and comes up in a neighbouring vessel.' },
     spyogenes: { name: 'Streptococcus pyogenes', common: 'Strep', plural: 'Strep', short: 'in long chains', hp: 75, speed: 32, heartDamage: 3, contactDps: 9, bounty: 8, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       ability: 'Cell-killing toxin: it hurts white cells three times as fast as other bacteria.' },
@@ -541,29 +546,29 @@ export const CONFIG = {
       resists: { abx: 0.25 }, ability: 'Biofilm: antibiotics do only a quarter of their harm to it.' },
     chlamydia: { name: 'Chlamydia trachomatis', plural: 'Chlamydia', short: 'hides inside cells', hp: 65, speed: 34, heartDamage: 3, contactDps: 3, bounty: 8, taxon: { gram: '-', shape: 'coccus', species: 'chlamydia' },
       hides: { every: 5, for: 1.2 }, ability: 'Lives inside cells: every 5 s it ducks out of reach for a moment.' },
-    necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 600, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, tramples: { hit: 30, stun: 8 }, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
+    necrotizer: { name: 'Flesh-eating strep', plural: 'Flesh-eating strep', hp: 810, speed: 13, heartDamage: 8, contactDps: 6, bounty: 60, boss: true, tramples: { hit: 30, stun: 8 }, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       frenzy: { per: 0.02, max: 2.2 }, phase2: { text: 'it tears loose two chains of strep', spill: { type: 'spyogenes', count: 2, hpFactor: 0.6 } }, blurb: 'Necrotising fasciitis: strep tearing through tissue. Every antibody strike makes it faster, up to more than twice its speed, and it tramples each lymph node it passes (damage for good, and out for 8 s): slow it with IgA, or kill it fast with IgE.' },
-    herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 550, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
+    herpes: { name: 'Herpes virus', plural: 'Herpes viruses', hp: 743, speed: 15, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       dormant: { times: 2, for: 3, heal: 0.25 }, blurb: 'Herpes simplex, which hides in nerves. Twice, when its health falls to half, it goes dormant for 3 s, out of reach, and comes back with a quarter of its health restored. IgM and IgE.' },
-    hiv: { name: 'HIV', plural: 'HIV', hp: 400, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, latches: { every: 7, hit: 20, reach: 170 }, phase2: { text: 'it buds off new viruses', spill: { type: 'virus', count: 2, hpFactor: 1 } },
+    hiv: { name: 'HIV', plural: 'HIV', hp: 540, speed: 18, heartDamage: 8, contactDps: 0, bounty: 60, boss: true, ignoresCells: true, latches: { every: 7, hit: 20, reach: 170 }, phase2: { text: 'it buds off new viruses', spill: { type: 'virus', count: 2, hpFactor: 1 } },
       blurb: 'The virus that attacks the immune system itself. White cells can\'t touch it, and every 7 s it seizes the nearest lymph node on its vessel, damaging it for good and silencing it until it seizes the next (or dies). Kill it before it gets far: IgM and IgE.' },
-    superbug: { name: 'MRSA superbug', plural: 'MRSA superbugs', hp: 560, speed: 17, heartDamage: 8, contactDps: 5, bounty: 70, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
+    superbug: { name: 'MRSA superbug', plural: 'MRSA superbugs', hp: 756, speed: 17, heartDamage: 8, contactDps: 5, bounty: 70, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'saureus' },
       adapts: { step: 0.15, per: 0.25, min: 0.4 }, resists: { abx: 0.2 }, blurb: 'A Staphylococcus that has learnt to resist. Every time one kind of node (or your cells) does it a seventh of its health, it adapts: that kind does a quarter less, down to two-fifths. Mix your nodes. Antibiotics barely touch it.' },
-    trojan: { name: 'Trojan virus', plural: 'Trojan viruses', hp: 470, speed: 19, heartDamage: 8, contactDps: 4, bounty: 70, boss: true,
+    trojan: { name: 'Trojan virus', plural: 'Trojan viruses', hp: 635, speed: 19, heartDamage: 8, contactDps: 4, bounty: 70, boss: true,
       disguise: { at: 0.35, spill: { type: 'virus', count: 4, hpFactor: 1 } }, blurb: 'It comes disguised as a red blood cell, and your nodes cannot see it. Send a cell to unmask it (or wait till it is a third of the way in); unmasked, it bursts out four viruses.' },
-    biofilm: { name: 'Biofilm colony', plural: 'Biofilm colonies', hp: 520, speed: 15, heartDamage: 8, contactDps: 4, bounty: 70, boss: true, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
+    biofilm: { name: 'Biofilm colony', plural: 'Biofilm colonies', hp: 702, speed: 15, heartDamage: 8, contactDps: 4, bounty: 70, boss: true, taxon: { gram: '-', shape: 'rod', species: 'paeruginosa' },
       shield: { share: 0.3, regrow: 0.08, delay: 3 }, resists: { abx: 0.4 }, blurb: 'Pseudomonas in a slime of its own making. Its biofilm shield takes every hit first, and regrows once nothing has hit it for 3 s: keep up the pressure.' },
-    fluke: { name: 'Blood fluke', plural: 'Blood flukes', hp: 540, speed: 16, heartDamage: 8, contactDps: 5, bounty: 70, boss: true,
+    fluke: { name: 'Blood fluke', plural: 'Blood flukes', hp: 729, speed: 16, heartDamage: 8, contactDps: 5, bounty: 70, boss: true,
       steals: { every: 4, amount: 3, refund: 2 }, blurb: 'Schistosoma, a parasitic worm of the blood. While it lives it feeds on your energy, 3 every 4 s; kill it and you take back twice what it took.' },
-    mimic: { name: 'Mimic strep', plural: 'Mimic streps', hp: 500, speed: 17, heartDamage: 8, contactDps: 5, bounty: 70, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
+    mimic: { name: 'Mimic strep', plural: 'Mimic streps', hp: 675, speed: 17, heartDamage: 8, contactDps: 5, bounty: 70, boss: true, taxon: { gram: '+', shape: 'coccus', species: 'spyogenes' },
       blurb: 'Molecular mimicry: it wears the body\'s own markers. Every so often it throws off copies of itself; a copy pops at the first hit and does no harm, but your nodes waste their shots on them.' },
-    plague: { name: 'Plague bacillus', plural: 'Plague bacilli', hp: 520, speed: 16, heartDamage: 8, contactDps: 5, bounty: 70, boss: true,
+    plague: { name: 'Plague bacillus', plural: 'Plague bacilli', hp: 702, speed: 16, heartDamage: 8, contactDps: 5, bounty: 70, boss: true,
       rallies: { radius: 130, guard: 0.7, speed: 1.2 }, blurb: 'Yersinia pestis. The pathogens around it rally: within its dark halo they take 30% less damage and move a fifth faster. Kill it first.' },
-    storm: { name: 'Cytokine storm', plural: 'Cytokine storms', hp: 480, speed: 18, heartDamage: 8, contactDps: 6, bounty: 70, boss: true,
+    storm: { name: 'Cytokine storm', plural: 'Cytokine storms', hp: 648, speed: 18, heartDamage: 8, contactDps: 6, bounty: 70, boss: true,
       inflames: { rate: 6 }, blurb: 'Not a germ but the body\'s own alarm gone wild. While it lives, immune activation climbs on its own towards a cytokine storm that costs the organ health. Kill it before the storm breaks.' },
-    pandemic: { name: 'The Pandemic', plural: 'Pandemics', hp: 900, speed: 14, heartDamage: 12, contactDps: 7, bounty: 150, boss: true, final: true,
+    pandemic: { name: 'The Pandemic', plural: 'Pandemics', hp: 1215, speed: 14, heartDamage: 12, contactDps: 7, bounty: 150, boss: true, final: true,
       adapts: { step: 0.2, per: 0.2, min: 0.5 }, rallies: { radius: 140, guard: 0.75, speed: 1.15 }, blurb: 'The final boss, every few endless stages. It adapts to whatever hurts it most, rallies the pathogens round it, and changes its attack each third of its health: shedding viruses, throwing off copies, then a shock that stuns your nodes.' },
-    plasmodium: { name: 'Malaria parasite', plural: 'Malaria parasites', hp: 645, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
+    plasmodium: { name: 'Malaria parasite', plural: 'Malaria parasites', hp: 871, speed: 16, heartDamage: 8, contactDps: 5, bounty: 60, boss: true,
       hides: { every: 6, for: 2 }, blurb: 'The malaria parasite. Every few seconds it hides inside a red blood cell, where nothing can touch it. Not a bacterium: IgM and IgE, not IgG.' },
   } as Record<PathogenType, PathogenStats>,
 };
@@ -687,13 +692,18 @@ export interface LevelDef {
 
 const g = (type: PathogenType, vessel: VesselId, count: number, start: number, interval: number): WaveGroup => ({ type, vessel, count, start, interval });
 
+/** The first three organs (the career's first three levels, and so endless stages 1 to 3): their pathogens have this
+ *  much more health than the balance simulation gave them. Their bosses do not have it on top of what every boss
+ *  gained the same day (CONFIG.pathogens: each boss's health × 1.35), so `bossToughness` takes it off again.
+ *  (2026-12-28: the owner asked for the first three stages to be about 35% harder.) */
+const FIRST_THREE = 1.35;
 export const LEVELS: LevelDef[] = [
   {
     id: 'heart', title: 'The Heart', organ: 'Heart', tagline: 'Four vessels, one beating target.',
     twist: 'The first organ: learn lymph nodes, and sending cells up the vessels during the wave.',
     feature: 'Four vessels, one beating target',
     handicap: { text: 'Racing pulse: pathogens move 5% faster.', speed: 1.05 },
-    toughness: 0.52, earlyToughness: 1.9, // (0.65 and 1.21 until later on 2026-12-27: waves 1 to 5 a quarter tougher, the later ones gentler as viruses grew tougher)
+    toughness: 0.52 * FIRST_THREE, earlyToughness: 1.9, bossToughness: 1 / FIRST_THREE, // (0.52 until 2026-12-28; 0.65 and 1.21 until later on 2026-12-27: waves 1 to 5 a quarter tougher, the later ones gentler as viruses grew tougher)
     hp: 20, startEnergy: 200, cells: 1, income: 0.55,
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
@@ -741,7 +751,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'Breathing: every few seconds the lungs inhale and everything in the vessels surges forward.',
     feature: 'Breathing surges',
     handicap: { text: 'Mucus: lymph nodes reach 5% less.', range: 0.95 },
-    toughness: 0.53, earlyToughness: 2.04, bossToughness: 0.61,
+    toughness: 0.53 * FIRST_THREE, earlyToughness: 2.04, bossToughness: 0.61 / FIRST_THREE, // (0.53 until 2026-12-28)
     hp: 20, startEnergy: 180, cells: 1, income: 0.94,
     surge: { every: 6, length: 1.4, factor: 2.2 }, intoOrgan: true,
     map: {
@@ -794,7 +804,7 @@ export const LEVELS: LevelDef[] = [
     twist: 'The portal vein brings a long column of gut bacteria, and during a wave E. coli breaks out of the gut behind the map, at random times, onto the vessels it runs under. But the liver regrows: it regains health after every wave. Fall to half health and the gallbladder bursts: bile destroys two of your lymph nodes.',
     feature: 'Regrows; the gallbladder can burst',
     handicap: { text: 'Fatty liver: every lymph node costs 5 more energy.', nodeCost: 5 },
-    toughness: 0.763, earlyToughness: 1.56,
+    toughness: 0.763 * FIRST_THREE, earlyToughness: 1.56, bossToughness: 1 / FIRST_THREE, // (0.763 until 2026-12-28)
     hp: 24, startEnergy: 240, cells: 1, regenPerWave: 2, income: 1.1, gallbladder: { at: 0.5, nodes: 2 },
     // the small bowel, looping behind the map: under the portal vein, the lower vessel and the artery along the
     // bottom, down the left past the bile duct and across the top under the upper vessels; E. coli leaks out of it

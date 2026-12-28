@@ -1,7 +1,7 @@
 // The lymph nodes, drawn as the game draws them: each kind in its colour with its letter badge, in one of three forms
 // (it evolves with energy on an organ: a different structure at each level, named in src/evolution.ts, with stars along
 // the top for each level), and an IgG in the look of the family of bacteria it is aimed at.
-import { painted, layPicture } from './pictures';
+import { painted, layPicture, BRUSH, BRUSH_CUT } from './pictures';
 import { inkSprite, keptPath, sculptSprite, seeded } from './ink';
 import type { BacteriumType, NodeType } from './config';
 
@@ -624,11 +624,11 @@ function drawPaintedNode(ctx: CanvasRenderingContext2D, type: NodeType, x: numbe
   // (cut out and pasted on the plate: an ivory line round it and a soft shadow under it, a gold halo for the top form)
   const paste = (c: HTMLCanvasElement, px: number) => { sculptSprite(c, px, span / 2, true, RIM, undefined, false); if (level === 3) gild(c, px, span / 2 + 2, span / 2 + 2); };
   const foe = type === 'igg' ? AIMED_AT.get(skin) : undefined, made = foe && painted(foe) ? foe : undefined;
-  const body = () => inkSprite(ctx, `pic:node:${name}${made ?? ''}`, half, (c) => (made ? layIgg(c, level, made, span) : layPicture(c, name, span)), null, 5, paste);
+  const body = () => inkSprite(ctx, `pic:node:${name}${made ?? ''}`, half, (c) => (made ? layIgg(c, level, made, span) : layPicture(c, name, span)), BRUSH, 5, paste);
   if (type === 'igg' && level > 1 && life?.aim != null) {
     const d = G_DISC[level as 2 | 3], cy = d.y * span;
     ctx.save(); ctx.translate(0, cy); ctx.rotate(life.aim + Math.PI / 2); ctx.translate(0, -cy); body(); ctx.restore();
-    inkSprite(ctx, `pic:disc:${name}`, 16, (c) => { c.beginPath(); c.arc(0, 0, d.r * span, 0, Math.PI * 2); c.clip(); c.translate(0, -cy); layPicture(c, name, span); }, null, 5);
+    inkSprite(ctx, `pic:disc:${name}`, 16, (c) => { c.beginPath(); c.arc(0, 0, d.r * span, 0, Math.PI * 2); c.clip(); c.translate(0, -cy); layPicture(c, name, span); }, BRUSH_CUT, 5);
   } else if (type === 'iga' && level === 2 && t) {
     // its four arms sway, and now and then a drop falls from one
     ctx.save(); ctx.rotate(Math.sin(t * 1.1) * 0.045); body(); ctx.restore();
@@ -653,7 +653,7 @@ function drawPaintedNode(ctx: CanvasRenderingContext2D, type: NodeType, x: numbe
   if (made) { ctx.save(); ctx.translate(FOE_AT[0], FOE_AT[1]); inkSprite(ctx, `pic:foe:${made}`, 16, (c) => {
     c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.fillStyle = '#fbf3de'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
     c.beginPath(); c.arc(0, 0, 12.2, 0, Math.PI * 2); c.clip(); layPicture(c, made, 23);
-  }, null, 5); ctx.restore(); }
+  }, BRUSH_CUT, 5); ctx.restore(); }
   if (stars) starRow(ctx, level, -span / 2 - 7);
   ctx.restore();
 }

@@ -452,6 +452,9 @@ export interface State {
   wave: number;
   heartHp: number;
   energy: number;
+  /** Hundredths of an energy that kills have paid and that do not make a whole one yet (absent: none; not kept in a
+   *  save: a game continued begins with none). */
+  energyCents?: number;
   /** Per forked entry vessel: how many undecided pathogens have alternated at its fork. */
   forkFlip: Record<VesselId, number>;
   /** IgE nodes that burnt out at the end of the last wave (their sites are free again). Cleared when a wave starts. */
@@ -771,6 +774,9 @@ const bossWave = (level: number, n: number) => n === LEVELS[level].waves.length;
 export const incomeRamp = (wave: number) => { const R = CONFIG.incomeRamp; return (1 + R.taper * R.pivot) / (1 + R.taper * (wave - 1)); };
 /** Energy income multiplier: the organ's, its handicap's and the difficulty's, × the wave's share (incomeRamp), and endless's own boost. */
 export const income = (s: State) => ((s.attack ? CONFIG.duelIncome.organs[LEVELS[s.level].id] : undefined) ?? LEVELS[s.level].income ?? 1) * (hc(s).income ?? 1) * diffOf(s.perks).energy * (s.perks.income ?? 1) * (s.attack ? CONFIG.duelIncome.ramp : incomeRamp(s.wave)) * (s.stage > 0 ? CONFIG.endless.income : 1);
+/** What killing one of these pays here and now: its bounty × the income, the whole number a kill always paid, less
+ *  the share CONFIG.killEnergy takes. Seldom whole: what is left over waits in `energyCents` for the next kill. */
+export const killPay = (s: State, type: PathogenType): number => { const st = CONFIG.pathogens[type]; return Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s)) * CONFIG.killEnergy; };
 /** Lungs: true while the lungs are inhaling and the blood surges. */
 export function surging(s: State): boolean {
   const sg = LEVELS[s.level].surge;
@@ -1675,7 +1681,9 @@ export function hurt(s: State, p: Pathogen, dmg: number, struck = false, by: Kil
     if (st.boss) onBossDeath(s, p);
     if (nodeType === 'igg') s.stats.iggKills++;
     if (by === 'antibiotic' && stewardWave(s)) s.stats.stewardKills++;
-    const pay = p.extra ? 0 : Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s));
+    // (in hundredths, so that nothing is lost or made by rounding: the energy itself stays whole)
+    const cents = (s.energyCents ?? 0) + (p.extra ? 0 : Math.round(killPay(s, p.type) * 100)), pay = Math.floor(cents / 100);
+    s.energyCents = cents - pay * 100;
     s.energy += pay;
     const q = pathogenPos(p);
     // a pneumococcus's partner (the nearest of its kind) surges on

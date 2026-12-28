@@ -1,7 +1,7 @@
 // The painted pictures: the watercolours of the sprite atlas (2026-12-26) for the nodes, the pathogens, two of the
 // cells and the eleven organs, cut out and laid on a few sheets (src/art/). Where each lies, how large it is on the
 // map, and the loading of them. Until they are there, and if one cannot be had, the drawings made in code stand in.
-import { inked, inkSprite, struck, forgetInked } from './ink';
+import { inked, inkSprite, struck, forgetInked, type InkOpts } from './ink';
 
 type SheetName = 'nodes' | 'creatures' | 'bosses';
 interface Sheet { /** Pixels across one picture's place. */ cell: number; cols: number; /** Empty paper round a picture in its place, both sides together. */ gap: number; names: string[] }
@@ -66,6 +66,14 @@ export function loadPictures(came: () => void, within = 9000): Promise<void> {
 }
 
 // ── Drawing ──
+/** The pen that goes over every painted picture of a node, a pathogen, a boss or a cell before it is shown, so that
+ *  it sits among the drawings round it (2026-12-28: laid down bare, they stood out from the plate like stickers). It
+ *  is the pen of the drawings made in code, held more lightly: more of the colour is kept (`wash`), less is hatched
+ *  (`tone`), and a pen line runs round the picture where it was painted with a pale edge (`contour`). The organs'
+ *  paintings are not gone over. */
+export const BRUSH: Omit<InkOpts, 'px'> = { gap: 1.8, lw: 0.3, wash: 0.88, tone: -0.25, contour: 0.8 };
+/** The same for a piece cut out of a picture (a virus's core, the disc of an IgG's letter): no line at the cut. */
+export const BRUSH_CUT: Omit<InkOpts, 'px'> = { ...BRUSH, contour: 0 };
 /** Whether this one's picture is there to be drawn. */
 export const painted = (name: string) => { const s = AT.get(name); return !!s && have.has(s.sheet); };
 /** The way to turn a pathogen that travels at `angle`: not at all when its picture stands up. */
@@ -86,7 +94,7 @@ export function layPicture(c: CanvasRenderingContext2D, name: string, span: numb
 /** Draw a picture at the origin, from a copy kept at the size it is shown. False: it is not there. */
 export function drawPicture(ctx: CanvasRenderingContext2D, name: string, hit = false, span = spriteSpan(name), maxPx = 5): boolean {
   if (!painted(name)) return false;
-  inkSprite(ctx, `pic:${name}:${span}${hit ? 'hit' : ''}`, span / 2 + 2, (c) => layPicture(c, name, span), null, maxPx, hit ? struck : undefined);
+  inkSprite(ctx, `pic:${name}:${span}${hit ? 'hit' : ''}`, span / 2 + 2, (c) => layPicture(c, name, span), BRUSH, maxPx, hit ? struck : undefined);
   return true;
 }
 /** The same, bent: cut into `n` slices from its tail (left) to its head, each moved across by `sway(u)`, u from 0 at the
@@ -98,4 +106,4 @@ export function drawPictureBent(ctx: CanvasRenderingContext2D, name: string, hit
   for (let i = 0; i < n; i++) ctx.drawImage(im, i * sw, 0, sw, im.height, -half + i * dw, -half + sway((i + 0.5) / n), dw + 0.35, half * 2);
   return true;
 }
-const pictureCopy = (name: string, span: number, hit: boolean, px: number) => inked(`pic:${name}:${span}${hit ? 'hit' : ''}`, px, span + 4, span + 4, (c) => layPicture(c, name, span), null, hit ? struck : undefined);
+const pictureCopy = (name: string, span: number, hit: boolean, px: number) => inked(`pic:${name}:${span}${hit ? 'hit' : ''}`, px, span + 4, span + 4, (c) => layPicture(c, name, span), BRUSH, hit ? struck : undefined);

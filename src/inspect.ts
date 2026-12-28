@@ -3,7 +3,7 @@ import { attackOf } from './bossAi';
 import { CONFIG, NODE_TYPES, describeBug, type NodeType } from './config';
 import { dist, siteById, VESSELS } from './level';
 import { shownPos, drawnSize } from './stage';
-import { soakOf, type State, type Pathogen, wallLeft, hidden, levelDef, income, hc, resistanceOf, drainsNodes, scrapesNodes, bleeding, hindered } from './sim';
+import { soakOf, type State, type Pathogen, wallLeft, hidden, levelDef, killPay, hc, resistanceOf, drainsNodes, scrapesNodes, bleeding, hindered } from './sim';
 import { esc } from './text';
 import { cellsAgainst } from './guide';
 import { weakness } from './wavePanel';
@@ -38,7 +38,7 @@ export function inspectHtml(s: State, q: Pathogen, nodes: readonly NodeType[] = 
   // a boss-wave boss does its share of the boss's harm; a duel's lone boss does its full harm (q.harm)
   const harm = Math.round(st.heartDamage * (st.boss ? CONFIG.bossEveryVessel.hpShare : 1) * (q.harm ?? 1) * (s.duel?.mut.harm ?? 1) * mul);
   const fig = (value: string | number, label: string) => `<li><b>${value}</b><small>${esc(label)}</small></li>`;
-  rows.push(`<ul class="ncFigs">${fig(speed, `speed${q.slowT > 0 ? `, slowed to ${Math.round(q.slow * 100)}%` : ''}`)}${fig(harm, `organ damage${mul > 1 ? `, ×${mul} here` : ''}`)}${st.contactDps ? fig(`${Math.round(st.contactDps * mul * 10) / 10}/s`, 'to a white cell') : ''}${fig(`+${Math.round(st.bounty * (st.boss ? 1 : CONFIG.waveLength.bounty) * income(s))}`, 'energy a kill')}</ul>`);
+  rows.push(`<ul class="ncFigs">${fig(speed, `speed${q.slowT > 0 ? `, slowed to ${Math.round(q.slow * 100)}%` : ''}`)}${fig(harm, `organ damage${mul > 1 ? `, ×${mul} here` : ''}`)}${st.contactDps ? fig(`${Math.round(st.contactDps * mul * 10) / 10}/s`, 'to a white cell') : ''}${fig(`+${Math.round(killPay(s, q.type) * 10) / 10}`, 'energy a kill')}</ul>`);
   const traits: string[] = [];
   // its own trick first, in a sentence
   if (st.ability) traits.push(`<b>${esc(st.ability.split(':')[0])}</b>:${esc(st.ability.slice(st.ability.indexOf(':') + 1))}`);
