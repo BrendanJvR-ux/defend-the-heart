@@ -1,7 +1,7 @@
 // Nothing is said twice: one place for each thing on the screen, one page for each subject, one way to do each thing.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { gameMenuHtml, pausedCardHtml, type GameMenuIn } from '../src/gameMenu';
+import { gameMenuHtml, pausedCardHtml, stageRestartHtml, type GameMenuIn } from '../src/gameMenu';
 import { comingOnBar } from '../src/panelState';
 import { lastWaveHtml, kindsHtml, placeKindsHtml, waveCardHtml, waveEndHtml, weakTo, type KindRow } from '../src/wavePanel';
 import { howToPlayHtml } from '../src/howto';
@@ -345,6 +345,52 @@ describe('A game held still, and the menu over it', () => {
     const none = gameMenuHtml({ ...base, retry: true, triesLeft: 0 });
     expect(none).toMatch(/data-menu="retryWave" disabled/); expect(none).toMatch(/data-menu="restartOrgan"[^>]*disabled/);
     expect(gameMenuHtml(base)).not.toMatch(/tries? left/);
+  });
+  // (reported on 2026-12-29: "when tryng to restart the knee in endless, it took me back to level one": the menu's
+  // Restart led to a page whose one choice ended the run and began a new one from the heart)
+  it('in Endless, Restart this organ says what it does: the organ from its first wave, and the run goes on', () => {
+    const e = gameMenuHtml({ ...base, endless: true });
+    expect(e).toMatch(/data-menu="restartOrgan" class="danger">Restart this organ<small>from its first wave: the run goes on<\/small>/); expect(e).not.toMatch(/run ends/);
+    expect(acts(e), 'one row, as in a career: ending the run is asked on the page behind it').toEqual(acts(gameMenuHtml(base)));
+    for (const m of gameMenuHtml({ ...base, endless: true, phone: { sound: true, full: false } }).match(/<small>[^<]*/g)!) expect(m.length - 7, m).toBeLessThan(40);
+  });
+  it('it asks first: the organ again is the first choice, and ending the run a choice of its own, named as that', () => {
+    const h = stageRestartHtml({ organ: 'knee', stage: 10, wave: 4, fall: { gold: 18, ranked: '+25' } });
+    expect(h).toMatch(/<h2>Restart the knee\?<\/h2>/); expect(acts(h)).toEqual(['stageRestart', 'abandonYes', 'back']);
+    expect(h).toMatch(/data-menu="stageRestart" class="primary">Restart the knee<small>stage 10 again, from its first wave<\/small>/);
+    expect(h).toMatch(/data-menu="abandonYes" class="danger">End the run<small>a new run, from the heart<\/small>/); expect(h).toMatch(/data-menu="back" data-first>Carry on</);
+    expect(h, 'the run is not ended: it keeps what it has cleared').toMatch(/at full health\. Your run continues: its 9 stages cleared are kept\./);
+    expect(stageRestartHtml({ organ: 'lungs', stage: 2, wave: 4, fall: null })).toMatch(/Your run continues: its 1 stage cleared is kept\./);
+    expect(stageRestartHtml({ organ: 'heart', stage: 1, wave: 4, fall: null })).toMatch(/at full health\. Your run continues\.</);
+  });
+  it('and says what it costs, with its figures: a fall once a wave of the stage is cleared (ranked there if the run\'s first), nothing before', () => {
+    const fall = stageRestartHtml({ organ: 'knee', stage: 10, wave: 4, fall: { gold: 18, ranked: '+25' } });
+    expect(fall).toMatch(/<b>It counts as a fall<\/b>, as if the knee had failed at wave 4: the run is put on your leaderboard where it stands, and the waves it survived are paid \(18 gold\)\./);
+    expect(fall).toMatch(/It is ranked here, where it first falls \(ranking \+25\)\./);
+    expect(stageRestartHtml({ organ: 'knee', stage: 10, wave: 4, fall: { gold: 0, ranked: '−12' } })).toMatch(/the waves it survived are paid\. It is ranked here, where it first falls \(ranking −12\)\./);
+    // (a run that fell before is on its board and was ranked then: the board keeps its furthest point, with one more fall)
+    const again = stageRestartHtml({ organ: 'knee', stage: 10, wave: 2, fall: { gold: 6, ranked: null } });
+    expect(again).toMatch(/<b>It counts as a fall<\/b>, as if the knee had failed at wave 2: your leaderboard keeps the run's furthest point and counts one more fall, and the waves it survived are paid \(6 gold\)\.</);
+    expect(again).not.toMatch(/ranked here|where it stands/);
+    const free = stageRestartHtml({ organ: 'knee', stage: 10, wave: 1, fall: null });
+    expect(free).not.toMatch(/counts as a fall|ranked here|leaderboard/); expect(free).toMatch(/None of its waves is cleared yet, so it costs nothing\./);
+    expect(stageRestartHtml({ organ: '<i>x</i>', stage: 3, wave: 2, fall: { gold: 1, ranked: '<b>' } })).not.toMatch(/<i>|\(ranking <b>/);
+  });
+  it('the menu\'s restart in Endless begins the stage again; only the button that says so ends the run (src/main.ts, read as text)', () => {
+    const ask = part('askRestart');
+    expect(ask).toMatch(/if \(!s\.endless \|\| !playing\(s\)\) \{ closeMenu\(\); restart\(\); return; \}/); // (an organ of the career, a daily, a duel: as before)
+    expect(ask, 'a run worth asking about: the page; else the stage again at once').toMatch(/if \(s\.stage > 1 \|\| runInProgress\(\)\) openMenu\(\{ page: 'abandon' \}\); else \{ closeMenu\(\); restartStageNow\(\); \}/);
+    // the page is told what a fall here would pay and do to the ranking, worked out as they will be applied
+    expect(main).toMatch(/menuPage\.page === 'abandon'\) \{\n\s*h = stageRestartHtml\(\{ organ: organWord\(s\.level\), stage: s\.stage, wave: s\.wave, fall: restartFalls\(s\) \? \{ gold: wavesGold\(career, s\), ranked: s\.fell \? null : signed\(endlessDelta\(s\.stage - 1\)\) \} : null \}\);/);
+    expect(main).toMatch(/const endlessDelta = \(stages: number\) => applyRated\(ratingSave, null, \{ date: '', kind: 'endless', delta: endlessChange\(ratingSave\.rating, career\.difficulty, stages\) \}\)\.delta;/);
+    expect(main).toMatch(/else if \(a === 'stageRestart'\) \{ closeMenu\(\); restartStageNow\(\); \}/);
+    const now = part('restartStageNow');
+    expect(now).toContain('restartStage(career, s)'); expect(now, 'the run is not ended, and no new one begun').not.toMatch(/closeEndlessRun|newGame\(|restart\(\)/);
+    expect(now, 'ranked once, where it first falls: a restart counted as a fall is that').toMatch(/if \(r\.fall && !s\.fell\) rateEndless\(s\.stage - 1\);/);
+    // (a note on the map stays 2.6 seconds: it says what happened in a few words, and the figures are on the page that asked)
+    expect(now).toMatch(/is at full health\.\$\{r\.fall \? ' Counted as a fall\.' : ''\}/); expect(now).not.toMatch(/gold for the waves survived/);
+    expect(now, 'and what no page said: the resistance the stage\'s doses bred').toMatch(/\$\{grew \? ` Resistance grew: \$\{grew\}\.` : ''\}/);
+    expect(main, 'ending the run is its own button').toMatch(/else if \(a === 'abandonYes'\) \{\n[^\n]*\n\s*closeEndlessRun\(\); closeMenu\(\); restart\(\);/);
   });
   it('a practice, an attack and a duel each have their own way out, and no research', () => {
     expect(acts(gameMenuHtml({ ...base, kind: 'practice' }))).toEqual(['close', 'endPractice', 'guide', 'howto', 'settings']);

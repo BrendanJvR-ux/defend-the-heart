@@ -2208,3 +2208,226 @@ tested, committed on 2026-12-28 and released on 2026-12-29 (the last point below
   visits (a node placed, a wave started) at two phone sizes (the iPhone 14, the smallest Android) in both engines; How
   to play's line on inflammation and the Field Guide's table in Chrome at 1440×900. The itch.io ZIP made anew and
   tried the same ways (this release's check at one phone size; nothing uploaded; no page address in it yet).
+
+## A pen over the organ paintings, the vessels drawn anew, and a restart in Endless assessed (2026-12-29)
+
+Asked for: "when tryng to restart the knee in endless, it took me back to level one please assess", and while that was
+being looked into: "also brush over the organ art to make it blend better with the rest of the game, improve the look
+of the vessels". The first is an assessment: nothing in the game was changed for it. The second is built and tested,
+and was committed to main the same day on the owner's word, in one commit with the fix of the next section: not
+pushed, not released.
+
+- **The restart in Endless, assessed (no change made).** Reproduced on the dev server with real clicks, from a save
+  holding an endless run at stage 10, the knee (.claude/qa-harness/live/endless-restart.mjs). Two of the three ways to
+  begin an organ again do what was asked on 2026-12-27 ("when player fails on endless run, have him restart that organ
+  and not from the beginning"): after a fall, "Try the knee again" gives stage 10, the knee, wave 1, full health; and
+  a fall, the page loaded anew and Continue gives the same. The third does not: Menu, "Restart this organ" (its small
+  print: "the endless run ends: it asks first"), then "End it and start again" on the page that asks, ends the run and
+  begins a new one at stage 1, the heart ("A new endless run, from the heart."). That is the button a player reaches
+  for to restart the knee, and what the owner met. Cause: the change of 2026-12-27 gave the new behaviour to the
+  fall's own screen (`stageAgain`, src/main.ts) and left the menu's button with the rule from before it (`askRestart`,
+  the 'abandon' page, then `closeEndlessRun(); restart()`). No test covers either way. Proposed, not built: in an
+  endless run the menu's "Restart this organ" begins the stage again (its first wave, full health) and counts as a
+  fall where the run stands, so the leaderboard still takes a run once, where it first falls, and a restart cannot be
+  used to dodge that; ending the run and beginning at the heart stays, under its own name. (Built later the same day,
+  on the owner's "Fix the restart": the next section.)
+- **A pen over the organ paintings** (src/pictures.ts `ORGAN_BRUSH`, `brushedOrgan`, `drawOrganPicture`). The eleven
+  paintings are gone over with the game's pen when they are drawn, as the painted sprites were on 2026-12-28: a pen
+  line in place of the pale edge, hatching where a painting is dark and on its side away from the light, a little less
+  colour (`gap` 3, `lw` 0.36, `wash` 0.84, `tone` -0.2, `contour` 1.3, `form` 22: set wider apart and heavier than the
+  sprites' 1.8 and 0.3, an organ being many times a pathogen's size). The files in src/art are untouched, the
+  gallbladder with them. One gone-over picture for an organ and a sharpness, the size of the painting and not of the
+  plate, made once and kept (three at most). Everything made from an organ's picture has it: the organ on the map with
+  its bruises, its beat and its shadow, the small pictures of the atlas, the organ picker, the Continue card and the
+  top bar, and the title's heart. The pen is run at the sharpness the organ is drawn at, from half a pixel to two
+  pixels to the map unit (`ORGAN_PEN`; the paintings themselves hold between one and two). First built never under one
+  and up to three: see what it costs, below.
+- **The vessels drawn anew** (src/vesselArt.ts, new; src/draw.ts). The picture only: a vessel is as wide as it was and
+  runs where it ran (the outline 18 and the wall 13 beyond the lumen, pinned in a test). Until now its wall was
+  hatched with one small tile of slanting lines, the same way up whichever way the vessel ran; its outline was a line
+  of one weight; its shades were the same reds under every colouring; its lumen was two flat bands and a hard white
+  stripe, nearly white under the colouring worn by default; and a pale halo with a plain edge lay round it. Now:
+  - the outline is a pen line of two weights, thin toward the light (the upper left) and heavy away from it;
+  - the wall is washed and made round, deeper away from the light, and its muscle is drawn fibre by fibre across it: a
+    stroke every 4.8 units on each wall, placed by a fixed hash of its number (no chance: the same on every visit, and
+    the same along a stem two routes share), darker away from the light, with the fine line where the muscle ends;
+  - the lumen is shaded round: the lit wall's narrow shadow in it, a deeper tone where it turns from the light, a pale
+    core toward the light, a broken shine, the lining's own line and its cells' nuclei;
+  - every shade is made from the colouring worn (`vesselTones`), so the six colourings of the shop are shaded in their
+    own colour, where they were shaded in red;
+  - the colouring worn by default is a rose (`VESSEL_LOOKS.plain` '#cf8e80', '#edc6ba', '#f6ddd2'; was '#d59a8b',
+    '#f0d3c8', '#f7e6dc'), still the palest of the reds: it read as a white pipe on the plate;
+  - under all the vessels of a map at once, the tissue is left pale either side of them, fading out in four steps, and
+    their shadow falls down and to the right: each step one stroke of every vessel, so nothing is doubled where two
+    share a stem and no vessel's clearing lies over another;
+  - a fork's knot wears the colouring, with the wall's fibres round it (it was rose under every colouring);
+  - between waves, a vessel nothing comes up in the coming wave is left drawn but not coloured in: its lumen goes to
+    the paper's colour, its wall and its line stand back a little (`paintQuietVessel`). It was one flat cream band
+    over wall and line, each vessel by itself and twice as strong on a shared stem. (Tried first in the tissue's own
+    colour: the knee's vessels then read as blue ones.)
+  What never changes about a vessel's body (its fibres, the two fine lines, the nuclei) is traced once and kept, since
+  a vessel that is looked at is drawn again on every frame (19 draws; a test holds it under 23). No rule changed:
+  `CONFIG` and the rules stamp (ui8uy6) are as released, and the drawing takes nothing from chance or from the game's
+  run of numbers.
+- **What it costs** (this Mac; the windowless Chrome, and Apple's engine through a WKWebView: for comparing the tree
+  with the release, not for what a player's browser does). A wave's frames are as they were. At 2880×1800 in Chrome,
+  the middle frame of 300 on the heart, the liver and the knee: 15.5, 17.9, 16.7 ms on the release, 14.1, 17.5, 14.9
+  ms now; with the mouse on a vessel 156, 93, 99 ms and 163, 92, 100 ms (the looked-at vessel's whole body is drawn on
+  every frame, before as now; what it costs in a player's own browser was not measured). At an iPhone 14's size, the
+  mean of 120 frames on the heart, the liver, the skin and the knee: in Chrome 6.5, 22.0, 29.6, 32.1 → 6.4, 20.9,
+  28.9, 30.3 ms; in Apple's engine 7.5, 11.5, 20.6, 22.4 → 7.1, 11.2, 18.0, 21.6 ms. A level's first frame, in which
+  the kept picture of the map and the organ's picture are made: at 2880×1800 in Chrome 93, 235, 117 → 102, 247, 134
+  ms; at the iPhone's size in Chrome 68, 210, 64, 49 → 72, 212, 66, 48 ms, in Apple's engine 64, 270, 91, 81 → 63,
+  274, 126, 108 ms. An organ's whole picture, made anew (timed on the heart, the liver and the skin): 9 to 28 ms on
+  the release in either engine at any sharpness; now up to 61 ms in Chrome (the liver at two pixels to the unit,
+  815,000 pixels to go over; the pen alone 46 ms there, and 195 ms with the processor slowed four times), and in
+  Apple's engine 38 ms for the heart, 85 ms for the liver and about 250 ms for the skin at two pixels, 148 ms for the
+  skin at one and a half. The stomach's painting is the largest (869,000 pixels at two) and was not timed. Apple's
+  engine is uneven at this: the pen run twice in one page at two pixels took 31 and 119 ms over the heart, 241 and 53
+  ms over the skin, 135 and 30 ms over the knee, 73 and 73 ms over the liver (my reading: its compiler gives the pen's
+  loop up and takes it back; Chrome's two runs were 46 and 49 ms over the liver). An organ is gone over once when its
+  level opens (usually in an idle moment before: `prepareOrgan`) and again when the view leans in past a half step of
+  sharpness, up to two pixels to the unit; at a phone's size it is drawn at half a pixel to the unit, a quarter of the
+  pixels of one to the unit, where the liver's pen took 21 ms in Chrome and 23 ms in Apple's engine. As first built
+  (never under one pixel to the unit, up to three) the pen over the liver at three took 88 to 101 ms in Chrome and,
+  five times in one page, 141, 151, 313, 665 and 668 ms in Apple's engine, and the eleven small pictures of the atlas
+  115 ms together (427 ms slowed four times); with the limits as they are the eleven take 64 ms (169 ms slowed; 71 ms
+  in Apple's engine, 122 ms there before). The same piece of the liver and of the heart, shown at three pixels to the
+  unit from a picture gone over at two, was looked at beside one gone over at three: a little softer, nothing else.
+  The small pictures gone over at half a pixel were looked at beside those gone over at one: a slightly firmer line,
+  nothing else.
+- **Looked at** (dev server, real pages, no errors on any): all eleven maps between waves at 1440×900, the heart and
+  the liver also at twice that sharpness, and the resting vessels on the heart, the spleen, the lymph node and the
+  knee; a wave on the heart, the liver and the lymph node, and on the kidney and the marrow wearing the blue and the
+  gold colouring; the liver at 5 of 24 health (its bruises over the gone-over painting) with a vessel looked at; the
+  title page (its heart, the Continue card), the atlas's eleven pictures and the Defend page, reached by real clicks;
+  at phone sizes by the harness, between waves and in a wave, in Chrome (iPhone 14, iPhone SE, the smallest Android)
+  and in Apple's engine (iPhone 14, iPhone SE), on the heart, the liver and the knee or the spleen: the same picture
+  in both engines. Before-and-after pictures are in .claude/previews/organ-vessels/ (local).
+- **Tests**: every test passed (1525: 1503 at the release, 22 new), types clean. The production build was made in a
+  scratch folder (dist/ still holds the release) and holds no development hook. New: tests/vessels.test.ts (15: the
+  fibres, the widths, the two-weight line, every shade from the colouring for all seven, the lumen, a looked-at
+  vessel's draws, the ground, the fork's knot, the resting vessel, the default colouring) and eight in
+  tests/brush.test.ts (the pen's settings beside the sprites', what it does to bare pixels, its sharpness, one kept
+  picture of the painting's size, the organ on the map made from it); the test that said the organs' paintings are not
+  gone over is removed. Written before the code and seen to fail, but for two: that the fibres are the same twice over
+  passed on a stand-in that drew none, and the veil where a vessel runs off the map pins what was there.
+- **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView); the production
+  build in a browser; an organ whose painting does not come (the drawing in code that stands in for it) beside the new
+  vessels; the Infect modes, a duel and the Daily Outbreak (their maps are drawn by the same code); how the view
+  leaning in past two pixels to the unit looks on a real screen; the title page's own vessels, which are another,
+  simpler drawing and were left as they are; the owner's verdict on the look.
+- **Committed, not released.** Committed to main on 2026-12-29 on the owner's word ("Commit the working tree changes
+  with a sensible message."), after the before-and-after pictures were shown, in one commit with the restart fix of
+  the next section: src/draw.ts, src/looks.ts, src/pictures.ts, src/vesselArt.ts, tests/brush.test.ts,
+  tests/vessels.test.ts and the three records. Not pushed. The live site and the itch.io ZIP are the release of
+  2026-12-29 (main c69ff82), with the organs as painted and the vessels as they were.
+
+## The menu's Restart in an endless run begins the organ again (2026-12-29)
+
+Asked for: "Fix the restart": the owner's answer to the assessment in the section above ("when tryng to restart the
+knee in endless, it took me back to level one please assess"). Built and tested beside the organ pen and the vessels,
+and committed to main with them the same day on the owner's word: not pushed, not released.
+
+- **What it does now.** In an endless run, Menu and then "Restart this organ" begins the stage in play again: the same
+  organ at the same stage, from its first wave, at full health, and the run goes on. (It ended the run and began a new
+  one at stage 1, the heart.) Its small print says so: "from its first wave: the run goes on" (was "the endless run
+  ends: it asks first"). With a run worth asking about (past stage 1, or with something built or fought) it asks
+  first, on the page that used to ask "End this endless run?" (src/gameMenu.ts `stageRestartHtml`): "Restart the
+  knee?", what happens, what it costs, and three buttons: "Restart the knee" (stage 10 again, from its first wave),
+  "End the run" (a new run, from the heart: what the page's one choice did, now under its own name) and "Carry on",
+  where the keyboard's focus starts. At stage 1 with nothing done there is nothing to ask, and the stage begins again
+  at once.
+- **What it costs: a fall, once a wave of the stage is cleared** (src/career.ts `restartFalls`, `restartStage`). A
+  restart gives back the health the cleared waves cost, so it is settled as the fall it stands in for, by the code
+  that settles an organ that fails (`onOrganEnd`): the waves survived are paid, the run takes its place on its board
+  where it stands with one more fall (one place for a run, its furthest, as before), it is counted among the career's
+  losses, and what the stage dosed breeds resistance. The run is ranked there if it had not fallen before (once a run,
+  where it first falls: src/main.ts `restartStageNow`). So a restart cannot be used to keep a fall off the board or to
+  put the ranking off. On the stage's first wave it costs nothing and nothing is recorded: none of its waves is
+  cleared, and a restart gives back nothing that "Retry this wave" (free in an endless run, as before) does not give.
+- **The page gives the figures before the choice**: the gold the waves survived will pay (`wavesGold`: the sum
+  `onOrganEnd` pays, now one function for both) and what being ranked here will do to the ranking, worked out as it
+  will be applied (`endlessDelta`, through `applyRated`, which holds a ranking inside its bounds). For a run that has
+  fallen before, the page says the board keeps the run's furthest point and counts one more fall, and says nothing of
+  ranking. The note on the map afterwards is short ("Stage 10 again: the knee is at full health. Counted as a fall."),
+  since a note stays 2.6 seconds: as first built it carried the gold and the ranking too, 21 words. It adds only what
+  no page said: resistance bred by the stage's doses.
+- **What is as it was.** After a fall, "Try the knee again", and Continue after the page is loaded anew (both begin
+  the knee again; they and the menu's restart now put the stage on the screen by one function, `stageFromItsStart`).
+  "New run" on the fall's screen. "Retry this wave". The menu's Restart in an organ of the career, a Daily Outbreak
+  and a duel. Leaving a run from the title for another game (it asks, and the run goes on its board). Ending a run
+  from the page still puts it on its board and ranks it if it never fell (`closeEndlessRun`); the page's words for
+  that button are now only "a new run, from the heart", where the old page said the run goes on the leaderboard. No
+  rule or number of the fight changed: `CONFIG` and the rules stamp (ui8uy6) are as released. Nothing new is stored:
+  the stage's start is the bare marker a fall leaves (now made by one function, `stageStart`), so saves are read and
+  written as they were.
+- **Tests**, written before the code and seen to fail, but for the three named. tests/career.test.ts, seven: the knee
+  as stage 10 and not the heart as stage 1, after a save and a load too; a fall where the run stands, in a wave and
+  between waves (paid, on the board, the run's falls, a loss, settled once); a second restart is the run's second fall
+  and an organ that then fails its third, one place on the board; the first wave costs nothing and leaves the stage as
+  it began, and a run that fell before is still known to have; the gold is one sum for the page and for the fall, with
+  the funding research; a counted restart breeds resistance and a free one none; a game that is no endless stage in
+  play is left as it is. tests/redundancy.test.ts, four: the menu's small print, one row as in a career and no line of
+  40 letters on a phone; the page's three buttons and what the run keeps; what it costs with its figures, for a first
+  fall, a later one and none; and src/main.ts read as text (the menu's Restart leads to the stage's restart, the page
+  is given the figures as they will be applied, the note is short, and only "End the run" ends the run). The three:
+  the game left as it is passed on the empty stand-in, and the resistance test and the line that reads the note's
+  resistance clause were written after the code. Each was then seen to fail with its behaviour taken out, and the
+  files were put back as they were (checked by their checksums). Every test passed (1536: 1525 before this, 11 new;
+  the eight files of the balance lab are skipped unless asked for, as always), types clean.
+- **Checked by real clicks** on the dev server, in a windowless Chrome with storage of its own (no saved progress of
+  the owner's was touched), from a save with a run waiting at stage 10, the knee
+  (.claude/qa-harness/live/menu-restart.mjs; no page errors). (1) First wave, nothing cleared: the page says it costs
+  nothing; "Carry on" leaves the game as it was; "Restart the knee" gives stage 10, the knee, wave 1, full health, and
+  the gold, the board, the losses and the ranking are as they were. (2) Wave 4 being fought at 5 of 20 health, three
+  waves' gold earned: the page says a fall, 18 gold, ranking +25; then stage 10, the knee, wave 1, 20 of 20, fell
+  once; gold up by 18, a new entry on the board (9 stages, 3 waves into the next, fell once), one more loss, the
+  ranking up by 25 as the page said. (3) Between waves 1 and 2, one wave's gold earned: the page says the board keeps
+  the run's furthest point and counts one more fall, 6 gold, nothing of ranking; then fell twice, gold up by 6, the
+  run's one entry now with two falls, the ranking as it was. (4) The page loaded anew, Continue: stage 10, the knee,
+  wave 1, fell twice. (5) The organ fails, "Try the knee again": stage 10, fell three times, as before the change. (6)
+  Wave 3 being fought, Restart, "End the run": stage 1, the heart, "A new endless run, from the heart."; the run keeps
+  its one entry on the board. (7) Stage 1 with nothing done: no page, "Stage 1 again: the heart is at full health."
+  (8) An organ of the career (the kidney, wave 3 being fought): no page, wave 1, "A fresh start: the kidney is at full
+  health.", as before. (9) Wave 4 being fought in a stage where two antibiotics had been used (set by the development
+  hook): the note reads "Stage 10 again: the knee is at full health. Counted as a fall. Resistance grew: Staph 10%, E.
+  coli 10%.", the save holds both, and the knee begun again is fought under them. By the keyboard: Escape opens the
+  menu, the arrows reach "Restart this organ", Enter opens the page with the focus on "Carry on"; Enter there and
+  Escape both go back to the menu with the focus on "Restart this organ"; the up arrow twice and Enter restarts the
+  knee.
+- **The production build**, made in a scratch folder (dist/ still holds the release) and served from this Mac: none of
+  the development hooks is in it. By real clicks in the windowless Chrome
+  (.claude/qa-harness/live/menu-restart-prod.mjs: a save made on the dev server, the knee at stage 10 in the build
+  phase of wave 3 with two waves' gold earned, copied into the built page's own storage): the page says a fall, 12
+  gold, ranking +25; "Restart the knee" gives stage 10, the knee, wave 1, 20 of 20, and clears away the boss's
+  introduction card that was open; the save then holds 12 gold, the run on its board at 9 stages and 2 waves with one
+  fall, and the ranking at 1025; asked again on the first wave it costs nothing, and "End the run" there begins a new
+  run at the heart. No errors. The same clicks on the released build (dist/, served the same way) show what the owner
+  met: "End this endless run?", with "End it and start again" its one choice.
+- **Phones, by touch** (.claude/qa-harness/phone/menurestart.mjs; wave 4 being fought): in Chrome at the sizes of an
+  iPhone SE (667×331), an iPhone 13 mini, an iPhone 14, the small Android (640×280), a Galaxy S (780×280) and a Pixel
+  8, and in Apple's engine at the three iPhones' sizes: the page stands wholly in sight, each of its three buttons can
+  be touched (201×36 at the smallest), the harness's audit finds nothing cut, covered, overlapping or too small, and
+  "Restart the knee" gives stage 10, wave 1, full health, no errors. With the longest names and figures in Chrome (the
+  bone marrow at stage 17 in a run that fell before, at the iPhone SE's size and the small Android's; the lymph node
+  at stage 19 with a first fall, at the small Android's): still wholly in sight. Found in passing and not from this
+  change, both left as they are: on the two Androids 280 px high, the menu's own first page scrolls by 3 px in a wave
+  (it shows 252 of 255), and the released tree does the same at the smaller of them, measured with the changes
+  stashed; and on a wide screen a boss's introduction card ("A new boss") that is open when the menu is opened stays
+  where it is, the menu's plate lying over its words with its picture in view beside it, the same on the released
+  build (looked at on both). A phone held upright shows only "Play full screen": there is no menu to check.
+- **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView). The production
+  build in Apple's engine or at phone sizes (the dev server was used for those). A whole endless stage played by hand
+  to a restart (the waves were set by the development hook, and the gold earned put in by hand).
+- **Left as they are.** The Endless page ("fall, and you try that organ again. A run is ranked once, where it first
+  falls.") and "How to play" ("Fall, and you retry that organ.") say nothing of a restart from the menu: the page that
+  asks says what it costs, when it matters. The replay of a stage given up this way is not kept, as with a restart in
+  the career.
+- **Committed, not released.** Committed to main on 2026-12-29 on the owner's word ("Commit the working tree changes
+  with a sensible message."), in one commit with the art of the section above; every test passed in the run just
+  before it (1536). The run before that one lost a single test to time and none to an assertion: the Mac slept under
+  its closed lid from 18:09 to 18:19 (the power log's 'Clamshell Sleep'), and that test's clock ran through the sleep
+  (497 s on it, a sleep of 498 s). The fix's files: src/career.ts, src/gameMenu.ts, src/main.ts, tests/career.test.ts,
+  tests/redundancy.test.ts and the three records. Not pushed. The live site and the itch.io ZIP are the release of
+  2026-12-29 (main c69ff82), where the menu's Restart in an endless run still ends the run.

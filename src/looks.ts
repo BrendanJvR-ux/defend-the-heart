@@ -1,9 +1,10 @@
 // The cosmetics' colours, shared by the map (draw.ts wears them) and the laboratory's collection (labUi.ts previews
 // them), so a preview shows the very colours the map will take.
 
-/** The vessel colourings: wall wash, lumen, lumen centre. */
+/** The vessel colourings: wall wash, lumen, lumen centre. (`plain`, the one worn until another is chosen, was nearly
+ *  white in the lumen until 2026-12-29 and read as a pale pipe on the plate: it is a rose now, still the palest red.) */
 export const VESSEL_LOOKS: Record<string, [string, string, string]> = {
-  plain: ['#d59a8b', '#f0d3c8', '#f7e6dc'],
+  plain: ['#cf8e80', '#edc6ba', '#f6ddd2'],
   vesselCrimson: ['#c8665a', '#e09a8c', '#eebcb0'],
   vesselBlue: ['#9fb4cf', '#c6d4e6', '#dae4f0'],
   vesselInk: ['#b9b0a4', '#d9d2c6', '#e8e2d8'],

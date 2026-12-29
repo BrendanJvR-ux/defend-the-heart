@@ -32,6 +32,7 @@ import { whiteCellArt, neutrophilArt, lymphocyteArt, basophilArt, mastCellArt } 
 import { Viewport, roundOut, covers, type Rect } from './viewport';
 import { paintTissue, tissuePalette } from './tissueWorld';
 import { VESSEL_LOOKS, AURAS, PAPERS } from './looks';
+import { paintVesselBody, paintVesselGround, paintJunction, paintQuietVessel, tissueVeil } from './vesselArt';
 import { touchScreen } from './text';
 import { strengthOf, crowdShare, crowdOf, projected, countsOf, inflammationOf, type Projection, type Inflammation } from './placement';
 import { drawSpecials, drawStretches, drawGhostUnder, drawWalls, lossTag, crowdMark, drawTroubles, drawPathogenAims, drawInflammation, inflMark, INFLAMED, sealAt, sealRooms, pulseVessel, forgetPulses, type GhostLook } from './placeArt';
@@ -234,8 +235,10 @@ function leadPath(ctx: CanvasRenderingContext2D, v: Vessel, from = 0, to = Infin
   ctx.beginPath();
   for (let i = Math.floor(from / 8); i <= n; i++) i === Math.floor(from / 8) ? ctx.moveTo(pts[i].x, pts[i].y) : ctx.lineTo(pts[i].x, pts[i].y);
 }
-function course(ctx: CanvasRenderingContext2D, v: Vessel, lead = false) {
-  ctx.beginPath();
+/** A vessel's course as a new path (`lead`: with the stretch before the map). */
+function course(ctx: CanvasRenderingContext2D, v: Vessel, lead = false) { ctx.beginPath(); courseOn(ctx, v, lead); }
+/** The same, added to the path being traced: several vessels can then be stroked as one. */
+function courseOn(ctx: CanvasRenderingContext2D, v: Vessel, lead = false) {
   if (lead) { const pts = leadIn(v); ctx.moveTo(pts[pts.length - 1].x, pts[pts.length - 1].y); for (let i = pts.length - 2; i >= 0; i--) ctx.lineTo(pts[i].x, pts[i].y); }
   else ctx.moveTo(v.cx[0], v.cy[0]);
   for (let i = 2; i < v.cx.length; i += 2) ctx.lineTo(v.cx[i], v.cy[i]);
@@ -350,63 +353,16 @@ let look: Look = {};
 // (the colourings, glows and papers themselves are in looks.ts, shared with the laboratory's previews)
 export function setLook(l: Look) { look = { ...l }; restLayer = null; }
 
-/** A line along the vessel, `off` units to one side of its centre (positive: to its left as it runs in). */
-function alongside(ctx: CanvasRenderingContext2D, ves: Vessel, off: number, from = 0, to = ves.length) {
-  ctx.beginPath();
-  for (let d = from, first = true; d <= to + 0.1; d += 7) {
-    const q = pointAt(ves, Math.min(d, to)), x = q.x - Math.sin(q.angle) * off, y = q.y + Math.cos(q.angle) * off;
-    if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
-  }
-}
-/** Shade within the lumen: a stroke nudged towards (dx, dy), only as far as stays inside the vessel. */
-function nudged(ctx: CanvasRenderingContext2D, ves: Vessel, dx: number, dy: number, col: string, width: number, lead = false) {
-  ctx.save(); ctx.translate(dx, dy); ctx.strokeStyle = col; ctx.lineWidth = width; course(ctx, ves, lead); ctx.stroke(); ctx.restore();
-}
 /** How much wider than the game's own measure a vessel is drawn (its wall is thicker again): the picture only, every
  *  distance the game reckons with is unchanged, and the drawing keeps to the route's own centre line. */
 export const VESSEL_DRAW = 1.16;
 /** A vessel's drawn width. */
 export const drawnWidth = () => CONFIG.vesselRestWidth * VESSEL_DRAW;
-/** A vessel's body, pen and wash: a heavy outline, the muscular wall hatched and banded, the lining's fine edge, and a
- *  rounded lumen with a wet shine. `rest`: drawn once onto the kept picture of the map, with the vessel's shadow on
- *  the tissue, the paper left a little clear round it, and its course carried on beyond the map's edge. */
+/** A vessel's body, pen and wash, in the colouring worn (vesselArt.ts). `rest`: drawn once onto the kept picture of
+ *  the map, with its course carried on beyond the map's edge (its shadow and the paper left clear round it are laid
+ *  there for all the vessels together, before any body). */
 function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, hover: boolean, rest = false) {
-  const [wash, lumen, centre] = VESSEL_LOOKS[look.vessel ?? 'plain'] ?? VESSEL_LOOKS.plain;
-  const run = () => course(ctx, ves, rest);
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (hover) { ctx.strokeStyle = 'rgba(74,184,216,0.35)'; ctx.lineWidth = w + 40; run(); ctx.stroke(); }
-  if (rest) {
-    // the tissue left pale either side, so the vessel stands clear of the ground; then its shadow, down and right
-    ctx.strokeStyle = 'rgba(252,243,228,0.2)'; ctx.lineWidth = w + 84; run(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(252,243,228,0.26)'; ctx.lineWidth = w + 48; run(); ctx.stroke();
-    ctx.save(); ctx.translate(6, 9); ctx.strokeStyle = 'rgba(62,32,22,0.28)'; ctx.lineWidth = w + 22; run(); ctx.stroke(); ctx.strokeStyle = 'rgba(62,32,22,0.12)'; ctx.lineWidth = w + 38; run(); ctx.stroke(); ctx.restore();
-  }
-  // the outline, then the wall: a wash, cross-hatched, darker along its lower side
-  ctx.strokeStyle = C.ink; ctx.lineWidth = w + 18; run(); ctx.stroke();
-  ctx.strokeStyle = wash; ctx.lineWidth = w + 13; run(); ctx.stroke();
-  const hp = hatchPattern(ctx);
-  if (hp) { ctx.globalAlpha = 0.62; ctx.strokeStyle = hp; ctx.lineWidth = w + 13; run(); ctx.stroke(); ctx.globalAlpha = 1; }
-  ctx.save(); ctx.translate(1.6, 2.2); ctx.strokeStyle = 'rgba(90,30,30,0.2)'; ctx.lineWidth = w + 11; run(); ctx.stroke(); ctx.restore();
-  // the wall's muscle: fine broken lines along it, and short bands across it
-  ctx.save(); ctx.setLineDash([9, 6]); ctx.lineWidth = 0.9; ctx.strokeStyle = 'rgba(70,30,26,0.45)';
-  for (const side of [-1, 1]) { alongside(ctx, ves, side * (w / 2 + 4.4)); ctx.stroke(); }
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(70,30,26,0.3)'; ctx.lineWidth = 0.9; ctx.beginPath();
-  for (let d = 5; d < ves.length; d += 11) { const q = pointAt(ves, d), nx = -Math.sin(q.angle), ny = Math.cos(q.angle); for (const side of [-1, 1]) { ctx.moveTo(q.x + nx * side * (w / 2 + 1.6), q.y + ny * side * (w / 2 + 1.6)); ctx.lineTo(q.x + nx * side * (w / 2 + 5.6), q.y + ny * side * (w / 2 + 5.6)); } }
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(35,26,20,0.68)'; ctx.lineWidth = w + 1.8; run(); ctx.stroke();
-  ctx.strokeStyle = lumen; ctx.lineWidth = w; run(); ctx.stroke();
-  // the lumen made round: a deeper tone towards the lower right, the paler core up and left, and a thin wet shine
-  const k = w * 0.08;
-  nudged(ctx, ves, k, k, 'rgba(150,62,58,0.2)', w * 0.82, rest);
-  nudged(ctx, ves, -k * 0.6, -k * 0.6, centre, w * 0.56, rest);
-  nudged(ctx, ves, -w * 0.15, -w * 0.15, 'rgba(255,255,255,0.5)', Math.max(1.5, w * 0.1), rest);
-  // the inner lining (endothelium): a fine ink line just inside each wall, its cells' nuclei bulging into the blood
-  ctx.strokeStyle = 'rgba(35,26,20,0.32)'; ctx.lineWidth = 0.7;
-  for (const side of [-1, 1]) { alongside(ctx, ves, side * (w / 2 - 1.8)); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(120,50,70,0.4)';
-  for (let d = 14, i = 0; d < ves.length; d += 27, i++) { const q = pointAt(ves, d), side = i & 1 ? 1 : -1, x = q.x - Math.sin(q.angle) * side * (w / 2 - 2.4), y = q.y + Math.cos(q.angle) * side * (w / 2 - 2.4); ctx.beginPath(); ctx.ellipse(x, y, 3.2, 1.3, q.angle, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
+  paintVesselBody(ctx, ves, w, VESSEL_LOOKS[look.vessel ?? 'plain'] ?? VESSEL_LOOKS.plain, { run: () => course(ctx, ves, rest), hover, lead: rest ? leadIn(ves) : undefined });
 }
 /** Where a vessel comes onto the map, on the kept picture: beyond this point it lies deep in the tissue (a veil of
  *  the tissue's own colour over it, thicker the farther out), and a fold of tissue lies across it where it surfaces,
@@ -414,7 +370,7 @@ function drawVesselBody(ctx: CanvasRenderingContext2D, ves: Vessel, w: number, h
 function drawVesselMouth(ctx: CanvasRenderingContext2D, ves: Vessel, w: number) {
   const pts = leadIn(ves), q = pointAt(ves, 0), P = tissuePalette(LEVEL.id);
   const out = pts[Math.min(pts.length - 1, 40)], g = ctx.createLinearGradient(q.x, q.y, out.x, out.y);
-  const veil = (a: number) => `rgba(${[0, 1, 2].map((i) => Math.round(242 * 0.55 + Number(P.base.split(',')[i]) * 0.45)).join(',')},${a})`;
+  const veil = (a: number) => tissueVeil(P.base, a);
   g.addColorStop(0, veil(0.4)); g.addColorStop(1, veil(0.66));
   ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   ctx.strokeStyle = g; ctx.lineWidth = w + 64; leadPath(ctx, ves, 0); ctx.stroke();
@@ -500,6 +456,7 @@ function restingMap(ctx: CanvasRenderingContext2D, t: number, fighting: boolean)
   if (paperTint) { x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = paperTint[1]; x.fillStyle = paperTint[0]; x.fillRect(ext.x, ext.y, ext.w, ext.h); x.restore(); }
   const w = drawnWidth();
   VESSEL_IDS.forEach((v, i) => vesselTwigs(x, VESSELS[v], w, 17 + i * 31));
+  paintVesselGround(x, () => { x.beginPath(); for (const v of VESSEL_IDS) courseOn(x, VESSELS[v], true); }, w); // (under them all, each step one stroke)
   for (const v of VESSEL_IDS) drawVesselBody(x, VESSELS[v], w, false, true);
   for (const v of ENTRY_IDS) drawVesselMouth(x, VESSELS[routesOf(v)[0]], w);
   groundShadow(x, LEVEL, organScale()); // the organ's weight on what lies under it
@@ -693,20 +650,12 @@ function drawVessel(ctx: CanvasRenderingContext2D, s: State, v: VesselId, view: 
   ctx.restore();
 }
 
-/** Where a vessel forks: a rounded knot in the vessel wall so the split reads as one vessel becoming two. */
+/** Where a vessel forks: a rounded knot in the vessel wall so the split reads as one vessel becoming two, drawn as the
+ *  vessels are and in the colouring they wear (vesselArt.ts). */
 function drawJunction(ctx: CanvasRenderingContext2D, s: State, v: VesselId) {
   const q = pointAt(VESSELS[v], forkAt(v));
   const sib = routesOf(entryOf(v)).find((r) => r !== v)!;
-  const w = Math.max(vesselWidth(s, v), vesselWidth(s, sib)) * VESSEL_DRAW;
-  ctx.save();
-  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(q.x, q.y, w / 2 + 9, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e6c2b6'; ctx.beginPath(); ctx.arc(q.x, q.y, w / 2 + 6.5, 0, Math.PI * 2); ctx.fill();
-  const hp = hatchPattern(ctx);
-  if (hp) { ctx.globalAlpha = 0.45; ctx.fillStyle = hp; ctx.fill(); ctx.globalAlpha = 1; }
-  ctx.fillStyle = 'rgba(35,26,20,0.55)'; ctx.beginPath(); ctx.arc(q.x, q.y, w / 2 + 0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#efd2c6'; ctx.beginPath(); ctx.arc(q.x, q.y, w / 2, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f2ddd2'; ctx.beginPath(); ctx.arc(q.x, q.y, w * 0.28, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  paintJunction(ctx, q.x, q.y, Math.max(vesselWidth(s, v), vesselWidth(s, sib)) * VESSEL_DRAW, VESSEL_LOOKS[look.vessel ?? 'plain'] ?? VESSEL_LOOKS.plain);
 }
 
 /** The heart at rest, at the origin: great vessels, auricles, chambers, coronary arteries and veins,
@@ -833,8 +782,8 @@ function organImages(px: number, L: LevelDef = LEVEL) {
   const img = document.createElement('canvas'); img.width = img.height = size;
   const x = img.getContext('2d')!; x.scale(px, px);
   const c = { x: ORGAN_HALF, y: ORGAN_HALF };
-  const art = drawOrganPicture(x, L.id, c.x, c.y); // (its painted picture; the drawings in code stand in for one that is not there)
-  if (art) { /* already in ink and watercolour, with its own light */ }
+  const art = drawOrganPicture(x, L.id, c.x, c.y, px); // (its painted picture, gone over with the pen: pictures.ts; the drawings in code stand in for one that is not there)
+  if (art) { /* in ink and watercolour, with its own light */ }
   else if (L.id === 'heart') { x.translate(c.x, c.y); drawHeartBody(x); }
   else if (L.id === 'lungs') drawLungs(x, c, 1, 0);
   else if (L.id === 'liver') drawLiver(x, c, m.rx, m.ry, 1, 0);
@@ -1172,15 +1121,19 @@ function previewing(s: State): boolean {
   }
   return true;
 }
-/** Between waves, the vessels that stay quiet in the coming one are washed back into the paper (under the organ and the
- *  sites, which stand on them). A quiet branch of an active trunk is left alone: they share the stem. */
+/** Between waves, the vessels that stay quiet in the coming one are left drawn but not coloured in: their lumen goes
+ *  to the paper's colour, and wall and line stand back a little (vesselArt.ts; under the organ and the sites, which
+ *  stand on them). A quiet branch of an active trunk is left alone: they share the stem. */
 function drawQuietVessels(ctx: CanvasRenderingContext2D, s: State) {
   if (!previewing(s)) return;
   const entries = new Set<VesselId>();
   for (const sp of previewSpawns) if (VESSELS[sp.vessel]) entries.add(entryOf(sp.vessel));
   if (!entries.size) return;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(240,231,211,0.5)';
-  for (const v of VESSEL_IDS) if (!entries.has(entryOf(v))) { ctx.lineWidth = vesselWidth(s, v) * VESSEL_DRAW + 8; course(ctx, VESSELS[v]); ctx.stroke(); }
+  // (those of one width are traced together: a stem two routes share is veiled once)
+  const byWidth = new Map<number, VesselId[]>();
+  for (const v of VESSEL_IDS) if (!entries.has(entryOf(v))) { const w = vesselWidth(s, v) * VESSEL_DRAW, of = byWidth.get(w); if (of) of.push(v); else byWidth.set(w, [v]); }
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, vs] of byWidth) paintQuietVessel(ctx, () => { ctx.beginPath(); for (const v of vs) courseOn(ctx, VESSELS[v], false); }, w);
   ctx.restore();
 }
 /** Between waves, the routes themselves: the vessels the next wave comes up carry chevrons flowing towards the organ

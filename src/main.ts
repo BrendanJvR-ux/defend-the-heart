@@ -35,7 +35,7 @@ import { honoursHtml, atlasHtml, atlasOrganHtml, sealCount, guideHtml, guideEntr
 import { startTitle, stopTitle, setTitleMood, repaintTitle } from './titleScene';
 import { loadPictures } from './pictures';
 import { refreshIcons } from './icons';
-import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, endlessOpen, type Career, type KV, type UpgradeId,
+import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, restartStage, restartFalls, wavesGold, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, endlessOpen, type Career, type KV, type UpgradeId,
   dailyStreakNow, storageState, loadState, starsOf, organStars, refreshContracts, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
 import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
 import { placeCallout, pickSpot, playCircles, mapBox, organBox, OFF_ORGAN, edgeSpots, entrances, courses, sideSpot, sideWidth, columnFor, type Spot, type Circle, drawnSize, putCard } from './callout';
@@ -83,7 +83,7 @@ import { IGG_SKIN_OF } from './nodeArt';
 import { setUpLandscape, whenUpright, keepInPlace, stayAwake } from './orientation';
 import { loadSettings, saveSettings, applySettings, watchSystemMotion, settingsHtml, keyName, keyLabel, pressesControl, assignable, bindKey, DEFAULT_KEYS, slowerQuality, autoStep, autoGraphics, QUALITY_NAME, type Settings, type KeyAction } from './settings';
 import { howToPlayHtml } from './howto';
-import { gameMenuHtml, pausedCardHtml } from './gameMenu';
+import { gameMenuHtml, pausedCardHtml, stageRestartHtml } from './gameMenu';
 import { organSummaryHtml, careerStatsHtml, spreadNoteHtml, damageShare } from './summary';
 import { organsHtml } from './organsPage';
 import { dailyBestText, dailyFor, dailyOfSave, dailyPerks, applyDaily, today, untilNextText, featuredOf, dailyRating, DAILY_MODS, dailyGold, dailyStreak, hash as textHash } from './daily';
@@ -980,6 +980,8 @@ function drawCoachLink(at: { x: number; y: number } | null, box: Spot | null, w:
   c.setAttribute('cx', String(at!.x)); c.setAttribute('cy', String(at!.y));
 }
 
+/** What ranking an endless run at so many stages will do to the ranking: the change as `rateEndless` will apply it. */
+const endlessDelta = (stages: number) => applyRated(ratingSave, null, { date: '', kind: 'endless', delta: endlessChange(ratingSave.rating, career.difficulty, stages) }).delta;
 /** An endless run that has ended, rated by the stages it cleared against what the ranking expects. */
 function rateEndless(stages: number) {
   rate(s, null, { date: new Date().toISOString(), kind: 'endless', delta: endlessChange(ratingSave.rating, career.difficulty, stages), vs: `${stages} stage${stages === 1 ? '' : 's'}, ${CONFIG.difficulty[career.difficulty].name.toLowerCase()}` });
@@ -1609,12 +1611,27 @@ function nextStage() {
   toast(`Stage ${k}: the ${organWord(s.level)}. Longer vessels, with more wall to build along.`);
 }
 
+/** Endless: a stage's start, as the career holds it (`r`), comes on the screen in place of the game there. */
+function stageFromItsStart(r: RunSave) {
+  const sp = s.speed; note('restarts', 'organ'); s = resumeGame(r, runPerks(r)); s.speed = sp;
+  closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
+}
 /** Endless: the organ the run fell on is begun again from its first wave (saved so when it fell); the run goes on. */
 function stageAgain() {
   const r = career.run; if (!s.endless || s.phase !== 'defeat' || !r?.stage) return;
-  const sp = s.speed; note('restarts', 'organ'); s = resumeGame(r, runPerks(r)); s.speed = sp;
-  closeSite(); lastSig = ''; overlaySig = ''; lastPhase = ''; spentToasted = 0; organTagFor = '';
+  stageFromItsStart(r);
   toast(`Stage ${s.stage} again: the ${organWord(s.level)} is at full health.`);
+}
+/** Endless, from the menu's Restart: the stage in play is begun again from its first wave, and the run goes on. Once
+ *  a wave of it is cleared that is a fall where the run stands (career.ts `restartStage`: paid and put on the board
+ *  as one), and the run is ranked there if it had not fallen before, as when its organ fails. The page that asked gave
+ *  the figures; the note says what happened in a few words, and what no page said: resistance bred by the stage's doses. */
+function restartStageNow() {
+  const r = restartStage(career, s); if (!r || !career.run) return;
+  if (r.fall && !s.fell) rateEndless(s.stage - 1); // (once a run, where it first falls)
+  const grew = r.fall ? lastResistance.filter((x) => x.now > x.was).map((x) => `${CONFIG.pathogens[x.species].plural} ${Math.round(x.now * 100)}%`).join(', ') : '';
+  stageFromItsStart(career.run); clearTheTable(); saveNow();
+  toast(`Stage ${s.stage} again: the ${organWord(s.level)} is at full health.${r.fall ? ' Counted as a fall.' : ''}${grew ? ` Resistance grew: ${grew}.` : ''}`);
 }
 
 /** Play an organ from its first wave, asking first where that costs something: a run it ends, the patient a new run is
@@ -2129,8 +2146,7 @@ function renderMenu(again = false) {
     refreshContracts(career);
     h = labHtml(labCtx(), lab);
   } else if (menuPage.page === 'abandon') {
-    h = `<h2>End this endless run?</h2><p>You are on stage ${s.stage}, the ${esc(organWord(s.level))}, with ${s.stage - 1} stage${s.stage === 2 ? '' : 's'} cleared. Ending it puts it on your leaderboard and starts a new run from the heart.</p>
-      <div class="menuButtons"><button data-menu="abandonYes" class="primary danger">End it and start again</button><button data-menu="back">Carry on</button></div>`;
+    h = stageRestartHtml({ organ: organWord(s.level), stage: s.stage, wave: s.wave, fall: restartFalls(s) ? { gold: wavesGold(career, s), ranked: s.fell ? null : signed(endlessDelta(s.stage - 1)) } : null });
   } else if (menuPage.page === 'difficulty') {
     h = `<h2>Choose a difficulty</h2><p class="sub">It stays for the whole career, so choose with care. Once you have cleared an organ you can replay it on a harder difficulty from the Organs page, for extra gold.</p>
       <div class="menuButtons">${DIFFICULTIES.map((d) => `<button data-menu="newMode" data-mode="${d}" ${d === 'normal' ? 'class="primary" data-first' : ''}>${esc(CONFIG.difficulty[d].name)}<small>${esc(CONFIG.difficulty[d].blurb)}</small></button>`).join('')}</div>${backRow()}`;
@@ -2475,8 +2491,9 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'continue') { continueRun();
   } else if (a === 'new') { if (!careerStarted()) openMenu({ page: 'difficulty' }); } // (a career, once begun, is never wiped: organs are restarted instead)
   else if (a === 'newMode') startCareer(el.dataset.mode as Difficulty);
+  else if (a === 'stageRestart') { closeMenu(); restartStageNow(); }
   else if (a === 'abandonYes') {
-    // the run so far goes on the board, as if it had fallen here
+    // "End the run": the run so far goes on the board, as if it had fallen here, and a new one begins from the heart
     closeEndlessRun(); closeMenu(); restart();
   }
   else if (a === 'organs') openMenu({ page: 'organs' });
@@ -2684,9 +2701,12 @@ $('btnSound').addEventListener('click', toggleSound);
 document.querySelector('.hud-buttons')!.addEventListener('click', (e) => (e.target as HTMLElement).closest('button')?.blur());
 // browsers only allow sound after the player has touched the page
 soundOnTouch(window);
-/** Restart, from the menu: mid-way through an endless run it would throw the run away, so that asks first
- *  (and the run goes on the board). */
-function askRestart() { if (s.endless && playing(s) && (s.stage > 1 || runInProgress())) openMenu({ page: 'abandon' }); else { closeMenu(); restart(); } }
+/** Restart, from the menu. In an endless run it begins the stage in play again and the run goes on; with a run worth
+ *  asking about it asks first (gameMenu.ts `stageRestartHtml`: what it costs, and ending the run as a choice of its own). */
+function askRestart() {
+  if (!s.endless || !playing(s)) { closeMenu(); restart(); return; }
+  if (s.stage > 1 || runInProgress()) openMenu({ page: 'abandon' }); else { closeMenu(); restartStageNow(); }
+}
 /** The live panel's "Next move" by what it suggests (not its counts), so the card changes when the suggestion does. */
 const nextMoveKey = (g: State) => { const nx = nextMove(g); return nx ? ('ability' in nx ? nx.ability : `${nx.squad}:${nx.vessel}`) : ''; };
 /** Settings: the action waiting for its new key (the next key pressed is assigned to it). */

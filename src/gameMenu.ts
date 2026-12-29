@@ -1,6 +1,7 @@
 // The two plates that stop a game: Pause, which holds it still to look at it, and the menu's first page while an
 // organ is on the screen, which has everything that can be done with it. Other games, the collections and the ranking
-// are on the title, one press away. Markup only: main.ts shows it and acts on its buttons.
+// are on the title, one press away. And the page its Restart asks on in an endless run. Markup only: main.ts shows
+// it and acts on its buttons.
 import { esc } from './text';
 
 /** A game held still: its field stays in sight, and its pathogens and nodes can be looked at. */
@@ -25,7 +26,7 @@ export function gameMenuHtml(x: GameMenuIn): string {
   const none = x.triesLeft === 0, uses = x.triesLeft === null ? '' : none ? ' · no tries left' : x.triesLeft === 1 ? ' · uses your last try' : ` · uses one of ${x.triesLeft} tries left`, off = none ? ' disabled' : '';
   const again = x.kind === 'attack' ? '<button data-menu="giveUp" class="danger">Give up this attack<small>it counts as held off</small></button>'
     : x.kind === 'duel' ? '<button data-menu="restartOrgan" class="danger">Start the duel again<small>with a fresh build</small></button>'
-    : `<button data-menu="restartOrgan" class="danger"${off}>Restart this organ<small>${x.endless ? 'the endless run ends: it asks first' : `from its first wave${uses}`}</small></button>`;
+    : `<button data-menu="restartOrgan" class="danger"${off}>Restart this organ<small>${x.endless ? 'from its first wave: the run goes on' : `from its first wave${uses}`}</small></button>`;
   const row = (on: boolean, html: string) => (on ? html : '');
   return `<h2>${x.kind === 'practice' ? 'A practice wave' : esc(x.organ)}</h2>${x.kicker ? `<p class="kicker">${esc(x.kicker)}</p>` : ''}
     <div class="menuButtons">
@@ -38,5 +39,31 @@ export function gameMenuHtml(x: GameMenuIn): string {
       <button data-menu="settings">Settings<small>text size, motion, sound, keys</small></button>
       ${row(x.kind !== 'practice', `<button data-menu="mainMenu">Main menu<small>${!x.keeps ? 'your other games and collections' : x.phone ? 'Continue comes back here' : 'your other games and collections; Continue comes back here'}</small></button>`)}
       ${x.phone ? `<button data-menu="sound" aria-pressed="${x.phone.sound}">Sound: ${x.phone.sound ? 'on' : 'off'}</button>${x.phone.full === null ? '' : `<button data-menu="fullScreen" aria-pressed="${x.phone.full}">${x.phone.full ? 'Leave full screen' : 'Full screen'}</button>`}` : ''}
+    </div>`;
+}
+
+/** Endless: what the menu's Restart asks before it begins the stage again. That organ again is its first choice, and
+ *  the run is kept; ending the run (onto its board, and a new one from the heart) is a choice of its own, named as that. */
+export interface StageRestartIn {
+  /** The organ as a sentence has it ("knee"), the run's stage and the wave it is at. */ organ: string; stage: number; wave: number;
+  /** What it costs where it counts as a fall (a wave of the stage is cleared: career.ts `restartFalls`), else null: the
+   *  gold the waves survived will pay, and what being ranked here will do to the ranking, as an end screen writes it
+   *  ("+25"; null for a run that has fallen before: it is on its board, and was ranked then). */
+  fall: { gold: number; ranked: string | null } | null;
+}
+export function stageRestartHtml(x: StageRestartIn): string {
+  const organ = esc(x.organ), cleared = x.stage - 1, f = x.fall;
+  const kept = cleared ? `: its ${cleared} stage${cleared === 1 ? '' : 's'} cleared ${cleared === 1 ? 'is' : 'are'} kept` : '';
+  const board = f?.ranked == null ? 'your leaderboard keeps the run\'s furthest point and counts one more fall' : 'the run is put on your leaderboard where it stands';
+  const cost = f
+    ? `<b>It counts as a fall</b>, as if the ${organ} had failed at wave ${x.wave}: ${board}, and the waves it survived are paid${f.gold ? ` (${f.gold} gold)` : ''}.${f.ranked == null ? '' : ` It is ranked here, where it first falls (ranking ${esc(f.ranked)}).`}`
+    : 'None of its waves is cleared yet, so it costs nothing.';
+  return `<h2>Restart the ${organ}?</h2>
+    <p>The ${organ} begins again from its first wave, at full health. Your run continues${kept}.</p>
+    <p>${cost}</p>
+    <div class="menuButtons">
+      <button data-menu="stageRestart" class="primary">Restart the ${organ}<small>stage ${x.stage} again, from its first wave</small></button>
+      <button data-menu="abandonYes" class="danger">End the run<small>a new run, from the heart</small></button>
+      <button data-menu="back" data-first>Carry on</button>
     </div>`;
 }

@@ -513,3 +513,28 @@ DEVELOPMENT_PROGRESS.md under the same heading. The numbers are as the owner ask
 concern (RELEASE_CHECKLIST.md, same heading: no simulated player wins the heart on Normal with them; gentler steps
 were measured for the choice) was put to the owner, who decided the same day to keep all three at 35%. Left for later,
 if wanted: the owner's verdict on how the brushed sprites look; a check on a real phone and in Safari and Firefox.
+
+## A pen over the organ paintings, the vessels drawn anew, and a restart in Endless assessed (2026-12-29)
+
+Built and tested on 2026-12-29, and committed to main that day on the owner's word, after the before-and-after
+pictures were shown: not pushed, not released (DEVELOPMENT_PROGRESS.md under the same heading). No rule changed.
+Waiting on the owner: the release, on their word. The restart in an endless run was assessed here (the menu's "Restart
+this organ" ended the run and started at the heart) and, on the owner's "Fix the restart", built the same day: the
+next section. Left for later, if wanted: the title page's own vessels in the new drawing; what a looked-at vessel
+costs (its whole body is drawn on every frame, as before the change); a check on a real phone and in Safari and
+Firefox.
+
+## The menu's Restart in an endless run begins the organ again (2026-12-29)
+
+Built and tested on 2026-12-29 on the owner's "Fix the restart", and committed to main that day on their word, in one
+commit with the art of the section above: not pushed, not released (DEVELOPMENT_PROGRESS.md under the same heading).
+In an endless run the menu's "Restart this organ" begins the stage in play again and the run goes on; once a wave of
+the stage is cleared it counts as a fall where the run stands (paid, on the board, ranked there if the run's first),
+and before that it costs nothing; it asks first, with the figures, and with ending the run as a choice of its own on
+the same page. No rule or number of the fight changed, and nothing new is stored. Every test passed (1536), and it was
+checked by real clicks on the dev server and on a production build, by keyboard, and by touch at phone sizes in two
+engines. Waiting on the owner: the release, on their word. Left for later, if wanted: a sentence on restarts on the
+Endless page and in "How to play" (they say only that a fall begins the organ again); two things found in passing that
+the release has too (the menu's first page scrolls by 3 px in a wave on a phone 280 px high; the menu's plate lies
+over a boss's introduction card that is open when the menu is opened); a check on a real phone and in Safari and
+Firefox.

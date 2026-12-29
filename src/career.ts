@@ -1128,9 +1128,38 @@ export function recordEndless(c: Career, stages: number, waves: number, date: st
 /** Where the last endless run placed on its board (1 = best, 0 = off it), for the end screen. */
 export let lastPlace = 0;
 
+/** An endless stage's start, as a save: a bare marker (no nodes, no record of play, no aid, no doctrine). `resumeGame`
+ *  knows it by that (`stageNotBegun`) and starts the stage as a new organ starts, under the research and doctrine held
+ *  then, against the same waves and an infection adapted as it was when the stage began. `fell`: how the run has
+ *  fallen so far. */
+const stageStart = (c: Career, s: State, fell?: Fell): RunSave => ({
+  level: s.level, wave: 1, heartHp: LEVELS[s.level].hp, energy: Math.round(LEVELS[s.level].startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: s.stage,
+  ...(s.vary ? { vary: s.vary } : {}), ...(s.adapt ? { adapt: { ...s.adapt } } : {}), ...(fell ? { fell: { ...fell } } : {}),
+});
+/** Endless: does beginning the stage in play again, from the menu, count as a fall? Once a wave of it is cleared: the
+ *  restart gives back the health those waves cost. On its first wave it gives back nothing that trying the wave
+ *  again from its build would not. */
+export const restartFalls = (s: State) => !!s.endless && s.wave > 1;
+/** The gold an organ's (or endless stage's) cleared waves pay when it ends, as `onOrganEnd` pays it: more in a harder
+ *  patient and with the funding research. */
+export const wavesGold = (c: Career, s: State) => Math.round(s.goldEarned * patientGold(s) * researchGold(c));
+/** Endless: the stage in play is given up from the menu ("Restart this organ"), to be begun again; the run goes on.
+ *  Where that counts as a fall (`restartFalls`) it is settled as one, as `onOrganEnd` settles an organ that fails: the
+ *  waves survived pay, the run takes its place on the board where it stands with one more fall, and it is counted
+ *  among the career's losses. So a restart cannot keep a fall off the board. Before that nothing is paid, counted or
+ *  recorded. Either way that same organ waits to be begun again (`c.run`, the stage's start). Returns what it was and
+ *  the gold paid; or null for a game that is no endless stage in play, or one settled already, which is left alone. */
+export function restartStage(c: Career, s: State, date = new Date().toISOString()): { fall: boolean; paid: number } | null {
+  if (!s.endless || !s.stage || (s.phase !== 'prep' && s.phase !== 'combat') || settledGames.has(s)) return null;
+  if (restartFalls(s)) return { fall: true, paid: onOrganEnd(c, s, date) };
+  c.run = stageStart(c, s, s.fell);
+  return { fall: false, paid: 0 };
+}
+
 /** An organ was won or lost: record it, pay the gold earned for every wave cleared (and a bonus for a win) and end the
  *  run. Returns the gold paid. In endless, a stage won pays its waves and the run goes on (the caller starts the next
- *  stage); a stage lost pays its waves and puts the run on the leaderboard, and that same organ waits to be begun again. */
+ *  stage); a stage lost pays its waves and puts the run on the leaderboard, and that same organ waits to be begun again
+ *  (so does a stage given up from the menu while it is still in play: `restartStage`, below). */
 /** Gold the last failed organ cost (0 after a win, or an endless run). */
 export let lastGoldLost = 0;
 /** Games whose end has been settled with a career (kept beside the game, not in it: a game's state stays exactly what
@@ -1165,7 +1194,7 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
   }
   // a harder patient pays more for everything the organ earns (the daily and endless have none)
   const pg = patientGold(s), rg = researchGold(c);
-  let paid = Math.round(s.goldEarned * pg * rg);
+  let paid = wavesGold(c, s);
   c.gold += paid;
   if (s.endless) {
     if (s.phase === 'victory') {
@@ -1181,8 +1210,10 @@ export function onOrganEnd(c: Career, s: State, date = new Date().toISOString())
     // the same waves and an infection adapted as it was when the stage began
     const n = (s.fell?.n ?? 0) + 1, here = { stages: s.stage - 1, waves: Math.max(0, s.wave - 1), date: date.slice(0, 10) }, best = s.fell && byDistance(s.fell, here) < 0 ? s.fell : here;
     lastPlace = recordEndless(c, here.stages, here.waves, date, s.fell, n);
-    c.run = { level: s.level, wave: 1, heartHp: LEVELS[s.level].hp, energy: Math.round(LEVELS[s.level].startEnergy * CONFIG.difficulty[c.difficulty].energy), nodes: [], stage: s.stage, ...(s.vary ? { vary: s.vary } : {}), ...(s.adapt ? { adapt: { ...s.adapt } } : {}), fell: { ...best, n } };
+    c.run = stageStart(c, s, { ...best, n });
     tally(c, s, paid);
+    // (a stage still in play here is one given up from the menu: a fall all the same, and counted among the losses)
+    if (s.phase !== 'defeat') c.totals!.losses++;
     return paid;
   }
   // failing an organ costs a share of the gold held (after its waves are paid): what the next try can buy is less;

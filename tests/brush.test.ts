@@ -1,13 +1,15 @@
 // The painted pictures (the sprite atlas of 2026-12-26: nodes, pathogens, bosses, two cells) are gone over with the
 // plate's own pen, so that they sit among the drawings round them (asked by the owner on 2026-12-28): their colour
 // thinned a little toward the paper, their shadows lightly hatched, and a pen line round each where it was painted
-// with a pale edge. The organs' paintings are left as they are.
+// with a pale edge. The organs' paintings were left as they were until 2026-12-29, when the owner asked for them to be
+// gone over as well: the same pen, held for a picture five times the size.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { inkPixels } from '../src/ink';
-import { BRUSH, BRUSH_CUT, loadPictures, painted } from '../src/pictures';
+import { BRUSH, BRUSH_CUT, ORGAN_BRUSH, ORGAN_PEN, organPenScale, ORGAN_ART, drawOrganPicture, organPainted, loadPictures, painted } from '../src/pictures';
+import { LEVELS } from '../src/config';
 import { FOE_WASH } from '../src/bacteria';
-import { drawPathogen, drawWhiteCell, drawNeutrophil } from '../src/draw';
+import { drawPathogen, drawWhiteCell, drawNeutrophil, organArt } from '../src/draw';
 import { drawNodeIcon, IGG_SKIN_OF } from '../src/nodeArt';
 import { fakePage, canvas } from './fakePage';
 
@@ -111,8 +113,74 @@ describe('Every painted picture is gone over when it is first drawn', () => {
     for (const f of ['pictures.ts', 'draw.ts', 'nodeArt.ts', 'bosses.ts', 'bacteria.ts']) expect(readFileSync(`src/${f}`, 'utf8'), f).not.toMatch(/layPicture\([^\n]*\n?[^\n]*\}?,\s*null,/);
     expect(readFileSync('src/pictures.ts', 'utf8')).toContain('BRUSH');
   });
-  it('the organs\' paintings are not: they are drawn as they were painted', () => {
+});
+
+describe('The organs\' paintings are gone over too (asked on 2026-12-29)', () => {
+  fakePage();
+  /** Canvases that keep their own record: which had their pixels inked (read and written back), and how large each was. */
+  const watch = () => {
+    const seen: { c: { width: number; height: number }; calls: string[] }[] = [];
+    (globalThis as unknown as { document: { createElement: () => unknown } }).document.createElement = () => {
+      const c = canvas(), ctx = c.getContext() as unknown as Record<string | symbol, unknown>, calls: string[] = []; seen.push({ c, calls });
+      c.getContext = () => new Proxy(ctx, { get: (o, k) => { const v = o[k]; return typeof v === 'function' ? (...a: unknown[]) => { calls.push(String(k)); return (v as (...b: unknown[]) => unknown)(...a); } : v; }, set: (o, k, v) => { o[k] = v; return true; } }) as unknown as CanvasRenderingContext2D;
+      return c;
+    };
+    return () => seen.filter((x) => x.calls.includes('putImageData')).map((x) => [x.c.width, x.c.height]);
+  };
+  const arrive = async () => {
+    Object.assign(globalThis, { Image: class { onload?: () => void; set src(_v: string) { queueMicrotask(() => this.onload?.()); } } });
+    try { await loadPictures(() => {}); } finally { delete (globalThis as Record<string, unknown>).Image; }
+    for (const L of LEVELS) expect(organPainted(L.id), L.id).toBe(true);
+  };
+  it('with a pen for their size: hatching set wider and a heavier line than a pathogen\'s, a little more colour taken off, and the side away from the light shaded', () => {
+    expect(ORGAN_BRUSH.gap!).toBeGreaterThan(BRUSH.gap!); expect(ORGAN_BRUSH.lw!).toBeGreaterThan(BRUSH.lw!); expect(ORGAN_BRUSH.contour!).toBeGreaterThan(BRUSH.contour!);
+    expect(ORGAN_BRUSH.wash!).toBeLessThanOrEqual(BRUSH.wash!); expect(ORGAN_BRUSH.wash!).toBeGreaterThan(FOE_WASH); expect(ORGAN_BRUSH.tone!).toBeLessThan(0); expect(ORGAN_BRUSH.form!).toBeGreaterThan(0);
+  });
+  it('an organ\'s colour is thinned toward the paper by that much, a line runs round it, and its shape is untouched: not a pixel more or fewer', () => {
+    const size = 160, m = 79.5, r = 70, d = disc(size, r, ROSE, 3), was = d.filter((_, i) => i % 4 === 3);
+    inkPixels(d, size, size, { px: PX, ...ORGAN_BRUSH });
+    const mid = at(d, size, 70, 60); // (up and to the left of the middle: in the light, where nothing is hatched)
+    for (const k of [0, 1, 2]) expect(mid[k]).toBeCloseTo(PAPER[k] + (ROSE[k] - PAPER[k]) * ORGAN_BRUSH.wash!, 0);
+    expect(light(at(d, size, Math.round(m - r + 1), 80)), 'the line at its edge').toBeLessThan(90);
+    expect([...d.filter((_, i) => i % 4 === 3)]).toEqual([...was]);
+  });
+  it('its side away from the light is hatched, its lit side is not', () => {
+    const size = 160, d = disc(size, 70, ROSE); inkPixels(d, size, size, { px: PX, ...ORGAN_BRUSH });
+    const dark = (x0: number, y0: number) => { let n = 0; for (let y = y0; y < y0 + 24; y++) for (let x = x0; x < x0 + 24; x++) if (light(at(d, size, x, y)) < 70) n++; return n; };
+    expect(dark(104, 104), 'lower right, inside the line').toBeGreaterThan(20); expect(dark(34, 34), 'upper left').toBe(0);
+  });
+  it('the pen is run at the sharpness the organ is drawn at, from half a pixel to two pixels to the unit: no finer than its painting holds (at three, Apple\'s engine took 0.7 s over the liver), and a small picture is not gone over at eleven times its size', () => {
+    expect([0.3, 0.5, 1, 1.5, 2, 2.5, 3, 4, 4.876].map(organPenScale)).toEqual([0.5, 0.5, 1, 1.5, 2, 2, 2, 2, 2]);
+    expect(ORGAN_PEN.max).toBe(2); expect(ORGAN_PEN.min).toBe(0.5);
+    // (the paintings themselves hold between one and two pixels to the unit)
+    for (const L of LEVELS) { const o = ORGAN_ART[L.id]; expect(o.w * ORGAN_PEN.max * o.h * ORGAN_PEN.max, L.id + ': pixels to go over at the sharpest').toBeLessThan(1_100_000); }
+  });
+  it('one inked picture for an organ at a sharpness, the size of its painting and not of the whole plate, made once and kept', async () => {
+    await arrive();
+    const o = ORGAN_ART.heart;
+    let inked = watch(); expect(drawOrganPicture(canvas().getContext(), 'heart', 0, 0, 2)).toBe(true);
+    expect(inked()).toEqual([[Math.ceil(o.w * 2), Math.ceil(o.h * 2)]]);
+    inked = watch(); drawOrganPicture(canvas().getContext(), 'heart', 0, 0, 2); expect(inked(), 'kept').toEqual([]);
+    inked = watch(); drawOrganPicture(canvas().getContext(), 'heart', 0, 0, 4.5); expect(inked(), 'no finer than the pen goes: leaning in, the one at two pixels serves').toEqual([]);
+    inked = watch(); drawOrganPicture(canvas().getContext(), 'heart', 0, 0, 1.5); expect(inked()).toEqual([[Math.ceil(o.w * 1.5), Math.ceil(o.h * 1.5)]]);
+    inked = watch(); drawOrganPicture(canvas().getContext(), 'heart', 0, 0, 0.3); expect(inked(), 'a small picture is made from one at half a pixel to the unit').toEqual([[Math.ceil(o.w * 0.5), Math.ceil(o.h * 0.5)]]);
+  });
+  it('the organ on the map is made from it: the painting inked, and nothing else of the plate', async () => {
+    await arrive();
+    const inked = watch(), a = organArt(LEVELS[2], 1.5), o = ORGAN_ART.liver;
+    expect(a.img).toBeTruthy(); expect(inked()).toEqual([[Math.ceil(o.w * 1.5), Math.ceil(o.h * 1.5)]]);
+  });
+  it('no more than a few are kept at a time (an organ at three pixels to the unit is two million pixels)', async () => {
+    await arrive();
+    expect(ORGAN_PEN.kept).toBeLessThanOrEqual(3);
+    const ids = LEVELS.map((L) => L.id).slice(0, ORGAN_PEN.kept + 1);
+    for (const id of ids) drawOrganPicture(canvas().getContext(), id, 0, 0, 1);
+    let inked = watch(); drawOrganPicture(canvas().getContext(), ids[ids.length - 1], 0, 0, 1); expect(inked(), 'the newest is still there').toEqual([]);
+    inked = watch(); drawOrganPicture(canvas().getContext(), ids[0], 0, 0, 1); expect(inked(), 'the oldest was let go, and is made again').toHaveLength(1);
+  });
+  it('none is laid down as it was painted any more', () => {
     const src = readFileSync('src/pictures.ts', 'utf8'), organ = src.slice(src.indexOf('export function drawOrganPicture'), src.indexOf('/** The picture itself'));
-    expect(organ).toContain('drawImage(im'); expect(organ).not.toMatch(/ink|BRUSH/i);
+    expect(organ).not.toContain('drawImage(im,'); expect(organ).toContain('brushedOrgan(');
+    expect(readFileSync('src/draw.ts', 'utf8')).toMatch(/drawOrganPicture\(x, L\.id, c\.x, c\.y, px\)/);
   });
 });

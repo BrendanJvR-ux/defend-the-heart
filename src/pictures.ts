@@ -1,7 +1,7 @@
 // The painted pictures: the watercolours of the sprite atlas (2026-12-26) for the nodes, the pathogens, two of the
 // cells and the eleven organs, cut out and laid on a few sheets (src/art/). Where each lies, how large it is on the
 // map, and the loading of them. Until they are there, and if one cannot be had, the drawings made in code stand in.
-import { inked, inkSprite, struck, forgetInked, type InkOpts } from './ink';
+import { inked, inkify, inkSprite, struck, forgetInked, type InkOpts } from './ink';
 
 type SheetName = 'nodes' | 'creatures' | 'bosses';
 interface Sheet { /** Pixels across one picture's place. */ cell: number; cols: number; /** Empty paper round a picture in its place, both sides together. */ gap: number; names: string[] }
@@ -69,8 +69,7 @@ export function loadPictures(came: () => void, within = 9000): Promise<void> {
 /** The pen that goes over every painted picture of a node, a pathogen, a boss or a cell before it is shown, so that
  *  it sits among the drawings round it (2026-12-28: laid down bare, they stood out from the plate like stickers). It
  *  is the pen of the drawings made in code, held more lightly: more of the colour is kept (`wash`), less is hatched
- *  (`tone`), and a pen line runs round the picture where it was painted with a pale edge (`contour`). The organs'
- *  paintings are not gone over. */
+ *  (`tone`), and a pen line runs round the picture where it was painted with a pale edge (`contour`). */
 export const BRUSH: Omit<InkOpts, 'px'> = { gap: 1.8, lw: 0.3, wash: 0.88, tone: -0.25, contour: 0.8 };
 /** The same for a piece cut out of a picture (a virus's core, the disc of an IgG's letter): no line at the cut. */
 export const BRUSH_CUT: Omit<InkOpts, 'px'> = { ...BRUSH, contour: 0 };
@@ -79,10 +78,38 @@ export const painted = (name: string) => { const s = AT.get(name); return !!s &&
 /** The way to turn a pathogen that travels at `angle`: not at all when its picture stands up. */
 export const facing = (type: string, angle: number) => (FACES_UP.has(type) && painted(type) ? 0 : angle);
 export const organPainted = (id: string) => have.has(id);
-export function drawOrganPicture(ctx: CanvasRenderingContext2D, id: string, cx: number, cy: number): boolean {
+/** The same pen for the organs' paintings (2026-12-29, the day after the sprites': laid down bare, the organ was the
+ *  one glossy thing on the plate). An organ is five times a pathogen's size, so its hatching is set wider apart and
+ *  its line is heavier; a little more of its colour is taken off, and the side away from the light is shaded with the
+ *  pen (`form`), as the organs drawn in code were. */
+export const ORGAN_BRUSH: Omit<InkOpts, 'px'> = { gap: 3, lw: 0.36, wash: 0.84, tone: -0.2, contour: 1.3, form: 22 };
+/** How sharp the pen is run over an organ's painting, in pixels to the map unit: as sharp as the organ is drawn, but
+ *  never finer than `max` (the paintings hold under two pixels to the unit; at three the liver is two million pixels
+ *  to go over, which took Chrome a tenth of a second and Apple's engine up to 0.7 s: leaning in, the one at two
+ *  serves) nor coarser than `min` (a small picture of the atlas is not gone over at eleven times its size: the eleven
+ *  took 120 ms together at a pixel to the unit, 26 ms at half). And how many gone-over paintings are kept (the organ on
+ *  the map, the one made ahead of time, and a small one). */
+export const ORGAN_PEN = { min: 0.5, max: 2, kept: 3 };
+export const organPenScale = (px: number) => Math.min(ORGAN_PEN.max, Math.max(ORGAN_PEN.min, Math.ceil(px * 2) / 2));
+const brushed = new Map<string, HTMLCanvasElement>();
+/** An organ's painting gone over with the pen, at `q` pixels to the unit: made once, the last few kept. */
+function brushedOrgan(id: string, im: HTMLImageElement, o: Placed, q: number): HTMLCanvasElement {
+  const key = `${id}@${q}`, kept = brushed.get(key);
+  if (kept) { brushed.delete(key); brushed.set(key, kept); return kept; } // (most recently used last)
+  while (brushed.size >= ORGAN_PEN.kept) brushed.delete(brushed.keys().next().value!);
+  const c = document.createElement('canvas'); c.width = Math.ceil(o.w * q); c.height = Math.ceil(o.h * q);
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+  inkify(c, { px: q, ...ORGAN_BRUSH });
+  brushed.set(key, c);
+  return c;
+}
+/** Lay an organ's painting, gone over with the pen, about its organ's centre; `px`: how sharp it will be shown. False:
+ *  it is not there. */
+export function drawOrganPicture(ctx: CanvasRenderingContext2D, id: string, cx: number, cy: number, px = 1): boolean {
   const im = have.get(id), o = ORGAN_ART[id];
   if (!im || !o) return false;
-  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, cx + o.x, cy + o.y, o.w, o.h);
+  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(brushedOrgan(id, im, o, organPenScale(px)), cx + o.x, cy + o.y, o.w, o.h);
   return true;
 }
 

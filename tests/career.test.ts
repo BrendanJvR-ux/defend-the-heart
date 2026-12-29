@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { CONFIG, LEVELS } from '../src/config';
 import * as M from '../src/level';
 import { newGame, placeNode, nodeAt, startWave, step, resumeGame, type State } from '../src/sim';
-import { type Fell, SAVE_KEY, BACKUP_KEY, freshCareer, loadCareer, saveCareer, snapshot, onOrganEnd, unlockedCount, goldFor, buy, perksOf, UPGRADES, NO_PERKS, organBacteria, recordEndless, endlessOpen, exportCareer, importCareer, type KV } from '../src/career';
+import { type Fell, SAVE_KEY, BACKUP_KEY, freshCareer, loadCareer, saveCareer, snapshot, onOrganEnd, unlockedCount, goldFor, buy, perksOf, UPGRADES, NO_PERKS, organBacteria, recordEndless, restartStage, restartFalls, wavesGold, LAB, endlessOpen, exportCareer, importCareer, type KV } from '../src/career';
 
 /** An in-memory store standing in for localStorage. */
 function memory(init: Record<string, string> = {}): KV & { data: Record<string, string> } {
@@ -311,6 +311,76 @@ describe('Career: endless leaderboard', () => {
     const kv = memory({ [SAVE_KEY]: JSON.stringify({ version: 1, endless: { normal: [{ stages: 4, waves: 1, date: '2026-11-01' }, { stages: -2, waves: 0, date: 'x' }, { stages: 1.5, waves: 0, date: 'y' }, 'junk'], lungs: [{ waves: 3, date: 'z' }] } }) });
     const c = loadCareer(kv);
     expect(c.endless).toEqual({ normal: [{ stages: 4, waves: 1, date: '2026-11-01' }] });
+  });
+});
+
+describe('Career: an endless organ restarted from the menu (reported and asked on 2026-12-29)', () => {
+  // ("when tryng to restart the knee in endless, it took me back to level one": the menu's Restart ended the run and
+  // began a new one from the heart; only the fall screen's "Try the knee again" began the knee again)
+  const KNEE = LEVELS.findIndex((L) => L.id === 'knee'), PER = CONFIG.endless.goldPerWave;
+  /** Stage 10 of a run, the knee, at one of its waves, with the gold its cleared waves have earned. */
+  const knee = (wave: number, phase: State['phase'] = 'combat', fell?: Fell) => {
+    const s = newGame(KNEE, undefined, undefined, 10, 77); s.wave = wave; s.phase = phase; s.adapt = { igm: 20 }; s.goldEarned = (wave - 1) * PER; if (fell) s.fell = fell; return s;
+  };
+  it('begins that organ again at that stage: the knee as stage 10, not the heart as stage 1', () => {
+    const c = freshCareer(), s = knee(4); s.heartHp = 2; c.run = snapshot(s);
+    expect(restartStage(c, s, '2026-12-29T09:00:00Z')).not.toBeNull();
+    expect(c.run).toMatchObject({ level: KNEE, stage: 10, wave: 1, nodes: [], vary: 77, adapt: { igm: 20 } });
+    const kv = memory({}); saveCareer(kv, c); const again = resumeGame(loadCareer(kv).run!), fresh = newGame(KNEE, undefined, undefined, 10, 77);
+    expect([LEVELS[again.level].id, again.stage, again.wave, again.phase, again.heartHp, again.endless, again.vary]).toEqual(['knee', 10, 1, 'prep', LEVELS[KNEE].hp, true, 77]);
+    expect(again.energy).toBe(fresh.energy); expect(again.nodes.length).toBe(fresh.nodes.length); expect(again.adapt).toEqual({ igm: 20 });
+  });
+  it('with a wave of it cleared, that is a fall where the run stands: the waves survived paid, the run on its board, one more fall', () => {
+    for (const phase of ['combat', 'prep'] as const) {
+      const c = freshCareer(), s = knee(4, phase); s.stats.kills.node = 12;
+      expect(restartFalls(s), phase).toBe(true); expect(wavesGold(c, s), 'what it will pay, for the page that asks').toBe(3 * PER);
+      expect(restartStage(c, s, '2026-12-29T09:00:00Z'), phase).toEqual({ fall: true, paid: 3 * PER });
+      expect(c.gold, phase).toBe(3 * PER); expect(c.endless.normal, phase).toEqual([{ stages: 9, waves: 3, date: '2026-12-29', falls: 1 }]);
+      expect(c.run!.fell, phase).toEqual({ n: 1, stages: 9, waves: 3, date: '2026-12-29' });
+      expect([c.totals!.losses, c.totals!.kills], phase).toEqual([1, 12]); // (counted as the fall it is, with what was fought)
+      // (settled once: asked again of the same game, nothing more is paid or counted)
+      expect(restartStage(c, s, '2026-12-29T09:00:05Z'), phase).toBeNull(); expect([c.gold, c.endless.normal![0].falls, c.totals!.losses], phase).toEqual([3 * PER, 1, 1]);
+    }
+  });
+  it('so a restart cannot keep a fall off the board: the next is the run\'s second, and the run keeps one place, its furthest', () => {
+    const c = freshCareer(); restartStage(c, knee(4), '2026-12-29T09:00:00Z');
+    const next = resumeGame(c.run!); next.wave = 2; next.phase = 'combat'; expect(restartStage(c, next, '2026-12-29T10:00:00Z')).toMatchObject({ fall: true });
+    expect(c.endless.normal).toEqual([{ stages: 9, waves: 3, date: '2026-12-29', falls: 2 }]); expect(c.run!.fell).toMatchObject({ n: 2, stages: 9, waves: 3 });
+    // (and an organ that then fails is the same run's third fall)
+    const third = resumeGame(c.run!); third.wave = 6; third.phase = 'defeat'; onOrganEnd(c, third, '2026-12-29T11:00:00Z');
+    expect(c.endless.normal).toEqual([{ stages: 9, waves: 5, date: '2026-12-29', falls: 3 }]); expect(c.totals!.losses).toBe(3);
+  });
+  it('on the stage\'s first wave nothing of it is cleared yet: it costs nothing, and the stage waits as it began', () => {
+    for (const phase of ['prep', 'combat'] as const) {
+      const c = freshCareer(), s = knee(1, phase); c.gold = 50; s.stats.kills.node = 3; c.run = snapshot(s);
+      expect(restartFalls(s), phase).toBe(false);
+      expect(restartStage(c, s, '2026-12-29T09:00:00Z'), phase).toEqual({ fall: false, paid: 0 });
+      expect([c.gold, c.endless, c.totals?.losses ?? 0], phase).toEqual([50, {}, 0]);
+      expect(c.run, phase).toMatchObject({ level: KNEE, stage: 10, wave: 1, nodes: [], vary: 77, adapt: { igm: 20 } }); expect([c.run!.fell, c.run!.stats], phase).toEqual([undefined, undefined]);
+      const again = resumeGame(c.run!), fresh = newGame(KNEE, undefined, undefined, 10, 77);
+      expect([again.stage, again.wave, again.heartHp, again.energy, again.nodes.length], phase).toEqual([10, 1, LEVELS[KNEE].hp, fresh.energy, fresh.nodes.length]);
+    }
+    // (a run that has fallen before is still known to have)
+    const c = freshCareer(), f: Fell = { n: 2, stages: 9, waves: 3, date: '2026-12-28' }; restartStage(c, knee(1, 'prep', f));
+    expect(c.run!.fell).toEqual(f); expect(resumeGame(c.run!).fell).toEqual(f); expect(c.endless).toEqual({});
+  });
+  it('what the waves survived pay is worked out one way, for the page that asks and for the fall itself: with the funding research', () => {
+    const c = freshCareer(); c.bought.funding = 2; const s = knee(4), due = wavesGold(c, s);
+    expect(due).toBe(Math.round(3 * PER * (1 + 2 * LAB.funding))); expect(due).toBeGreaterThan(3 * PER);
+    expect(restartStage(c, s, '2026-12-29T09:00:00Z')).toEqual({ fall: true, paid: due }); expect(c.gold).toBe(due);
+    const t = knee(3, 'defeat'), owed = wavesGold(c, t); expect(onOrganEnd(c, t, '2026-12-29T10:00:00Z')).toBe(owed);
+  });
+  it('a fall it is in every way: what the stage dosed breeds resistance, as when an organ fails; a restart that costs nothing breeds none', () => {
+    const c = freshCareer(), s = knee(4); s.stats.dosed = ['saureus'];
+    restartStage(c, s, '2026-12-29T09:00:00Z'); expect(c.resistance?.saureus).toBe(CONFIG.resistance.per);
+    const d = freshCareer(), t = knee(1); t.stats.dosed = ['saureus'];
+    restartStage(d, t, '2026-12-29T09:00:00Z'); expect(d.resistance?.saureus ?? 0).toBe(0);
+  });
+  it('a game that is not an endless stage in play is left as it is', () => {
+    const c = freshCareer(); c.gold = 9; const before = JSON.stringify(c);
+    const organ = newGame(KNEE); organ.wave = 4; organ.phase = 'combat'; organ.goldEarned = 30;
+    for (const g of [organ, knee(4, 'victory'), knee(4, 'defeat')]) { expect(restartFalls(organ)).toBe(false); expect(restartStage(c, g, '2026-12-29T09:00:00Z')).toBeNull(); }
+    expect(JSON.stringify(c)).toBe(before);
   });
 });
 
