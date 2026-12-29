@@ -2214,8 +2214,8 @@ tested, committed on 2026-12-28 and released on 2026-12-29 (the last point below
 Asked for: "when tryng to restart the knee in endless, it took me back to level one please assess", and while that was
 being looked into: "also brush over the organ art to make it blend better with the rest of the game, improve the look
 of the vessels". The first is an assessment: nothing in the game was changed for it. The second is built and tested,
-and was committed to main the same day on the owner's word, in one commit with the fix of the next section: not
-pushed, not released.
+and was committed to main the same day on the owner's word, in one commit with the fix of the next section, and
+released with it that evening (the next section's last point).
 
 - **The restart in Endless, assessed (no change made).** Reproduced on the dev server with real clicks, from a save
   holding an endless run at stage 10, the knee (.claude/qa-harness/live/endless-restart.mjs). Two of the three ways to
@@ -2305,8 +2305,8 @@ pushed, not released.
   and in Apple's engine (iPhone 14, iPhone SE), on the heart, the liver and the knee or the spleen: the same picture
   in both engines. Before-and-after pictures are in .claude/previews/organ-vessels/ (local).
 - **Tests**: every test passed (1525: 1503 at the release, 22 new), types clean. The production build was made in a
-  scratch folder (dist/ still holds the release) and holds no development hook. New: tests/vessels.test.ts (15: the
-  fibres, the widths, the two-weight line, every shade from the colouring for all seven, the lumen, a looked-at
+  scratch folder (dist/ then held the release before) and holds no development hook. New: tests/vessels.test.ts (15:
+  the fibres, the widths, the two-weight line, every shade from the colouring for all seven, the lumen, a looked-at
   vessel's draws, the ground, the fork's knot, the resting vessel, the default colouring) and eight in
   tests/brush.test.ts (the pen's settings beside the sprites', what it does to bare pixels, its sharpness, one kept
   picture of the painting's size, the organ on the map made from it); the test that said the organs' paintings are not
@@ -2317,17 +2317,19 @@ pushed, not released.
   vessels; the Infect modes, a duel and the Daily Outbreak (their maps are drawn by the same code); how the view
   leaning in past two pixels to the unit looks on a real screen; the title page's own vessels, which are another,
   simpler drawing and were left as they are; the owner's verdict on the look.
-- **Committed, not released.** Committed to main on 2026-12-29 on the owner's word ("Commit the working tree changes
-  with a sensible message."), after the before-and-after pictures were shown, in one commit with the restart fix of
-  the next section: src/draw.ts, src/looks.ts, src/pictures.ts, src/vesselArt.ts, tests/brush.test.ts,
-  tests/vessels.test.ts and the three records. Not pushed. The live site and the itch.io ZIP are the release of
-  2026-12-29 (main c69ff82), with the organs as painted and the vessels as they were.
+- **Released.** Committed to main on 2026-12-29 on the owner's word ("Commit the working tree changes with a sensible
+  message."), after the before-and-after pictures were shown, in one commit with the restart fix of the next section:
+  src/draw.ts, src/looks.ts, src/pictures.ts, src/vesselArt.ts, tests/brush.test.ts, tests/vessels.test.ts and the
+  three records. Released that evening on their "Ship it" (main 306ef55, gh-pages 3c8828e): the next section's last
+  point. Pictures taken from the live site were looked at: the knee and its vessels in Chrome at 1440×900 and, at an
+  iPhone 14's size, in Chrome and in Apple's engine; the heart in a first game's wave at an iPhone 14's size (one
+  picture). The pen is over both organs and the vessels are the new drawing.
 
 ## The menu's Restart in an endless run begins the organ again (2026-12-29)
 
 Asked for: "Fix the restart": the owner's answer to the assessment in the section above ("when tryng to restart the
 knee in endless, it took me back to level one please assess"). Built and tested beside the organ pen and the vessels,
-and committed to main with them the same day on the owner's word: not pushed, not released.
+committed to main with them the same day on the owner's word, and released that evening (the last point below).
 
 - **What it does now.** In an endless run, Menu and then "Restart this organ" begins the stage in play again: the same
   organ at the same stage, from its first wave, at full health, and the run goes on. (It ended the run and began a new
@@ -2396,15 +2398,15 @@ and committed to main with them the same day on the owner's word: not pushed, no
   menu, the arrows reach "Restart this organ", Enter opens the page with the focus on "Carry on"; Enter there and
   Escape both go back to the menu with the focus on "Restart this organ"; the up arrow twice and Enter restarts the
   knee.
-- **The production build**, made in a scratch folder (dist/ still holds the release) and served from this Mac: none of
-  the development hooks is in it. By real clicks in the windowless Chrome
+- **The production build**, made in a scratch folder (dist/ then held the release before) and served from this Mac:
+  none of the development hooks is in it. By real clicks in the windowless Chrome
   (.claude/qa-harness/live/menu-restart-prod.mjs: a save made on the dev server, the knee at stage 10 in the build
   phase of wave 3 with two waves' gold earned, copied into the built page's own storage): the page says a fall, 12
   gold, ranking +25; "Restart the knee" gives stage 10, the knee, wave 1, 20 of 20, and clears away the boss's
   introduction card that was open; the save then holds 12 gold, the run on its board at 9 stages and 2 waves with one
   fall, and the ranking at 1025; asked again on the first wave it costs nothing, and "End the run" there begins a new
-  run at the heart. No errors. The same clicks on the released build (dist/, served the same way) show what the owner
-  met: "End this endless run?", with "End it and start again" its one choice.
+  run at the heart. No errors. The same clicks on the build of the release before (dist/ as it then was, served the
+  same way) show what the owner met: "End this endless run?", with "End it and start again" its one choice.
 - **Phones, by touch** (.claude/qa-harness/phone/menurestart.mjs; wave 4 being fought): in Chrome at the sizes of an
   iPhone SE (667×331), an iPhone 13 mini, an iPhone 14, the small Android (640×280), a Galaxy S (780×280) and a Pixel
   8, and in Apple's engine at the three iPhones' sizes: the page stands wholly in sight, each of its three buttons can
@@ -2413,21 +2415,41 @@ and committed to main with them the same day on the owner's word: not pushed, no
   bone marrow at stage 17 in a run that fell before, at the iPhone SE's size and the small Android's; the lymph node
   at stage 19 with a first fall, at the small Android's): still wholly in sight. Found in passing and not from this
   change, both left as they are: on the two Androids 280 px high, the menu's own first page scrolls by 3 px in a wave
-  (it shows 252 of 255), and the released tree does the same at the smaller of them, measured with the changes
-  stashed; and on a wide screen a boss's introduction card ("A new boss") that is open when the menu is opened stays
-  where it is, the menu's plate lying over its words with its picture in view beside it, the same on the released
-  build (looked at on both). A phone held upright shows only "Play full screen": there is no menu to check.
-- **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView). The production
-  build in Apple's engine or at phone sizes (the dev server was used for those). A whole endless stage played by hand
-  to a restart (the waves were set by the development hook, and the gold earned put in by hand).
+  (it shows 252 of 255), and the release before (c69ff82) does the same at the smaller of them, measured with the
+  changes stashed; and on a wide screen a boss's introduction card ("A new boss") that is open when the menu is opened
+  stays where it is, the menu's plate lying over its words with its picture in view beside it, the same on the build
+  of the release before (looked at on both). A phone held upright shows only "Play full screen": there is no menu to
+  check.
+- **Not tested**: a real phone, Safari or Firefox themselves (Apple's engine only through a WKWebView). A whole
+  endless stage played by hand to a restart (the waves were set by the development hook, and the gold earned put in by
+  hand).
 - **Left as they are.** The Endless page ("fall, and you try that organ again. A run is ranked once, where it first
   falls.") and "How to play" ("Fall, and you retry that organ.") say nothing of a restart from the menu: the page that
   asks says what it costs, when it matters. The replay of a stage given up this way is not kept, as with a restart in
   the career.
-- **Committed, not released.** Committed to main on 2026-12-29 on the owner's word ("Commit the working tree changes
-  with a sensible message."), in one commit with the art of the section above; every test passed in the run just
-  before it (1536). The run before that one lost a single test to time and none to an assertion: the Mac slept under
-  its closed lid from 18:09 to 18:19 (the power log's 'Clamshell Sleep'), and that test's clock ran through the sleep
-  (497 s on it, a sleep of 498 s). The fix's files: src/career.ts, src/gameMenu.ts, src/main.ts, tests/career.test.ts,
-  tests/redundancy.test.ts and the three records. Not pushed. The live site and the itch.io ZIP are the release of
-  2026-12-29 (main c69ff82), where the menu's Restart in an endless run still ends the run.
+- **Released.** Committed to main on 2026-12-29 on the owner's word ("Commit the working tree changes with a sensible
+  message."), in one commit with the art of the section above; every test passed in the run just before it (1536). The
+  run before that one lost a single test to time and none to an assertion: the Mac slept under its closed lid from
+  18:09 to 18:19 (the power log's 'Clamshell Sleep'), and that test's clock ran through the sleep (497 s on it, a
+  sleep of 498 s). The fix's files: src/career.ts, src/gameMenu.ts, src/main.ts, tests/career.test.ts,
+  tests/redundancy.test.ts and the three records. Released that evening on the owner's "Ship it" (main 306ef55,
+  gh-pages 3c8828e), the Mac awake throughout: main went up in 3 s, and the deploy took 131 s with four workers, all
+  1536 tests passing in the release's run; all 27 live files are the same as the build. On the live site, no errors on
+  any page. By real clicks in Chrome at 1440×900, from a save made on the dev server and put into the test browser's
+  own storage for the site (the knee at stage 10, the build phase of wave 3, two waves' gold earned): the menu's
+  button reads "Restart this organ", with "from its first wave: the run goes on" under it; the page says a fall, 12
+  gold, ranking +25; "Restart the knee" gives stage 10, the knee, wave 1, 20 of 20, with the note "Stage 10 again: the
+  knee is at full health. Counted as a fall."; the save then holds 12 gold, the run on its board at 9 stages and 2
+  waves with one fall, one loss and the ranking at 1025; asked again on the first wave it costs nothing, and "End the
+  run" there begins a new run at the heart. By touch (.claude/qa-harness/phone/menurestart-prod.mjs, new: the same
+  save, no development hook) at three phone sizes in Chrome (the iPhone SE, the iPhone 14, the small Android) and two
+  in Apple's engine (the iPhone SE, the iPhone 14): the page wholly in sight, its three buttons touchable, the same
+  restart, the same note and the same save (at the small Android's size the menu's first page scrolls by the 3 px
+  noted above, here between waves too). First visits (a new career, the tutorial skipped, a node placed, a wave
+  started) at the iPhone 14's size in both engines; How to play's line on inflammation and the Field Guide's table in
+  Chrome. The itch.io ZIP made anew (2,054,873 bytes, 23 files) and tried the same ways: the restart by clicks in
+  Chrome and by touch at the iPhone 14's size in both engines, first visits in both engines, the two pages; nothing
+  uploaded, no page address in it yet. Not tried: a page of the release before left open in a browser, or kept by one,
+  carried into this release (GitHub Pages lets a browser keep the page for ten minutes, and the service worker asks
+  for it afresh whenever there is a connection; a page left open runs the release before until it is loaded again). No
+  rule changed and nothing new is stored.
