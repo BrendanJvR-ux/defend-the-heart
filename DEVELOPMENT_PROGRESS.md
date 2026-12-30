@@ -2453,3 +2453,198 @@ committed to main with them the same day on the owner's word, and released that 
   carried into this release (GitHub Pages lets a browser keep the page for ten minutes, and the service worker asks
   for it afresh whenever there is a connection; a page left open runs the release before until it is loaded again). No
   rule changed and nothing new is stored.
+
+## The vessels spread over the battlefield, Infect a Friend held back, the skin's wounds move farther (2026-12-29)
+
+Asked for by the owner on 2026-12-29, in two messages: "make better use of the distrubution on the vessels on the
+battlefield, avoiding large open areas and clumped areas, hide infect a friend from the live version until later
+stage." and, while that was being built, "move the skins wounds over a longer distance between waves". Built and
+tested that evening and into the first hour of 2026-12-30, and committed to main on 2026-12-30 on the owner's word:
+not pushed, not released.
+
+- **The vessels, organ by organ.** Nine organs had their vessels laid out anew; the liver and the stomach (6% and 10%
+  of their maps open ground, and no bunched stretch) are as released. Measured on the game's own geometry
+  (tests/spread.ts): the share of the map farther than 260 px from every vessel and from the organ (open ground), and
+  how far the emptiest place lies from the nearest of them. Heart 28.8% to 20.2%, and 596 px to 494; lungs 25.2% to
+  22.4%, 719 to 662; kidney 25.2% to 24.2%, 668 to 560; spleen 20.6% to 15.8%, 508 to 451; marrow 15.0% to 11.5%, 416
+  to 396; lymph node 8.9% to 7.3%, 400 to 388; skin 21.7% to 15.3%, 527 to 506; knee 17.4% to 14.2%, 595 to 528; eye
+  20.8% to 17.0%, 455 to 464 (its emptiest place 9 px emptier, for a fifth less open ground). Over the nine, 20.4% of
+  a map was open ground and 16.4% is. Bunched stretches (a vessel within 120 px of another, outside the last stretch
+  before the organ): the marrow's (1.6% of its vessels), the lymph node's (0.3%) and the skin's (6.5%) are gone, and
+  the spleen keeps 2.4% of its 5.9%. No vessel crosses another. Before-and-after pictures of the nine at 1440 x 900,
+  and the skin before each of its six waves in one game, are in .claude/previews/vessels-spread-2026-12-29/ (local,
+  not in the repository).
+- **How a vessel was moved.** Each vessel was turned as a whole about its end on the organ (a forked one about its
+  fork), so its own course, its length, its fork, its order round the organ and the edge it comes in by are what they
+  were, and the nodes a game begins with stand on the same named places and reach as much vessel as they did (within
+  1.5%: tests/vesselSpread.test.ts). Its outer stretch is written as long as it was (`ext` in src/config.ts: 200 px
+  from the left or the right, 125 from the top or the bottom), so pathogens have as far to come; as drawn, a vessel's
+  own course is within 21 px of its released length (the most: 20 px of 839, a branch on the eye). A search for each
+  organ (.claude/qa-harness/vessels/link.ts, local) tried turnings and kept the one with the least open ground and
+  bunching that kept the starting nodes' reach, and on the heart the set of named places.
+- **Where a vessel begins.** To keep those lengths a turned vessel begins where its length leaves it: 24 of the nine
+  organs' 49 vessels now begin on the map itself, up to 40 px inside its edge, and the others up to 62 px beyond it
+  (all began 40 px beyond). One that begins on the map is drawn surfacing under a fold of tissue, and its faint course
+  beyond the fold now leaves the map by the nearest edge (src/draw.ts `leadIn`): it could have run along the edge.
+- **Named places.** A mouth on the map leaves room for an outer named place that some vessels from the top or the
+  bottom could not have within 50 px of the edge: the spleen has 34 for 32, the marrow 34 for 32, the lymph node 35
+  for 34, the skin 33 for 29, the knee 29 for 28 and the eye 28 for 27; the heart (19), the lungs (29) and the kidney
+  (29) have what they had. No organ has fewer.
+- **A game saved on the old map** (src/sim.ts `resumeGame`). A node on a named place keeps it. A node on a place along
+  a wall, which is named by its vessel, how far along it and its side, stands at that place on the new course; if the
+  place has no room now it moves along its vessel to the nearest that has, with its form, its level and its kills, and
+  the game says so ("This organ's places to build have changed: 1 node moved to the nearest free place."); one with no
+  room anywhere, or on a vessel the organ does not have, is paid back in full. Nodes whose places still stand are kept
+  however near each other the new course brings them. Tried with a store written by the released code itself (a
+  scratch copy of the release: the heart won on Easy, the lungs before their sixth wave, 16 nodes, 11 of them on wall
+  places): opened by the new code 15 stand where they stood and one moved 8 px along its vessel, energy and health are
+  as saved, and the same four nodes are crowded, by as much, as on the old map. In a browser (dev server, real clicks,
+  the test browser's own storage): the Continue card, Continue, the 16 nodes, the save written again with the moved
+  node, the next wave begun, no page errors.
+- **How hard the organs are now, by the simulated players.** The balance lab's 48 simulated careers on Easy
+  (BALANCE_COMBOS=1, the careers kept from the released game), first tries won at an organ, as a mean over the map as
+  it lies and copies in which every vessel begins up to 12 px nearer or farther. Released to new: heart 79% to 78%
+  (302 and 301 of 384 games), lungs 73% to 73% (210 of 288 both), kidney 93% to 98%, spleen 100% to 99%, marrow 97% to
+  99%, lymph node 100% to 100%, skin 95% to 95% (227 and 228 of 240, both with the new wounds: see below), knee 90% to
+  92%, eye 100% to 98% (217 of 222). One copy of a map moves a count by ten points and more on the heart, the lungs
+  and the kidney (the released kidney's six: 100, 60, 100, 95, 100, 100), so these are level within the noise. They
+  bound a risk; they do not say how a person will find the new maps.
+- **The scripted reference players, and what was chosen on them** (tests/game.test.ts; each is one deterministic game,
+  and several stand on a knife's edge). Heart: a first layout, with a little less open ground (19.6%), gave the upper
+  vessel an outer named place, and the clumsy player, who builds IgM on the named places in list order, built
+  otherwise and won the heart on Easy, which it has lost at every try since 2026-12-28; the heart kept was searched
+  with the set of named places held, and that player loses in the fourth or the fifth wave at each try, as released.
+  Kidney: on a first layout (23.4%) the Easy career that plays for combinations lost the kidney at each of its three
+  tries, though the 48 won it 98% of the time; of three more, searched from other starts, the one kept is won by that
+  career (7 of 20 kept) and by 98% of the 48 (a second was won by 91%, one copy at 73%; on a third the career that
+  never plays for combinations, which is stopped at the kidney, went on to win all eleven organs). Eye: a first layout
+  (15.6%) brought the right and the upper right vessel within 37 px of each other, under the 40 px the game's own test
+  asks; in the one kept they run 46 px apart.
+- **What the reference players do differently on the maps kept.** On Normal the player who builds for combinations
+  loses the heart in the fourth wave at each of a run's three tries, where it lost it in the fifth, the sixth and the
+  sixth. Traced at the first try: the node it builds on the right vessel for the third wave stands where that wave's
+  twenty viruses drain 61 of its 100 health (19 on the old map); it mends it for 37 energy on top of the 32 for the
+  node beside it, has 10 left where it had 20 after an IgA on the upper vessel, and the fourth wave takes all 20 where
+  it left 4. The plain player loses in the fourth wave as it did (19 of 20 kept after the third for 15 and 16).
+  Neither wins the heart on Normal on either map, as since 2026-12-28; on Easy without upgrades the heart is won with
+  all 20 kept, as before. The Easy career keeps 11 of 20 at the lungs (12) and now loses them with a tenth less
+  starting energy as well as with a tenth more; the kidney, lost with a tenth more on its old map, is won from a tenth
+  less to a tenth more, narrowly (7, 7, 7, 7 and 2 of 20). Buying white cells in a wave against only building, which
+  was the worse (352 against 362 over the career), is level: 363 against 360, and over the lungs as they lie and seven
+  nudged copies a mean of 359.4 against 359.0 (353.8 against 360.9 on the released lungs); both win the same three
+  organs, and what decides it is the order in which the game's own defender builds before the lungs' fifth wave. The
+  mixed attack that wins on the heart sends its staph up the upper vessel (the plan the test used before is now held,
+  with 1 of 20 left).
+- **The skin's wounds move farther between waves.** On the skin each group of pathogens comes in through a wound part
+  of the way along its vessel (between 0.2 and 0.5 of the vessel's own stretch). A wound used to open anywhere on that
+  stretch each wave: on average a tenth of the stretch from where the vessel's wound was the wave before, and often
+  beside it. Now a vessel's wounds change ends each time they open (src/config.ts `wounds.band` 0.08, src/sim.ts
+  `wound`): within 0.08 of the outer end one time and within 0.08 of the inner end the next, each vessel in its own
+  turn, so that every wave has wounds of both kinds. Every wound opens at least a seventh of the stretch from the
+  vessel's last (0.14: over 100 px on the long vessels, over 55 on the shortest) and over a fifth on average (0.22;
+  0.10 before), and pathogens come in as deep on average as they did. A wave is still the same wave every time, an
+  endless stage keeps the rule, no wound opens past a fork, and no other organ has wounds. The stretch itself was left
+  as it is: widening it would move the wounds farther still and change how far pathogens have to go, which is the
+  owner's to ask for.
+- **A rested vessel, found in the running game and corrected.** As first built, a wound's end came from the wave's
+  number alone, and the tests compared a wave only with the wave before. Played wave after wave in a browser, the one
+  vessel the campaign leaves alone in its third wave was wounded in the fourth within 35 px of its wound of the
+  second: once in every game, in every variation of the waves, 4% of all wounds on a vessel wounded before. A vessel's
+  turn is now counted back from the last wave that wounds it, so a wave that leaves it alone does not count: no wound
+  opens within a seventh of the stretch of the vessel's last, however many waves lie between (5000 such wounds over
+  200 variations, none). The test was written first and seen to fail (wave 2 to 4: 0.07 of the stretch apart). Counted
+  back, not forward, on purpose: the one wound that moved is that vessel's of the second wave (1 of a game's 36), and
+  the fourth to the sixth wave, where the simulated players' games are decided, open exactly where they did when they
+  were measured; a test holds that too.
+- **What the farther-moving wounds do to the skin's difficulty.** They ease it, for the simulated players: on the
+  released vessels the 48 careers win the skin at the first try 95% of the time with the new wounds and 90% with the
+  old (227 and 215 of 240 games; the map as it lies and five nudged copies each: 93 98 95 93 95 95 against 90 90 85 93
+  88 93), every loss in the sixth wave, and 95% on the new vessels (228 of 240). The scripted Easy career that plays
+  for combinations, which lost the skin at each of its three tries, now wins it at the first, and the knee and the eye
+  after it: all eleven organs, 205 health kept (202 with the new wounds on the released vessels; 8 organs and 149 with
+  the old). Other orders were measured and none brings the old figure back: every vessel in the opposite turn 93%, all
+  of a wave's wounds at one end with the last wave's deep 95%, and the order as first built, which differs from the
+  one kept by a single wound of the second wave, 95% (229 of 240). Why it eases is not established: under the old rule
+  the sixth wave happened to come in deep (5900 of its health by wounds past 0.35 of the stretch and 910 before it, on
+  Easy; 3998 and 2812 now), but the order that brings all of that wave in deep eases it as much. The rule built is the
+  one asked for, and the stretch (0.2 to 0.5) and every number of the skin are as they were: bringing the old
+  difficulty back with wounds that move this far would be a change to the skin's numbers, which is the owner's to ask
+  for.
+- **Infect a Friend is held back from the released game.** One switch (src/flags.ts, `INFECT_LIVE`): off in a
+  production build, which is what the site and the itch.io ZIP are; on on the dev server; and on in a build made with
+  `VITE_INFECT=1`, for the day it comes back. Held back, the game does not show the mode and nothing says it will
+  open: the title's shelf has no "Infect a Friend" (its other buttons close up: seven on an iPad's shelf, four and
+  three), the Infect page offers Duels alone, the Duels page no longer points to it (its code box stays), "How to
+  play" has no line for it under "Other ways to play", the first hour's word on what opens next skips it and the
+  Infect choice opens with Duels (src/firstHour.ts `hubOpensAt`), the ranking's rules name Duels, the Daily Outbreak
+  and endless runs, and the laboratory's note reads "Duels use a fixed defender, with no research at all." No button
+  leads nowhere.
+- **An old link from a friend is answered, and nothing stored is touched.** A link of Infect a Friend opened in a
+  build without the mode shows a page of its own (src/infectUi.ts `infectHeldHtml`): "This link cannot be played yet",
+  "This is a link from Infect a Friend, and Infect a Friend is not open in this version of the game yet. Nothing on
+  this device was changed.", with Play and Back. A damaged link gets the same page. The exchanges already played
+  (`dth-infect-v1`), the ranking and its history (which still lists the matches played against friends) and the career
+  are to the letter what they were before the link was opened. The mode's code is still in the build, switched off
+  (the built script holds its words): nothing was taken out of the game, and README.md says where the switch is.
+- **What the fuller maps cost on a small phone.** Notes that keep clear of the vessels have less open ground to stand
+  on. "What a cell in hand does" keeps all its words on 90 of the 132 phone-and-organ pairs measured (99 before: one
+  more phone takes the short form in the lungs and in the spleen, two in the lymph node and in the eye, three in the
+  skin); it is placed, and clear of every vessel, on all 132 as before. A tip card on a phone 390 px high lies over
+  16% of the knee's frame and 15% of the eye's (12% and 9%), and over none of any organ's on the two larger windows. A
+  place's side card on a phone lies over 0.3501 of the organ's width on average on an iPhone 14 opened from the home
+  screen, the most of any phone (0.3497, against a bound of 0.35).
+- **Tests.** New: tests/vesselSpread.test.ts (24: the figures above, each vessel still the vessel it was, the outer
+  stretches, the starting nodes, the named places, the faint course, the saved games), tests/woundsMove.test.ts (9),
+  tests/infectHeld.test.ts (23). Changed to what the new maps and wounds measure, each with a dated note in the test
+  that says what was measured and why: the rules stamp, gaev5s for ui8uy6 (tests/lab.test.ts, tests/labUi.test.ts: a
+  replay recorded before is known as one of the older rules, as at every change of rules); tests/game.test.ts (the
+  heart on Normal, the first try with combinations, the difficulties in order, the cliff, buying against building: all
+  as told above); tests/attack.test.ts (the mixed attack's vessel); tests/viewport.test.ts (a tip on a phone: a sixth
+  of the organ's frame for an eighth); tests/callout.test.ts (the note's words: 0.65 for 0.7; the side card: 0.36 for
+  0.35); tests/inflammation.test.ts and tests/placeInfo.test.ts (their crowd of nodes is found on the vessel as it
+  lies, where it was written as the stretch from 260 to 460 px). With no note of its own: tests/pageTrail.test.ts (one
+  name more in its list: the notice for an old link is a page never gone back to). The whole suite on the tree as it
+  is, after the last change: the type check is clean and 1592 tests pass in 103 files (1536 before this work, 56 new);
+  8 are skipped as always (the balance lab's); none fails. The run before it, made before the wound order was
+  corrected, had one failure: the side card's bound, told above.
+- **Checked in a browser.** All eleven maps at rest at 1440 x 900 on the dev server: no page errors, every organ's
+  painting in place. The skin's wounds in the running game (dev server, headless Chrome; one game played wave after
+  wave, each wave begun by a real click; a development hook gave the scene a ready-made defence and the health to last
+  all six waves): in two games with different variations of the waves every wound lay at least 0.18 of its vessel's
+  own stretch from that vessel's last (75 and 87 px on the shortest vessel), 0.22 and 0.23 on average over 25 pairs
+  each, with no page errors. Before the correction the same check had the rested vessel's wound 0.04 of the stretch
+  (34 px) from its last. The production build of the final tree (built to a scratch folder, never over dist/; it holds
+  no development hook), by touch in Chrome and in Apple's engine (Playwright's WebKit). Infect a Friend held back, on
+  an iPhone SE, an iPhone 14 and an iPad, each on its side: the title's shelf, the Infect page, Duels, How to play,
+  the ranking's rules and its history, a friend's link and a damaged one with the notice's two buttons, and the
+  career, the exchanges and the ranking compared to the letter before and after the link: all as it should be on all
+  three in both engines, and the laboratory's note reads "Duels use a fixed defender, with no research at all." in
+  both. A first visit on thirteen phone sizes (the title, a new career, the tutorial skipped, a place found by touch,
+  a node built, a wave begun): every step on every size in both engines, no page errors. On the dev server the mode is
+  where it was (an iPhone 14 on its side: the shelf, the Infect page, Duels' pointer, How to play, the ranking's
+  rules, a friend's link opened).
+- **Not tested**: a real phone, and Safari and Firefox themselves (Apple's engine was driven through Playwright's
+  WebKit); Infect a Friend held back on a phone held upright (the walk's script is written for a phone on its side,
+  and stops at the same steps on the released build); the new maps played by a person, which is what the pictures and
+  the simulated counts cannot stand in for; a whole-career run of the balance lab on the final tree (the counts are
+  organ by organ, with the careers kept from the released game); the simulated players on Normal, Hard and Brutal
+  (none clears the heart there since 2026-12-28, so only Easy shows the other organs); endless stages, duels and the
+  Daily Outbreak on the new maps beyond the suite's own tests, which pass; the notice of a moved node seen on screen
+  (a first-time tip card lay over it in the browser check: the words were read from the game's state); a page of the
+  release before left open in a browser and carried into this build.
+- **Layouts set aside.** Longer outer stretches filled more of the map and made the organs harder for the 48: the
+  heart with 80 px more on every route was won 20% of the time for 79%, and with its vessels bent 14%; an earlier
+  search that did not hold the outer stretches to their released length gave the lungs 60% for 73% and the kidney 77%
+  for 93%. Hence the lengths held to the pixel, and the mouths allowed up to 40 px onto the map, where a turned vessel
+  of unchanged length may begin.
+- **Left as they are.** The liver and the stomach; every painted organ and the pen over it; every number of the fight
+  (the rules stamp changes because the maps and the skin's wound rule are part of the rules); what a save holds.
+  .claude/qa-harness/README.md lists the harness of this work (local).
+- **Committed, not released.** Committed to main on 2026-12-30 on the owner's word ("Commit the working tree changes
+  with a sensible message."), in one commit. The whole suite was run once more just before it: the type check clean,
+  1592 tests passed, 8 skipped, none failed (only these records were touched after that run, and no test reads them).
+  The commit holds: src/config.ts, src/sim.ts, src/draw.ts, src/flags.ts (new), src/firstHour.ts, src/howto.ts,
+  src/attackUi.ts, src/labUi.ts, src/rating.ts, src/infectUi.ts, src/pageTrail.ts, src/main.ts, README.md,
+  tests/balance/population.ts (the lab can play its careers on Easy: BALANCE_MODE), the tests named above,
+  tests/spread.ts and the three records. Not pushed: origin/main, the site, dist/ and the itch.io ZIP are still the
+  release of 2026-12-29 (main c12b50d, gh-pages 3c8828e). The release waits for the owner's word.

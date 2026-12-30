@@ -580,7 +580,10 @@ type P = { x: number; y: number };
 
 export interface BranchDef { id: VesselId; name: string; label: string; pts: P[] }
 export interface VesselDef { id: VesselId; name: string; label: string; pts: P[]; fork?: { branches: [BranchDef, BranchDef] };
-  /** The zoomed-out map's added outer stretch: how long it is along the corner points (set by `zoomMap`). */
+  /** The zoomed-out map's added outer stretch: how long it is along the corner points. Set by `zoomMap` for a map
+   *  drawn for the old 1600 × 1000; given here by one laid out for the zoomed-out world. Such a vessel's first point
+   *  lies where that length leaves it, at the world's edge: beyond it, or up to 40 px onto the map, where the vessel
+   *  is drawn surfacing under a fold of tissue (its points are in the old frame all the same). */
   ext?: number }
 
 /** An organ's slight disadvantage: `text` says it; the rest change the rules (multipliers default to 1, additions to 0). */
@@ -659,8 +662,10 @@ export interface LevelDef {
    *  their damage), down to `min`, until the wave ends. */
   weakens?: { per: number; min: number };
   /** Skin: pathogens enter through wounds, partway along their vessels: each group starts between `from` and `to`
-   *  (shares of the route's length). */
-  wounds?: { from: number; to: number };
+   *  (shares of the route's length). With `band`, a vessel's wounds change ends each time they open: within `band`
+   *  of `from` one time and within `band` of `to` the next (a wave that leaves the vessel alone does not count), so
+   *  they move at least `to - from - 2 * band` from the vessel's last. */
+  wounds?: { from: number; to: number; band?: number };
   /** Liver: the gut runs behind the map along these courses (map points, as the vessels' are), and in a wave
    *  `perWave[wave - 1]` (the last for later waves, times the difficulty's count) of `type` break out of it onto the
    *  vessels it passes under, each at a random one of those crossings and a random time from `from` seconds until
@@ -683,8 +688,9 @@ export interface LevelDef {
     rx: number; ry: number;
     /** Where on each vessel (fractions of its length) lymph nodes may stand. */
     siteFractions: number[];
-    /** Blood flows from the first point (off the map edge) to the last (the organ). A vessel with a `fork`
-     *  ends its points at the fork, and each branch's points carry on from there to the organ. */
+    /** Blood flows from the first point (at the map's edge: beyond it, or a little way onto the map) to the last (the
+     *  organ). A vessel with a `fork` ends its points at the fork, and each branch's points carry on from there to
+     *  the organ. */
     vessels: VesselDef[];
   };
   waves: WaveDef[];
@@ -697,6 +703,13 @@ const g = (type: PathogenType, vessel: VesselId, count: number, start: number, i
  *  gained the same day (CONFIG.pathogens: each boss's health × 1.35), so `bossToughness` takes it off again.
  *  (2026-12-28: the owner asked for the first three stages to be about 35% harder.) */
 const FIRST_THREE = 1.35;
+/** The organs. Nine of them had their vessels laid out anew on 2026-12-29 (the owner: "make better use of the
+ *  distribution of the vessels on the battlefield, avoiding large open areas and clumped areas"): every one but the
+ *  liver and the stomach. A vessel was turned as a whole about its end on the organ (a forked one about its fork), so
+ *  its own course, its length, its fork and its places are the ones it had, and it is written with its outer stretch
+ *  (`ext`: 200 from the left or the right, 125 from the top or the bottom, the length the zoomed-out map had given it),
+ *  so pathogens have as far to come as they had. Its corner points are written to a tenth of a pixel and its first to
+ *  a hundredth, to keep those lengths. tests/vesselSpread.test.ts holds the layouts to this. */
 export const LEVELS: LevelDef[] = [
   {
     id: 'heart', title: 'The Heart', organ: 'Heart', tagline: 'Four vessels, one beating target.',
@@ -708,10 +721,10 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 480 }, rx: 100, ry: 100, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 500 }, { x: 170, y: 500 }, { x: 330, y: 420 }, { x: 520, y: 450 }, { x: 682, y: 485 }] },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 600 }, { x: 1420, y: 600 }, { x: 1260, y: 520 }, { x: 1080, y: 520 }, { x: 918, y: 500 }] },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 200, y: 1040 }, { x: 260, y: 880 }, { x: 440, y: 800 }, { x: 600, y: 760 }, { x: 735, y: 615 }] },
-        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 1420, y: -40 }, { x: 1370, y: 120 }, { x: 1190, y: 190 }, { x: 1010, y: 250 }, { x: 880, y: 372 }] },
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -162.89, y: 158.58 }, { x: 37.1, y: 160 }, { x: 222.6, y: 258.4 }, { x: 401.5, y: 262.7 }, { x: 555.3, y: 378.2 }, { x: 682, y: 485 }] },
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1761.85, y: 820.47 }, { x: 1562.8, y: 839.9 }, { x: 1355.9, y: 765 }, { x: 1232.8, y: 635.3 }, { x: 1063.5, y: 574 }, { x: 918, y: 500 }] },
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 91.67, y: 1086.99 }, { x: 158.1, y: 981.1 }, { x: 234.6, y: 828.3 }, { x: 422.1, y: 767.8 }, { x: 585.4, y: 744.9 }, { x: 735, y: 615 }] },
+        { id: 'upper', name: 'Upper vessel', label: 'Upper', ext: 125, pts: [{ x: 1420.87, y: -164 }, { x: 1420.8, y: -39 }, { x: 1370.5, y: 120.9 }, { x: 1190.4, y: 190.6 }, { x: 1010.2, y: 250.3 }, { x: 880, y: 372 }] },
       ],
     },
     // Ten teaching waves, each bringing one thing (the build menu and the cell bar open with them on a first time,
@@ -757,30 +770,30 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 450 }, rx: 225, ry: 175, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 300 }, { x: 180, y: 300 }, { x: 320, y: 410 }],
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -216.61, y: 470.21 }, { x: -49, y: 361.1 }, { x: 169.9, y: 339.8 }, { x: 319.9, y: 435.7 }],
           fork: { branches: [
-            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 450, y: 519 }, { x: 560, y: 524 }, { x: 665, y: 520 }] },
-            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 470, y: 441 }, { x: 560, y: 432 }, { x: 655, y: 425 }] },
+            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 451.5, y: 542.8 }, { x: 560, y: 524 }, { x: 665, y: 520 }] },
+            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 472.1, y: 453.2 }, { x: 560, y: 432 }, { x: 655, y: 425 }] },
           ] } },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 720 }, { x: 1400, y: 720 }, { x: 1250, y: 590 }],
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1782.5, y: 888.27 }, { x: 1597.7, y: 811.8 }, { x: 1363.4, y: 759.7 }, { x: 1245.2, y: 600.3 }],
           fork: { branches: [
-            { id: 'rightUpper', name: 'Upper right branch', label: 'Right upper', pts: [{ x: 1137, y: 464 }, { x: 1040, y: 432 }, { x: 945, y: 425 }] },
-            { id: 'rightLower', name: 'Lower right branch', label: 'Right lower', pts: [{ x: 1103, y: 536 }, { x: 1040, y: 524 }, { x: 935, y: 520 }] },
+            { id: 'rightUpper', name: 'Upper right branch', label: 'Right upper', pts: [{ x: 1133.5, y: 473.2 }, { x: 1040, y: 432 }, { x: 945, y: 425 }] },
+            { id: 'rightLower', name: 'Lower right branch', label: 'Right lower', pts: [{ x: 1103.4, y: 533.9 }, { x: 1040, y: 524 }, { x: 935, y: 520 }] },
           ] } },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 560, y: 1040 }, { x: 560, y: 900 }, { x: 700, y: 820 }],
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 601.6, y: 1170.83 }, { x: 583.8, y: 1047.1 }, { x: 574.3, y: 907.4 }, { x: 708.6, y: 818.1 }],
           fork: { branches: [
-            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 825, y: 759 }, { x: 870, y: 660 }, { x: 880, y: 575 }] },
-            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 755, y: 721 }, { x: 730, y: 660 }, { x: 720, y: 575 }] },
+            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 836.5, y: 763.5 }, { x: 870, y: 660 }, { x: 880, y: 575 }] },
+            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 761.5, y: 717.9 }, { x: 730, y: 660 }, { x: 720, y: 575 }] },
           ] } },
-        { id: 'upperLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 380, y: -40 }, { x: 400, y: 110 }, { x: 540, y: 210 }],
+        { id: 'upperLeft', name: 'Upper-left vessel', label: 'Upper left', ext: 125, pts: [{ x: 385.56, y: -170.75 }, { x: 393.5, y: -46 }, { x: 412.6, y: 104.1 }, { x: 552, y: 205 }],
           fork: { branches: [
-            { id: 'upperLeftOuter', name: 'Outer upper-left branch', label: 'Upper left outer', pts: [{ x: 570, y: 293 }, { x: 610, y: 340 }, { x: 665, y: 370 }] },
-            { id: 'upperLeftInner', name: 'Inner upper-left branch', label: 'Upper left inner', pts: [{ x: 625, y: 235 }, { x: 690, y: 285 }, { x: 728, y: 335 }] },
+            { id: 'upperLeftOuter', name: 'Outer upper-left branch', label: 'Upper left outer', pts: [{ x: 572.8, y: 290.8 }, { x: 610, y: 340 }, { x: 665, y: 370 }] },
+            { id: 'upperLeftInner', name: 'Inner upper-left branch', label: 'Upper left inner', pts: [{ x: 639.2, y: 220.6 }, { x: 690, y: 285 }, { x: 728, y: 335 }] },
           ] } },
-        { id: 'upperRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1220, y: -40 }, { x: 1200, y: 110 }, { x: 1060, y: 210 }],
+        { id: 'upperRight', name: 'Upper-right vessel', label: 'Upper right', ext: 125, pts: [{ x: 1316.34, y: -90.69 }, { x: 1285.7, y: 30.5 }, { x: 1229, y: 170.9 }, { x: 1068.5, y: 232.9 }],
           fork: { branches: [
-            { id: 'upperRightInner', name: 'Inner upper-right branch', label: 'Upper right inner', pts: [{ x: 975, y: 235 }, { x: 910, y: 285 }, { x: 872, y: 335 }] },
-            { id: 'upperRightOuter', name: 'Outer upper-right branch', label: 'Upper right outer', pts: [{ x: 1030, y: 293 }, { x: 990, y: 340 }, { x: 935, y: 370 }] },
+            { id: 'upperRightInner', name: 'Inner upper-right branch', label: 'Upper right inner', pts: [{ x: 980.5, y: 243.1 }, { x: 910, y: 285 }, { x: 872, y: 335 }] },
+            { id: 'upperRightOuter', name: 'Outer upper-right branch', label: 'Upper right outer', pts: [{ x: 1047.9, y: 318.7 }, { x: 990, y: 340 }, { x: 935, y: 370 }] },
           ] } },
       ],
     },
@@ -879,30 +892,30 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 470 }, rx: 130, ry: 190, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 420 }, { x: 200, y: 380 }, { x: 380, y: 450 }],
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -226.02, y: 388.66 }, { x: -37, y: 454 }, { x: 201.4, y: 405.1 }, { x: 383.9, y: 468.4 }],
           fork: { branches: [
-            { id: 'leftUpper', name: 'Left upper branch', label: 'Left upper', pts: [{ x: 560, y: 420 }, { x: 675, y: 420 }] },
-            { id: 'leftLower', name: 'Left lower branch', label: 'Left lower', pts: [{ x: 530, y: 560 }, { x: 682, y: 560 }] },
+            { id: 'leftUpper', name: 'Left upper branch', label: 'Left upper', pts: [{ x: 560, y: 420.6 }, { x: 675, y: 420 }] },
+            { id: 'leftLower', name: 'Left lower branch', label: 'Left lower', pts: [{ x: 531.5, y: 581.6 }, { x: 682, y: 560 }] },
           ] } },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 580 }, { x: 1400, y: 610 }, { x: 1230, y: 560 }],
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1798.73, y: 427.34 }, { x: 1638.7, y: 547.3 }, { x: 1401, y: 591.9 }, { x: 1228.3, y: 552.3 }],
           fork: { branches: [
-            { id: 'rightUpper', name: 'Right upper branch', label: 'Right upper', pts: [{ x: 1050, y: 470 }, { x: 926, y: 460 }] },
-            { id: 'rightLower', name: 'Right lower branch', label: 'Right lower', pts: [{ x: 1080, y: 640 }, { x: 910, y: 570 }] },
+            { id: 'rightUpper', name: 'Right upper branch', label: 'Right upper', pts: [{ x: 1050.4, y: 458.2 }, { x: 926, y: 460 }] },
+            { id: 'rightLower', name: 'Right lower branch', label: 'Right lower', pts: [{ x: 1081.1, y: 637.3 }, { x: 910, y: 570 }] },
           ] } },
-        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 1040, y: -40 }, { x: 1000, y: 110 }, { x: 950, y: 170 }],
+        { id: 'upper', name: 'Upper vessel', label: 'Upper', ext: 125, pts: [{ x: 1026.86, y: -187.14 }, { x: 1001.2, y: -64.8 }, { x: 966.3, y: 86.5 }, { x: 918.4, y: 148.1 }],
           fork: { branches: [
-            { id: 'upperInner', name: 'Upper inner branch', label: 'Upper inner', pts: [{ x: 900, y: 200 }, { x: 830, y: 286 }] },
-            { id: 'upperOuter', name: 'Upper outer branch', label: 'Upper outer', pts: [{ x: 1020, y: 260 }, { x: 905, y: 355 }] },
+            { id: 'upperInner', name: 'Upper inner branch', label: 'Upper inner', pts: [{ x: 872, y: 183.4 }, { x: 830, y: 286 }] },
+            { id: 'upperOuter', name: 'Upper outer branch', label: 'Upper outer', pts: [{ x: 992.9, y: 234.5 }, { x: 905, y: 355 }] },
           ] } },
-        { id: 'topLeft', name: 'Top-left vessel', label: 'Top left', pts: [{ x: 400, y: -40 }, { x: 450, y: 120 }, { x: 600, y: 220 }],
+        { id: 'topLeft', name: 'Top-left vessel', label: 'Top left', ext: 125, pts: [{ x: 346.1, y: -130.14 }, { x: 374.9, y: -8.5 }, { x: 435.6, y: 147.8 }, { x: 592, y: 237.5 }],
           fork: { branches: [
-            { id: 'topLeftLower', name: 'Lower top-left branch', label: 'Top left lower', pts: [{ x: 634, y: 301 }, { x: 692, y: 363 }] },
-            { id: 'topLeftUpper', name: 'Upper top-left branch', label: 'Top left upper', pts: [{ x: 686, y: 239 }, { x: 755, y: 291 }] },
+            { id: 'topLeftLower', name: 'Lower top-left branch', label: 'Top left lower', pts: [{ x: 618, y: 321.4 }, { x: 692, y: 363 }] },
+            { id: 'topLeftUpper', name: 'Upper top-left branch', label: 'Top left upper', pts: [{ x: 679.3, y: 249.4 }, { x: 755, y: 291 }] },
           ] } },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 300, y: 1040 }, { x: 380, y: 870 }, { x: 560, y: 790 }],
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 246.7, y: 1144.5 }, { x: 297.3, y: 1030.2 }, { x: 396.7, y: 870.8 }, { x: 584.9, y: 812.6 }],
           fork: { branches: [
-            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 722, y: 744 }, { x: 810, y: 659 }] },
-            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 678, y: 676 }, { x: 733, y: 632 }] },
+            { id: 'lowerRight', name: 'Right lower branch', label: 'Lower right', pts: [{ x: 745.9, y: 763.2 }, { x: 810, y: 659 }] },
+            { id: 'lowerLeft', name: 'Left lower branch', label: 'Lower left', pts: [{ x: 681.3, y: 679.8 }, { x: 733, y: 632 }] },
           ] } },
       ],
     },
@@ -932,32 +945,32 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 480 }, rx: 150, ry: 210, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 300 }, { x: 200, y: 280 }, { x: 380, y: 330 }],
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -169.27, y: 420.72 }, { x: -32.5, y: 274.8 }, { x: 207.5, y: 255.1 }, { x: 387.4, y: 305.3 }],
           fork: { branches: [
-            { id: 'leftUpper', name: 'Left upper branch', label: 'Left upper', pts: [{ x: 520, y: 330 }, { x: 665, y: 390 }] },
-            { id: 'leftLower', name: 'Left lower branch', label: 'Left lower', pts: [{ x: 500, y: 460 }, { x: 650, y: 480 }] },
+            { id: 'leftUpper', name: 'Left upper branch', label: 'Left upper', pts: [{ x: 527, y: 315.2 }, { x: 665, y: 390 }] },
+            { id: 'leftLower', name: 'Left lower branch', label: 'Left lower', pts: [{ x: 504.7, y: 437.8 }, { x: 650, y: 480 }] },
           ] } },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 300 }, { x: 1400, y: 280 }, { x: 1220, y: 330 }],
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1763.72, y: 349.53 }, { x: 1618.7, y: 211.8 }, { x: 1377.9, y: 214.6 }, { x: 1203.4, y: 281.4 }],
           fork: { branches: [
-            { id: 'rightUpper', name: 'Right upper branch', label: 'Right upper', pts: [{ x: 1080, y: 330 }, { x: 935, y: 395 }] },
-            { id: 'rightLower', name: 'Right lower branch', label: 'Right lower', pts: [{ x: 1100, y: 460 }, { x: 950, y: 480 }] },
+            { id: 'rightUpper', name: 'Right upper branch', label: 'Right upper', pts: [{ x: 1065.2, y: 303.9 }, { x: 935, y: 395 }] },
+            { id: 'rightLower', name: 'Right lower branch', label: 'Right lower', pts: [{ x: 1086.1, y: 413.8 }, { x: 950, y: 480 }] },
           ] } },
-        { id: 'lowerLeft', name: 'Lower-left vessel', label: 'Lower left', pts: [{ x: 300, y: 1040 }, { x: 380, y: 880 }, { x: 520, y: 800 }],
+        { id: 'lowerLeft', name: 'Lower-left vessel', label: 'Lower left', ext: 125, pts: [{ x: 195.1, y: 1085.79 }, { x: 254.3, y: 975.7 }, { x: 345.5, y: 821.8 }, { x: 490.8, y: 752 }],
           fork: { branches: [
-            { id: 'lowerLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 640, y: 740 }, { x: 720, y: 660 }] },
-            { id: 'lowerLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 540, y: 680 }, { x: 668, y: 585 }] },
+            { id: 'lowerLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 617.5, y: 707.9 }, { x: 720, y: 660 }] },
+            { id: 'lowerLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 516, y: 633 }, { x: 668, y: 585 }] },
           ] } },
-        { id: 'lowerRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1300, y: 1040 }, { x: 1220, y: 880 }, { x: 1060, y: 780 }],
+        { id: 'lowerRight', name: 'Lower-right vessel', label: 'Lower right', ext: 125, pts: [{ x: 1409.39, y: 1090.37 }, { x: 1310.9, y: 1013.4 }, { x: 1232.2, y: 852.8 }, { x: 1073, y: 751.5 }],
           fork: { branches: [
-            { id: 'lowerRightInner', name: 'Inner lower-right branch', label: 'Lower right inner', pts: [{ x: 999, y: 683 }, { x: 920, y: 609 }] },
-            { id: 'lowerRightOuter', name: 'Outer lower-right branch', label: 'Lower right outer', pts: [{ x: 951, y: 747 }, { x: 853, y: 678 }] },
+            { id: 'lowerRightInner', name: 'Inner lower-right branch', label: 'Lower right inner', pts: [{ x: 1020.3, y: 649.8 }, { x: 920, y: 609 }] },
+            { id: 'lowerRightOuter', name: 'Outer lower-right branch', label: 'Lower right outer', pts: [{ x: 961.3, y: 729.4 }, { x: 853, y: 678 }] },
           ] } },
-        { id: 'upper', name: 'Upper vessel', label: 'Upper', pts: [{ x: 600, y: -40 }, { x: 660, y: 90 }, { x: 790, y: 170 }],
+        { id: 'upper', name: 'Upper vessel', label: 'Upper', ext: 125, pts: [{ x: 630.85, y: -187.13 }, { x: 643.8, y: -62.8 }, { x: 687.6, y: 73.5 }, { x: 807, y: 168.6 }],
           fork: { branches: [
-            { id: 'upperLeft', name: 'Left upper branch', label: 'Upper left', pts: [{ x: 755, y: 224 }, { x: 763, y: 277 }] },
-            { id: 'upperRight', name: 'Right upper branch', label: 'Upper right', pts: [{ x: 835, y: 216 }, { x: 837, y: 277 }] },
+            { id: 'upperLeft', name: 'Left upper branch', label: 'Upper left', pts: [{ x: 776, y: 225 }, { x: 763, y: 277 }] },
+            { id: 'upperRight', name: 'Right upper branch', label: 'Upper right', pts: [{ x: 849.2, y: 217.2 }, { x: 837, y: 277 }] },
           ] } },
-        { id: 'lower', name: 'Lower vessel', label: 'Lower', pts: [{ x: 1000, y: 1040 }, { x: 960, y: 900 }, { x: 860, y: 800 }, { x: 800, y: 690 }] },
+        { id: 'lower', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 1062.33, y: 1147.91 }, { x: 993.3, y: 1043.7 }, { x: 956, y: 903 }, { x: 857.9, y: 801.1 }, { x: 800, y: 690 }] },
       ],
     },
     waves: [
@@ -986,27 +999,27 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 480 }, rx: 260, ry: 120, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 160, y: -40 }, { x: 220, y: 120 }, { x: 400, y: 200 }],
+        { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', ext: 125, pts: [{ x: 169.1, y: -170.99 }, { x: 167.4, y: -46 }, { x: 225.1, y: 114.8 }, { x: 403.9, y: 197.4 }],
           fork: { branches: [
-            { id: 'topLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 470, y: 300 }, { x: 576, y: 418 }] },
-            { id: 'topLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 580, y: 240 }, { x: 690, y: 372 }] },
+            { id: 'topLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 469.9, y: 300.1 }, { x: 576, y: 418 }] },
+            { id: 'topLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 584, y: 236.7 }, { x: 690, y: 372 }] },
           ] } },
-        { id: 'topMid', name: 'Upper vessel', label: 'Upper', pts: [{ x: 860, y: -40 }, { x: 900, y: 110 }, { x: 840, y: 240 }, { x: 822, y: 360 }] },
-        { id: 'topRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1440, y: -40 }, { x: 1380, y: 120 }, { x: 1200, y: 200 }],
+        { id: 'topMid', name: 'Upper vessel', label: 'Upper', ext: 125, pts: [{ x: 858.81, y: -165.1 }, { x: 858.8, y: -40.1 }, { x: 899.2, y: 109.8 }, { x: 839.6, y: 239.9 }, { x: 822, y: 360 }] },
+        { id: 'topRight', name: 'Upper-right vessel', label: 'Upper right', ext: 125, pts: [{ x: 1567.94, y: -86.11 }, { x: 1478.3, y: 1 }, { x: 1396.9, y: 151.3 }, { x: 1207.6, y: 205.8 }],
           fork: { branches: [
-            { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1130, y: 300 }, { x: 1024, y: 418 }] },
-            { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1020, y: 240 }, { x: 910, y: 372 }] },
+            { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1130.3, y: 300.3 }, { x: 1024, y: 418 }] },
+            { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1027.9, y: 247 }, { x: 910, y: 372 }] },
           ] } },
-        { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', pts: [{ x: 160, y: 1040 }, { x: 220, y: 880 }, { x: 400, y: 800 }],
+        { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', ext: 125, pts: [{ x: 53.24, y: 1087.4 }, { x: 91.5, y: 968.4 }, { x: 182.8, y: 823.9 }, { x: 375.3, y: 782.2 }],
           fork: { branches: [
-            { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 470, y: 700 }, { x: 576, y: 542 }] },
-            { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 580, y: 760 }, { x: 690, y: 588 }] },
+            { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 453.8, y: 688.2 }, { x: 576, y: 542 }] },
+            { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 555.1, y: 741.2 }, { x: 690, y: 588 }] },
           ] } },
-        { id: 'bottomMid', name: 'Lower vessel', label: 'Lower', pts: [{ x: 740, y: 1040 }, { x: 700, y: 890 }, { x: 760, y: 760 }, { x: 778, y: 600 }] },
-        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1440, y: 1040 }, { x: 1380, y: 880 }, { x: 1200, y: 800 }],
+        { id: 'bottomMid', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 641.5, y: 1147.13 }, { x: 693.6, y: 1033.5 }, { x: 669.7, y: 880.1 }, { x: 743.1, y: 757.2 }, { x: 778, y: 600 }] },
+        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', ext: 125, pts: [{ x: 1521.49, y: 1086.18 }, { x: 1487.1, y: 966 }, { x: 1382.9, y: 830.6 }, { x: 1187.3, y: 806.8 }],
           fork: { branches: [
-            { id: 'bottomRightOuter', name: 'Lower-right outer branch', label: 'Outer', pts: [{ x: 1130, y: 700 }, { x: 1024, y: 542 }] },
-            { id: 'bottomRightInner', name: 'Lower-right inner branch', label: 'Inner', pts: [{ x: 1020, y: 760 }, { x: 910, y: 588 }] },
+            { id: 'bottomRightOuter', name: 'Lower-right outer branch', label: 'Outer', pts: [{ x: 1112.1, y: 710.6 }, { x: 1024, y: 542 }] },
+            { id: 'bottomRightInner', name: 'Lower-right inner branch', label: 'Inner', pts: [{ x: 1007.1, y: 767.6 }, { x: 910, y: 588 }] },
           ] } },
       ],
     },
@@ -1094,33 +1107,33 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 500 }, rx: 190, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 180, y: -40 }, { x: 240, y: 120 }, { x: 410, y: 200 }],
+        { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', ext: 125, pts: [{ x: 184.39, y: -168.39 }, { x: 182.5, y: -43.4 }, { x: 243.5, y: 116.2 }, { x: 414, y: 195.1 }],
           fork: { branches: [
-            { id: 'topLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 500, y: 300 }, { x: 636, y: 425 }] },
-            { id: 'topLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 590, y: 220 }, { x: 712, y: 368 }] },
+            { id: 'topLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 507.6, y: 292 }, { x: 636, y: 425 }] },
+            { id: 'topLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 593.8, y: 217 }, { x: 712, y: 368 }] },
           ] } },
-        { id: 'top', name: 'Upper vessel', label: 'Upper', pts: [{ x: 820, y: -40 }, { x: 780, y: 110 }, { x: 810, y: 240 }, { x: 800, y: 350 }] },
-        { id: 'topRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1420, y: -40 }, { x: 1360, y: 120 }, { x: 1190, y: 200 }],
+        { id: 'top', name: 'Upper vessel', label: 'Upper', ext: 125, pts: [{ x: 821.15, y: -164.99 }, { x: 820, y: -40 }, { x: 780, y: 110 }, { x: 810, y: 240 }, { x: 800, y: 350 }] },
+        { id: 'topRight', name: 'Upper-right vessel', label: 'Upper right', ext: 125, pts: [{ x: 1484.11, y: -147.14 }, { x: 1416.5, y: -42 }, { x: 1354.3, y: 117.2 }, { x: 1183.2, y: 194.9 }],
           fork: { branches: [
-            { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1100, y: 300 }, { x: 964, y: 425 }] },
-            { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1010, y: 220 }, { x: 888, y: 368 }] },
+            { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1101.9, y: 302.1 }, { x: 964, y: 425 }] },
+            { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1003.2, y: 214.6 }, { x: 888, y: 368 }] },
           ] } },
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 500 }, { x: 160, y: 470 }, { x: 330, y: 500 }],
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -160.89, y: 682.49 }, { x: -34, y: 527.9 }, { x: 164.2, y: 487.4 }, { x: 335.5, y: 508.4 }],
           fork: { branches: [
-            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 470, y: 450 }, { x: 612, y: 468 }] },
-            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 470, y: 560 }, { x: 612, y: 532 }] },
+            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 470.5, y: 446.2 }, { x: 612, y: 468 }] },
+            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 473.3, y: 573.3 }, { x: 612, y: 532 }] },
           ] } },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 500 }, { x: 1440, y: 470 }, { x: 1270, y: 500 }],
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1811.11, y: 574.86 }, { x: 1636.8, y: 476.8 }, { x: 1438.1, y: 439 }, { x: 1267.1, y: 462.4 }],
           fork: { branches: [
-            { id: 'rightUpper', name: 'Right upper branch', label: 'Upper', pts: [{ x: 1130, y: 450 }, { x: 988, y: 468 }] },
-            { id: 'rightLower', name: 'Right lower branch', label: 'Lower', pts: [{ x: 1130, y: 560 }, { x: 988, y: 532 }] },
+            { id: 'rightUpper', name: 'Right upper branch', label: 'Upper', pts: [{ x: 1123.8, y: 422.8 }, { x: 988, y: 468 }] },
+            { id: 'rightLower', name: 'Right lower branch', label: 'Lower', pts: [{ x: 1132.7, y: 534.1 }, { x: 988, y: 532 }] },
           ] } },
-        { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', pts: [{ x: 180, y: 1040 }, { x: 240, y: 880 }, { x: 410, y: 800 }],
+        { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', ext: 125, pts: [{ x: 198.81, y: 1170.55 }, { x: 192.7, y: 1045.7 }, { x: 269.7, y: 893.1 }, { x: 447.3, y: 832 }],
           fork: { branches: [
-            { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 500, y: 700 }, { x: 636, y: 575 }] },
-            { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 590, y: 780 }, { x: 712, y: 632 }] },
+            { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 520.3, y: 719 }, { x: 636, y: 575 }] },
+            { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 626.2, y: 803.5 }, { x: 712, y: 632 }] },
           ] } },
-        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1420, y: 1040 }, { x: 1360, y: 880 }, { x: 1190, y: 800 }, { x: 1000, y: 700 }, { x: 930, y: 610 }] },
+        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', ext: 125, pts: [{ x: 1539.06, y: 1092.34 }, { x: 1440.7, y: 1015.2 }, { x: 1372.9, y: 858.4 }, { x: 1199.1, y: 786.9 }, { x: 1004.4, y: 696.4 }, { x: 930, y: 610 }] },
       ],
     },
     waves: [
@@ -1145,31 +1158,31 @@ export const LEVELS: LevelDef[] = [
     handicap: { text: 'Inflamed: pathogens have 10% more health.', hp: 1.1 },
     toughness: 0.67, bossToughness: 0.84, // (0.7 and 0.88 until nodes could stand anywhere)
     hp: 20, startEnergy: 200, cells: 1, income: 0.87,
-    wounds: { from: 0.2, to: 0.5 },
+    wounds: { from: 0.2, to: 0.5, band: 0.08 }, // (no band until 2026-12-29: each wound anywhere on the stretch, on average a tenth of it from the last wave's; now over a fifth, never under a seventh)
     map: {
       center: { x: 800, y: 430 }, rx: 280, ry: 110, siteFractions: [0.35, 0.5, 0.65, 0.8],
       vessels: [
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 430 }, { x: 180, y: 410 }, { x: 320, y: 430 }],
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -169.45, y: 102.09 }, { x: -17.9, y: 232.6 }, { x: 198.4, y: 277.2 }, { x: 326.6, y: 336.9 }],
           fork: { branches: [
-            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 420, y: 320 }, { x: 537, y: 392 }] },
-            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 420, y: 550 }, { x: 537, y: 468 }] },
+            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 462.5, y: 276.6 }, { x: 537, y: 392 }] },
+            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 394.4, y: 477.6 }, { x: 537, y: 468 }] },
           ] } },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 430 }, { x: 1420, y: 410 }, { x: 1280, y: 430 }],
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1763.2, y: 415.9 }, { x: 1629.9, y: 266.8 }, { x: 1410.2, y: 290.5 }, { x: 1276.9, y: 337.7 }],
           fork: { branches: [
-            { id: 'rightUpper', name: 'Right upper branch', label: 'Upper', pts: [{ x: 1180, y: 320 }, { x: 1063, y: 392 }] },
-            { id: 'rightLower', name: 'Right lower branch', label: 'Lower', pts: [{ x: 1180, y: 550 }, { x: 1063, y: 468 }] },
+            { id: 'rightUpper', name: 'Right upper branch', label: 'Upper', pts: [{ x: 1140.5, y: 278.6 }, { x: 1063, y: 392 }] },
+            { id: 'rightLower', name: 'Right lower branch', label: 'Lower', pts: [{ x: 1205.6, y: 476.7 }, { x: 1063, y: 468 }] },
           ] } },
-        { id: 'topMid', name: 'Upper vessel', label: 'Upper', pts: [{ x: 800, y: -40 }, { x: 760, y: 120 }, { x: 820, y: 240 }, { x: 800, y: 320 }] },
-        { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', pts: [{ x: 300, y: 1040 }, { x: 360, y: 860 }, { x: 520, y: 760 }],
+        { id: 'topMid', name: 'Upper vessel', label: 'Upper', ext: 125, pts: [{ x: 799.95, y: -165 }, { x: 799.5, y: -40 }, { x: 759.7, y: 120.1 }, { x: 819.9, y: 240 }, { x: 800, y: 320 }] },
+        { id: 'bottomLeft', name: 'Lower-left vessel', label: 'Lower left', ext: 125, pts: [{ x: 175.39, y: 1101.55 }, { x: 208.8, y: 981.1 }, { x: 294.4, y: 811.7 }, { x: 467.2, y: 736 }],
           fork: { branches: [
-            { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 560, y: 640 }, { x: 602, y: 508 }] },
-            { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 660, y: 700 }, { x: 704, y: 533 }] },
+            { id: 'bottomLeftOuter', name: 'Lower-left outer branch', label: 'Outer', pts: [{ x: 535.3, y: 629.4 }, { x: 602, y: 508 }] },
+            { id: 'bottomLeftInner', name: 'Lower-left inner branch', label: 'Inner', pts: [{ x: 607.2, y: 676 }, { x: 704, y: 533 }] },
           ] } },
-        { id: 'bottomMid', name: 'Lower vessel', label: 'Lower', pts: [{ x: 800, y: 1040 }, { x: 840, y: 880 }, { x: 780, y: 720 }, { x: 800, y: 540 }] },
-        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', pts: [{ x: 1300, y: 1040 }, { x: 1240, y: 860 }, { x: 1080, y: 760 }],
+        { id: 'bottomMid', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 739.83, y: 1156.08 }, { x: 785.7, y: 1039.8 }, { x: 830.3, y: 881 }, { x: 774.9, y: 719.4 }, { x: 800, y: 540 }] },
+        { id: 'bottomRight', name: 'Lower-right vessel', label: 'Lower right', ext: 125, pts: [{ x: 1207.2, y: 1159.79 }, { x: 1277.6, y: 1056.5 }, { x: 1231.4, y: 872.5 }, { x: 1079.5, y: 760.6 }],
           fork: { branches: [
-            { id: 'bottomRightOuter', name: 'Lower-right outer branch', label: 'Outer', pts: [{ x: 1040, y: 640 }, { x: 998, y: 508 }] },
-            { id: 'bottomRightInner', name: 'Lower-right inner branch', label: 'Inner', pts: [{ x: 940, y: 700 }, { x: 896, y: 533 }] },
+            { id: 'bottomRightOuter', name: 'Lower-right outer branch', label: 'Outer', pts: [{ x: 1040.6, y: 640 }, { x: 998, y: 508 }] },
+            { id: 'bottomRightInner', name: 'Lower-right inner branch', label: 'Inner', pts: [{ x: 939.7, y: 700.1 }, { x: 896, y: 533 }] },
           ] } },
       ],
     },
@@ -1199,30 +1212,30 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 200, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'left', name: 'Left genicular artery', label: 'Left', pts: [{ x: -40, y: 500 }, { x: 220, y: 480 }, { x: 460, y: 500 }],
+        { id: 'left', name: 'Left genicular artery', label: 'Left', ext: 200, pts: [{ x: -162.66, y: 776.69 }, { x: -32.9, y: 624.5 }, { x: 213.4, y: 538.8 }, { x: 450.5, y: 496.8 }],
           fork: { branches: [
-            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 560, y: 430 }, { x: 657, y: 438 }] },
-            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 560, y: 570 }, { x: 657, y: 562 }] },
+            { id: 'leftUpper', name: 'Left upper branch', label: 'Upper', pts: [{ x: 559.8, y: 442.4 }, { x: 657, y: 438 }] },
+            { id: 'leftLower', name: 'Left lower branch', label: 'Lower', pts: [{ x: 560.4, y: 549.9 }, { x: 657, y: 562 }] },
           ] } },
-        { id: 'upperLeft', name: 'Upper-left genicular artery', label: 'Upper left', pts: [{ x: 430, y: -40 }, { x: 470, y: 120 }, { x: 600, y: 200 }],
+        { id: 'upperLeft', name: 'Upper-left genicular artery', label: 'Upper left', ext: 125, pts: [{ x: 345.84, y: -121.51 }, { x: 403.5, y: -10.6 }, { x: 464.7, y: 142.5 }, { x: 604.3, y: 204.2 }],
           fork: { branches: [
-            { id: 'upperLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 650, y: 270 }, { x: 712, y: 338 }] },
-            { id: 'upperLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 760, y: 220 }, { x: 800, y: 300 }] },
+            { id: 'upperLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 637.9, y: 283.4 }, { x: 712, y: 338 }] },
+            { id: 'upperLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 765, y: 217.7 }, { x: 800, y: 300 }] },
           ] } },
-        { id: 'upperRight', name: 'Upper-right genicular artery', label: 'Upper right', pts: [{ x: 1640, y: 120 }, { x: 1380, y: 190 }, { x: 1080, y: 240 }],
+        { id: 'upperRight', name: 'Upper-right genicular artery', label: 'Upper right', ext: 200, pts: [{ x: 1824.98, y: 148.24 }, { x: 1633.5, y: 90.5 }, { x: 1376.8, y: 171.7 }, { x: 1079.2, y: 234.6 }],
           fork: { branches: [
-            { id: 'upperRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 960, y: 270 }, { x: 888, y: 338 }] },
-            { id: 'upperRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1060, y: 380 }, { x: 943, y: 438 }] },
+            { id: 'upperRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 961, y: 271.1 }, { x: 888, y: 338 }] },
+            { id: 'upperRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1057, y: 374.3 }, { x: 943, y: 438 }] },
           ] } },
-        { id: 'lowerRight', name: 'Lower-right genicular artery', label: 'Lower right', pts: [{ x: 1640, y: 880 }, { x: 1360, y: 800 }, { x: 1100, y: 660 }],
+        { id: 'lowerRight', name: 'Lower-right genicular artery', label: 'Lower right', ext: 200, pts: [{ x: 1809.27, y: 735.67 }, { x: 1643.8, y: 848 }, { x: 1356.8, y: 798.8 }, { x: 1083.1, y: 687.9 }],
           fork: { branches: [
-            { id: 'lowerRightUpper', name: 'Lower-right upper branch', label: 'Upper', pts: [{ x: 1030, y: 570 }, { x: 943, y: 562 }] },
-            { id: 'lowerRightLower', name: 'Lower-right lower branch', label: 'Lower', pts: [{ x: 1000, y: 720 }, { x: 888, y: 662 }] },
+            { id: 'lowerRightUpper', name: 'Lower-right upper branch', label: 'Upper', pts: [{ x: 1026, y: 589.2 }, { x: 943, y: 562 }] },
+            { id: 'lowerRightLower', name: 'Lower-right lower branch', label: 'Lower', pts: [{ x: 982, y: 746.1 }, { x: 888, y: 662 }] },
           ] } },
-        { id: 'lowerLeft', name: 'Recurrent tibial artery', label: 'Lower', pts: [{ x: 560, y: 1040 }, { x: 620, y: 880 }, { x: 760, y: 820 }],
+        { id: 'lowerLeft', name: 'Recurrent tibial artery', label: 'Lower', ext: 125, pts: [{ x: 549.73, y: 1185.74 }, { x: 553.6, y: 1060.8 }, { x: 613.5, y: 900.8 }, { x: 753.5, y: 840.8 }],
           fork: { branches: [
-            { id: 'lowerLeftInner', name: 'Recurrent tibial inner branch', label: 'Inner', pts: [{ x: 830, y: 770 }, { x: 800, y: 700 }] },
-            { id: 'lowerLeftOuter', name: 'Recurrent tibial outer branch', label: 'Outer', pts: [{ x: 690, y: 750 }, { x: 712, y: 662 }] },
+            { id: 'lowerLeftInner', name: 'Recurrent tibial inner branch', label: 'Inner', pts: [{ x: 809.6, y: 775.6 }, { x: 800, y: 700 }] },
+            { id: 'lowerLeftOuter', name: 'Recurrent tibial outer branch', label: 'Outer', pts: [{ x: 708.5, y: 752.6 }, { x: 712, y: 662 }] },
           ] } },
       ],
     },
@@ -1251,30 +1264,30 @@ export const LEVELS: LevelDef[] = [
     map: {
       center: { x: 800, y: 500 }, rx: 150, ry: 150, siteFractions: [0.2, 0.4, 0.6, 0.8],
       vessels: [
-        { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', pts: [{ x: 200, y: -40 }, { x: 300, y: 150 }, { x: 480, y: 250 }],
+        { id: 'topLeft', name: 'Upper-left vessel', label: 'Upper left', ext: 125, pts: [{ x: 82.97, y: -96.91 }, { x: 174.8, y: -12.1 }, { x: 286.1, y: 171.5 }, { x: 471.8, y: 260.4 }],
           fork: { branches: [
-            { id: 'topLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 560, y: 330 }, { x: 694, y: 394 }] },
-            { id: 'topLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 500, y: 400 }, { x: 659, y: 449 }] },
+            { id: 'topLeftInner', name: 'Upper-left inner branch', label: 'Inner', pts: [{ x: 558.7, y: 332.9 }, { x: 694, y: 394 }] },
+            { id: 'topLeftOuter', name: 'Upper-left outer branch', label: 'Outer', pts: [{ x: 497.4, y: 409.6 }, { x: 659, y: 449 }] },
           ] } },
-        { id: 'topRight', name: 'Upper-right vessel', label: 'Upper right', pts: [{ x: 1400, y: -40 }, { x: 1300, y: 150 }, { x: 1120, y: 250 }],
+        { id: 'topRight', name: 'Upper-right vessel', label: 'Upper right', ext: 125, pts: [{ x: 1514.45, y: -85.32 }, { x: 1426.7, y: 3.7 }, { x: 1309.3, y: 183.4 }, { x: 1120.7, y: 266 }],
           fork: { branches: [
-            { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1040, y: 330 }, { x: 906, y: 394 }] },
-            { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1100, y: 400 }, { x: 941, y: 449 }] },
+            { id: 'topRightInner', name: 'Upper-right inner branch', label: 'Inner', pts: [{ x: 1048.8, y: 353.4 }, { x: 906, y: 394 }] },
+            { id: 'topRightOuter', name: 'Upper-right outer branch', label: 'Outer', pts: [{ x: 1104.2, y: 416.4 }, { x: 941, y: 449 }] },
           ] } },
-        { id: 'left', name: 'Left vessel', label: 'Left', pts: [{ x: -40, y: 640 }, { x: 250, y: 680 }, { x: 450, y: 600 }],
+        { id: 'left', name: 'Left vessel', label: 'Left', ext: 200, pts: [{ x: -182.94, y: 757.59 }, { x: -25.7, y: 634 }, { x: 261.2, y: 692.5 }, { x: 465.9, y: 625.4 }],
           fork: { branches: [
-            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 564, y: 608 }, { x: 667, y: 569 }] },
-            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 541, y: 531 }, { x: 650, y: 507 }] },
+            { id: 'leftLower', name: 'Lower left branch', label: 'Left lower', pts: [{ x: 579.7, y: 636.1 }, { x: 667, y: 569 }] },
+            { id: 'leftUpper', name: 'Upper left branch', label: 'Left upper', pts: [{ x: 544.1, y: 542.1 }, { x: 650, y: 507 }] },
           ] } },
-        { id: 'right', name: 'Right vessel', label: 'Right', pts: [{ x: 1640, y: 640 }, { x: 1350, y: 680 }, { x: 1150, y: 600 }],
+        { id: 'right', name: 'Right vessel', label: 'Right', ext: 200, pts: [{ x: 1761.56, y: 884.28 }, { x: 1621.3, y: 741.7 }, { x: 1328.8, y: 730.4 }, { x: 1145.9, y: 616.7 }],
           fork: { branches: [
-            { id: 'rightUpper', name: 'Upper right branch', label: 'Right upper', pts: [{ x: 1059, y: 531 }, { x: 950, y: 507 }] },
-            { id: 'rightLower', name: 'Lower right branch', label: 'Right lower', pts: [{ x: 1036, y: 608 }, { x: 933, y: 569 }] },
+            { id: 'rightUpper', name: 'Upper right branch', label: 'Right upper', pts: [{ x: 1052.7, y: 550.7 }, { x: 950, y: 507 }] },
+            { id: 'rightLower', name: 'Lower right branch', label: 'Right lower', pts: [{ x: 1031.6, y: 618 }, { x: 933, y: 569 }] },
           ] } },
-        { id: 'bottom', name: 'Lower vessel', label: 'Lower', pts: [{ x: 800, y: 1040 }, { x: 760, y: 900 }, { x: 800, y: 790 }],
+        { id: 'bottom', name: 'Lower vessel', label: 'Lower', ext: 125, pts: [{ x: 760.96, y: 1167.3 }, { x: 772.1, y: 1042.8 }, { x: 735.4, y: 901.9 }, { x: 778, y: 792.8 }],
           fork: { branches: [
-            { id: 'bottomLeft', name: 'Lower left branch', label: 'Left', pts: [{ x: 700, y: 720 }, { x: 725, y: 630 }] },
-            { id: 'bottomRight', name: 'Lower right branch', label: 'Right', pts: [{ x: 900, y: 720 }, { x: 875, y: 630 }] },
+            { id: 'bottomLeft', name: 'Lower left branch', label: 'Left', pts: [{ x: 684.6, y: 714.2 }, { x: 725, y: 630 }] },
+            { id: 'bottomRight', name: 'Lower right branch', label: 'Right', pts: [{ x: 878.4, y: 723.3 }, { x: 875, y: 630 }] },
           ] } },
       ],
     },
@@ -1304,19 +1317,21 @@ export const WORLD = { w: Math.round(1600 * MAP_ZOOM), h: Math.round(1000 * MAP_
 // (one, since 2026-12-23: two before. Fewer places to build, so where a node goes matters more.)
 export const OUTER_SITES = [0.7];
 /** Move one organ's map into the zoomed-out world: shift it to the middle, carry each vessel's first point on out
- *  across the edge it came from. Done once, as the organs load. */
+ *  across the edge it came from. Done once, as the organs load. A vessel that gives its own outer stretch (`ext`) was
+ *  laid out for the zoomed-out world already (2026-12-29): it is moved with the rest and nothing is added to it. */
 export function zoomMap(L: LevelDef) {
   const m = L.map as LevelDef['map'] & { zoomed?: boolean };
   if (m.zoomed) return; m.zoomed = true;
   const dx = (WORLD.w - 1600) / 2, dy = (WORLD.h - 1000) / 2, sh = (q: P): P => ({ x: q.x + dx, y: q.y + dy });
   m.center = sh(m.center);
   for (const v of m.vessels) {
+    if (v.fork) for (const b of v.fork.branches) b.pts = b.pts.map(sh);
+    if (v.ext !== undefined) { v.pts = v.pts.map(sh); continue; }
     const p0 = v.pts[0];
     // the edge it came in from, and the point just across the new edge, straight out from the old one
     const out: P = p0.x < 0 ? { x: -40, y: p0.y + dy } : p0.x > 1600 ? { x: WORLD.w + 40, y: p0.y + dy } : p0.y < 0 ? { x: p0.x + dx, y: -40 } : { x: p0.x + dx, y: WORLD.h + 40 };
     v.pts = [out, ...v.pts.map(sh)];
     v.ext = Math.hypot(v.pts[1].x - out.x, v.pts[1].y - out.y);
-    if (v.fork) for (const b of v.fork.branches) b.pts = b.pts.map(sh);
   }
   if (L.gut) L.gut.courses = L.gut.courses.map((c) => c.map(sh));
   // (each added only where none stands within 0.06 of it already)

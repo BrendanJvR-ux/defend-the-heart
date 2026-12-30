@@ -61,6 +61,13 @@ export function infectBadHtml(why: string): string {
     ${backRow('<button data-menu="infectHome" class="primary">Infect a Friend</button>')}`;
 }
 
+/** A link opened where Infect a Friend is held back (flags.ts): it is not read; the page says so, and leads on. */
+export function infectHeldHtml(): string {
+  return `<h2>This link cannot be played yet</h2><p class="kicker">A friend's outbreak</p>
+    <p class="sub" role="status">This is a link from Infect a Friend, and Infect a Friend is not open in this version of the game yet. Nothing on this device was changed.</p>
+    ${backRow('<button data-menu="play" class="primary">Play</button>')}`;
+}
+
 /** The link, ready to send (signed with the player's name, which can be changed here). */
 export function infectReadyHtml(name: string, text: string, what: { friend: string; outbreak: boolean; reply?: Strike }): string {
   const to = what.friend ? esc(what.friend) : 'your friend';

@@ -5,6 +5,7 @@
 // attack by the health it took, a defence by the health it kept). There is no server: nothing here is sent anywhere,
 // and a friend's rating is what their link says it is. Pure: no page, no clock, no randomness.
 import type { Difficulty } from './config';
+import { INFECT_LIVE } from './flags';
 
 export const RATING = {
   /** Where a new player starts. */ start: 1000, min: 0, max: 5000,
@@ -58,6 +59,10 @@ export function rankOf(rating: number): { name: string; from: number; next?: { n
 
 /** A rating as a link may carry it: a whole number in range, or nothing. */
 export const cleanRating = (n: unknown): number | undefined => (Number.isInteger(n) && (n as number) >= RATING.min && (n as number) <= RATING.max ? (n as number) : undefined);
+
+/** What moves the ranking, in words (the card on Stats & Replays). Infect a Friend, and the friend's ranking its
+ *  links carry, only where the build has it (flags.ts). */
+export const ratingRules = (infect: boolean = INFECT_LIVE): string => `Duels, ${infect ? 'Infect a Friend, ' : ''}the Daily Outbreak (the day's first result) and endless runs move it. A win earns and a loss costs: more against a stronger opponent, and more the more health an attack takes or a defence keeps. It is kept on this device${infect ? "; a friend's ranking comes in their link" : ''}.`;
 
 export interface RatedLog { date: string; kind: RatedKind; won?: boolean; delta: number; after: number; vs?: string }
 export interface RatingSave { rating: number; peak: number; games: number; wins: number; log: RatedLog[]; seen: string[] }

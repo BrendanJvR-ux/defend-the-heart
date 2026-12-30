@@ -145,13 +145,17 @@ describe('a card laid over the map', () => {
     expect(pickSpot(two, 290, 120, [...vessel, organ])).toEqual(two[0]);
     expect(pickSpot(two, 290, 120, [...vessel, { ...organ, weight: 9 }])).toEqual(two[1]);
   });
-  it('a tip leaves the organ in sight, on a phone too: an eighth of it hidden at most, where a third or more was', () => {
+  // (an eighth at most until 2026-12-29. The vessels now lie over more of the open ground, as the owner asked, so a tip
+  // on a phone 390 px high has less room clear of them: at the knee and the eye the place that hides least of the play
+  // now lies over a corner of the organ's frame, 16% and 15% of it where it was 12% and 9%. Every other organ and both
+  // larger windows are as they were: none of the organ's frame hidden but on that phone, where it is 11% at most)
+  it('a tip leaves the organ in sight, on a phone too: a sixth of it hidden at most, where a third or more was', () => {
     for (let i = 0; i < LEVELS.length; i++) for (const [bw, bh, ins, w, h] of [[844, 390, { top: 40, right: 142, bottom: 4, left: 0 }, 330, 132], [1440, 900, { top: 62, right: 66, bottom: 8, left: 0 }, 360, 130], [1024, 768, { top: 62, right: 66, bottom: 8, left: 0 }, 360, 130]] as const) {
       loadLevel(i);
       const f = fitFrame(W, H, bw, bh, ins), ring = beadRing(LEVELS[i], 1.2), play = playCircles(f, ring), o = frameToScreen(f, HEART.x, HEART.y), rx = ring.rx * f.scale, ry = ring.ry * f.scale;
       const s = pickSpot(edgeSpots(w, h, { x0: 10, x1: bw - ins.right - 10, y0: ins.top + 2, y1: bh - ins.bottom - 10 }, [1, 0.55, 0.12]), w, h, play);
       const over = Math.max(0, Math.min(s.left + w, o.x + rx) - Math.max(s.left, o.x - rx)) * Math.max(0, Math.min(s.top + h, o.y + ry) - Math.max(s.top, o.y - ry));
-      expect(over / (4 * rx * ry), `${LEVELS[i].organ} at ${bw}x${bh}`).toBeLessThan(0.13);
+      expect(over / (4 * rx * ry), `${LEVELS[i].organ} at ${bw}x${bh}`).toBeLessThan(0.17);
     }
   });
   it('counts a box to keep clear by its own width and height', () => {

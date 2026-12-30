@@ -6,7 +6,7 @@ import { seeded, experiments, offerFor, withResearch, cardById, scheduleEvent, e
 import { tickBoss, bossPace, traitDamage, rallyPace, findRallies, onBossDeath } from './bossAi';
 import { openCapsule, netSprung, fieldAt, type Immune, type ComboId, activationBoost, activate, tickImmune, noteKill, activationOf, onIggHit, onIgmHit, netAfterEngulf, onLymphoKill, degranulation, primeHit, fadePrimes, immuneOf, announce } from './synergy';
 import * as Place from './placement';
-import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec, type Site } from './level';
+import { VESSELS, VESSEL_IDS, ENTRY_IDS, SITES, siteById, wallsOf, HEART, LEVEL_INDEX, BASE_WIND, loadLevel, pointAt, dist, entryOf, entryDef, forkAt, routesOf, pace, alongOwn, ownShare, GUT, type Vec, type Site } from './level';
 
 export type Phase = 'prep' | 'combat' | 'victory' | 'defeat';
 
@@ -671,15 +671,29 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   // a save of an organ not yet begun (the next endless stage) keeps the fresh organ's own starting nodes
   if (!run.nodes.length && s.wave === 1 && !run.daily) return s; // (a daily on bare vessels has none on purpose)
   s.nodes = [];
-  // a node saved on a site the organ no longer has (a vessel had up to seven until 2026-12-23, five at most since) is not lost:
-  // once the others are back it moves to the nearest free site on its vessel, or is paid back in full
+  // a node saved on a place the organ no longer has is not lost: once the others are back it moves to the nearest free
+  // place on its vessel, or is paid back in full. (A vessel had up to seven named sites until 2026-12-23, five at most
+  // since. And nine organs' vessels were laid out anew on 2026-12-29: a place along a wall is named by its vessel, how
+  // far along it and its side, and on a new course that may be a spot with no room for a node. A node whose place
+  // still stands is kept where it is, as ever, however near another the new course brings it.)
+  const gap = Place.minSpacing() - 1e-6, room = (x: Site) => !s.nodes.some((y) => y.site === x.id || dist(siteById(y.site), x) < gap);
   const here = run.nodes.filter((n) => !!siteById(n.site)), homeless = run.nodes.filter((n) => !siteById(n.site) && CONFIG.nodes[n.type]);
   let moved = 0, repaid = 0;
   for (const n0 of [...here, ...homeless]) {
     let n = n0;
     if (homeless.includes(n0)) {
-      const cut = n0.site.lastIndexOf('-'), v = n0.site.slice(0, cut), tail = n0.site.slice(cut + 1), want = tail.startsWith('o') ? -1 : Number(tail) || 0;
-      const to = SITES.filter((x) => x.vessel === v && !s.nodes.some((y) => y.site === x.id)).sort((a, b) => Math.abs(a.index - want) - Math.abs(b.index - want))[0];
+      const wall = /^(\w+)@(\d{1,5})([LR])$/.exec(n0.site);
+      let to: Site | undefined;
+      if (wall) {
+        // along a wall: the nearest place on its own vessel with room for a node (its own side first), then on the
+        // vessel's other branch; never nearer to another node than nodes may stand
+        const v = wall[1], want = Number(wall[2]), side = wall[3] === 'L' ? 1 : -1;
+        if (Object.hasOwn(VESSELS, v)) to = wallsOf(entryOf(v)).filter(room).sort((a, b) => (a.vessel === v ? 0 : 1) - (b.vessel === v ? 0 : 1) || Math.abs(a.at! - want) - Math.abs(b.at! - want) || (a.side === side ? 0 : 1) - (b.side === side ? 0 : 1))[0];
+      } else {
+        // a named site: the nearest free one of its vessel
+        const cut = n0.site.lastIndexOf('-'), v = n0.site.slice(0, cut), tail = n0.site.slice(cut + 1), want = tail.startsWith('o') ? -1 : Number(tail) || 0;
+        to = SITES.filter((x) => x.vessel === v && !s.nodes.some((y) => y.site === x.id)).sort((a, b) => Math.abs(a.index - want) - Math.abs(b.index - want))[0];
+      }
       if (!to) { const back = Math.max(0, (n0.cost ?? 0) | 0) + Math.max(0, (n0.levelPaid ?? 0) | 0); s.energy += back; repaid += back; continue; }
       n = { ...n0, site: to.id }; moved++;
     }
@@ -703,7 +717,7 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
   }
   // a save from before every vessel started with a free IgM gets the ones it is missing
   if (!run.freeNodes) giveFreeNodes(s);
-  if (moved || repaid) s.message = `This organ has fewer places to build now${moved ? `: ${moved} node${moved === 1 ? '' : 's'} moved to the nearest free place` : ''}${repaid ? `${moved ? ', and' : ':'} ${repaid} energy paid back for what no longer fits` : ''}.`;
+  if (moved || repaid) s.message = `This organ's places to build have changed${moved ? `: ${moved} node${moved === 1 ? '' : 's'} moved to the nearest free place` : ''}${repaid ? `${moved ? ', and' : ':'} ${repaid} energy paid back for what no longer fits` : ''}.`;
   return s;
 }
 
@@ -1408,16 +1422,32 @@ export function capsuleShare(level: number, n: number, stage = 0): number {
 }
 const wraps = (type: PathogenType) => !CONFIG.pathogens[type].boss && !!CONFIG.pathogens[type].taxon;
 
+/** On the skin a group comes in through a wound of its own: all but bosses and jumping viruses, which come in from
+ *  the edge (a jumper would leap on arrival). */
+const opensWound = (type: PathogenType): boolean => !CONFIG.pathogens[type].boss && !CONFIG.pathogens[type].jumps;
 export function waveSpawns(n: number, level = LEVEL_INDEX, stage = 0, mode: Perks['mode'] = 'normal', vary = 0): Spawn[] {
-  const out: Spawn[] = [], L = LEVELS[level], def = stage ? endlessWave(level, n, stage) : L.waves[n - 1], dc = CONFIG.difficulty[mode].count * (L.countMul ?? 1);
+  const out: Spawn[] = [], L = LEVELS[level], defAt = (m: number) => (stage ? endlessWave(level, m, stage) : L.waves[m - 1]), def = defAt(n), dc = CONFIG.difficulty[mode].count * (L.countMul ?? 1);
   const mix = mixOf(level, vary);
-  // skin: each group comes in through its own wound, a (seeded) way along its vessel, somewhere new every wave
-  const wound = (gi: number) => { const w = L.wounds; if (!w) return undefined; const x = Math.sin(n * 12.9898 + gi * 78.233 + (vary % 997) * 3.17) * 43758.5453; return w.from + (w.to - w.from) * (x - Math.floor(x)); };
+  // skin: each group comes in through its own wound, a (seeded) way along its vessel, somewhere new every wave. And a
+  // long way from the last (the owner, 2026-12-29: "move the skin's wounds over a longer distance between waves"): a
+  // vessel's wounds change ends each time they open, on the outer part of the stretch one time and on the inner part
+  // the next, each vessel in its own turn, so a wave has wounds of both kinds and pathogens come in as deep on
+  // average as they did. A vessel's turn is counted back from the last wave that wounds it: by the wave's number
+  // alone, a vessel left alone for a wave came back where it was two waves before
+  const wound = (gi: number, entry: VesselId) => {
+    const w = L.wounds; if (!w) return undefined;
+    const x = Math.sin(n * 12.9898 + gi * 78.233 + (vary % 997) * 3.17) * 43758.5453, u = x - Math.floor(x);
+    if (w.band === undefined) return w.from + (w.to - w.from) * u;
+    let last = n, after = 0;
+    for (let m = n + 1; m <= L.waves.length; m++) if (defAt(m).groups.some((g) => opensWound(g.type) && (mix[g.vessel] ?? g.vessel) === entry)) { last = m; after++; }
+    const inner = ((L.map.vessels.findIndex((v) => v.id === entry) + last + after + Math.floor(vary)) & 1) === 1;
+    return inner ? w.to - w.band * u : w.from + w.band * u;
+  };
   const capped = capsuleVessels(level, n, stage, def.groups);
   def.groups.forEach((g, gi) => {
     // bosses and jumping viruses come in from the edge, not through wounds (a jumper would leap on arrival)
     const WL = CONFIG.waveLength;
-    const boss = CONFIG.pathogens[g.type].boss, pos = boss || CONFIG.pathogens[g.type].jumps ? undefined : wound(gi), count = boss ? g.count : Math.min(CONFIG.earlyGroupCap[n - 1] ?? Infinity, Math.max(1, Math.round(g.count * dc * WL.count)));
+    const boss = CONFIG.pathogens[g.type].boss, pos = opensWound(g.type) ? wound(gi, mix[g.vessel] ?? g.vessel) : undefined, count = boss ? g.count : Math.min(CONFIG.earlyGroupCap[n - 1] ?? Infinity, Math.max(1, Math.round(g.count * dc * WL.count)));
     // longer waves: everything but a boss comes as a longer, more spread-out stream
     const start = boss ? g.start : g.start * WL.start, gap = boss ? g.interval : g.interval * WL.interval;
     const cap = wraps(g.type) && capped.has(g.vessel) ? capsuleShare(level, n, stage) : 0;

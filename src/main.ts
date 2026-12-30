@@ -71,12 +71,13 @@ import { nodesOn, reached, crowdOf, stretches, snap as snapTo, specials, SPECIAL
 import { placingHtml, PLACE_LESSONS, preview as previewPlace, previewHtml, vesselFacts, vesselCardHtml, forecast, forecastHtml, crossing, type Preview } from './placeInfo';
 import { bestPlace } from './defender';
 import { waveCardHtml, roster, comboStatus, kindsHtml, lastWaveHtml, placeKindsHtml, type KindRow, waveEndHtml, guideLine } from './wavePanel';
-import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, feedbackMessage, FEEDBACK_CHARS, type Rating } from './firstHour';
+import { menuModes, hasPlayed, MODES, DEFEND_MODES, INFECT_MODES, hasNew, hubOpensAt, UNLOCK_WAVES, type Mode, ASSIST, assistOffered, assistEnergy, RATINGS, shouldAskFeedback, addFeedback, feedbackMessage, FEEDBACK_CHARS, type Rating } from './firstHour';
 import { VERSION } from './version';
 import { nextMove, launchAttack, launchDefence, checkPlan as checkPlanCost, reserveCap as reserveCapOf, attackOutcome, freshMatch, matchWinner, matchScore, matchOffer, nextCards, recordAttack, defenderPerks, isBoss, pathogenCost, attackBudget, planCost, perVessel, swarmOf, attackVessels, buildDefence, defenceOf, defenceCode, outbreakCode, readDuelCode, readDuelLink, readDuelRecords, checkOutbreak, reinforceCheck, abilityCheck, pressureOf, duelLink, ABILITY_IDS, ATTACK, attackTypesFor, arrivalOf, type AttackMatch, type Ability, type DuelCode, type DuelRecord, type Outbreak } from './attack';
-import { RATING, KIND_WORDS, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
+import { RATING, KIND_WORDS, ratingRules, matchEff, applyRated, readRatingSave, rankOf, duelOpp, dailyOpp, endlessChange, type RatingSave, type RatedMatch } from './rating';
 import { readInfection, sentHere, infectLink, nextInfection, newThread, threadOf, threadId, readInfectSave, noteInfection, cleanName, shownName, friendName, type Infection, type InfectSave, type Thread, type Strike } from './infect';
-import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectResultButtons, strikeToSender } from './infectUi';
+import { infectHtml, infectOpenHtml, infectBadHtml, infectReadyHtml, infectHeldHtml, infectResultButtons, strikeToSender } from './infectUi';
+import { INFECT_LIVE } from './flags';
 import { freshDraft, maxCount, organPickerHtml, attackPanelHtml, attackResultHtml, vesselPopHtml, planPanelHtml, duelsHtml, duelCodeHtml, defendCardHtml, outbreakHead, outbreakWhen, defendResultHtml, type AttackDraft, type PickFor } from './attackUi';
 import { icon, nodeIcon, unitIcon } from './icons';
 import { IGG_SKIN_OF } from './nodeArt';
@@ -1107,7 +1108,7 @@ function rankCardHtml(full = false): string {
   return `<section class="rankCard"><p class="kicker">Your ranking</p><p class="rankNow"><b>${v.rating}</b> · ${esc(rk.name)}</p>
     <p class="sub">${rk.next ? `${rk.next.from - v.rating} to ${esc(rk.next.name)}` : 'The highest rank'}${v.games ? ` · best ${v.peak} · ${v.games} rated match${v.games === 1 ? '' : 'es'}, ${v.wins} won` : ' · no rated match yet'}</p>
     ${log ? `<ol class="rankLog">${log}</ol>` : ''}
-    ${full ? `<p class="sub">Duels, Infect a Friend, the Daily Outbreak (the day's first result) and endless runs move it. A win earns and a loss costs: more against a stronger opponent, and more the more health an attack takes or a defence keeps. It is kept on this device; a friend's ranking comes in their link.</p>` : ''}</section>`;
+    ${full ? `<p class="sub">${ratingRules()}</p>` : ''}</section>`;
 }
 /** The ranking's news on the page of a link just opened (the result of an outbreak of the player's own). */
 let infectRated: { delta: number; after: number } | null = null;
@@ -1380,6 +1381,8 @@ function strikeOf(g: State): Strike {
 }
 /** Open an infection link (the page's own address, or one pasted): what it holds, or why it cannot be played. */
 function openInfection(text: string, pasted = false) {
+  // (held back from this build: the link is not read, so nothing of it is recorded or rated; a notice says so)
+  if (!INFECT_LIVE) { openMenu({ page: 'infectHeld' }); return; }
   const r = readInfection(text);
   if (!r.ok) { if (pasted) { infectError = r.why; openMenu({ page: 'infect' }); } else openMenu({ page: 'infectBad', why: r.why }); return; }
   const x = r.infection;
@@ -1709,7 +1712,7 @@ let nudge: { dx: number; dy: number; at: number } | null = null;
 /** A mode opened by the heart's wave just cleared: say so, once. */
 function unlockToast(before: number, now: number) {
   if (career.cleared[0]) return;
-  const opened = (Object.keys(UNLOCK_WAVES) as (keyof typeof UNLOCK_WAVES)[]).filter((k) => UNLOCK_WAVES[k] > before && UNLOCK_WAVES[k] <= now);
+  const opened = (Object.keys(UNLOCK_WAVES) as (keyof typeof UNLOCK_WAVES)[]).filter((k) => UNLOCK_WAVES[k] > before && UNLOCK_WAVES[k] <= now).filter((k) => INFECT_LIVE || k !== 'infect');
   if (!opened.length) return;
   const names = [...new Set(opened.map((k) => (k === 'infect' ? 'Infect a Friend (you send the pathogens)' : k === 'daily' ? 'the Daily Outbreak' : 'Duels')))];
   setTimeout(() => toast(`Opened: ${names.join(' and ')}. Find ${opened.length > 1 ? 'them' : 'it'} on the title page.`), 2600);
@@ -1745,7 +1748,7 @@ function autosave() {
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
-type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; /** The harder replay asked for. */ mode?: Difficulty } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'stats' } | { page: 'replays' } | { page: 'share'; text: string } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'feedback'; rating?: Rating; sent?: string };
+type MenuPage = { page: 'main' } | { page: 'play' } | { page: 'infectHub' } | { page: 'telemetry' } | { page: 'guide' } | { page: 'guideEntry'; type: PathogenType } | { page: 'atlas' } | { page: 'atlasOrgan'; level: number } | { page: 'howto' } | { page: 'settings' } | { page: 'backup' } | { page: 'importConfirm' } | { page: 'organs' } | { page: 'endless' } | { page: 'shop' } | { page: 'difficulty' } | { page: 'abandon' } | { page: 'switch'; level: number; endless?: boolean; daily?: boolean; /** The harder replay asked for. */ mode?: Difficulty } | { page: 'daily' } | { page: 'lastTry'; level: number } | { page: 'patient'; level: number } | { page: 'stats' } | { page: 'replays' } | { page: 'share'; text: string } | { page: 'duels'; bad?: boolean } | { page: 'duelPick'; for: PickFor } | { page: 'duelCode' } | { page: 'infect' } | { page: 'infectOpen' } | { page: 'infectBad'; why: string } | { page: 'infectReady' } | { page: 'infectHeld' } | { page: 'feedback'; rating?: Rating; sent?: string };
 let menuPage: MenuPage | null = null;
 let pendingImport: Career | null = null;
 let pendingProgress: Progress | null = null;
@@ -1770,7 +1773,11 @@ function menuByKey() { pressed = { sel: selOf(document.activeElement) }; openMen
 let openedWith = pressed;
 /** The page on the screen, as it stands. */
 const thisStop = (): Stop<MenuPage> | null => (menuPage ? { page: menuPage, scroll: menuEl.querySelector('.plate')?.scrollTop || menuEl.scrollTop, from: pressed.sel } : null);
+/** Infect a Friend's own pages (the Infect choice's page is not one: Duels is on it). */
+const INFECT_PAGES = new Set<string>(['infect', 'infectOpen', 'infectBad', 'infectReady']);
 function openMenu(p: MenuPage = { page: 'main' }) {
+  // (Infect a Friend held back from this build, flags.ts: whatever led to one of its pages, the notice is shown)
+  if (!INFECT_LIVE && INFECT_PAGES.has(p.page)) p = { page: 'infectHeld' };
   if (sameView(menuPage, p)) { menuPage = p; renderMenu(true); return; }
   if (!menuPage) openedWith = pressed;
   trail = goTo(trail, thisStop(), p);
@@ -2003,10 +2010,10 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
     ${cont}
     <div class="choices">
       <button data-menu="play" class="choice defend${!cont ? ' lead' : ''}"><span class="choiceArt" aria-hidden="true"><img alt="" src="${unitIcon('white', 64)}"><img alt="" src="${nodeIcon('igm')}" class="second"></span><b>Defend${newOn(DEFEND_MODES)}</b><small>Protect the body from invading pathogens.</small></button>
-      <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect${newOn(INFECT_MODES)}</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : `Build an outbreak. Opens once the heart's wave ${UNLOCK_WAVES.infect} is cleared.`}</small></button>
+      <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect${newOn(INFECT_MODES)}</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : `Build an outbreak. Opens once the heart's wave ${hubOpensAt()} is cleared.`}</small></button>
     </div>
     <nav class="shelf" aria-label="More">
-      ${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`)}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
+      ${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${INFECT_LIVE ? shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`) : ''}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
     </nav>
     <p class="titleFoot">${[cont ? '' : cleared ? `${cleared} of ${LEVELS.length} organs defended · ${esc(CONFIG.difficulty[career.difficulty].name)}` : `${LEVELS.length} organs to defend, from the heart to the eye`,
       mm.show.duels || mm.show.infect || mm.show.daily || ratingSave.games ? `<button data-menu="stats" class="titleRank" title="Your ranking: open Stats & Replays">Ranking <b>${ratingSave.rating}</b> · ${esc(rankOf(ratingSave.rating).name)}</button>` : ''].filter(Boolean).join(' · ')}</p>
@@ -2058,7 +2065,7 @@ function renderMenu(again = false) {
     h = `<h2 class="infectHead">Infect</h2><p class="sub">Build an outbreak and overwhelm the immune system.</p>${mm.show.duels || mm.show.infect ? rankCardHtml() : ''}
       <div class="menuButtons">
         <button data-menu="duels" class="${mm.show.duels ? 'primary' : 'locked'}" ${mm.show.duels ? '' : 'disabled'}>Duels${mm.fresh.duels ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.duels ? 'play the infection or the defence, against the AI or a friend\'s code' : lock('duels')}</small></button>
-        <button data-menu="infect" class="${mm.show.infect ? '' : 'locked'}" ${mm.show.infect ? '' : 'disabled'}>Infect a Friend${mm.fresh.infect ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.infect ? 'send an outbreak as a link, and get their revenge back' : lock('infect')}</small></button>
+        ${INFECT_LIVE ? `<button data-menu="infect" class="${mm.show.infect ? '' : 'locked'}" ${mm.show.infect ? '' : 'disabled'}>Infect a Friend${mm.fresh.infect ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.infect ? 'send an outbreak as a link, and get their revenge back' : lock('infect')}</small></button>` : ''}
       </div>${backRow()}`;
   } else if (menuPage.page === 'guide') {
     h = guideHtml(progress, defendersHtml(progress.forms, revealed(firstHeart(), s.wave).nodes) + placingHtml(specialIcon) + combosCollectionHtml() + featsHtml(progress.feats));
@@ -2094,6 +2101,8 @@ function renderMenu(again = false) {
     if (infectOpened && infectRated) h = h.replace('</h2>', `</h2><p class="ranking">${ratingWords(infectRated)} · for your outbreak</p>`);
   } else if (menuPage.page === 'infectBad') {
     h = infectBadHtml(menuPage.why);
+  } else if (menuPage.page === 'infectHeld') {
+    h = infectHeldHtml();
   } else if (menuPage.page === 'infectReady') {
     h = infectReady ? infectReadyHtml(infectSave.name, infectText(), { friend: infectReady.thread.friend, outbreak: !!infectReady.outbreak, reply: infectReady.reply }) : infectBadHtml('There is no link ready to send.');
   } else if (menuPage.page === 'replays') {

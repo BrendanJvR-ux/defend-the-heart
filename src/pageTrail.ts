@@ -7,7 +7,7 @@
 export interface Stop<P> { page: P; scroll: number; from: string | null }
 
 /** Pages that ask one thing, or are about one link: Back never returns to one once it is passed. */
-const PASSING = new Set(['switch', 'abandon', 'lastTry', 'patient', 'importConfirm', 'duelCode', 'infectOpen', 'infectBad', 'infectReady', 'share', 'feedback']);
+const PASSING = new Set(['switch', 'abandon', 'lastTry', 'patient', 'importConfirm', 'duelCode', 'infectOpen', 'infectBad', 'infectReady', 'infectHeld', 'share', 'feedback']);
 
 /** The pages behind `to` once it is opened from `from` (null: from the game, with no menu open). */
 export function goTo<P extends { page: string }>(trail: readonly Stop<P>[], from: Stop<P> | null, to: P): Stop<P>[] {

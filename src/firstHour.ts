@@ -2,6 +2,7 @@
 // offered after an organ is lost, and the short feedback card. Pure, so it is tested; main.ts shows it.
 
 import type { Career } from './career';
+import { INFECT_LIVE } from './flags';
 
 /** The menu's modes that open up as the career goes. */
 export type Mode = 'daily' | 'endless' | 'duels' | 'infect' | 'collection';
@@ -18,20 +19,22 @@ export interface MenuState {
   /** Modes the player has opened before (no longer new). */ seen: string[];
   /** Has used a duel already (from a link, say): it stays shown. */ usedDuels?: boolean;
   /** Has sent or opened an infection link (Infect a Friend stays shown). */ usedInfect?: boolean;
+  /** Is Infect a Friend part of this build (flags.ts)? Held back, it is never shown and nothing says it opens.
+   *  Left out: as the build has it. */ infectLive?: boolean;
 }
 
 /** Which modes the main menu shows, which of them are new (open, never visited), and the line saying what opens
  *  next. Locked modes are left out rather than shown greyed, so a new player sees only what they can play. */
 export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: Record<Mode, boolean>; next: string } {
-  const w = m.heartCleared ? Infinity : m.heartWaves ?? 0;
+  const w = m.heartCleared ? Infinity : m.heartWaves ?? 0, infect = m.infectLive ?? INFECT_LIVE;
   const open: Record<Mode, boolean> = {
     daily: w >= UNLOCK_WAVES.daily, endless: m.careerDone,
-    duels: w >= UNLOCK_WAVES.duels || !!m.usedDuels, infect: w >= UNLOCK_WAVES.infect || !!m.usedDuels || !!m.usedInfect,
+    duels: w >= UNLOCK_WAVES.duels || !!m.usedDuels, infect: infect && (w >= UNLOCK_WAVES.infect || !!m.usedDuels || !!m.usedInfect),
     collection: m.started,
   };
   // (new: opened, and the player has been playing a while, so it is not the whole menu at once on a first visit)
   const fresh = Object.fromEntries(MODES.map((k) => [k, open[k] && m.started && !m.seen.includes(k) && k !== 'collection'])) as Record<Mode, boolean>;
-  const next = w < UNLOCK_WAVES.infect ? `Clear the heart's wave ${UNLOCK_WAVES.infect} to open Infect a Friend: you send the pathogens.`
+  const next = infect && w < UNLOCK_WAVES.infect ? `Clear the heart's wave ${UNLOCK_WAVES.infect} to open Infect a Friend: you send the pathogens.`
     : w < UNLOCK_WAVES.daily ? `Clear the heart's wave ${UNLOCK_WAVES.daily} to open the Daily Outbreak and Duels.`
     : !m.careerDone ? 'Clear every organ to open Endless.' : '';
   return { show: open, fresh, next };
@@ -41,6 +44,10 @@ export function menuModes(m: MenuState): { show: Record<Mode, boolean>; fresh: R
  *  Stats & Replays have something in them. (Not what `careerStarted` in main.ts asks, which is whether there is a career
  *  to keep: a heart lost in its very first wave leaves none, but it was played.) `replays`: the games kept to watch again. */
 export const hasPlayed = (c: Career, replays: number) => replays > 0 || !!c.run || c.cleared.some(Boolean) || c.gold > 0 || (!!c.totals && c.totals.wins + c.totals.losses > 0);
+
+/** The heart's wave that opens the first mode under the title's Infect choice: Duels', while Infect a Friend is held
+ *  back (flags.ts). */
+export const hubOpensAt = (infect: boolean = INFECT_LIVE): number => (infect ? Math.min(UNLOCK_WAVES.infect, UNLOCK_WAVES.duels) : UNLOCK_WAVES.duels);
 
 /** The modes under each of the title's two choices (the collection is on its shelf). */
 export const DEFEND_MODES: Mode[] = ['daily', 'endless'], INFECT_MODES: Mode[] = ['duels', 'infect'];

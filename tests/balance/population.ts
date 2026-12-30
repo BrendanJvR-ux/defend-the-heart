@@ -45,6 +45,9 @@ export interface Skill {
 
 /** The lab's players build for combinations (BALANCE_COMBOS=1). Read once; never changes the random sequence. */
 const COMBOS_ON = typeof process !== 'undefined' && process.env?.BALANCE_COMBOS === '1';
+/** The difficulty the lab's careers play on (BALANCE_MODE=easy; Normal without it, as every figure before 2026-12-29
+ *  was made). Since 2026-12-28 no career of the lab clears the heart on Normal, so only Easy shows the other organs. */
+const MODE = typeof process !== 'undefined' && /^(easy|normal|hard|brutal)$/.test(process.env?.BALANCE_MODE ?? '') ? (process.env.BALANCE_MODE as Career['difficulty']) : undefined;
 /** A small seeded random source, so every simulated career can be played again exactly. */
 export function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -247,7 +250,7 @@ export function playGame(s: State, k: Skill, seed: number) {
 }
 
 /** Upgrades bought before an organ: damage for the types it builds most, then the rest. */
-function shop(c: Career, _level: number, keep = 0) {
+export function shop(c: Career, _level: number, keep = 0) {
   const d = (t: string, n: number) => Array<UpgradeId>(n).fill(`dmg-${t}` as UpgradeId);
   const wish: UpgradeId[] = [
     ...d('igm', 3), 'igeLong', ...d('igg', 3), ...d('iga', 3), ...d('igm', 3), ...d('igg', 3), 'cells', ...d('ige', 3), ...d('iga', 3), 'extraNode', 'cheapFirst', 'cells', ...d('cmp', 3), ...d('ifn', 3), ...d('igm', 4), ...d('igg', 4), ...d('ige', 4), ...d('iga', 4), ...d('ige', 3),
@@ -262,6 +265,7 @@ export interface CareerRecord { seed: number; skill: Skill; organs: OrganRecord[
  *  before for gold and shop); give up after `maxTries` on one organ. */
 export function playCareer(seed: number, maxTries = 8): CareerRecord {
   const k = makeSkill(seed), c = freshCareer(), out: OrganRecord[] = [];
+  if (MODE) c.difficulty = MODE;
   let plays = 0;
   for (let i = 0; i < LEVELS.length; i++) {
     const rec: OrganRecord = { level: i, attempts: 0, firstTry: false, won: false, hp: 0, grinds: 0, goldBefore: c.gold, lost: [] };

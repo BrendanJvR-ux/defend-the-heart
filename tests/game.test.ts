@@ -268,8 +268,13 @@ describe('Defend the Heart: balance', () => {
       // until later on 2026-12-28 it was they that stopped both players, and the waves before them were held)
       expect(r.hp.slice(0, 2)).toEqual([LEVELS[0].hp, LEVELS[0].hp]); expect(r.hp.length).toBeGreaterThanOrEqual(4); expect(r.hp.length).toBeLessThanOrEqual(CONFIG.capsules.heart);
     }
-    // the one who plays for combinations lasts a wave longer than the one who does not, at every try
-    pairs.forEach((r, k) => expect(r.hp.length).toBeGreaterThan(plain[k].hp.length));
+    // the one who plays for combinations lasts as long as the one who does not at every try, and holds the third wave
+    // whole, which the other never does. (It lasted a wave longer until 2026-12-29, when the vessels were laid out anew
+    // on the map. The node it builds on the right vessel for the third wave now stands where that wave's twenty viruses
+    // drain 61 of its 100 health, where they took 19; it mends it for 37 energy on top of the 32 for the node beside it,
+    // has 10 left where it had 20 after an IgA on the upper vessel, and the fourth wave takes the whole heart where it
+    // left 4 of 20. Both lose the heart at every try on both maps.)
+    pairs.forEach((r, k) => { expect(r.hp.length).toBeGreaterThanOrEqual(plain[k].hp.length); expect(r.hp[2]).toBe(LEVELS[0].hp); expect(plain[k].hp[2]).toBeLessThan(LEVELS[0].hp); });
     for (const easy of [playPairs(newGame(0, { ...NO_PERKS, mode: 'easy' })), play(blindBuild, sensibleSend, 3, 0, { ...NO_PERKS, mode: 'easy' })]) { expect(easy.s.phase).toBe('victory'); expect(Math.min(...easy.hp)).toBe(LEVELS[0].hp); }
   });
   it('on Easy such a player wins the heart at its first try and, with what its runs pay for, the lungs within their three (on Normal it does not get past the heart: the test above. Until later on 2026-12-28 this test was of Normal, where the heart took a second try; until earlier that day the first try won it)', () => {
@@ -299,9 +304,9 @@ describe('Defend the Heart: balance', () => {
     for (const r of runs) { expect(r.s.phase).toBe('defeat'); expect(r.hp.slice(0, 3)).toEqual([20, 20, 20]); expect(r.hp.length).toBeLessThanOrEqual(5); }
   });
 
-  it('a player who uses the combinations keeps the whole heart through its first three waves at the first try and loses it in the fifth; on Easy it keeps all of it to the end, the boss too (on Normal it kept half through five waves at the first try and until its boss at the second, until later on 2026-12-28; until earlier that day the first try kept it until the boss)', () => {
+  it('a player who uses the combinations keeps the whole heart through its first three waves at the first try and loses it in the fourth; on Easy it keeps all of it to the end, the boss too (on Normal it lost it in the fifth until 2026-12-29, when the vessels were laid out anew: the test of the heart on Normal above says what changed. It kept half through five waves at the first try and until its boss at the second, until later on 2026-12-28; until earlier that day the first try kept it until the boss)', () => {
     const first = playPairs(newGame(0));
-    expect(first.hp.slice(0, 3)).toEqual([20, 20, 20]); expect(first.s.phase).toBe('defeat'); expect(first.hp.length).toBe(5);
+    expect(first.hp.slice(0, 3)).toEqual([20, 20, 20]); expect(first.s.phase).toBe('defeat'); expect(first.hp.length).toBe(4);
     const easy = playPairs(newGame(0, { ...NO_PERKS, mode: 'easy' }));
     expect(easy.s.phase).toBe('victory'); expect(easy.hp.length).toBe(LEVELS[0].waves.length); expect(Math.min(...easy.hp)).toBe(LEVELS[0].hp);
   });
@@ -355,7 +360,10 @@ describe('Defend the Heart: balance', () => {
     // the next try spends it first, as a player does. Measured this way the numbers before that day gave Easy 11
     // organs, Normal 10 and Hard 5; those of that morning 11, 10 and 2. Since later that day a kill pays 35% less
     // energy, every boss has 35% more health and so have the first three organs' pathogens: Easy 8, the skin lost at
-    // each of its three tries, and Normal, Hard and Brutal none, the heart lost at each of theirs)
+    // each of its three tries, and Normal, Hard and Brutal none, the heart lost at each of theirs. Since 2026-12-29 the
+    // skin's wounds move from one end of their stretch to the other between waves, as the owner asked, and Easy wins
+    // the skin, the knee and the eye too: all eleven at first tries, 205 health kept on the vessels laid out anew that
+    // day. On the released vessels the new wounds alone gave 11 organs and 202 health, the old ones 8 and 149)
     const runs: ReturnType<typeof careerRun>[] = [];
     for (const mode of DIFFICULTIES) { runs.push(careerRun(blindBuild, sensibleSend, { mode, pairs: true, tries: TRIES })); // (played for combinations, as the game now asks)
       await breathe(); }
@@ -363,44 +371,60 @@ describe('Defend the Heart: balance', () => {
     const again = (r: ReturnType<typeof careerRun>) => r.filter((x) => x.tries > 1).map((x) => `${LEVELS[x.level].id} ${x.phase === 'victory' ? `won at try ${x.tries}` : 'lost three times'}`).join(', ') || 'each at its first try';
     console.log('difficulty careers:', DIFFICULTIES.map((d, i) => `${d} ${cleared[i]} organs, ${kept[i]} health (${again(runs[i])})`).join('; '));
     const skin = LEVELS.findIndex((l) => l.id === 'skin');
-    expect(cleared[0]).toBeGreaterThanOrEqual(skin); // Easy: every organ before the skin (all eleven until later on 2026-12-28)
+    expect(cleared[0]).toBeGreaterThanOrEqual(skin); // Easy: every organ before the skin (all eleven until later on 2026-12-28, and again since 2026-12-29)
     for (let i = 1; i < runs.length; i++) { expect(cleared[i]).toBeLessThanOrEqual(cleared[i - 1]); if (cleared[i] === cleared[i - 1]) expect(kept[i]).toBeLessThanOrEqual(kept[i - 1]); }
-    // on Easy the first try wins the first eight organs in a row (all eleven until 2026-12-28; the skin took its three tries that morning, and is now lost at each)
+    // on Easy the first try wins the first eight organs in a row (all eleven until 2026-12-28; the skin took its three tries that morning and was lost at each from later that day until 2026-12-29, when its wounds began to move farther: all eleven again)
     const firstRetry = runs[0].findIndex((x) => x.tries > 1); expect(firstRetry < 0 ? LEVELS.length : firstRetry).toBeGreaterThanOrEqual(skin);
     // on Normal, Hard and Brutal the heart is lost at each of its three tries, and the career ends there (until later on
     // 2026-12-28 Normal cleared at least nine organs and Hard at least one, the heart at the second try on both)
     for (const r of runs.slice(1)) { expect(r.length).toBe(1); expect(r[0].phase).toBe('defeat'); expect(r[0].tries).toBe(TRIES); }
   }, 120000);
-  it('two organs are on a cliff since 2026-12-28: with the career\'s upgrades (on Easy, within the three tries an organ has) every organ the career wins is still won with 5% less or 5% more starting energy and with 10% less, but the lungs and the kidney are lost with 10% more, and a 5% step between two wins can cost most of an organ\'s health (until later that day no organ was on a cliff: each was won from 10% less to 10% more but for the skin at 10% less, and such a step cost at most three quarters of its health)', async () => {
+  it('one organ is on a cliff since 2026-12-29 (two from 2026-12-28): with the career\'s upgrades (on Easy, within the three tries an organ has) every organ the career wins is still won with 5% less or 5% more starting energy, and every one but the lungs with 10% less and with 10% more; the lungs are lost with either, and a 5% step between two wins can cost most of an organ\'s health (from 2026-12-28 until the vessels were laid out anew the lungs and the kidney were lost with 10% more and won with 10% less; until later on 2026-12-28 no organ was on a cliff: each was won from 10% less to 10% more but for the skin at 10% less, and such a step cost at most three quarters of its health)', async () => {
     const career = careerRun(blindBuild, sensibleSend, { mode: 'easy', pairs: true, tries: TRIES }); await breathe();
-    // (all eleven organs until later on 2026-12-28: a kill now pays 35% less energy and the first three organs' pathogens
-    // have 35% more health, and the career ends at the skin, lost at each of its three tries)
+    // (all eleven organs until later on 2026-12-28: a kill then paid 35% less energy and the first three organs'
+    // pathogens had 35% more health, and the career ended at the skin, lost at each of its three tries. All eleven again
+    // since 2026-12-29, each at its first try: the skin's wounds move from one end of their stretch to the other
+    // between waves, as the owner asked, and this career wins the skin with them, on the released vessels too)
     const won = career.filter((r) => r.phase === 'victory');
-    expect(won.length).toBe(career.length - 1); expect(LEVELS[career.at(-1)!.level].id).toBe('skin'); expect(career.at(-1)!.tries).toBe(TRIES);
+    expect(won.length).toBe(LEVELS.length); for (const r of career) expect(r.tries, LEVELS[r.level].id).toBe(1);
     for (const r of won) {
       const L = LEVELS[r.level], keep = L.startEnergy, kept: (number | null)[] = [];
       for (const k of [0.9, 0.95, 1, 1.05, 1.1]) {
         L.startEnergy = Math.round(keep * k);
-        // (the lungs and the kidney with a tenth more energy: this player spends it on another node first and is
-        // overrun, 12, 12, 12 and 12 of 20 kept at the lungs' other four and 10, 19, 4 and 8 at the kidney's. Until
-        // later on 2026-12-28 the one exception was the skin with a tenth less, which the career no longer reaches)
-        const frail = (L.id === 'lungs' || L.id === 'kidney') && k === 1.1;
+        // (the lungs with a tenth more energy: this player spends it on another node first and is overrun; and since
+        // their vessels were laid out anew on 2026-12-29 with a tenth less too: 11, 11 and 9 of 20 kept at the other
+        // three, where the released lungs kept 12 at each of the other four. The kidney, lost with a tenth more on its
+        // released vessels (10, 19, 4 and 8 kept at the other four), is won at all five on the new ones, narrowly: 7, 7,
+        // 7, 7 and 2 of 20. The 48 simulated players win the lungs as often as they did, 73%, and the kidney 98% for
+        // 93%. Until later on 2026-12-28 the one exception was the skin with a tenth less.)
+        const frail = L.id === 'lungs' && (k === 0.9 || k === 1.1);
         try { const g = playPairs(newGame(r.level, r.perks)).s; if (!frail) expect(g.phase, `${L.id} at ×${k}`).toBe('victory'); kept.push(g.phase === 'victory' ? g.heartHp : null); } finally { L.startEnergy = keep; }
         await breathe();
       }
       console.log(`cliff: ${L.id} of ${L.hp}: ${kept.map((x) => x ?? 'lost').join(', ')}`);
       // (half until 2026-12-27: with the weaker Immune Net and dearer crowding the stomach swings by 16 of 28, won each time.
       // Three fifths until 2026-12-28: with the weaker IgA the kidney keeps 19, 19, 5, 19 and 19 of 20, won each time.
-      // Three quarters until later that day: the stomach now keeps 6, 4, 28, 16 and 17 of 28, the heart 9, 20, 20, 11 and 5 of 20)
+      // Three quarters until later that day: the stomach now keeps 6, 4, 28, 16 and 17 of 28, the heart 9, 20, 20, 11 and 5 of 20.
+      // On the vessels laid out anew on 2026-12-29 the stomach, which was left as it lay, keeps the same, and the heart 10, 15, 20, 17 and 17)
       for (let i = 1; i < kept.length; i++) { const a = kept[i - 1], b = kept[i]; if (a !== null && b !== null) expect(Math.abs(b - a), `${L.id}: ${kept.join(', ')}`).toBeLessThanOrEqual(L.hp * 0.9); }
     }
-  }, 240000);
-  it('spending energy on NO when low instead of on nodes does no better than building', async () => {
+  }, 360000); // (240 s until 2026-12-29: the career now wins the skin, the knee and the eye too, fifteen more games)
+  // (Until 2026-12-29 this asked that buying keep no more health than building at all: 352 against 362 then. With the
+  // vessels laid out anew the two are level on the lungs, the one organ where they differ: 363 against 360, and over
+  // the lungs as they lie and seven copies in which every vessel begins up to 12 px nearer or farther a mean of 359.4
+  // against 359.0, where the released lungs gave 353.8 against 360.9. Both win the same three organs. What decides it
+  // is the lungs' fifth wave: with three cells bought the career can pay for three nodes before it, and on the new map
+  // the game's own defender gives the third to the right upper vessel, where on the old one it did not and the wave
+  // took 9 of the lungs' 20. A tie, not a gain: so the test asks that buying win no more organs and keep at most 5
+  // health more over the career.)
+  it('spending energy on NO when low instead of on nodes does no better than building: it wins no more organs and keeps at most a few health more', async () => {
     const score = (r: ReturnType<typeof careerRun>) => r.filter((x) => x.phase === 'victory').reduce((a, x) => a + 100 + x.hp[x.hp.length - 1], 0);
-    const base = score(careerRun(blindBuild, sensibleSend, { mode: 'easy' })); await breathe();
+    const won = (r: ReturnType<typeof careerRun>) => r.filter((x) => x.phase === 'victory').length;
+    const builder = careerRun(blindBuild, sensibleSend, { mode: 'easy' }), base = score(builder); await breathe();
     const spender = careerRun(blindBuild, sensibleSend, { spend: true, mode: 'easy' }), spent = score(spender);
     console.log('energy spent on extras:', base, 'building only;', spent, 'buying extras', `(${spender.map((x) => `${LEVELS[x.level].id} ${x.bought.filter((b) => b === 'cell' || b === 'NO').length}`).join(', ')})`);
-    expect(spent).toBeLessThanOrEqual(base);
+    expect(won(spender)).toBeLessThanOrEqual(won(builder));
+    expect(spent).toBeLessThanOrEqual(base + 5);
   }, 120000);
 
   // (not the heart, the gentle tutorial organ: with every upgrade its free starting nodes level up and hold it alone)

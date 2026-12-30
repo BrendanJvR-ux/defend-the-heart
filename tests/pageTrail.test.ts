@@ -45,7 +45,7 @@ describe('Back returns to where a page was opened from', () => {
     expect(walk('main', 'infect', 'infect').behind).toEqual(['main']);
   });
   it('a question, or a page about one link, is never gone back to once passed', () => {
-    for (const q of ['switch', 'abandon', 'lastTry', 'patient', 'importConfirm', 'duelCode', 'infectOpen', 'infectBad', 'infectReady', 'share', 'feedback'])
+    for (const q of ['switch', 'abandon', 'lastTry', 'patient', 'importConfirm', 'duelCode', 'infectOpen', 'infectBad', 'infectReady', 'infectHeld', 'share', 'feedback'])
       expect(back(walk('main', 'organs', q, 'stats')), q).toEqual(['organs', 'main']);
     // (while it is on the screen, Back is its safe answer: the page it was asked on)
     expect(back(walk('main', 'organs', 'switch'))).toEqual(['organs', 'main']);

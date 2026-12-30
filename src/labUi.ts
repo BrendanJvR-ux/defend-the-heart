@@ -7,6 +7,7 @@
 // mastery: as the shop always showed them) and the list of every bonus in force.
 import type { NodeType } from './config';
 import { esc } from './text';
+import { INFECT_LIVE } from './flags';
 import {
   UPGRADES, DEPTS, DEPT_OF, COSMETICS, COSMETIC_IDS, COSMETIC_SLOTS, ownsCosmetic, resetValue, RESET_REFUND,
   type Career, type UpgradeId, type Dept, type Cosmetic, type CosmeticSlot,
@@ -257,13 +258,16 @@ function collectionHtml(x: LabCtx, v: LabState): string {
     ${COSMETIC_SLOTS.map((slot) => `<h4 class="lookTitle">${SLOT[slot].title}</h4><ul class="lookGrid">${plain(slot)}${COSMETIC_IDS.filter((id) => COSMETICS[id].slot === slot).map(item).join('')}</ul>`).join('')}`;
 }
 
+/** Whom the standard conditions are for (Infect a Friend only where the build has it: flags.ts). */
+export const standardKitNote = (infect: boolean = INFECT_LIVE): string => `${infect ? 'Duels and Infect a Friend' : 'Duels'} use a fixed defender, with no research at all.`;
+
 // ── Every bonus in force ──
 function bonusesHtml(x: LabCtx): string {
   const lines = bonusLines(x.career, x.seals), groups = [...new Set(lines.map((l) => l.group))];
   const list = groups.map((g) => `<h4>${esc(g)}</h4><ul class="bonusList">${lines.filter((l) => l.group === g).map((l) => `<li><b>${esc(l.name)}</b><span>${esc(l.text)}</span></li>`).join('')}</ul>`).join('');
   return `<div class="roomHead"><span class="emblem">${art(DEPT_ART.advanced)}</span><div><h3>Every bonus in force</h3><p class="sub">All that is permanent and changes a game, in one list: research, the doctrine worn, star rewards and organ mastery.</p></div></div>
     ${lines.length ? list : '<p class="sub">Nothing yet: a new career fights with the immune system as it comes.</p>'}
-    <h4>The Daily Outbreak</h4><p class="sub">The Daily Outbreak is not played with the list above. Everyone plays it with the same standard research kit and no doctrine, so nobody's result is bought: ${esc(kitLines().join(' · '))}. Duels and Infect a Friend use a fixed defender, with no research at all.</p>`;
+    <h4>The Daily Outbreak</h4><p class="sub">The Daily Outbreak is not played with the list above. Everyone plays it with the same standard research kit and no doctrine, so nobody's result is bought: ${esc(kitLines().join(' · '))}. ${standardKitNote()}</p>`;
 }
 
 // ── The journal: a page for a breakthrough ──

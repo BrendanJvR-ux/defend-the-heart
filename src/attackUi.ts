@@ -11,6 +11,7 @@ import { timeline } from './attackPreview';
 import { presetPlans } from './attackPresets';
 import { ATTACK_COMBOS, ATTACK_COMBO_IDS } from './attackCombos';
 import { icon } from './icons';
+import { INFECT_LIVE } from './flags';
 /** A pathogen's picture (none outside a page, as in the tests). */
 const pic = (t: PathogenType, size = 26) => (typeof document === 'undefined' ? '' : icon(t, size));
 
@@ -48,7 +49,7 @@ export const organChoices = (action: string, attack: boolean) => `<div class="me
   `<button ${action} data-level="${i}">${i + 1}. ${esc(organTitle(i))}<small>${l.hp} health · ${l.map.vessels.length} vessels<br>${attack ? `budget ${attackBudget(i)}` : `${l.startEnergy} energy`}</small></button>`).join('')}</div>`;
 
 /** The Duels page: the three ways to play, a code to open, and the duels played. */
-export function duelsHtml(records: DuelRecord[], codeError = ''): string {
+export function duelsHtml(records: DuelRecord[], codeError = '', infect: boolean = INFECT_LIVE): string {
   const rows = [...records].reverse().slice(0, 12).map((r) => `<tr><td>${esc(r.date.slice(0, 10))}</td><td>${esc(DUEL_KINDS[r.kind])}</td><td>${esc(organTitle(r.level))}</td><td>${r.won ? '<b>won</b>' : 'lost'} · ${esc(r.score)}</td><td>${r.code ? `<button data-menu="duelAgain" data-code="${esc(r.code)}">Rematch</button>` : ''}</td></tr>`).join('');
   return `<h2>Duels</h2><p class="kicker">Infection against immunity</p>
     <p class="sub">Play either side of the fight under standard conditions (no career upgrades, the same for everyone), against the AI or against a defence or outbreak a friend shared. Nothing here touches your career.</p>
@@ -57,7 +58,7 @@ export function duelsHtml(records: DuelRecord[], codeError = ''): string {
       <button data-menu="duelFor" data-for="defend">Hold an organ<small>against the AI's outbreak, which sees your defence before it strikes</small></button>
       <button data-menu="duelFor" data-for="buildDefence">Break my defence<small>build a defence, and send it for a friend to attack</small></button>
     </div>
-    <p class="sub">To draw up an outbreak for a friend to survive, use <b>Infect a Friend</b>: they can strike back.</p>
+    ${infect ? '<p class="sub">To draw up an outbreak for a friend to survive, use <b>Infect a Friend</b>: they can strike back.</p>' : ''}
     <h3>Open a challenge code</h3>
     <p class="codeIn"><input id="duelCodeIn" type="text" placeholder="D1.… or O1.…" autocomplete="off" spellcheck="false" aria-label="Challenge code"><button data-menu="duelOpen">Open</button></p>
     ${codeError ? `<p class="needs small" role="alert">${esc(codeError)}</p>` : ''}

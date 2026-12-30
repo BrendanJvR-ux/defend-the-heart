@@ -7,6 +7,7 @@ import { CHALLENGE_GOLD, CHECKPOINTS, TRIES } from './career';
 import { nodeFullName } from './evolution';
 import { keyLabel, type KeyAction } from './settings';
 import { backRow, esc, listWords } from './text';
+import { INFECT_LIVE } from './flags';
 
 /** What draws the small pictures. */
 export interface Pics { bug: (t: PathogenType | 'cell', size: number) => string; node: (t: NodeType) => string }
@@ -18,7 +19,7 @@ const Cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 const O = CONFIG.placement.overload;
 
 /** `keys`: the player's keys (none on a touch screen). */
-export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, keys: Record<KeyAction, string> | null = null): string {
+export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, keys: Record<KeyAction, string> | null = null, infect: boolean = INFECT_LIVE): string {
   const C = CONFIG.cells, A = CONFIG.synergy.activation, D = CONFIG.antibiotic.drugs, split = CONFIG.splitting;
   const rule = (name: string, text: string) => `<li><b>${name}</b> ${text}</li>`, rules = (...xs: string[]) => `<ul class="rules">${xs.join('')}</ul>`;
   const fold = (title: string, html: string, open = false) => `<details${open ? ' open' : ''}><summary>${title}</summary>${html}</details>`;
@@ -65,7 +66,7 @@ export function howToPlayHtml(pics: Pics = { bug: () => '', node: () => '' }, ke
       ${fold('Other ways to play', rules(
           rule('Daily Outbreak:', 'one organ a day under a special rule, the same for everyone, with the same research. A win pays gold once a day, and losing costs nothing.'),
           rule('Duels:', 'be the infection against the AI\'s defence, or hold an organ against its outbreak, on equal terms. Or send a friend a defence to break.'),
-          rule('Infect a Friend:', 'draw up an outbreak and send it as a link. They defend, and can strike back.'),
+          infect ? rule('Infect a Friend:', 'draw up an outbreak and send it as a link. They defend, and can strike back.') : '',
           rule('Endless,', 'once every organ is cleared: organ after organ, each stage bigger, against an infection that adapts. Fall, and you retry that organ.')))}
       ${keys ? fold('Keys', `<p class="keysLine">${[`${k(keys.white)}${k(keys.neutrophil)}${k(keys.basophil)}${k(keys.lymphocyte)}${k(keys.mast)} pick a cell`, `${k('q')} to ${k(']')} send it up a vessel`, `${k(keys.fever)} fever`, `${k(keys.start)} start the wave`, `${k(keys.pause)} pause`, `${k(keys.speed)} speed`, `${k(keys.inspect)} look at a pathogen`, `${k(keys.sound)} sound`, `${k('escape')} close, or the menu`].map((x) => `<span>${x}</span>`).join('')}</p><p class="sub">Settings can change them, but for the vessels' row.</p>`) : ''}
     </div>

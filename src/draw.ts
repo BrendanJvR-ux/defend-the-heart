@@ -220,7 +220,10 @@ export function leadIn(v: Vessel): Vec[] {
   const have = leads.get(v);
   if (have) return have;
   let x = v.cx[0], y = v.cy[0], a = v.ca[0] + Math.PI;
-  const axis = x <= 0 ? Math.PI : x >= W ? 0 : y <= 0 ? -Math.PI / 2 : y >= H ? Math.PI / 2 : a;
+  // (the edge it comes in by: the one it begins beyond, or, for a vessel that surfaces a little way onto the map, the
+  // nearest: its course is not drawn on along the edge inside the map, as if pathogens came that way)
+  const near = Math.min(x, W - x, y, H - y);
+  const axis = near > 80 ? a : near === x ? Math.PI : near === W - x ? 0 : near === y ? -Math.PI / 2 : Math.PI / 2;
   const phase = (x * 0.013 + y * 0.017) % 6.28, pts: Vec[] = [{ x, y }];
   for (let d = 0; d < LEAD; d += 8) {
     const want = axis + Math.sin(d / 52 + phase) * 0.42 * Math.min(1, d / 70) * Math.max(0.25, 1 - d / 900);

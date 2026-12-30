@@ -105,8 +105,18 @@ describe('the preview of a place, on its vessel', () => {
 });
 
 describe('the preview of a place, among its neighbours', () => {
-  /** Three nodes close together on the left vessel, and a free place in their midst. */
-  const crowd = () => { const s = planned(); for (const x of M.wallsOf('left').filter((q) => q.at > 260 && q.at < 460)) if (s.nodes.length < 3 && !P.tooNear(s, x)) placeNode(s, x.id, 'igm'); return { s, w: M.wallsOf('left').find((q) => !P.tooNear(s, q) && P.crowdAt(s, q) >= 4)! }; };
+  /** Three nodes close together on the left vessel, and a free place in their midst: on the first 200 px of the vessel
+   *  that have room for all four. (Which stretch that is depends on how the vessel lies. Until 2026-12-29, when the
+   *  vessels were laid out anew, this was written as the stretch from 260 to 460 px along it.) */
+  const crowd = () => {
+    for (let lo = 200; lo < 900; lo += 20) {
+      const s = planned();
+      for (const x of M.wallsOf('left').filter((q) => q.at > lo && q.at < lo + 200)) if (s.nodes.length < 3 && !P.tooNear(s, x)) placeNode(s, x.id, 'igm');
+      const w = M.wallsOf('left').find((q) => !P.tooNear(s, q) && P.crowdAt(s, q) >= 4);
+      if (s.nodes.length === 3 && w) return { s, w };
+    }
+    throw new Error('no stretch of the left vessel has room for three nodes and a fourth in their midst');
+  };
   it('local crowding is told apart from the vessel\'s load: how many stand there, and each one\'s efficiency before and after', () => {
     const { s, w } = crowd(), p = preview(s, w, 'igm'), c = P.crowdAt(s, w);
     expect(p.local).not.toBeNull(); expect(p.local!.crowd).toBe(c); expect(p.local!.share).toEqual([1, P.crowdShare(c)]);
