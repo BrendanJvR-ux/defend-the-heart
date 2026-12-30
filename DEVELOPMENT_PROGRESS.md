@@ -2614,7 +2614,7 @@ each on the owner's word.
   own stretch from that vessel's last (75 and 87 px on the shortest vessel), 0.22 and 0.23 on average over 25 pairs
   each, with no page errors. Before the correction the same check had the rested vessel's wound 0.04 of the stretch
   (34 px) from its last. The production build of the final tree (built to a scratch folder, never over dist/; it holds
-  no development hook), by touch in Chrome and in Apple's engine (Playwright's WebKit). Infect a Friend held back, on
+  no development hook), by touch in Chrome and in Apple's engine (a WKWebView). Infect a Friend held back, on
   an iPhone SE, an iPhone 14 and an iPad, each on its side: the title's shelf, the Infect page, Duels, How to play,
   the ranking's rules and its history, a friend's link and a damaged one with the notice's two buttons, and the
   career, the exchanges and the ranking compared to the letter before and after the link: all as it should be on all
@@ -2623,8 +2623,8 @@ each on the owner's word.
   a node built, a wave begun): every step on every size in both engines, no page errors. On the dev server the mode is
   where it was (an iPhone 14 on its side: the shelf, the Infect page, Duels' pointer, How to play, the ranking's
   rules, a friend's link opened).
-- **Not tested**: a real phone, and Safari and Firefox themselves (Apple's engine was driven through Playwright's
-  WebKit); Infect a Friend held back on a phone held upright (the walk's script is written for a phone on its side,
+- **Not tested**: a real phone, and Safari and Firefox themselves (Apple's engine was driven through a
+  WKWebView); Infect a Friend held back on a phone held upright (the walk's script is written for a phone on its side,
   and stops at the same steps on the released build); the new maps played by a person, which is what the pictures and
   the simulated counts cannot stand in for; a whole-career run of the balance lab on the final tree (the counts are
   organ by organ, with the careers kept from the released game); the simulated players on Normal, Hard and Brutal
@@ -2650,8 +2650,8 @@ each on the owner's word.
   9764b84), the Mac awake throughout: main went up in 4 s, and the deploy took 120 s with four workers, all 1592 tests
   passing in the release's run (8 skipped, as always). All 27 live files are the same as the build, compared a minute
   after the deploy and again before this was written. What follows was tried after the release, on the live site and
-  on the itch.io ZIP made anew, by real clicks and touches in a windowless Chrome and in Apple's engine (Playwright's
-  WebKit); the game logged no error in any of it.
+  on the itch.io ZIP made anew, by real clicks and touches in a windowless Chrome and in Apple's engine (a
+  WKWebView); the game logged no error in any of it.
 - **The live site: Infect a Friend held back, first visits, offline.** Infect a Friend held back, by touch on an
   iPhone SE, an iPhone 14 and an iPad, each on its side, in both engines: the title's shelf, the Infect page, Duels,
   How to play, the ranking's rules and its history, a friend's link and a damaged one with the notice's two buttons,
@@ -2689,7 +2689,7 @@ each on the owner's word.
   Chrome), so it is read only by scrolling there. The line goes when the wave begins. The moved node itself stands on
   the map with its kills, so nothing is lost by missing the line; what a phone's player misses is being told. Showing
   it over the map as well would be a change to the game after its release, which is the owner's to ask for: told to
-  the owner with this release.
+  the owner with this release. (Asked for the same day: see the next heading.)
 - **The skin's wounds on the live site.** A production build has no development hook, so the skin was reached as a
   player reaches it: a test browser's own career with the eight organs before the skin marked cleared (Easy), the
   Continue card pressed, and a picture before the first and before the second wave of that one game at 1440 x 900 in
@@ -2709,5 +2709,137 @@ each on the owner's word.
 - **Not tried on the release**: a real phone, and Safari and Firefox themselves; the new maps played by a person; a
   page left open in a tab and never loaded again (it runs the release before until it is loaded again); the skin's
   wounds past the second wave on the live site; a saved game with a node that is paid back, in a browser (the tests
-  have it); the word about a moved node in a window narrower than 1440 px; Infect a Friend held back on a phone held
-  upright.
+  have it); the word about a moved node in a window narrower than 1440 px (looked at since: see the next heading);
+  Infect a Friend held back on a phone held upright.
+
+## The word about a moved node, over the map as well (2026-12-30)
+
+Asked for by the owner on 2026-12-30 with "Fix it", their answer to the question the morning's release had left with
+them: "Show the moved-node note over the map on phones too?" Built and tested that afternoon and evening, and
+committed to main that evening on the owner's word: not pushed, not released.
+
+- **Where the panel's line was out of sight, measured again on the release.** The game's word on a save carried over
+  ("This organ's places to build have changed: 1 node moved to the nearest free place.") was a line in the side panel
+  alone, under the next wave's card, the combinations and the vessels' inflammation. With the release's test save (the
+  lungs before their fifth wave of six, one node moved) on the live site (main-D5fLFtkH.js), in the windowless Chrome,
+  after Continue: in a 1440 x 900 window the panel shows 778 px of its 995 and the line begins 564 px down, in sight.
+  In windows 768 px high (1366 and 1024 wide) and on an iPad on its side (1180 x 746) the panel shows 646 px (624 on
+  the iPad) of 966 and the line begins 546 px down: in sight only while no first-time tip is up, for a tip's card lies
+  over the panel's foot there and covers the line until it is closed (pictures at all three). At 1280 x 720 the panel
+  shows 598 px and the line spans 546 to 603: its last 5 px are cut, and a tip's card covers it besides (a picture).
+  On an iPad mini on its side (1133 x 670: 548 px of the panel show, the line begins 546 px down) and on an Android
+  tablet (1280 x 720 by touch: 598 of 1051, the line 629 px down) it is out of sight, and on an iPad held upright (820
+  x 1106, the panel under the map) it lies below the window's foot (pictures of the iPad mini and the upright iPad).
+  In a small window (860 x 700) and at a phone's size the panel is closed: opened with its button the line is in sight
+  in the small window (507 px down a panel that shows 688 of 937), and at an iPhone 14's size only by scrolling the
+  open panel (513 px down one that shows 328 of 952). So the line was sure to be seen in a large window alone, and the
+  answer could not stop at phones. (The check that called the line "in sight" under a tip's card, at four of these
+  sizes, asks the page for all that lies at the line's middle, what a card covers included: the figures and the
+  pictures decided.)
+- **What changed: the word is a note over the map as well.** src/notices.ts: the strip of notes now takes the game's
+  word too. It is shown as the game's other passing notes are (the same element and look; the page marks that element
+  for a screen reader as a polite status), once for each game that brings one, and for as long as a wave's advice of
+  as many words: 4.5 s and 0.28 s a word, 12 s at most, which is 8.7 s for the 15 words of one moved node and 11.5 s
+  for the 25 words of a node moved and energy paid back (a passing note stays 2.6 s). It is told once the game is in
+  sight between waves with no menu, tutorial, replay or boss's card over it, whatever the panel shows, and it waits
+  for those. It goes when the wave starts, when a menu comes over the game or another game comes on the screen; a
+  passing note that takes its place keeps its own time, and the word is not told a second time. The line in the panel
+  stays as it was. Where the note lies is left to what already places notes: in a wide window the place along the
+  map's edges that covers least of the play; on a phone a place of its own that hides no place to build, no vessel's
+  mouth and no tag, clear of the other notes (src/phoneNotes.ts, where a short note is one that must be shown: where
+  nothing is clear it hides as little as it can); in the stacked layout the foot of the map. src/main.ts: the frame
+  tells the notes when the game is so in sight (the wave's advice keeps its own rule, term for term). No rule, map,
+  number, save or stored key is touched, and the rules stamp stays gaev5s.
+- **Wider than the question, and said twice in a large window.** The question was about phones. The note shows in
+  every layout, because the line was out of sight on tablets and in small windows as well. In a window where the
+  panel's line is in sight the game therefore says it twice for some nine seconds, over the map and in the panel.
+  Keeping the note off wherever the panel is open would bring back the cases above (a tip's card over the line, the
+  cut foot at 720 px, the tablets), so it was not done; it is the owner's to weigh.
+- **In the stacked layout a tip waits for the word.** Found on the dev server, on an upright tablet. The stacked
+  layout (a window less than 1.1 times as wide as it is tall; an upright one up to 600 px wide gets the notice to turn
+  the phone, and no game) lays a note on the foot of the map by its style sheet alone, and a first-time tip's card
+  stands at the foot of the map too: the word hid the lower 18 px of the tip's 32-px "Got it" for as long as it
+  stayed. A touch on the hidden part still closed the tip (the strip takes no touches), and a passing note has always
+  lain there for its 2.6 s; the word's 8.7 s and more made it a fault of this change. In a wide window and on a phone
+  every note is given a place clear of the tip, and nothing needed doing there: both are up at once, apart. So in the
+  stacked layout alone the tip waits while the word is up or still to be told (`tips` in src/main.ts, `wordStands` in
+  src/notices.ts): the note stands by itself, and the tip comes whole once it has gone. Weighed and not done: lifting
+  the tip (a button would move under the finger), moving the note up over the map (it would cover the play), leaving
+  it.
+- **Tests.** tests/notices.test.ts, new, 17: the notes had no test of their own (they need no page: stand-in elements,
+  a game really carried over by `resumeGame`, frames of a sixtieth of a second). Written before the code. Of the first
+  thirteen, ten failed before it and three passed, which describe what already held (a passing note's 2.6 s, a wave's
+  advice staying its time, no note for a game with nothing to say); two of the ten had passed at first for the wrong
+  reason and were tightened until they failed, before any code. The four for the tip's wait all failed before it. They
+  hold that the word shows over the map once the game is in sight; stays its reading time, far longer than a passing
+  note; is told once; waits where it would not be seen and then has its whole time; goes at the wave's start, under a
+  menu and when another game comes on; that a passing note in its place keeps its own time; that each game with a word
+  tells it; when the word stands (still to be told, up, read; a game with nothing to say; behind a passing note; after
+  the wave's start, a menu, a passing note); and, read from src/main.ts as text, what the frame hands the notes and
+  that the tip waits in the stacked layout alone. Seven breakages of the new code made on purpose were each caught, by
+  one to three tests, and the code put back to the letter each time. The whole suite on the final code: 1609 passed
+  (the 1592 of the release and these 17), 8 skipped (the balance lab's), none failed, the type check clean; no source
+  file changed after it.
+- **In the browser: a production build of the final code.** Built into a scratch folder (never over dist/;
+  main-DvZfJliO.js, 27 files, no development hook in it) and served from this Mac. The windowless Chrome with real
+  touches at the phone and tablet sizes and a mouse in the windows, and Apple's engine (a WKWebView, where a touch is
+  told to the page by script); the test save put into the test browser's own storage each time; no error from the game
+  in any of it. On thirteen phone sizes on their side, in both engines: the word is in sight over the map after
+  Continue, whole in the window, not cut, over no other note, button, bar or panel, in two to four lines; it stays 8.2
+  to 8.4 s by the script's clock, which starts 0.45 s after the press and looks every 0.2 s (8.7 s by the rule); its
+  line is still in the panel; it is gone just after the wave's start. The same, in one or two lines, at eleven window
+  and tablet sizes in Chrome (1440 x 900, 1920 x 1080, 1366 x 768, 1280 x 720, 1024 x 768, 860 x 700, a 700 x 900
+  window, an iPad and an iPad mini on their sides, an Android tablet, an iPad upright) and at five in Apple's engine
+  (1440 x 900, 1280 x 720, the iPad mini, the Android tablet, the iPad upright). (The check for a note cut by its
+  strip was new and gave a false alarm at first wherever the strip has no box of its own, on the phones and at 860 x
+  700; put right and run again there, at the thirteen phone sizes and at 860 x 700 in both engines: not cut.) The 25
+  words (a save with a node on a place no vessel has: one moved and 40 energy paid back), a first look: seven lines on
+  the smallest phone (160 x 123 px) and five on an iPhone SE in Chrome, six and five in Apple's engine, three at 1440
+  x 900, one on the upright iPad in both engines, two at 620 x 900: whole and over no other note, button, bar or panel
+  each time (its time, on the dev server: 11.1 to 11.2 s by the same clock at four sizes in Chrome and three in
+  Apple's engine, 11.5 s by the rule).
+- **In the browser: a boss's card, the menu, a tip.** On the same build. A save before the lungs' last wave: the
+  boss's card is up and the word is not, and three seconds on the same; "Ready" closes the card and the word comes for
+  its whole time (8.4 to 8.5 s); with the menu opened over the game the word goes, and back in the game it does not
+  come again. At 1440 x 900 and at an iPhone 14's size in both engines, on the upright iPad in Chrome, and at 1440 x
+  900 and 1280 x 720 with the panel folded away in Chrome. After the card three notes are up at once, the wave's
+  advice, the tip and the word: on the phone each in a place of its own (pictures in both engines, from the dev
+  server), at 1280 x 720 with the panel folded away the word over the advice at the map's upper left and the tip at
+  its foot (a picture). The word and a first-time tip: on the upright iPad in both engines, and at 700 x 900 with the
+  25 words, the tip is never up while the word is (40 looks in 8.4 s, 54 in 11.3 s), comes at once when it has gone,
+  and its button closes it (whole in the pictures: Chrome on the dev server, Apple's engine on the build). At an
+  iPhone 14's size in both engines, at 1440 x 900 with the panel open and at 1024 x 768 with it folded away (the tip
+  floating over the map), the two are up together and apart in every look, and the tip's button closes it where it has
+  one (on a phone a tip is a chip).
+- **On the dev server before that.** The code as it stood before the tip's wait: the thirteen phone sizes in both
+  engines and ten window and tablet sizes in Chrome, with the same findings as above but for the upright iPad, where
+  the note lay over the tip's button; then that fault, measured, and the fix looked at in both engines. Pictures
+  looked at, from the dev server and the build: an iPhone 14's size in both engines, the smallest phone with 15 and
+  with 25 words, a Galaxy S, an iPhone SE, an iPhone 14 from the home screen (both engines), a Pixel 8 in full screen;
+  1440 x 900, 1280 x 720, 1024 x 768 with the panel folded away, 860 x 700, the iPad mini on its side; the upright
+  iPad before the fix (the note over the button), with the note alone (Chrome) and with the tip after it (both
+  engines); 620 x 900 with the 25 words.
+- **Noticed, and left as it is** (none but the last new with this change; each lasts as long as the note). At an
+  iPhone 14's home-screen size in Chrome the word's place is over the upper part of the right lung's painting, clear
+  of every node (in Apple's engine, at the same size, it lies under the organ): the phone's rule for a note that must
+  be shown. In the stacked layout a note lies on the foot of the map whatever stands there: on the upright iPad the
+  word covers most of the place to build at the lower vessel's mouth, and at 620 x 900 the lower half of the lowest
+  node, for its nine seconds or so (a touch passes through the note); a tip's card there stands over whatever is at
+  the map's lower left, on the lungs a node; and by the same style sheet a passing note still lies over a tip's foot
+  for its 2.6 s (not looked at with a passing note). At 1024 x 768 with the panel folded away the word's place touches
+  the left vessel's lower strand. One limit that is the new note's own, by the code and not tried: like every timed
+  note, the word does not wait for the notice to turn a phone, so a phone turned upright within the word's nine
+  seconds, and held so until they are over, finds the word in the panel alone.
+- **A correction to the section before.** It said in three places, and the release checklist in two, that Apple's
+  engine was driven through "Playwright's WebKit". This project has no Playwright: those checks ran, as all before
+  them, in a WKWebView, the Mac's own WebKit started off screen by the harness's small program. The words are put
+  right there; the checks themselves are as recorded.
+- **Not tested**: a real phone or tablet, and Safari and Firefox themselves; the tutorial and a replay holding the
+  word back, in a browser (the tests have the rule, and the frame's line is read by a test); a screen reader reading
+  the note out; the live site, since nothing is released.
+- **Committed, not released.** Committed to main on 2026-12-30 on the owner's word ("Commit the working tree changes
+  with a sensible message."), in one commit. The whole suite was run once more just before it, on the tree as
+  committed: the type check clean, 1609 tests passed, 8 skipped, none failed. The commit holds: src/notices.ts,
+  src/main.ts, tests/notices.test.ts (new) and the three records. Not pushed: origin/main, the site, dist/ and the
+  itch.io ZIP are still the release of 2026-12-30 (main 4c4818b, gh-pages 9764b84), which has the word in the panel
+  alone. The release waits for the owner's word.

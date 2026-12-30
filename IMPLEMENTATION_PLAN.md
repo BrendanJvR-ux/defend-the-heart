@@ -558,5 +558,26 @@ on the old maps carried over (also in two browsers that came back from the relea
 two waves of one game against the game's own code, and play with the network cut. Found there and left as it is: at a
 phone's size the word about a moved node is out of sight after Continue (it is a line in the panel, which a phone
 keeps closed). Left for the owner to weigh: that line on a phone (showing it over the map as well would be a change to
-the game); whether the skin's old difficulty is wanted back with the new wounds (a change to its numbers); a look at
-the new maps by hand; a check on a real phone and in Safari and Firefox.
+the game: asked for the same day, see the next heading); whether the skin's old difficulty is wanted back with the new
+wounds (a change to its numbers); a look at the new maps by hand; a check on a real phone and in Safari and Firefox.
+
+## The word about a moved node, over the map as well (2026-12-30)
+
+Asked for by the owner on 2026-12-30 with "Fix it", their answer to the question the morning's release had left with
+them ("Show the moved-node note over the map on phones too?"); built and tested the same day: see
+DEVELOPMENT_PROGRESS.md under the same heading. Measured first on the release: the game's word on a save carried over
+was a line low in the side panel, sure to be seen in a large window alone (under a first-time tip's card in windows
+768 and 720 px high and on an iPad on its side, out of sight on smaller tablets, on an upright one and wherever the
+panel is closed). The word is now a note over the map as well (src/notices.ts, and two places in src/main.ts): shown
+as the game's other passing notes are, once for each game that brings one, for as long as a wave's advice of as many
+words (8.7 s for one moved node, 12 s at most), whatever the panel shows; it waits for a menu, the tutorial, a replay
+and a boss's card, and goes when the wave starts. That is wider than the question: it shows in every layout, so a
+large window says it twice for some nine seconds, over the map and in the panel, which is the owner's to weigh. Where
+it lies is left to what already places notes. In the stacked layout, where a note and a first-time tip both stand at
+the foot of the map, the tip now waits for the word. No rule, map, number, save or stored key is touched, and the
+rules stamp stays gaev5s. Tests written first (17, new, in tests/notices.test.ts); the whole suite passes (1609 tests;
+8 skipped, the balance lab's). Looked at on a production build of the final code, by touch and mouse in Chrome and in
+Apple's engine (a WKWebView): thirteen phone sizes in both engines, eleven window and tablet sizes in Chrome and five
+in Apple's engine, the longest wording, a boss's card, the menu, and a tip beside the word. Committed to main on
+2026-12-30 on the owner's word, not pushed, not released: the release waits for the owner's word. Not tested: a real
+phone or tablet, Safari and Firefox themselves, a screen reader, the live site.

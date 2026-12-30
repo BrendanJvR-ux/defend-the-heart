@@ -3569,7 +3569,9 @@ function tips(dt: number) {
   // (never over a result: an organ's end has its own words, and a tip for the build phase means nothing there)
   // (on a phone the panel or a card, opened over the map, has no room beside it, and a cell in the hand is told about there: the tip waits)
   // (nor under a new boss's card)
-  if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || !bossCard.hidden || (layout === 'compact' && (panelOpen() || !!view.target || !inspectEl.hidden || !popover.hidden))) { setHidden(tipEl, true); placeTip(); return; }
+  // (in the stacked layout a short note lies on the foot of the map, over the tip's button: the tip waits for the game's own word,
+  // a saved game's nodes moved, which stays some ten seconds; on a phone and in a wide window each note is given a place clear of it)
+  if (tut || watching || menuPage || !gameShown || s.paused || inAttack() || s.phase === 'victory' || s.phase === 'defeat' || !bossCard.hidden || (layout === 'compact' && (panelOpen() || !!view.target || !inspectEl.hidden || !popover.hidden)) || (layout === 'stacked' && notices.wordStands(s))) { setHidden(tipEl, true); placeTip(); return; }
   // (a tip hidden while the menu was open comes back once it closes, and until it is dismissed no other is shown)
   // (what has been done needs no telling)
   for (const x of TIPS) if (x.done && !career.tips.includes(x.id) && x.done()) tipKnown(x.id);
@@ -3756,8 +3758,11 @@ function frame(now: number) {
   autosave();
   recordDiscoveries(); recordCombos(); stormMoment(); inflameWatch(now);
   if (discoveryT > 0) { discoveryT -= realDt; if (discoveryT <= 0) $('discovery').hidden = true; }
-  // (the coming wave's advice, as a note: only while the panel that says it is folded away, and once the last wave's card has gone)
-  notices.tick(s, realDt, gameShown && !menuPage && !tut && !s.attack && !watching && s.phase === 'prep' && !panelOpen() && !waveHidden(s) && $('waveSummary').hidden);
+  // (the coming wave's advice, as a note: only while the panel that says it is folded away, and once the last wave's card has gone.
+  // The game's own word, a saved game's nodes moved: whatever the panel shows, whose line of it lies under what a phone, a tablet and
+  // a small window show of the panel; it waits for a boss's card to be closed, which hides every note)
+  const calm = gameShown && !menuPage && !tut && !watching && s.phase === 'prep';
+  notices.tick(s, realDt, calm && !s.attack && !panelOpen() && !waveHidden(s) && $('waveSummary').hidden, calm && bossCard.hidden);
   refresh(now);
   updateInspect();
   describeMap();
