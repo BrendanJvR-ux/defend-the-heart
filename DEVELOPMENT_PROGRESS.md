@@ -2459,8 +2459,8 @@ committed to main with them the same day on the owner's word, and released that 
 Asked for by the owner on 2026-12-29, in two messages: "make better use of the distrubution on the vessels on the
 battlefield, avoiding large open areas and clumped areas, hide infect a friend from the live version until later
 stage." and, while that was being built, "move the skins wounds over a longer distance between waves". Built and
-tested that evening and into the first hour of 2026-12-30, and committed to main on 2026-12-30 on the owner's word:
-not pushed, not released.
+tested that evening and into the first hour of 2026-12-30, committed to main on 2026-12-30 and released that morning,
+each on the owner's word.
 
 - **The vessels, organ by organ.** Nine organs had their vessels laid out anew; the liver and the stomach (6% and 10%
   of their maps open ground, and no bunched stretch) are as released. Measured on the game's own geometry
@@ -2496,11 +2496,11 @@ not pushed, not released.
   the game says so ("This organ's places to build have changed: 1 node moved to the nearest free place."); one with no
   room anywhere, or on a vessel the organ does not have, is paid back in full. Nodes whose places still stand are kept
   however near each other the new course brings them. Tried with a store written by the released code itself (a
-  scratch copy of the release: the heart won on Easy, the lungs before their sixth wave, 16 nodes, 11 of them on wall
-  places): opened by the new code 15 stand where they stood and one moved 8 px along its vessel, energy and health are
-  as saved, and the same four nodes are crowded, by as much, as on the old map. In a browser (dev server, real clicks,
-  the test browser's own storage): the Continue card, Continue, the 16 nodes, the save written again with the moved
-  node, the next wave begun, no page errors.
+  scratch copy of the release: the heart won on Easy, the lungs before their fifth wave of six, 16 nodes, 11 of them
+  on wall places): opened by the new code 15 stand where they stood and one moved 8 px along its vessel, energy and
+  health are as saved, and the same four nodes are crowded, by as much, as on the old map. In a browser (dev server,
+  real clicks, the test browser's own storage): the Continue card, Continue, the 16 nodes, the save written again with
+  the moved node, the next wave begun, no page errors.
 - **How hard the organs are now, by the simulated players.** The balance lab's 48 simulated careers on Easy
   (BALANCE_COMBOS=1, the careers kept from the released game), first tries won at an organ, as a mean over the map as
   it lies and copies in which every vessel begins up to 12 px nearer or farther. Released to new: heart 79% to 78%
@@ -2629,9 +2629,9 @@ not pushed, not released.
   the simulated counts cannot stand in for; a whole-career run of the balance lab on the final tree (the counts are
   organ by organ, with the careers kept from the released game); the simulated players on Normal, Hard and Brutal
   (none clears the heart there since 2026-12-28, so only Easy shows the other organs); endless stages, duels and the
-  Daily Outbreak on the new maps beyond the suite's own tests, which pass; the notice of a moved node seen on screen
-  (a first-time tip card lay over it in the browser check: the words were read from the game's state); a page of the
-  release before left open in a browser and carried into this build.
+  Daily Outbreak on the new maps beyond the suite's own tests, which pass. Two things that stood here before the
+  release were tried at it and are told below: the word about a moved node on the page, and a browser that had the
+  release before coming back to this one.
 - **Layouts set aside.** Longer outer stretches filled more of the map and made the organs harder for the 48: the
   heart with 80 px more on every route was won 20% of the time for 79%, and with its vessels bent 14%; an earlier
   search that did not hold the outer stretches to their released length gave the lungs 60% for 73% and the kidney 77%
@@ -2640,11 +2640,74 @@ not pushed, not released.
 - **Left as they are.** The liver and the stomach; every painted organ and the pen over it; every number of the fight
   (the rules stamp changes because the maps and the skin's wound rule are part of the rules); what a save holds.
   .claude/qa-harness/README.md lists the harness of this work (local).
-- **Committed, not released.** Committed to main on 2026-12-30 on the owner's word ("Commit the working tree changes
-  with a sensible message."), in one commit. The whole suite was run once more just before it: the type check clean,
-  1592 tests passed, 8 skipped, none failed (only these records were touched after that run, and no test reads them).
-  The commit holds: src/config.ts, src/sim.ts, src/draw.ts, src/flags.ts (new), src/firstHour.ts, src/howto.ts,
+- **Released.** Committed to main on 2026-12-30 on the owner's word ("Commit the working tree changes with a sensible
+  message."), in one commit (a650c91). The whole suite was run once more just before it: the type check clean, 1592
+  tests passed, 8 skipped, none failed (only these records were touched after that run, and no test reads them). The
+  commit holds: src/config.ts, src/sim.ts, src/draw.ts, src/flags.ts (new), src/firstHour.ts, src/howto.ts,
   src/attackUi.ts, src/labUi.ts, src/rating.ts, src/infectUi.ts, src/pageTrail.ts, src/main.ts, README.md,
   tests/balance/population.ts (the lab can play its careers on Easy: BALANCE_MODE), the tests named above,
-  tests/spread.ts and the three records. Not pushed: origin/main, the site, dist/ and the itch.io ZIP are still the
-  release of 2026-12-29 (main c12b50d, gh-pages 3c8828e). The release waits for the owner's word.
+  tests/spread.ts and the three records. Released that morning on the owner's "Ship it" (main a650c91, gh-pages
+  9764b84), the Mac awake throughout: main went up in 4 s, and the deploy took 120 s with four workers, all 1592 tests
+  passing in the release's run (8 skipped, as always). All 27 live files are the same as the build, compared a minute
+  after the deploy and again before this was written. What follows was tried after the release, on the live site and
+  on the itch.io ZIP made anew, by real clicks and touches in a windowless Chrome and in Apple's engine (Playwright's
+  WebKit); the game logged no error in any of it.
+- **The live site: Infect a Friend held back, first visits, offline.** Infect a Friend held back, by touch on an
+  iPhone SE, an iPhone 14 and an iPad, each on its side, in both engines: the title's shelf, the Infect page, Duels,
+  How to play, the ranking's rules and its history, a friend's link and a damaged one with the notice's two buttons,
+  and the career, the exchanges and the ranking to the letter before and after the link: all as it should be on all
+  three in both; the laboratory's note reads "Duels use a fixed defender, with no research at all." in both (an iPhone
+  14 on its side). A first visit by touch on thirteen phone sizes in both engines (a new career, the tutorial skipped,
+  a place found by touch, a node built, a wave begun): every step on every size, and no development hook in the build.
+  How to play's line on inflammation and the Field Guide's table, by real clicks at 1440 x 900 in Chrome. With the
+  network cut (a Chrome of its own at a Galaxy S's size, the site's address made unreachable after two visits): the
+  game opens from the offline worker, a career begins and a first wave runs; the one error logged there is the check's
+  own question to the unreachable site. Pictures looked at: the heart in a first wave at an iPhone 14's size in
+  Apple's engine and at a Galaxy S's size with the network cut, the lungs in a wave at 1440 x 900 and after Continue
+  at an iPhone 14's size, the skin before two waves: the new layouts, with the paintings, the nodes and (in the waves)
+  the pathogens in place.
+- **A game saved on the old maps, on the live site.** The store written by the released code (the heart won on Easy,
+  the lungs before their fifth wave of six, 16 nodes, 11 of them on wall places) put into a fresh test browser's own
+  storage, at 1440 x 900 and at an iPhone 14's size, in both engines: the Continue card (the lungs, wave 5 of 6, 10 of
+  20), Continue, the game as it was saved (10 of 20, 2 energy), the save written again with 15 nodes where they stood
+  and one 8 px along its vessel with its 19 kills, and the next wave begun. And the returning player: two test
+  browsers in Chrome (the window and the phone's size) visited the release before, with that save in their storage,
+  half a minute before the deploy began. Four and a half minutes after their visit, with the new build live, they were
+  still given the release before; eleven minutes after it they were given the new build by itself, nothing cleared,
+  the offline worker in charge (GitHub Pages lets a browser keep a page for ten minutes). The save was played on
+  there: in the window the list of places and a place chosen from it; at the phone's size, by touch, a node's card
+  with its "Fires at" arrows and a free place's list (every kind too dear at 2 energy); then the wave begun. Fought
+  with no hand lifted that wave was lost from 10 of 20 in both browsers. The simulation loses the same wave of the
+  same save on the released map and on the new alike (10 to 0 in 44 s on both:
+  .claude/qa-harness/vessels/_nextwave.ts), so the loss says nothing of the maps.
+- **Found on the live site and left as it is: on a phone the word about a moved node is out of sight.** The game's
+  word on a save carried over ("This organ's places to build have changed: 1 node moved to the nearest free place.")
+  is a line in the panel (src/main.ts, `s.message`), and only there: the game's passing words otherwise come as a
+  toast over the map. At 1440 x 900 the panel is open after Continue and the line is in sight, in both engines. At an
+  iPhone 14's size the panel is closed after Continue, in both engines; opened with its button ("The wave") it shows
+  the wave's card first, and the line begins 513 px down a panel that shows 328 px of 952 at a time (measured in
+  Chrome), so it is read only by scrolling there. The line goes when the wave begins. The moved node itself stands on
+  the map with its kills, so nothing is lost by missing the line; what a phone's player misses is being told. Showing
+  it over the map as well would be a change to the game after its release, which is the owner's to ask for: told to
+  the owner with this release.
+- **The skin's wounds on the live site.** A production build has no development hook, so the skin was reached as a
+  player reaches it: a test browser's own career with the eight organs before the skin marked cleared (Easy), the
+  Continue card pressed, and a picture before the first and before the second wave of that one game at 1440 x 900 in
+  Chrome (the first wave fought with no hand lifted, 20 of 20 to 14). For that game's variation of the waves the
+  game's own code puts three wounds in the first wave and five in the second, and the three vessels wounded in both
+  have their wound at the other end each: 0.20, 0.25 and 0.23 of the vessel's own stretch from its last. The pictures
+  show the same: three marks and five, and one view (a scale and a shift) lays all eight of the code's points each on
+  a mark of its own, the farthest 8 px from its mark's middle, a mark being a bar 33 px long
+  (.claude/qa-harness/vessels/_woundsat.ts and woundsfit.py). Past the second wave the wounds were not looked at on
+  the live site; the dev server's check and the tests have all six.
+- **The itch.io ZIP.** Made anew after the deploy (`npm run itch`: 2,057,025 bytes; 23 entries as before, which are 22
+  files and their folder; no development hook, no page address in it yet; nothing uploaded) and tried the same ways,
+  served from a folder on this Mac: Infect a Friend held back on the three devices in both engines, and the
+  laboratory's note in Chrome; a first visit at four phone sizes in both engines; the saved game at 1440 x 900 and at
+  an iPhone 14's size in Chrome (the same node moved, the same line in the panel, in sight in the window and out of
+  sight at the phone's size); How to play and the Field Guide by clicks.
+- **Not tried on the release**: a real phone, and Safari and Firefox themselves; the new maps played by a person; a
+  page left open in a tab and never loaded again (it runs the release before until it is loaded again); the skin's
+  wounds past the second wave on the live site; a saved game with a node that is paid back, in a browser (the tests
+  have it); the word about a moved node in a window narrower than 1440 px; Infect a Friend held back on a phone held
+  upright.

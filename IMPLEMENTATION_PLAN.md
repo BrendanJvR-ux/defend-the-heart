@@ -542,16 +542,21 @@ in Safari and Firefox.
 ## The vessels spread over the battlefield, Infect a Friend held back, the skin's wounds move farther (2026-12-29)
 
 Built and tested on 2026-12-29 and in the first hour of 2026-12-30 on the owner's two messages of that day (the
-vessels' distribution and Infect a Friend; the skin's wounds); committed to main on 2026-12-30 on the owner's word,
-not pushed, not released: see DEVELOPMENT_PROGRESS.md under the same heading. Nine organs' vessels are laid out anew,
-each vessel turned as a whole with its own course, its length and its outer stretch kept, so that less of each map is
-open ground (20.4% to 16.4% over the nine) and the bunched stretches of the marrow, the lymph node and the skin are
-gone; the liver and the stomach are as released. A game saved on the old maps is carried over. Infect a Friend is held
-back from production builds by one switch (src/flags.ts), with no button left that leads nowhere, an old link answered
-on a page of its own and nothing stored touched. On the skin a vessel's wounds change ends each time they open. The
-rules stamp is gaev5s. The whole suite passes (1592 tests; 8 skipped, the balance lab's). By the lab's 48 simulated
-careers the nine organs are as hard as they were within the noise; the farther-moving wounds ease the skin for them
-(95% of first tries won for 90%), and the scripted Easy career now wins the skin and all eleven organs. Waiting on the
-owner: the release, on their word. Left for the owner to weigh: whether the skin's old difficulty is wanted back with
-the new wounds (a change to its numbers); a look at the new maps by hand; a check on a real phone and in Safari and
-Firefox.
+vessels' distribution and Infect a Friend; the skin's wounds); committed to main on 2026-12-30 and released that
+morning (main a650c91, gh-pages 9764b84), each on the owner's word: see DEVELOPMENT_PROGRESS.md under the same
+heading. Nine organs' vessels are laid out anew, each vessel turned as a whole with its own course, its length and its
+outer stretch kept, so that less of each map is open ground (20.4% to 16.4% over the nine) and the bunched stretches
+of the marrow, the lymph node and the skin are gone; the liver and the stomach are as released. A game saved on the
+old maps is carried over. Infect a Friend is held back from production builds by one switch (src/flags.ts), with no
+button left that leads nowhere, an old link answered on a page of its own and nothing stored touched. On the skin a
+vessel's wounds change ends each time they open. The rules stamp is gaev5s. The whole suite passes (1592 tests; 8
+skipped, the balance lab's). By the lab's 48 simulated careers the nine organs are as hard as they were within the
+noise; the farther-moving wounds ease the skin for them (95% of first tries won for 90%), and the scripted Easy career
+now wins the skin and all eleven organs. After the release it was checked again on the live site and on the itch.io
+ZIP made anew, by touch in both engines: Infect a Friend held back, first visits on thirteen phone sizes, a game saved
+on the old maps carried over (also in two browsers that came back from the release before), the skin's wounds before
+two waves of one game against the game's own code, and play with the network cut. Found there and left as it is: at a
+phone's size the word about a moved node is out of sight after Continue (it is a line in the panel, which a phone
+keeps closed). Left for the owner to weigh: that line on a phone (showing it over the map as well would be a change to
+the game); whether the skin's old difficulty is wanted back with the new wounds (a change to its numbers); a look at
+the new maps by hand; a check on a real phone and in Safari and Firefox.
