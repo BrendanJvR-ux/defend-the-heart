@@ -579,5 +579,11 @@ rules stamp stays gaev5s. Tests written first (17, new, in tests/notices.test.ts
 8 skipped, the balance lab's). Looked at on a production build of the final code, by touch and mouse in Chrome and in
 Apple's engine (a WKWebView): thirteen phone sizes in both engines, eleven window and tablet sizes in Chrome and five
 in Apple's engine, the longest wording, a boss's card, the menu, and a tip beside the word. Committed to main on
-2026-12-30 on the owner's word, not pushed, not released: the release waits for the owner's word. Not tested: a real
-phone or tablet, Safari and Firefox themselves, a screen reader, the live site.
+2026-12-30 and released on 2026-12-31 (main ba8a10c, gh-pages 235684e), each on the owner's word; the Mac slept
+through the night between that word and the release. After the release it was checked again on the live site and on
+the itch.io ZIP made anew, by touch and mouse in both engines: the thirteen phone sizes, the window and tablet sizes,
+the longest wording, a boss's card, the menu, a tip beside the word, two browsers that came back from the release
+before, and play with the network cut. Noticed and left as it is, for the owner to weigh: at four of the thirteen
+phone sizes in the test Chrome (four of the five with a notch) the word lies partly over the organ's painting, clear
+of every node and place to build, by the phone's rule for every note; before the release the records named one of
+them. Not tested: a real phone or tablet, Safari and Firefox themselves, a screen reader.

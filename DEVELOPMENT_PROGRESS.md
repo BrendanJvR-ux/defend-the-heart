@@ -2715,8 +2715,8 @@ each on the owner's word.
 ## The word about a moved node, over the map as well (2026-12-30)
 
 Asked for by the owner on 2026-12-30 with "Fix it", their answer to the question the morning's release had left with
-them: "Show the moved-node note over the map on phones too?" Built and tested that afternoon and evening, and
-committed to main that evening on the owner's word: not pushed, not released.
+them: "Show the moved-node note over the map on phones too?" Built and tested that afternoon and evening, committed to
+main that evening and released in the small hours of 2026-12-31, each on the owner's word.
 
 - **Where the panel's line was out of sight, measured again on the release.** The game's word on a save carried over
   ("This organ's places to build have changed: 1 node moved to the nearest free place.") was a line in the side panel
@@ -2819,27 +2819,91 @@ committed to main that evening on the owner's word: not pushed, not released.
   1440 x 900, 1280 x 720, 1024 x 768 with the panel folded away, 860 x 700, the iPad mini on its side; the upright
   iPad before the fix (the note over the button), with the note alone (Chrome) and with the tip after it (both
   engines); 620 x 900 with the 25 words.
-- **Noticed, and left as it is** (none but the last new with this change; each lasts as long as the note). At an
-  iPhone 14's home-screen size in Chrome the word's place is over the upper part of the right lung's painting, clear
-  of every node (in Apple's engine, at the same size, it lies under the organ): the phone's rule for a note that must
-  be shown. In the stacked layout a note lies on the foot of the map whatever stands there: on the upright iPad the
-  word covers most of the place to build at the lower vessel's mouth, and at 620 x 900 the lower half of the lowest
-  node, for its nine seconds or so (a touch passes through the note); a tip's card there stands over whatever is at
-  the map's lower left, on the lungs a node; and by the same style sheet a passing note still lies over a tip's foot
-  for its 2.6 s (not looked at with a passing note). At 1024 x 768 with the panel folded away the word's place touches
-  the left vessel's lower strand. One limit that is the new note's own, by the code and not tried: like every timed
-  note, the word does not wait for the notice to turn a phone, so a phone turned upright within the word's nine
-  seconds, and held so until they are over, finds the word in the panel alone.
+- **Noticed, and left as it is** (none but the last new with this change; each lasts as long as the note). At four of
+  the thirteen phone sizes in Chrome the word's place is partly over the organ's painting, clear of every node: over
+  the upper part of the right lung at an iPhone 14's home-screen size, over the lower part of the left lung at an
+  iPhone 14's and an iPhone 16 Pro's size in Safari, and over the right lung's edge, by a sliver, at an iPhone 16 Pro
+  Max's. These are four of the five sizes at which the test Chrome keeps a notch's room free at the window's ends, as
+  an iPhone on its side does; in Apple's engine, whose test window has no notch, the word lies clear of the organ at
+  all thirteen. It is the phone's rule for every note: a note hides no place to build, no vessel's mouth and no tag,
+  and covers as little as it can of the vessels, the wall beside them and, counted three times over, the organ. (Until
+  the release this record named the first of the four alone; the other three were seen in the release's pictures, at
+  the places the build had given before the commit.) In the stacked layout a note lies on the foot of the map whatever
+  stands there: on the upright iPad the word covers most of the place to build at the lower vessel's mouth, and at 620
+  x 900 the lower half of the lowest node, for its nine seconds or so (a touch passes through the note); a tip's card
+  there stands over whatever is at the map's lower left, on the lungs a node; and by the same style sheet a passing
+  note still lies over a tip's foot for its 2.6 s (not looked at with a passing note). At 1024 x 768 with the panel
+  folded away the word's place touches the left vessel's lower strand. One limit that is the new note's own, by the
+  code and not tried: like every timed note, the word does not wait for the notice to turn a phone, so a phone turned
+  upright within the word's nine seconds, and held so until they are over, finds the word in the panel alone.
 - **A correction to the section before.** It said in three places, and the release checklist in two, that Apple's
   engine was driven through "Playwright's WebKit". This project has no Playwright: those checks ran, as all before
   them, in a WKWebView, the Mac's own WebKit started off screen by the harness's small program. The words are put
   right there; the checks themselves are as recorded.
 - **Not tested**: a real phone or tablet, and Safari and Firefox themselves; the tutorial and a replay holding the
   word back, in a browser (the tests have the rule, and the frame's line is read by a test); a screen reader reading
-  the note out; the live site, since nothing is released.
-- **Committed, not released.** Committed to main on 2026-12-30 on the owner's word ("Commit the working tree changes
-  with a sensible message."), in one commit. The whole suite was run once more just before it, on the tree as
-  committed: the type check clean, 1609 tests passed, 8 skipped, none failed. The commit holds: src/notices.ts,
-  src/main.ts, tests/notices.test.ts (new) and the three records. Not pushed: origin/main, the site, dist/ and the
-  itch.io ZIP are still the release of 2026-12-30 (main 4c4818b, gh-pages 9764b84), which has the word in the panel
-  alone. The release waits for the owner's word.
+  the note out. (The live site stood here until the release: it was tried at it, and is told below.)
+- **Released.** Committed to main on 2026-12-30 on the owner's word ("Commit the working tree changes with a sensible
+  message."), in one commit (ba8a10c). The whole suite was run once more just before it, on the tree as committed: the
+  type check clean, 1609 tests passed, 8 skipped, none failed. The commit holds: src/notices.ts, src/main.ts,
+  tests/notices.test.ts (new) and the three records. Released on 2026-12-31 on the owner's "Ship it" (main ba8a10c,
+  gh-pages 235684e). The word came at 19:11 on 2026-12-30; at 19:13 the Mac's lid was closed and it slept, with
+  nothing yet pushed, until it was opened at 01:44 (the power log has both, and the remote was unchanged at the wake:
+  main 4c4818b, gh-pages 9764b84). The release was made then, the Mac awake from there to the end of the checks below:
+  main went up in 4 s, and the deploy took 133 s, all 1609 tests passing in the release's run (8 skipped, as always).
+  The build released is the build tried before the commit: each of the 27 files the site serves is the same, byte for
+  byte, as in the scratch build told of above. On the site one of the 27, the new main script, was not yet the same as
+  the build 23 s after the deploy; 70 s after it all 27 were, and again before this was written. What follows was
+  tried after the release, on the live site and on the itch.io ZIP made anew, by touch and mouse in the windowless
+  Chrome and in Apple's engine (a WKWebView, where a touch is told to the page by script); the game logged no error in
+  any of it.
+- **The live site: the word over the map.** The test save (the lungs before their fifth wave of six, one node moved)
+  put into a fresh test browser's own storage each time; every page was given the new build (main-DvZfJliO.js). On the
+  thirteen phone sizes on their side, in both engines: after Continue the word is in sight over the map, whole in the
+  window, not cut, over no other note, button, bar or panel, in two to four lines; it stays 8.2 to 8.4 s by the
+  script's clock (8.7 s by the rule); its line is still in the panel; it is gone just after the wave's start: thirteen
+  of thirteen on each count in both engines, and at each of the twenty-six the word lies, to the pixel, where the
+  build put it before the commit. The same, in one or two lines, at eleven window and tablet sizes in Chrome (1440 x
+  900, 1920 x 1080, 1366 x 768, 1280 x 720, 1024 x 768, 860 x 700, a 700 x 900 window, an iPad and an iPad mini on
+  their sides, an Android tablet, an iPad upright) and at five in Apple's engine (1440 x 900, 1280 x 720, the iPad
+  mini, the Android tablet, the iPad upright). The 25 words (the save with a node paid back), a first look: seven
+  lines on the smallest phone (160 x 123 px) and five on an iPhone SE in Chrome, six and five in Apple's engine, three
+  at 1440 x 900, one on the upright iPad in both engines, two at 620 x 900: in sight, whole and over no other note,
+  button, bar or panel each time. Pictures looked at: the thirteen phone sizes in both engines (what they showed of
+  the organ's painting is told above, under what was noticed), the upright iPad with the note and then with the tip,
+  and the smallest phone with the 25 words, both in Apple's engine.
+- **The live site: a boss's card, the menu, a tip.** The save before the lungs' last wave, at 1440 x 900 and at an
+  iPhone 14's size in both engines and on the upright iPad in Chrome: the boss's card is up and the word is not, and
+  three seconds on the same; with the card closed the word comes for its whole time (8.3 to 8.4 s); with the menu
+  opened over the game it goes, and back in the game it does not come again. The word and a first-time tip: on the
+  upright iPad in both engines, and at 700 x 900 with the 25 words in Chrome, the tip is never up while the word is
+  (40 looks in 8.4 s, 54 in 11.2 s), comes at once when it has gone, and a touch on its button closes it; at an iPhone
+  14's size in both engines, at 1440 x 900 and at 1024 x 768 with the panel folded away in Chrome, the two are up
+  together and apart in every look.
+- **A browser that had the release before, and the network cut.** Two test browsers in Chrome (an iPhone 14's size and
+  a 1440 x 900 window) visited the release before, with the test save in their storage, half a minute before the
+  deploy began, and were given its build (main-D5fLFtkH.js), the offline worker in charge. Twenty-three minutes later,
+  nothing cleared, each was given the new build by itself, the offline worker in charge: the Continue card (the lungs,
+  wave 5 of 6, 10 of 20), Continue, the word over the map (pictures of both) and its line in the panel, the word gone
+  ten seconds on, and the save written again with 15 nodes where they stood and one 8 px along its vessel with its 19
+  kills. How soon after a deploy such a browser is given the new build was not timed this time (on 2026-12-30: still
+  the old one four and a half minutes after the visit, the new one eleven minutes after it). With the network cut (a
+  Chrome of its own at a Galaxy S's size, the site's address made unreachable after two visits): the game opens from
+  the offline worker with the new build, a career begins and a first wave runs (a picture); the one error logged there
+  is the check's own question to the unreachable site.
+- **The itch.io ZIP.** Made anew after the deploy (`npm run itch`: 2,057,201 bytes; 23 entries as before, which are 22
+  files and their folder; no development hook, no page address in it yet; nothing uploaded), unpacked and served from
+  a folder on this Mac (main-D-y1BBcS.js). The word after Continue at an iPhone 14's and the smallest Android's size,
+  at 1440 x 900 and on the upright iPad in Chrome, and at the iPhone 14's size, at 1440 x 900 and on the upright iPad
+  in Apple's engine: in sight, whole, not cut, over no other note, button, bar or panel, up 8.3 to 8.4 s, its line in
+  the panel, gone at the wave's start, seven of seven on each count. On the upright iPad in Chrome the tip waits for
+  the word (none of 40 looks has both) and its button closes it; at an iPhone 14's size in Chrome the word waits for
+  the boss's card, has its whole time after it (8.4 s) and goes under the menu. A picture looked at: the smallest
+  Android's size.
+- **Not tried on the release**: a real phone or tablet, and Safari and Firefox themselves (on an iPhone with a notch
+  the word's place is likelier the test Chrome's, which keeps the notch's room, than Apple's engine's); a screen
+  reader reading the note out; the tutorial and a replay holding the word back, in a browser; the walk past a first
+  look with the 25 words (their time was taken at one size: 11.2 s by the script's clock, 11.5 s by the rule); a
+  boss's card with the panel folded away (looked at on the build before the commit, not on the site); a phone turned
+  upright while the word is up; a page left open in a tab and never loaded again (it runs the release before until it
+  is loaded again).
