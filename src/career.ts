@@ -721,8 +721,13 @@ export interface Career {
   shop?: 2;
   /** The game in progress, saved at the start of each build phase; null when none. */
   run: RunSave | null;
-  /** The heart's guided first wave has been finished or skipped. */
+  /** A first career has begun (once: the heart's guided first wave finished or skipped). The first one starts on the
+   *  healthy adult, without the choice of a patient; every later one offers it. */
   tutorialSeen: boolean;
+  /** The tutorial (src/lessons.ts) has been played to its end once: the menu no longer points at it. */
+  tutorialDone: boolean;
+  /** The lesson it carries on from: the one after the last learned (0: from the first). */
+  tutorialAt: number;
   /** One-time tips already shown (each new rule is explained once, the first time it matters). */
   tips: string[];
   /** The difficulty mode, chosen when the career began. */
@@ -823,7 +828,7 @@ export const BACKUP_KEY = 'dth-career-unreadable';
 
 export function freshCareer(): Career {
   const n = LEVELS.length;
-  return { version: 1, organs: LEVELS.map((L) => L.id), gold: 0, cleared: Array(n).fill(false), best: Array(n).fill(0), bought: {}, shop: 2, run: null, tutorialSeen: false, tips: [], difficulty: 'normal', endless: {} };
+  return { version: 1, organs: LEVELS.map((L) => L.id), gold: 0, cleared: Array(n).fill(false), best: Array(n).fill(0), bought: {}, shop: 2, run: null, tutorialSeen: false, tutorialDone: false, tutorialAt: 0, tips: [], difficulty: 'normal', endless: {} };
 }
 
 
@@ -932,6 +937,9 @@ function parse(raw: string): Career | null {
   if (c.run && (c.run as { endless?: unknown }).endless === true && !c.run.stage) c.run = null;
   // older saves had no flag: a player who has cleared an organ has no need of the tutorial
   c.tutorialSeen = typeof o.tutorialSeen === 'boolean' ? o.tutorialSeen : c.cleared.some(Boolean);
+  // (the tutorial of lessons came on 2026-12-31: a save from before has not done it, whatever it has cleared)
+  c.tutorialDone = o.tutorialDone === true;
+  c.tutorialAt = Number.isInteger(o.tutorialAt) && (o.tutorialAt as number) >= 0 ? (o.tutorialAt as number) : 0;
   if (o.challenge && typeof o.challenge === 'object') for (const d of DIFFICULTIES) {
     const a = (o.challenge as Record<string, unknown>)[d];
     if (Array.isArray(a)) (c.challenge ??= {})[d] = LEVELS.map((_, i) => a[i] === true);

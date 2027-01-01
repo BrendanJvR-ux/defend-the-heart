@@ -62,6 +62,23 @@ describe('the notes over a phone\'s map', () => {
     notes.place('a', () => ({ ...map(walls)(), course })); expect(notes.formOf(cell)).toBe(''); const p = at(cell); expect(p.b <= 176 || p.t >= 204).toBe(true);
     notes.place('b', () => ({ ...map()(), course })); expect(apart(at(cell), at(hint))).toBe(true);
   });
+  it('nor does it lie over a card that says what to do with the cell (the tutorial\'s callout): it is a line beside it where its words have no room', () => {
+    // (2027-01-01, seen at two of thirteen phone sizes, 640 x 360 and 780 x 360: with a neutrophil in hand its note lay over
+    // "Pick the neutrophil by the map, then tap the left vessel", the very words to be read then)
+    const course = [40, 95, 150].flatMap((y) => Array.from({ length: 26 }, (_, i) => ({ x: 50 + i * 20, y, r: y === 150 ? 14 : 30 })));
+    const card = { x: 190, y: 235, r: 140, ry: 65 }, clearOf = (p: ReturnType<typeof at>) => p.l >= card.x + card.r || p.r <= card.x - card.r || p.t >= card.y + card.ry || p.b <= card.y - card.ry;
+    const cell = box({ '': [300, 60], brief: [120, 30] }), notes = createPhoneNotes([{ el: cell, forms: (open) => (open ? [''] : ['', 'brief']), must: true, offCourse: true }]);
+    // (all of its words have room only under the last vessel, where the card stands: the line has room beside the card)
+    notes.place('a', () => ({ ...map()(), course, cards: [card] })); expect(notes.formOf(cell)).toBe('brief'); expect(clearOf(at(cell))).toBe(true);
+    const p = at(cell); for (const c of course) expect(c.x + c.r <= p.l || c.x - c.r >= p.r || c.y + c.r <= p.t || c.y - c.r >= p.b).toBe(true);
+    // (no card: all of its words, as before)
+    notes.place('b', () => ({ ...map()(), course })); expect(notes.formOf(cell)).toBe('');
+    // (opened by a touch it has all its words, where they hide least)
+    notes.place('c', () => ({ ...map()(), course, cards: [card] })); expect(notes.formOf(cell)).toBe('brief'); notes.open(cell); notes.place('d', () => ({ ...map()(), course, cards: [card] })); expect(notes.formOf(cell)).toBe('');
+    // (and the screen says which cards: on a phone the callout, which the other notes keep off already)
+    const src = readFileSync('src/main.ts', 'utf8');
+    expect(src).toMatch(/hard: \[\.\.\.spots\(true\), \.\.\.entrances\(vp\.to, area\), \.\.\.tags, \.\.\.others\.map\(\(b\) => \(\{ \.\.\.b, weight: 5 \}\)\)\], cards: others \}/);
+  });
   it('by touch it is told only while the cell is in hand, not over the fight once it has gone or been put down', () => {
     const src = readFileSync('src/main.ts', 'utf8');
     expect(src).toMatch(/const told = view\.touch \? inHand\(\) \?\? cellHover : cellHover\b/);

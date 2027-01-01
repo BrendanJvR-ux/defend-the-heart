@@ -21,8 +21,8 @@ const OPS = {
   perks: (s: State, p: Perks) => { s.perks = p; return true; },
 } satisfies Record<string, (s: State, ...a: never[]) => unknown>;
 export type Op = keyof typeof OPS;
-type Args<K extends Op> = (typeof OPS)[K] extends (s: State, ...a: infer A) => unknown ? A : never;
-type Ret<K extends Op> = ReturnType<(typeof OPS)[K]>;
+export type Args<K extends Op> = (typeof OPS)[K] extends (s: State, ...a: infer A) => unknown ? A : never;
+export type Ret<K extends Op> = ReturnType<(typeof OPS)[K]>;
 export type Action = [tick: number, op: Op, ...args: unknown[]];
 
 /** A fingerprint of the game's rules (every number, id and short name in CONFIG, the organs, a duel's ATTACK and the

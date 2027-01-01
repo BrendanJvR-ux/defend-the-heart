@@ -157,6 +157,7 @@ body.title #menu .plate h2 { font-size: 30px; }
 
 #coach { position: absolute; z-index: 4; max-width: 280px; background: var(--paper); border: 2px solid var(--ink); border-left: 6px solid #d8a040; padding: 10px 14px; }
 #coach h3 { margin: 0 0 4px; font-size: 17px; color: var(--red-dark); }
+#coach .coachKicker { margin: 0 0 1px; font-size: 11.5px; font-variant: small-caps; letter-spacing: 0.06em; color: var(--walnut); opacity: 0.8; }
 /* the dashed leader from the callout to what it is about, with a ring on the spot */
 #coach.under, #coach.under + #coachLink { visibility: hidden; }
 #coachLink { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 3; }
@@ -173,6 +174,7 @@ body.title #menu .plate h2 { font-size: 30px; }
   #coach { max-width: 200px; padding: 6px 9px; }
   #coach h3 { font-size: 14px; }
   #coach p { font-size: 12px; margin-bottom: 5px; }
+  #coach .coachKicker { font-size: 10.5px; }
   .coachButtons button { min-height: 30px; padding: 3px 8px; font-size: 13px; }
 }
 .plate .tip { text-align: left; background: var(--wash-gold); border: 1px solid rgba(35, 26, 20, 0.5); border-left: 4px solid var(--ink); padding: 6px 10px; border-radius: var(--sketch-sm); }
@@ -813,12 +815,23 @@ body.shell:is(.text-large, .text-larger):not(.compact) .titleScreen > * { zoom: 
 .choice.lead { outline: 3px solid var(--brass-light); outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) .choice.lead { animation: leadGlow 2.2s ease-in-out infinite; } }
 @keyframes leadGlow { 50% { outline-color: rgba(217, 183, 101, 0.25); } }
+/* the Tutorial, until it has been played to its end once: a small card in Defend's own gold and brass frame, in the same
+   brass ring, close about the button (a shelf's buttons stand too near each other for one set off from them); its shadow
+   reaches out from under the ring. (As on Defend, the ring stands in for the blue one of the keyboard's place, which the
+   title gives it first.) */
+.shelfBtn.lead { background: radial-gradient(ellipse at 50% 20%, #fffaf0, #f3e3b8 70%, #e7cf8e); border-color: var(--walnut); color: var(--walnut); font-weight: 700; outline: 3px solid var(--brass-light); outline-offset: 0; box-shadow: 2px 3px 0 3px rgba(59, 38, 24, 0.6), inset 0 0 0 2px rgba(255, 250, 238, 0.8), inset 0 0 0 3.5px var(--brass); }
+.shelfBtn.lead .shelfIco { stroke: var(--burgundy); }
+#menu .menuButtons button.lead { background: radial-gradient(ellipse at 50% 20%, #fffaf0, #f3e3b8 70%, #e7cf8e); border-color: var(--walnut); color: var(--walnut); outline: 3px solid var(--brass-light); outline-offset: 0; box-shadow: 2px 3px 0 3px rgba(59, 38, 24, 0.5), inset 0 0 0 2px rgba(255, 250, 238, 0.8), inset 0 0 0 3.5px var(--brass); }
+@media (prefers-reduced-motion: no-preference) { body:not(.reduce-motion) :is(.shelfBtn.lead, #menu .menuButtons button.lead) { animation: leadGlow 2.2s ease-in-out infinite; } }
 /* the shelf: everything else, small inked pictures with their names */
 .shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.shelf.nine { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* (with Infect a Friend on it: still two rows) */
 .shelfBtn, .choice, .contCard { min-width: 0; position: relative; }
 .shelfBtn { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 4px; min-height: 52px; font-size: 12px; line-height: 1.1; background: rgba(251, 245, 230, 0.92); box-shadow: 2px 2px 0 rgba(59, 38, 24, 0.7); }
 .shelfBtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .shelfBtn .short { display: none; }
+/* (nine of them in a wide window too narrow for five long names, whose column is 46% of it: the short ones, as on a phone) */
+@media (max-width: 1100px) and (min-aspect-ratio: 23/20) { .shelf.nine .shelfBtn .long { display: none; } .shelf.nine .shelfBtn .short { display: inline; } }
 .shelfIco { width: 26px; height: 26px; fill: none; stroke: var(--walnut); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .shelfIco .fill { fill: var(--brass-light); }
 .shelfBtn:hover:not([disabled]) .shelfIco { stroke: var(--burgundy); }
@@ -829,6 +842,7 @@ body.shell:is(.text-large, .text-larger):not(.compact) .titleScreen > * { zoom: 
 .shelfBtn:hover:not([disabled]), .shelfBtn:focus-visible { transform: translateY(-2px); box-shadow: 3px 4px 0 rgba(59, 38, 24, 0.6); background: #fffaf0; }
 .shelfBtn:hover:not([disabled]) .shelfIco, .shelfBtn:focus-visible .shelfIco { transform: scale(1.1) rotate(-3deg); stroke: var(--burgundy); }
 .shelfBtn:active:not([disabled]) { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(59, 38, 24, 0.7); }
+.shelfBtn.lead:hover:not([disabled]), .shelfBtn.lead:focus-visible { background: radial-gradient(ellipse at 50% 20%, #fffdf6, #f7e9c4 70%, #edd69a); box-shadow: 3px 4px 0 3px rgba(59, 38, 24, 0.55), inset 0 0 0 2px rgba(255, 250, 238, 0.8), inset 0 0 0 3.5px var(--brass); }
 .contCard:hover, .contCard:focus-visible { transform: translateY(-2px); }
 body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduce-motion .contCard { transition: none; transform: none; }
 .shelfBtn.badge::after { content: ''; position: absolute; }
@@ -846,6 +860,8 @@ body.reduce-motion .shelfBtn, body.reduce-motion .shelfBtn .shelfIco, body.reduc
   .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
   .shelfBtn { min-height: 44px; flex-direction: row; justify-content: center; gap: 4px; font-size: 11px; padding: 2px 3px; }
   .shelfIco { width: 22px; height: 22px; }
+  /* (nine in two rows are a fifth of the shelf each: a picture beside a name would cut the name short) */
+  .shelf.nine .shelfBtn { flex-direction: column; gap: 0; padding: 2px 1px; } .shelf.nine .shelfIco { width: 18px; height: 18px; }
   .shelfBtn .long { display: none; } .shelfBtn .short { display: inline; }
 }
 

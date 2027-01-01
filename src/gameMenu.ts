@@ -8,31 +8,34 @@ import { esc } from './text';
 export const pausedCardHtml = () => '<div class="plate"><b>Paused</b><button data-act="resume" class="primary">Resume</button><button data-act="menu">Menu</button></div>';
 
 export interface GameMenuIn {
-  /** The player's own game (campaign, endless, a daily), the tutorial's practice, or a duel's attack or defence. */
+  /** The player's own game (campaign, endless, a daily), one of the tutorial's lessons (a practice: nothing in it counts),
+   *  or a duel's attack or defence. */
   kind: 'run' | 'practice' | 'attack' | 'duel';
-  /** The organ's name as its title has it ("The Kidney"), and a line under it (the try this is, the patient). */ organ: string; kicker: string;
+  /** The organ's name as its title has it ("The Kidney"), and a line under it (the try this is, the patient; in the
+   *  tutorial, which lesson this is). */ organ: string; kicker: string;
   /** Can the wave be fought again from its build, and the game started over (an attack: given up)? */ retry: boolean; restart: boolean;
   /** How many of the organ's tries are left, where a retry or a restart uses one (null: they are not counted). */ triesLeft: number | null;
   endless: boolean;
   gold: number; canResearch: boolean;
   /** "7 of 33 kinds met". */ met: string;
   /** Does the title's Continue come back to this game? */ keeps: boolean;
+  /** In the tutorial: the lesson it waits at if it is left now (1: the first); null once its last lesson is learned. */ waits?: number | null;
   /** On a phone, whose column holds the speed, Pause and the menu alone: is the sound on, is the screen full (null: it cannot be)? */
   phone?: { sound: boolean; full: boolean | null };
 }
 
 export function gameMenuHtml(x: GameMenuIn): string {
-  const back = { run: 'Back to the game', practice: 'Back to the practice', attack: 'Back to the attack', duel: 'Back to the duel' }[x.kind];
+  const back = { run: 'Back to the game', practice: 'Back to the lesson', attack: 'Back to the attack', duel: 'Back to the duel' }[x.kind];
   const none = x.triesLeft === 0, uses = x.triesLeft === null ? '' : none ? ' · no tries left' : x.triesLeft === 1 ? ' · uses your last try' : ` · uses one of ${x.triesLeft} tries left`, off = none ? ' disabled' : '';
   const again = x.kind === 'attack' ? '<button data-menu="giveUp" class="danger">Give up this attack<small>it counts as held off</small></button>'
     : x.kind === 'duel' ? '<button data-menu="restartOrgan" class="danger">Start the duel again<small>with a fresh build</small></button>'
     : `<button data-menu="restartOrgan" class="danger"${off}>Restart this organ<small>${x.endless ? 'from its first wave: the run goes on' : `from its first wave${uses}`}</small></button>`;
   const row = (on: boolean, html: string) => (on ? html : '');
-  return `<h2>${x.kind === 'practice' ? 'A practice wave' : esc(x.organ)}</h2>${x.kicker ? `<p class="kicker">${esc(x.kicker)}</p>` : ''}
+  return `<h2>${x.kind === 'practice' ? 'The tutorial' : esc(x.organ)}</h2>${x.kicker ? `<p class="kicker">${esc(x.kicker)}</p>` : ''}
     <div class="menuButtons">
       <button data-menu="close" class="primary">${back}</button>
       ${row(x.retry, `<button data-menu="retryWave"${off}>Retry this wave<small>back to its build${uses}</small></button>`)}
-      ${x.kind === 'practice' ? `<button data-menu="endPractice">End the practice<small>nothing in it counts, and ${x.keeps ? 'your own game' : 'the title'} waits as you left it</small></button>` : row(x.restart, again)}
+      ${x.kind === 'practice' ? `<button data-menu="lessonAgain">Start this lesson again<small>from its first card</small></button><button data-menu="endPractice">Leave the tutorial<small>${x.waits ? `it waits at lesson ${x.waits}` : 'it is complete'}, and ${x.keeps ? 'your own game' : 'the title'} is as you left it</small></button>` : row(x.restart, again)}
       ${row(x.kind === 'run', `<button data-menu="shop"${x.canResearch ? ' class="badge"' : ''}>Research Laboratory<small>${x.gold} gold · ${x.canResearch ? 'something within reach' : 'research that lasts'}</small></button>`)}
       <button data-menu="guide">Field Guide<small>${esc(x.met)}</small></button>
       <button data-menu="howto">How to play<small>the rules, on one page</small></button>

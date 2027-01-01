@@ -37,7 +37,8 @@ import { loadPictures } from './pictures';
 import { refreshIcons } from './icons';
 import { loadCareer, saveCareer, snapshot, runDoctrine, freshTotals, onOrganEnd, lastPlace, lastGoldLost, recordEndless, restartStage, restartFalls, wavesGold, unlockedCount, freshCareer, perksOf, buy, buyCheck, UPGRADES, organBacteria, endlessOpen, type Career, type KV, type UpgradeId,
   dailyStreakNow, storageState, loadState, starsOf, organStars, refreshContracts, COSMETICS, ownsCosmetic, buyCosmetic, wearCosmetic, lastExtras, lastStarsGained, lastBests, lastDaily, lastResistance, lastSpread, lastRunEnded, lastCheckpoint, checkpointFor, frontier, PATIENTS, offerPatients, choosePatient, type PatientId, TRIES, countsTries, triesUsed, useTry, endRun, type RunSave, type Cosmetic, type CosmeticSlot, standardPerks, type PerkOptions, type Perks, DEPTS, DEPT_OF, deptOpen, buyDoctrine, doctrineCheck, wearDoctrine, resetDept, organsEverCleared, type Dept } from './career';
-import { startTutorial, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, manualStep, type Tutorial } from './tutorial';
+import { startTutorial, lessonOf, manualStep, tutorialTick, tutorialNext, tutorialHolds, tutorialTarget, tutorialText, tutorialKeepClear, tutorialOver, lessonRefuses, lessonPlace, lessonLearned, resumeAt, type Tutorial } from './tutorial';
+import { LESSONS, lessonGame, lessonOffers, lessonWords } from './lessons';
 import { placeCallout, pickSpot, playCircles, mapBox, organBox, OFF_ORGAN, edgeSpots, entrances, courses, sideSpot, sideWidth, columnFor, type Spot, type Circle, drawnSize, putCard } from './callout';
 import { morph } from './morph';
 import { setText, setAttr, setHidden, setStyle, setHtml, forgetHtml } from './write';
@@ -61,7 +62,7 @@ import { organShareText, retiredLink } from './social';
 import { nextInDirection, type Dir } from './menuNav';
 import { routesOf, upWords, ROUTE_KEYS } from './routes';
 import { clock, resultOf, watchPanelHtml } from './watchPanel';
-import { act, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
+import { act as doAct, type Op, type Args, type Ret, beginRecording, finishRecording, startPlayback, stepPlayback, playTo, playbackOver, highlightsOf, readReplay, sameRules, type Replay, type Playback, type Highlight } from './replay';
 import { activationLevel, activationOf, COMBOS, COMBO_IDS } from './synergy';
 import { pairCover } from './pairs';
 import { type ComboId } from './synergy';
@@ -104,9 +105,11 @@ let career: Career = loadCareer(store);
 /** How the save was found at the start (told to the player once, below). */
 const loadedAs = loadState();
 let unlocked = unlockedCount(career);
-/** The tutorial's practice wave is on (src/practice.ts): what it was opened from waits here, whole. While it runs nothing
- *  of the player's is written: every save, count and record below looks here first. */
+/** The tutorial is on (src/practice.ts): what it was opened from waits here, whole. While it runs nothing of the
+ *  player's is written but the lesson they have come to: every save, count and record below looks here first. */
 let practice: Kept | null = null;
+/** Its coach (src/tutorial.ts): the lesson being taught and the step it is at. On only while a practice is. */
+let tut: Tutorial | null = null;
 const saveNow = () => {
   if (practice) return;
   saveCareer(store, career);
@@ -156,9 +159,10 @@ const view: View = { hoverVessel: null, hoverSite: null, selectedSite: null, pop
 
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-/** What the build menu and the cell list show now (a first time on the heart: a little more each wave). */
+/** What the build menu and the cell list show now (a first time on the heart: a little more each wave; in one of the
+ *  tutorial's lessons: what the lesson is about). */
 const firstHeart = () => !!practice || s.level === 0 && !s.endless && !s.daily && !s.attack && !career.cleared[0];
-const shown = () => revealed(firstHeart(), s.wave, s.endless ? undefined : s.level);
+const shown = () => (tut ? { ...lessonOffers(lessonOf(tut)), fresh: new Set<NodeType | Unit>() } : revealed(firstHeart(), s.wave, s.endless ? undefined : s.level));
 /** Fever is shown (and its key works) from the heart's eighth wave on a first time; always elsewhere. */
 const feverShown = () => !firstHeart() || s.wave >= HEART_FEVER_WAVE;
 /** The activation meter shows from the heart's ninth wave on a first time, or as soon as it climbs this game. */
@@ -446,8 +450,15 @@ function openVessel(v: VesselId) {
   popover.setAttribute('aria-label', f.name); popover.focus({ preventScroll: true });
 }
 
+/** Whatever the player does to a game goes through here, to the rules (src/replay.ts). In one of the tutorial's lessons
+ *  the coach is asked first: what is not part of the lesson is not done, and the reason is said. */
+function act<K extends Op>(g: State, op: K, ...args: Args<K>): Ret<K> {
+  const why = tut && g === s ? lessonRefuses(tut, g, op, args) : '';
+  if (why) { toast(why); return (op === 'sell' ? -1 : op === 'level' || op === 'repair' || op === 'cancel' ? 0 : false) as Ret<K>; } // (as the rules themselves say no)
+  return doAct(g, op, ...args);
+}
 /** A click on a vessel (on the map or its key) with no cell chosen: send a waiting white cell up it. */
-function choose(v: VesselId) { if (sendWith('white', v)) startHold('white', v); }
+function choose(v: VesselId) { if (sendWith('white', v) && !tut) startHold('white', v); } // (a lesson sends one cell: holding on sends no more)
 /** Send a waiting cell of this kind up vessel v. */
 /** What each kind of cell does once it is sent. */
 const CELL_DOES: Record<Unit, () => string> = {
@@ -458,6 +469,7 @@ const cellsTold = new Set<Unit>();
 /** Send one up a vessel (one waiting, or paid for as it goes). What it does is told the first time a kind goes out in a
  *  visit; after that the cell itself shows it. */
 function sendWith(u: Unit, v: VesselId): boolean {
+  if (tut) { const why = lessonRefuses(tut, s, 'send', [u, v]); if (why) { toast(why); return false; } }
   const chk = sendUnitCheck(s, u, v);
   if (!chk.ok) { toast(chk.reason); return false; }
   act(s, 'send', u, v); sfx.coin(); lastSig = '';
@@ -485,11 +497,13 @@ function holdTick(now: number) {
 /** The bacteria an IgG at this site can be aimed at (src/aim.ts). */
 function targetList(mode: 'aim' | 'reaim', site: string): string {
   const { here, rest } = aimChoices(s, waveHidden(s) ? [] : comingSpawns()), row = (b: BacteriumType) => aimRow(s, b, mode, site);
-  return aimListHtml(mode, here.map(row), rest.map(row), { bug: (b) => icon(b, 34), look: (b) => `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', IGG_SKIN_OF[b])}">` });
+  // (a lesson's IgG is aimed at what its wave brings: no list of other organs' bacteria to borrow from)
+  return aimListHtml(mode, here.map(row), (tut ? [] : rest).map(row), { bug: (b) => icon(b, 34), look: (b) => `<img class="look" alt="" width="44" height="34" src="${nodeIcon('igg', IGG_SKIN_OF[b])}">` });
 }
 /** The target chosen for an IgG is known here, or is borrowed now for the rest of the organ. */
 function haveTarget(b: BacteriumType): boolean {
   if (hasTarget(s, b)) return true;
+  if (tut) { const why = lessonRefuses(tut, s, 'borrow', [b]); if (why) { toast(why); return false; } }
   if (!act(s, 'borrow', b)) { toast(borrowCheck(s, b).reason); return false; }
   return true;
 }
@@ -506,6 +520,8 @@ let fromList = false;
 /** `byKey`: opened from the keyboard, so the first kind takes the focus. */
 function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
   if (byKey) fromList = true;
+  // in a lesson the one place to build on is the ringed one: a press near it means it, and no other opens
+  if (tut && s.phase === 'prep' && !nodeAt(s, id)) { id = lessonPlace(tut, id) ?? id; const why = lessonRefuses(tut, s, 'place', [id, lessonOf(tut).build?.type]); if (why) { toast(why); return; } }
   if (s.phase !== 'prep') {
     // during a wave a placed node can be looked at (what it is, and what an IgG is aimed at), not changed
     const node = nodeAt(s, id);
@@ -541,7 +557,7 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
       const info = `<h4>${esc(nodeFullName(t, 1))} <i class="role">${esc(roleBeside(t))}</i> · ${nodeCost(s, t)} energy</h4><p>${esc(blurb)}</p>${here.map((l) => `<p class="${l.tone}">${esc(l.text)}</p>`).join('')}${combos.map((m) => `<p class="cmb">${m.ready ? '<b>Ready here:</b> ' : ''}${esc(m.text)}</p>`).join('')}${c.ok ? '' : `<p class="why">${esc(c.reason)}</p>`}`;
       return `<button data-act="build" data-type="${t}" class="rbtn${ready ? ' combo' : ''}" style="left:${x}px;top:${y}px" ${c.ok ? '' : 'aria-disabled="true" data-off="1"'} aria-label="${esc(`${nodeFullName(t, 1)}, ${st.role}, ${nodeCost(s, t)} energy${c.ok ? '' : `: ${c.reason}`}`)}" data-info="${esc(info)}"><img alt="" src="${nodeIcon(t)}">${newTag(t)}<span class="rc">${nodeCost(s, t)}</span></button>`;
     }).join('');
-    const intro = `<h4>Place a lymph node</h4><p>Beside the ${esc(vesselName(site.vessel).toLowerCase())}.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} Point at a kind to see its reach.</p>${firstHeart() ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
+    const intro = `<h4>Place a lymph node</h4><p>Beside the ${esc(vesselName(site.vessel).toLowerCase())}.${s.perks.cheapFirst && !s.discountUsed ? ' Your first node this build costs half.' : ''} Point at a kind to see its reach.</p>${firstHeart() && !tut ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
     popover.innerHTML = `<span class="ring" aria-hidden="true"></span>${btns}<button class="x rx" data-act="close" aria-label="Close">×</button><div class="rcap" role="status" data-intro="${esc(intro)}">${intro}</div>`;
   } else {
     // on a touch screen there is no pointing first: preview the first node that can be placed, so its reach shows
@@ -551,7 +567,7 @@ function openSite(id: string, mode: View['popMode'] = 'main', byKey = false) {
         // IgG still needs a target, picked (or borrowed) in the next step: open while any target can take it
         const c = x.type === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, x.type);
         return { ...x, blurb: kindLine(s, x.type), why: c.ok ? '' : c.reason };
-      }), s.energy, nodeIcon)}${firstHeart() ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
+      }), s.energy, nodeIcon)}${firstHeart() && !tut ? '<p class="sub">More kinds open as the heart\'s waves go on.</p>' : ''}`;
   }
   placePopover(site, byKey);
 }
@@ -601,10 +617,12 @@ function pickKind(t: NodeType, why: string, byKey = false) {
   const was = view.pick; closeSite(); dropKind(); view.pick = was === t ? null : t; renderSlip(null); lastSig = '';
   if (view.pick && layout === 'compact' && !byKey) { panelPeek = false; toast(`${nodeFullName(t, 1)}: tap beside a vessel to try a place.`); } // (the panel gives the map back)
   else notices.say(view.pick ? `${nodeFullName(t, 1)} in hand: place it anywhere along a vessel's wall. The arrow keys move it, Enter places it, Escape puts it back.` : `${nodeFullName(t, 1)} put back.`);
-  if (view.pick && byKey) { const v = unguarded(s)[0] ?? map.ENTRY_IDS[0]; showGhost(bestPlace(s, map.routesOf(v)[0], t, true) ?? null); }
+  // (in a lesson it stands on the ringed place at once: Enter places it)
+  if (view.pick && byKey) { const v = unguarded(s)[0] ?? map.ENTRY_IDS[0], at = tut ? lessonOf(tut).build?.site : undefined; showGhost((at ? siteById(at) : bestPlace(s, map.routesOf(v)[0], t, true)) ?? null); }
 }
 /** A placed node taken in hand, to stand somewhere else: nothing is paid until it is set down. */
 function takeUp(id: string) {
+  if (tut) { toast(lessonRefuses(tut, s, 'move', [id])); return; } // (a lesson's nodes stand where it needs them)
   const n = nodeAt(s, id), c = moveCheck(s, id); if (!n || !c.ok) { toast(c.reason); return; }
   closeSite(); dropKind(); view.pick = n.type; view.moving = id; lastSig = ''; showGhost(null);
   notices.say(`${fullNameOf(n)} in hand: choose its new place. ${moveCost(s, n) ? `Moving costs ${moveCost(s, n)} energy.` : 'Moving it is free: it was placed since the last wave.'} Escape leaves it where it is.`);
@@ -616,15 +634,17 @@ function dropKind(told = false) { if (view.pick) { if (told) notices.say(view.mo
 function startTheWave() { if (s.phase === 'prep' && act(s, 'start')) { closeSite(); dropKind(); lastSig = ''; } }
 /** The kind in hand, set down on this place (an IgG's target is chosen next). */
 function setDown(id: string, byKey = false) {
+  if (tut) id = lessonPlace(tut, id) ?? id; // (beside the ringed place is the ringed place)
   const t = view.pick!, from = view.moving, c = from ? moveCheck(s, from, id) : t === 'igg' ? iggBuildCheck(s, id) : buildCheck(s, id, t);
+  if (tut && !from) { const why = lessonRefuses(tut, s, 'place', [id, t]); if (why) { toast(why); return; } } // (it stays in hand, to be tried again)
   if (!c.ok) { toast(c.reason); return; }
   dropKind();
   if (from) { const n = nodeAt(s, from)!, price = moveCost(s, n); if (act(s, 'move', from, id)) { sfx.coin(); saveBuild(); notices.say(`${fullNameOf(n)} moved${price ? `, for ${price} energy` : ''}.`); } return; }
   if (t === 'igg') openSite(id, 'aim');
   else if (act(s, 'place', id, t)) {
     saveBuild(); notices.say(`${nodeFullName(t, 1)} placed.`);
-    // (its place has left the list: the keyboard goes back to the kinds)
-    if (byKey) { drawPanel(); panel.querySelector<HTMLElement>(`[data-act="pickKind"][data-type="${t}"]`)?.focus(); }
+    // (its place has left the list: the keyboard goes back to the kinds; in a lesson, whose one node now stands, to Start)
+    if (byKey) { drawPanel(); (panel.querySelector<HTMLElement>(tut ? '[data-act="start"]' : `[data-act="pickKind"][data-type="${t}"]`) ?? (tut ? $('fieldStart') : null))?.focus(); }
   }
 }
 /** A duel's planner: the vessel whose pop-up is open. */
@@ -854,7 +874,7 @@ function applyAssist() {
   s.energy += assistEnergy(levelDef(s).startEnergy); s.stock.white += ASSIST.white;
 }
 function restart() {
-  if (practice) { endPractice(); return; } // (its one wave is not started over: the button says so)
+  if (practice) { if (tut) beginLesson(tut.lesson); return; } // (a lesson begins again: nothing in it counts)
   if (inAttack()) { replan(); return; }
   if (inDefend()) { rematchDefend(); return; }
   if (s.daily) { startDaily(true, s.daily, s.dailyV === 2); return; }
@@ -864,7 +884,7 @@ function restart() {
   note('restarts', 'organ');
   // the gold this organ's cleared waves have earned is kept, not thrown away with the run
   if (!s.endless && (s.phase === 'prep' || s.phase === 'combat') && s.goldEarned) { career.gold += s.goldEarned; s.goldEarned = 0; saveNow(); }
-  const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(undefined, false, { level: stageLevel(1) }), undefined, 1) : newGame(s.level, myPerks(s.perks.mode, true, { level: s.level })); if (!endless) { s.borrowed = borrowed; applyAssist(); } lastPhase = ''; spentToasted = 0; if (tut) { wantTutorial = true; maybeTutorial(); } s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
+  const sp = s.speed, borrowed = s.borrowed, endless = s.endless; s = endless ? newGame(stageLevel(1), myPerks(undefined, false, { level: stageLevel(1) }), undefined, 1) : newGame(s.level, myPerks(s.perks.mode, true, { level: s.level })); if (!endless) { s.borrowed = borrowed; applyAssist(); } lastPhase = ''; spentToasted = 0; s.speed = sp; closeSite(); lastSig = ''; overlaySig = ''; toast(endless ? 'A new endless run, from the heart.' : `A fresh start: the ${levelDef(s).organ.toLowerCase()} is at full health.`); }
 /** Is the career's game being played: no duel, and neither won nor lost? */
 const playing = (g: State) => !g.attack && (g.phase === 'prep' || g.phase === 'combat');
 /** A run worth asking about before it is thrown away: past the first wave, or with something built for it. */
@@ -875,10 +895,7 @@ const endsRun = () => { const g = ownGame(); return runInProgress() || (!!g.endl
 function clearTheTable() { closeSite(); dropKind(); closeInspect(); view.target = null; lastSig = ''; overlaySig = ''; organTagFor = ''; }
 /** The game just begun goes on the screen, running. */
 function putOnScreen() { clearTheTable(); closeMenu(); lastPhase = ''; spentToasted = 0; gameShown = true; s.paused = false; pausedBeforeMenu = false; }
-// ── The guided first wave on the heart ─────────────────────────────────────
-let tut: Tutorial | null = null;
-/** Set by the menu's Tutorial button: the next heart started runs the tutorial. */
-let wantTutorial = false;
+// ── The tutorial: its lessons, apart from the campaign (src/lessons.ts, src/tutorial.ts) ──
 const coachEl = $('coach');
 /** The one control the tutorial's step is about, ringed (a control drawn again has lost its ring: it is put back). */
 let ringed: Element | null = null;
@@ -889,69 +906,101 @@ function ringControl(el: Element | null) {
 /** The slip and its ring away (the tutorial over, or a page open over it). */
 function hideCoach() {
   if (coachEl.hidden) return;
-  coachEl.hidden = true; coachSpot = null; coachStep = null; ringControl(null); drawCoachLink(null, null, 0, 0);
+  coachEl.hidden = true; coachSpot = null; coachStep = coachSaid = null; ringControl(null); drawCoachLink(null, null, 0, 0);
 }
-/** Start the tutorial on a fresh heart if it is wanted (asked for, or never seen in this career). */
-function maybeTutorial() {
-  tut = s.level === 0 && s.wave === 1 && (wantTutorial || !career.tutorialSeen) ? startTutorial(s) : null;
-  if (tut) { s.vary = 0; note('tutorial', 'started'); } // the tutorial's wave comes up the vessel it talks about
-  wantTutorial = false;
-}
-/** Menu actions that only look around (its own pages, settings): the practice carries on under them. Any other ends it
- *  first, so that a backup, a purchase or another game is always the campaign's. */
-const PRACTICE_KEEPS = new Set(['close', 'back', 'settings', 'set', 'eventKind', 'bindKey', 'resetKeys', 'howto', 'guide', 'guideEntry', 'endPractice']);
-/** The tutorial again, from the menu: a practice wave on the heart, played with what every new player has. What the
- *  player keeps and the game on the screen are put aside, and come back as they were when it ends. */
-function startPractice() {
+/** Menu actions that only look around (its own pages, settings) or go on with the tutorial itself: it carries on under
+ *  them. Any other ends it first, so that a backup, a purchase or another game is always the campaign's. */
+const PRACTICE_KEEPS = new Set(['close', 'back', 'settings', 'set', 'eventKind', 'bindKey', 'resetKeys', 'howto', 'guide', 'guideEntry', 'endPractice', 'lessonAgain', 'sound', 'fullScreen']);
+/** The menu's Tutorial: its lessons, one little game each on the heart, played with what every new player has. What
+ *  the player keeps and the game on the screen are put aside, and come back as they were when it ends. It opens on the
+ *  lesson the player had come to. */
+function startLessons(from = resumeAt(career)) {
   if (practice) endPractice(false);
   if (watching) stopWatching(false); // (a replay makes way: the game it was shown over is the one that comes back)
-  const sp = s.speed, p = beginPractice({ career, progress, s, gameShown, retryRun });
+  const sp = s.speed, p = beginPractice({ career, progress, s, gameShown, retryRun }, lessonGame(from));
   practice = p.held; ({ career, progress, s, gameShown, retryRun } = p.now); s.speed = sp;
-  prepareOrgan(s.level); putOnScreen();
-  wantTutorial = true; maybeTutorial();
-  toast('Tutorial: a practice wave on the heart. Nothing in it counts, and your game waits as you left it.');
+  tut = startTutorial(from); note('tutorial', 'started', true);
+  prepareOrgan(s.level); putOnScreen(); bareMap();
+  if (practice.gameShown) toast('The tutorial: nothing in it counts, and your game waits as you left it.');
 }
-/** Back from the practice to the game it was opened from (paused, if a wave is on), or to the title. */
+/** The next lesson's little game (or the same one again) takes the last one's place. */
+function beginLesson(i: number) {
+  if (!practice) return;
+  const sp = s.speed; s = lessonGame(i); s.speed = sp;
+  tut = startTutorial(i);
+  putOnScreen(); bareMap();
+}
+/** A lesson's map begins bare: the cards the game before it left over the map (a wave's summary and banner, a boss's
+ *  introduction, a combination found) are put away. (A game of the player's own puts its cards right as it is saved.) */
+function bareMap() { for (const id of ['waveSummary', 'bossIntro', 'discovery', 'waveBanner']) $(id).hidden = true; discoveryT = 0; }
+/** A lesson is behind the player: written at once to the career they keep (which waits aside while the tutorial runs),
+ *  so a page closed in the tutorial opens where it had come to. Nothing else of a lesson is kept. */
+function lessonDone(i: number) {
+  if (!practice) return;
+  lessonLearned(practice.career, i); lessonLearned(career, i);
+  saveCareer(store, practice.career);
+}
+/** The coach looks at the game; a lesson that has just shown what it teaches is written down at once. */
+function tickCoach() {
+  if (!tut) return;
+  const was = tut.step; tutorialTick(tut, s);
+  if (tut.step === 'after' && was !== 'after' && tut.passed) lessonDone(tut.lesson);
+}
+/** Back from the tutorial to the game it was opened from (paused, if a wave is on), or to the title. Left before its
+ *  end, it waits at the lesson it had come to. */
 function endPractice(say = true) {
   if (!practice) return;
-  if (tut) endTutorial(null);
+  // (left with the coach still up: before its end, unless its last lesson is learned already; Finish has put the coach away)
+  const left = !!tut, over = !!tut && tutorialOver(tut);
+  if (tut) { note('tutorial', over ? 'done' : 'skipped', true); tut = null; hideCoach(); }
   ({ career, progress, s, gameShown, retryRun } = practice); practice = null;
-  career.tutorialSeen = true; saveNow();
-  loadLevel(s.level, s.stage ? stageMap(s.stage) : {}); prepareOrgan(s.level); // (the practice was fought on the heart's vessels)
+  loadLevel(s.level, s.stage ? stageMap(s.stage) : {}); prepareOrgan(s.level); // (the lessons were fought on the heart's vessels)
   clearTheTable(); closeMenu(); lastPhase = `${s.level}:${s.wave}:${s.phase}`; spentToasted = 0;
   s.paused = s.phase === 'combat'; // (between waves nothing moves: there is nothing to pause)
   if (!gameShown) openMenu({ page: 'main' });
-  if (say) toast(!gameShown ? 'The practice is over. Your career is as you left it.' : `The practice is over: your game is as you left it${s.paused ? ', paused' : ''}.`);
+  if (say) toast(`${left && !over ? `The tutorial waits at lesson ${resumeAt(career) + 1}.` : 'Tutorial complete.'}${gameShown ? ` Your game is as you left it${s.paused ? ', paused' : ''}.` : careerStarted() ? ' Your career is as you left it.' : left && !over ? '' : ' Defend begins the campaign.'}`);
 }
-function endTutorial(how: 'done' | 'skipped' | null = null) {
-  if (how) note('tutorial', how, true);
-  tut = null; career.tutorialSeen = true; saveNow();
-  hideCoach();
+/** The last card's Finish: the tutorial is over (its last lesson wrote that down), and what it was opened from comes back. */
+function finishLessons() {
+  note('tutorial', 'done', true); tut = null; hideCoach();
+  endPractice();
 }
 coachEl.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-coach]') as HTMLElement | null;
   if (!el || !tut) return;
-  if (el.dataset.coach === 'skip') { endTutorial('skipped'); if (practice) endPractice(); else toast('Tutorial skipped. The menu can replay it.'); return; }
-  tutorialNext(tut);
-  if (!tut.step) endTutorial('done');
+  const what = el.dataset.coach, i = tut.lesson;
+  if (what === 'leave') { endPractice(); return; }
+  if (what === 'again') { beginLesson(i); return; }
+  const after = tut.step === 'after', to = tutorialNext(tut);
+  if (after) lessonDone(i); // (one that showed what it teaches is written already; one left behind with Go on is behind the player all the same)
+  if (to === 'lesson') beginLesson(i + 1); else if (to === 'finish') finishLessons();
 });
 /** Draw the coach: the callout box near what it is about but leaving the action in view (src/callout.ts), and a
  *  highlight on panel controls. */
-let coachSpot: Spot | null = null, coachStep: string | null = null;
+let coachSpot: Spot | null = null, coachStep: string | null = null, coachSaid: string | null = null;
 function renderCoach() {
-  const text = tut && !menuPage ? tutorialText(tut, s, firstHeart()) : null;
-  const target = tut && text ? tutorialTarget(tut, s) : null;
+  const text = tut && !menuPage ? tutorialText(tut, s) : null;
+  const target = tut && text ? tutorialTarget(tut, s, view.target === 'abx' ? null : view.target) : null;
   view.coachAt = target?.at ?? null;
   if (!tut || !text) { hideCoach(); return; }
   // (the button and the prices are in the side panel, or on the map and in the top bar while it is folded away)
-  const side = panelOpen() && layout !== 'compact', hl = target?.panel === 'start' ? (side ? panel.querySelector('[data-act=start]') : $('fieldStart')) : target?.panel === 'cells' ? cellBar : target?.panel === 'energy' ? (side ? panel.querySelector('.nodesCard') : document.querySelector('.stat-energy')) : null;
+  const side = panelOpen() && layout !== 'compact', hl = target?.panel === 'start' ? (side ? panel.querySelector('[data-act=start]') : $('fieldStart')) : target?.panel === 'cells' ? cellBar.querySelector(`[data-act="pickCell"][data-u="${lessonOf(tut).send?.unit}"]`) ?? cellBar : null;
   ringControl(hl);
-  setHtml(coachEl, `<h3>${esc(text.title)}</h3><p>${esc(forTouch(view.touch ? text.body.replace(' (or press its number)', '') : text.body))}</p><div class="coachButtons">${manualStep(tut) && text.button ? `<button data-coach="next"${tut.step === 'more' ? '' : ' class="primary"'}>${esc(text.button)}</button>` : ''}${tut.step !== 'done' ? '<button data-coach="skip">Skip tutorial</button>' : ''}</div>`);
+  // (the cards to read end with a button; the others wait for the player to do what they ask)
+  const body = forTouch(view.touch ? text.body.replace(' (or press its number)', '') : text.body);
+  setHtml(coachEl, `<p class="coachKicker">${esc(text.kicker)}</p><h3>${esc(text.title)}</h3><p>${esc(body)}</p>${text.next ? `<div class="coachButtons">${text.again ? '<button data-coach="again" class="primary">Try again</button>' : ''}<button data-coach="next"${text.again ? '' : ' class="primary"'}>${esc(text.next)}</button>${tut.step === 'end' ? '' : '<button data-coach="leave">Leave</button>'}</div>` : ''}`);
   coachEl.hidden = false;
+  // (a new card with buttons takes the keyboard for its first, so Enter goes on; a pointer sees no ring for it. A card
+  // that turns from the map to a control, the cell to pick, or back finds its place afresh, beside what it is about)
+  { const at = `${tut.lesson}:${tut.step}:${tut.card}:${target?.panel ?? ''}`; if (coachStep !== at) { coachStep = at; coachSpot = null; if (text.next) coachEl.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); } }
+  // A card of the game's left open over the map, the heart's or a node's, is put away when the coach has something new
+  // to say: the callout steps aside under such a card, and in a lesson a press beside it does not close it, so the card
+  // that ends a lesson, or the one that stops time for a cell, would stay unseen. (By its words, not its step: the
+  // card that stops time for a white cell comes in the step of the one before it, and points at the map as that did.)
+  { const said = `${text.title}\n${text.body}`; if (coachSaid !== said) { coachSaid = said; if (!popover.hidden) closeSite(); } }
   // a build or node pop-up open is what the callout asked for: the callout steps aside until it closes (on a phone
   // the two would overlap)
   coachEl.classList.toggle('under', !popover.hidden);
-  if (coachStep !== tut.step) { coachStep = tut.step; coachSpot = null; }
   // what it is about: a point on the map, or the side of the map nearest the panel control it highlights
   const area = vp.safe();
   let at: { x: number; y: number } | null = target?.at ? vp.toScreen(target.at.x, target.at.y) : null;
@@ -1137,14 +1186,13 @@ const inAttack = () => !!attack && s === attack.state;
 const planning = () => inAttack() && !!attack!.planning;
 const inDefend = () => !!defend && s === defend.state;
 const newSeed = () => 1 + Math.floor(Math.random() * 999_999_999);
-function stopTutorialForDuel() { if (tut) { tut = null; hideCoach(); } }
 /** What a duel (or an infection) was begun over, the career's game and the pages: it comes back when the duel is left. */
 let aside: { s: State; gameShown: boolean; lastPhase: string; wasPaused: boolean; path: Stop<MenuPage>[] } | null = null;
 /** The career's own game: the one on the screen, or the one a duel is played over. */
 const ownGame = (): State => (s.attack && aside ? aside.s : s);
 function showDuelGame(g: State) {
+  if (practice) endPractice(false); // (the tutorial makes way: the game a duel is played over is the player's own)
   if (!s.attack) aside = { s, gameShown, lastPhase, wasPaused: menuPage ? pausedBeforeMenu : s.paused, path: menuPage ? [...trail, thisStop()!] : [] };
-  stopTutorialForDuel();
   const sp = s.speed; s = g; s.speed = sp;
   putOnScreen();
 }
@@ -1602,7 +1650,7 @@ function startDaily(confirmed = false, date = today(), v2 = true) {
   const d = dailyOfSave(date, v2), sp = s.speed;
   s = newGame(d.level, dailyPerks(standardPerks(), d), undefined, 0, d.vary); applyDaily(s, d); if (!v2) delete s.dailyV; s.speed = sp;
   prepareOrgan(d.level);
-  putOnScreen(); tut = null;
+  putOnScreen();
   toast(`${DAILY_MODS[d.mod].name}: the ${organWord(d.level)}. ${DAILY_MODS[d.mod].rule}`);
 }
 /** Endless: on to the next stage, the next organ, its map grown. */
@@ -1649,7 +1697,7 @@ function playLevel(i: number, confirmed = false, mode?: Difficulty) {
   if (own && !useTry(career, i)) { openMenu({ page: 'lastTry', level: i }); return; }
   leaveDuel(); closeEndlessRun();
   const sp = s.speed; s = newGame(i, myPerks(mode, true, { level: i })); s.speed = sp;
-  applyAssist(); putOnScreen(); maybeTutorial();
+  applyAssist(); putOnScreen();
   notices.say(`Level ${i + 1}: defend the ${organWord(i)}.`);
 }
 
@@ -1718,7 +1766,7 @@ function unlockToast(before: number, now: number) {
   setTimeout(() => toast(`Opened: ${names.join(' and ')}. Find ${opened.length > 1 ? 'them' : 'it'} on the title page.`), 2600);
 }
 function autosave() {
-  if (practice && s.phase !== 'combat' && (s.wave > 1 || s.phase !== 'prep')) { endPractice(); return; } // (its one wave is over)
+  if (practice) return; // (the tutorial: nothing of a lesson is saved, paid or counted, and its coach says when its wave is over)
   if (watching) return; // a replay is never saved, paid or counted
   if (s.attack) { duelAutosave(); return; } // a duel never touches the career
   const key = `${s.level}:${s.wave}:${s.phase}`;
@@ -1739,7 +1787,7 @@ function autosave() {
     else if (s.endless && s.phase === 'defeat' && !s.fell) rateEndless(s.stage - 1); // (once a run, where it first falls)
     { const rp = finishRecording(s); if (rp) keepReplay(rp); }
     saveNow(); lastSig = '';
-    if (recording() && !tut) { recordOrganEnd(telemetry, s); note('waves', s.phase === 'victory' ? 'cleared' : 'lost'); saveTelemetryNow(); }
+    if (recording()) { recordOrganEnd(telemetry, s); note('waves', s.phase === 'victory' ? 'cleared' : 'lost'); saveTelemetryNow(); }
     // mastery: every seal this won run met (a loss earns none; seals already held are not given twice)
     lastSeals = s.phase === 'victory' ? grant(progress, levelDef(s).id, sealsEarned(s)) : [];
     if (s.phase === 'victory' && stewardshipOpen(s) && STEWARDSHIP.met(s) && !progress.stewardship) { progress.stewardship = true; lastSeals.push('stewardship'); }
@@ -1978,13 +2026,18 @@ const SHELF_ICON: Record<string, string> = {
   infect: '<path d="M3 7 H21 V18 H3 Z"/><path d="M3 7 L12 13 L21 7"/><circle cx="18" cy="17" r="3" class="fill"/><path d="M18 13 V12 M22 17 H23 M18 21 V22 M14 17 H13"/>',
   stats: '<path d="M4 20 H20"/><path d="M6 20 V13 H9 V20 M11 20 V8 H14 V20 M16 20 V11 H19 V20" class="fill"/><path d="M5 10 L10 6 L14 8 L20 4"/>',
   settings: '<circle cx="12" cy="12" r="3.2" class="fill"/><path d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.6 5.6 L7.8 7.8 M16.2 16.2 L18.4 18.4 M5.6 18.4 L7.8 16.2 M16.2 7.8 L18.4 5.6"/><circle cx="12" cy="12" r="6.2"/>',
+  // (a mortarboard: the lessons)
+  tutorial: '<path d="M12 4 L22 9 L12 14 L2 9 Z" class="fill"/><path d="M6 11.2 V16 Q12 19.5 18 16 V11.2"/><path d="M22 9 V15"/>',
   howto: '<path d="M5 4 H19 V20 H5 Z"/><path d="M9.5 9 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 9 Q14.5 11 12 12 V14"/><circle cx="12" cy="17" r="1.1" class="fill"/>',
 };
 const SHELF_SHORT: Record<string, string> = { shop: 'Lab', guide: 'Guide', daily: 'Daily', infect: 'Friend', stats: 'Stats', howto: 'Help' };
 const shelfIcon = (k: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="shelfIco">${SHELF_ICON[k]}</svg>`;
 
+/** The Tutorial's line on the Defend page: what it is, and the lesson the player had come to. */
+const tutorialLine = () => `every lymph node and every combination, one short lesson each${resumeAt(career) ? ` · lesson ${resumeAt(career) + 1} of ${LESSONS.length} is next` : career.tutorialDone ? ' · completed' : ''}`;
 /** The title screen: the book's title, a Continue card for a game under way, the two great choices (Defend,
- *  Infect), and the shelf of everything else. The living plate behind it is titleScene.ts. */
+ *  Infect), and the shelf of everything else: the Tutorial first, in the ring of the way on until it has been played
+ *  to its end once (Defend has that ring after it). The living plate behind it is titleScene.ts. */
 function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, next: number, mm: ReturnType<typeof menuModes>): string {
   const cleared = career.cleared.filter(Boolean).length;
   // the game in front of the player: the organ under way, else the next organ to clear
@@ -2000,8 +2053,9 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
   }
   const infectOpen = mm.show.duels || mm.show.infect, newOn = (modes: Mode[]) => (hasNew(mm.fresh, modes) ? ' <span class="newMode">new</span>' : '');
   // (each with a short name too, for a phone held sideways)
-  const shelf = (k: string, menu: string, label: string, open = true, why = '', badge = false, seal = '') =>
-    `<button data-menu="${menu}" class="shelfBtn${badge ? ' badge' : ''}" ${open ? '' : `disabled title="${esc(why)}"`} aria-label="${esc(label)}${open ? (seal ? `: ${seal === 'done' ? 'contained today' : 'not yet played today'}` : '') : `: ${esc(why)}`}">${shelfIcon(k)}${open && seal ? sealHtml(seal === 'done') : ''}<span class="long">${esc(label)}</span><span class="short">${esc(SHELF_SHORT[k] ?? label)}</span></button>`;
+  // (`lead`: the one to start with, in the brass ring of the way on; with no game to continue the keyboard begins on it)
+  const shelf = (k: string, menu: string, label: string, open = true, why = '', badge = false, seal = '', lead = false) =>
+    `<button data-menu="${menu}" class="shelfBtn${badge ? ' badge' : ''}${lead ? ' lead' : ''}"${lead && !cont ? ' data-first' : ''} ${open ? '' : `disabled title="${esc(why)}"`} aria-label="${esc(label)}${lead ? ': start here' : ''}${open ? (seal ? `: ${seal === 'done' ? 'contained today' : 'not yet played today'}` : '') : `: ${esc(why)}`}">${shelfIcon(k)}${open && seal ? sealHtml(seal === 'done') : ''}<span class="long">${esc(label)}</span><span class="short">${esc(SHELF_SHORT[k] ?? label)}</span></button>`;
   const coll = mm.show.collection, why = 'Play your first organ to open it';
   return `<div class="titleScreen">
     <header class="logo"><p class="logoKicker">An anatomy tower defence</p>
@@ -2009,11 +2063,11 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
       <p class="logoRule" aria-hidden="true"><span>❦</span></p></header>
     ${cont}
     <div class="choices">
-      <button data-menu="play" class="choice defend${!cont ? ' lead' : ''}"><span class="choiceArt" aria-hidden="true"><img alt="" src="${unitIcon('white', 64)}"><img alt="" src="${nodeIcon('igm')}" class="second"></span><b>Defend${newOn(DEFEND_MODES)}</b><small>Protect the body from invading pathogens.</small></button>
+      <button data-menu="play" class="choice defend${!cont && career.tutorialDone ? ' lead' : ''}"><span class="choiceArt" aria-hidden="true"><img alt="" src="${unitIcon('white', 64)}"><img alt="" src="${nodeIcon('igm')}" class="second"></span><b>Defend${newOn(DEFEND_MODES)}</b><small>Protect the body from invading pathogens.</small></button>
       <button data-menu="infectHub" class="choice infect${infectOpen ? '' : ' closed'}"><span class="choiceArt" aria-hidden="true">${icon('virus', 52)}${icon('saureus', 44).replace('class="ico"', 'class="ico second"')}</span><b>Infect${newOn(INFECT_MODES)}</b><small>${infectOpen ? 'Build an outbreak and overwhelm the immune system.' : `Build an outbreak. Opens once the heart's wave ${hubOpensAt()} is cleared.`}</small></button>
     </div>
-    <nav class="shelf" aria-label="More">
-      ${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${INFECT_LIVE ? shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`) : ''}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
+    <nav class="shelf${INFECT_LIVE ? ' nine' : ''}" aria-label="More">
+      ${shelf('tutorial', 'tutorial', 'Tutorial', true, '', false, '', !career.tutorialDone)}${shelf('daily', 'daily', 'Daily Outbreak', mm.show.daily, `Clear the heart's wave ${UNLOCK_WAVES.daily} to open it`, false, dailySeal())}${INFECT_LIVE ? shelf('infect', 'infect', 'Infect a Friend', mm.show.infect, `Clear the heart's wave ${UNLOCK_WAVES.infect} to open it`) : ''}${shelf('shop', 'shop', 'Research lab', true, '', canBuy())}${shelf('atlas', 'atlas', 'Atlas', coll, why)}${shelf('guide', 'guide', 'Field Guide', coll, why)}${shelf('stats', 'stats', 'Stats & Replays', coll, why)}${shelf('settings', 'settings', 'Settings')}${shelf('howto', 'howto', 'How to play')}
     </nav>
     <p class="titleFoot">${[cont ? '' : cleared ? `${cleared} of ${LEVELS.length} organs defended · ${esc(CONFIG.difficulty[career.difficulty].name)}` : `${LEVELS.length} organs to defend, from the heart to the eye`,
       mm.show.duels || mm.show.infect || mm.show.daily || ratingSave.games ? `<button data-menu="stats" class="titleRank" title="Your ranking: open Stats & Replays">Ranking <b>${ratingSave.rating}</b> · ${esc(rankOf(ratingSave.rating).name)}</button>` : ''].filter(Boolean).join(' · ')}</p>
@@ -2023,11 +2077,12 @@ function titleScreenHtml(run: RunSave | null, runLine: string, lead: string, nex
 /** What the menu's first page knows of the game under it. */
 function gameMenu(): Parameters<typeof gameMenuHtml>[0] {
   const own = !s.attack && !practice, live = s.phase === 'prep' || s.phase === 'combat';
-  const kicker = !own ? '' : [s.daily ? 'Daily Outbreak' : s.endless ? `Endless · stage ${s.stage}` : '', triesCount() ? triesText() : '', !s.daily && career.patient ? `patient: ${PATIENTS[career.patient].short.toLowerCase()}` : ''].filter(Boolean).join(' · ');
+  const kicker = tut ? `Lesson ${tut.lesson + 1} of ${LESSONS.length} · ${lessonWords(lessonOf(tut)).name}` : !own ? '' : [s.daily ? 'Daily Outbreak' : s.endless ? `Endless · stage ${s.stage}` : '', triesCount() ? triesText() : '', !s.daily && career.patient ? `patient: ${PATIENTS[career.patient].short.toLowerCase()}` : ''].filter(Boolean).join(' · ');
   return {
     kind: practice ? 'practice' : inAttack() ? 'attack' : inDefend() ? 'duel' : 'run', organ: LEVELS[s.level].title, kicker,
     retry: canRetry() && s.phase === 'combat', restart: live && !planning(), triesLeft: triesCount() ? Math.max(0, TRIES - triesUsed(career, s.level)) : null, endless: !!s.endless,
     gold: career.gold, canResearch: canBuy(), met: `${progress.seen.length} of ${Object.keys(CONFIG.pathogens).length} kinds met`, keeps: practice ? practice.gameShown : own && live,
+    ...(practice ? { waits: tut && !tutorialOver(tut) ? resumeAt(practice.career) + 1 : null } : {}),
     ...(layout === 'compact' ? { phone: { sound: !isMuted(), full: canFill ? !!document.fullscreenElement : null } } : {}),
   };
 }
@@ -2056,7 +2111,7 @@ function renderMenu(again = false) {
         <button data-menu="organs">Organs<small>${unlocked} unlocked</small></button>
         ${mm.show.endless ? `<button data-menu="endless" class="${lead === 'endless' ? 'primary' : ''}">Endless${isNew('endless')}<small>organ after organ, ever bigger · your leaderboard</small></button>` : ''}
         ${!mm.show.daily ? '' : (() => { const d = dailyFor(today()), done = dailyDone(); return `<button data-menu="daily" ${dailyOpen() ? '' : 'disabled'}>Daily Outbreak${isNew('daily')}<small>${!dailyOpen() ? `clear the heart's wave ${UNLOCK_WAVES.daily} first` : done ? `today's is contained · streak ${career.daily!.streak} · next in ${untilNextText()}` : `${esc(DAILY_MODS[d.mod].name)} · the ${esc(organWord(d.level))} · ${dailyGold(d.level, dailyStreak(career, d.date))} gold`}</small></button>`; })()}
-        <button data-menu="tutorial">Tutorial<small>a guided first wave on the heart</small></button>
+        <button data-menu="tutorial"${career.tutorialDone ? '' : ' class="lead"'}>Tutorial<small>${esc(tutorialLine())}</small></button>
       </div>${mm.next ? `<p class="sub nextOpens">${esc(mm.next)}</p>` : ''}${backRow()}`;
     }
   } else if (menuPage.page === 'infectHub') {
@@ -2068,7 +2123,7 @@ function renderMenu(again = false) {
         ${INFECT_LIVE ? `<button data-menu="infect" class="${mm.show.infect ? '' : 'locked'}" ${mm.show.infect ? '' : 'disabled'}>Infect a Friend${mm.fresh.infect ? ' <span class="newMode">new</span>' : ''}<small>${mm.show.infect ? 'send an outbreak as a link, and get their revenge back' : lock('infect')}</small></button>` : ''}
       </div>${backRow()}`;
   } else if (menuPage.page === 'guide') {
-    h = guideHtml(progress, defendersHtml(progress.forms, revealed(firstHeart(), s.wave).nodes) + placingHtml(specialIcon) + combosCollectionHtml() + featsHtml(progress.feats));
+    h = guideHtml(progress, defendersHtml(progress.forms, tut ? [...NODE_TYPES] : revealed(firstHeart(), s.wave).nodes) + placingHtml(specialIcon) + combosCollectionHtml() + featsHtml(progress.feats));
   } else if (menuPage.page === 'guideEntry') {
     h = guideEntryHtml(progress, menuPage.type);
   } else if (menuPage.page === 'atlas') {
@@ -2203,7 +2258,7 @@ function continueRun() {
   leaveDuel();
   const here = gameShown;
   if (!((here || heldGame === s) && playing(s) && s.level === r.level && s.wave === r.wave && (s.stage ?? 0) === (r.stage ?? 0))) {
-    const sp = s.speed; s = resumeGame(r, runPerks(r)); s.speed = sp; lastPhase = ''; spentToasted = 0; maybeTutorial();
+    const sp = s.speed; s = resumeGame(r, runPerks(r)); s.speed = sp; lastPhase = ''; spentToasted = 0;
   }
   clearTheTable(); closeMenu(); gameShown = true; pausedBeforeMenu = false; s.paused = false;
   if (!here) notices.say(`Back in the game: the ${organWord(s.level)}, wave ${s.wave}.`);
@@ -2320,7 +2375,7 @@ function cancelTarget() { emptyHand(); }
 function commitTarget(v: VesselId) {
   const kind = view.target;
   if (!kind) return;
-  if (kind !== 'abx') { if (sendWith(kind, v)) startHold(kind, v); }
+  if (kind !== 'abx') { if (sendWith(kind, v) && !tut) startHold(kind, v); }
   else {
     const chk = abxCheck(s, v);
     if (!chk.ok) { toast(chk.reason); emptyHand(); return; }
@@ -2343,7 +2398,8 @@ function targetHtml(): string {
   if (s.phase !== 'combat' || !view.target) return '';
   if (view.target !== 'abx') {
     const u = view.target;
-    const rows = map.VESSEL_IDS.map((v, i) => `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`).join('');
+    // (in a lesson, the one vessel its cell goes up)
+    const rows = map.VESSEL_IDS.map((v, i) => (tut && v !== lessonOf(tut).send?.vessel ? '' : `<button data-act="targetV" data-v="${v}">${esc(vesselName(v))}<small>${view.touch ? 'send here' : `key ${ROUTE_KEYS[i].toUpperCase()}`}</small></button>`)).join('');
     return `<section class="card targeting"><h3>${esc(unitName(u))}: choose a vessel</h3><p class="hint small">${s.stock[u] ? `${s.stock[u]} waiting.` : `None waiting: one is bought for ${unitPrice(s, u)} energy as it goes.`} ${esc(UNIT_BLURB[u])} Or click the vessel on the map.</p><div class="targets">${rows}</div><button data-act="cancelTarget">Cancel</button></section>`;
   }
   const A = CONFIG.antibiotic, P = A[progress.stewardship ? progress.abxProfile : 'standard'], D = A.drugs[view.abxDrug ?? 'vanco'], cost = abxCost(s);
@@ -2648,9 +2704,8 @@ menuEl.addEventListener('click', (e) => {
   else if (a === 'restartOrgan') askRestart();
   else if (a === 'retryWave') { closeMenu(); retryWave(); }
   else if (a === 'giveUp') { closeMenu(); replan(); }
-  else if (a === 'tutorial' && (career.tutorialSeen || runInProgress() || career.cleared.some(Boolean))) startPractice();
-  else if (a === 'tutorial') { wantTutorial = true; career.tips = career.tips.filter((x) => !x.startsWith('heart')); // the heart's notes come again too
-    playLevel(0); }
+  else if (a === 'tutorial') startLessons();
+  else if (a === 'lessonAgain') { closeMenu(); if (tut) beginLesson(tut.lesson); }
   else if (a === 'patientPick' && menuPage?.page === 'patient') {
     const level = menuPage.level;
     if (choosePatient(career, el.dataset.id as PatientId)) { saveNow(); playLevel(level, true); toast(`Your patient: ${PATIENTS[career.patient!].name.toLowerCase()}. ${PATIENTS[career.patient!].text}`); }
@@ -2665,10 +2720,11 @@ menuEl.addEventListener('click', (e) => {
  *  cleared organs are kept for good; a player restarts an organ instead). */
 function startCareer(mode: Difficulty = 'normal') {
   if (careerStarted()) { closeMenu(); return; }
-  const seen = career.tutorialSeen; career = freshCareer(); career.tutorialSeen = seen; career.difficulty = mode; unlocked = unlockedCount(career);
+  // (what the tutorial taught is the player's, not a career's: it is kept)
+  const { tutorialSeen: seen, tutorialDone, tutorialAt } = career; career = { ...freshCareer(), tutorialSeen: seen, tutorialDone, tutorialAt }; career.difficulty = mode; unlocked = unlockedCount(career);
   offerPatients(career, true); saveNow(); // the first patient: the healthy adult among them
   if (!seen) { // a brand-new player starts on the healthy adult, without a choice they can't weigh yet: harder patients are offered when a run ends
-    choosePatient(career, 'adult'); saveNow(); playLevel(0, true);
+    career.tutorialSeen = true; choosePatient(career, 'adult'); saveNow(); playLevel(0, true);
     toast(`A new career on ${CONFIG.difficulty[mode].name.toLowerCase()}. Your patient: a healthy adult.`);
     return;
   }
@@ -2780,7 +2836,7 @@ window.addEventListener('keydown', (e) => {
     openInspect(next.id);
   }
   else if (k === K.start && !pressesControl(k, tag) && s.phase === 'prep') { e.preventDefault(); startTheWave(); }
-  else if (k === K.pause && !(s.phase === 'prep' && pressesControl(k, tag))) { e.preventDefault(); togglePause(); } // (between waves there is nothing to pause: Space works the button in focus)
+  else if (k === K.pause && !((s.phase === 'prep' || (!!tut && manualStep(tut))) && pressesControl(k, tag))) { e.preventDefault(); togglePause(); } // (between waves, and at a lesson's card to read, there is nothing to pause: Space works the button in focus)
   else if (k === K.speed) faster();
   else if (k === K.fever && s.phase === 'combat') raiseFever();
 });
@@ -2858,7 +2914,8 @@ function renderPanel() {
   let h = '';
   if (s.phase === 'prep') {
     const c = canStartWave(s);
-    const empties = map.SITES.filter((x) => roomCheck(s, x.id).ok); // (a few good places, for the keyboard: a node may stand anywhere along a wall)
+    // (a few good places, for the keyboard: a node may stand anywhere along a wall; in a lesson, the ringed place alone)
+    const empties = map.SITES.filter((x) => roomCheck(s, x.id).ok && (!tut || x.id === lessonOf(tut).build?.site));
     // Start wave first, where it is seen without scrolling; then what comes, what stands in its way, and what to build
     // (the wave's number is in the top bar and on the button, its name on its own card: here only what those don't say)
     const more = [s.endless ? `Stage ${s.stage}` : '', triesCount() ? `<b>${triesText()}</b>` : '', assisted() ? '<b class="assistTag">with help</b>' : ''].filter(Boolean).join(' · ');
@@ -2870,7 +2927,7 @@ function renderPanel() {
       ${researchHtml()}
       ${adaptHtml()}
       ${(() => { const sp = !s.endless && !s.daily ? s.perks.sepsis?.[levelDef(s).id] ?? 0 : 0; return sp ? `<p class="notice danger">Infection has spread here from neighbouring organs: its pathogens are <b>${Math.round(sp * 100)}% tougher</b>. Clearing it cures it.</p>` : ''; })()}
-      ${(() => { const bare = unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
+      ${(() => { const bare = tut ? [] : unguarded(s); return bare.length ? `<p class="notice danger">Nothing guards the ${bare.map((v) => esc(vesselName(v).toLowerCase())).join(' or the ')}, and the next wave comes up ${bare.length === 1 ? 'it' : 'them'}: place a node there (its tag is red).</p>` : ''; })()}
       ${overloadHtml()}
       ${s.message ? `<p class="notice">${esc(s.message)}</p>` : ''}
       <section class="card nodesCard">${kindsHtml(kindRows(), view.pick ?? null, nodeIcon)}
@@ -2885,7 +2942,7 @@ function renderPanel() {
       ${resistLine()}`;
   } // (at the end the panel is empty, and goes: the end card has the result and every way on)
   // the foot: the organ's own page, with its feature, its seals and how this game stands on them
-  const foot = s.phase === 'prep' ? `<button data-act="atlasPage" class="organBtn">${esc(L.title)}${s.endless || s.attack ? '' : `<small>${sealCount(progress, s.level)} of 3 seals</small>`}</button>` : '';
+  const foot = s.phase === 'prep' && !tut ? `<button data-act="atlasPage" class="organBtn">${esc(L.title)}${s.endless || s.attack ? '' : `<small>${sealCount(progress, s.level)} of 3 seals</small>`}</button>` : '';
   morph(panel, forTouch(h + foot));
   { const card = document.getElementById('waveCard'); if (card) forgetHtml(card); } // (written here as well as by renderWaveCard)
   const bar = cellBarHtml(); setHtml(cellSqs, bar); setHidden(cellBar, !bar || !railShows(s.phase)); showCellInfo();
@@ -3058,7 +3115,7 @@ function placeOnPhone(others: Circle[]) {
     // (which vessels stay quiet is told only where the coming wave is)
     const busy = s.phase === 'prep' && !waveHidden(s) ? new Set(comingSpawns().map((x) => map.entryOf(x.vessel))) : null, live = (v: VesselId) => !busy?.size || busy.has(map.entryOf(v));
     const spots = (on: boolean) => s.nodes.map((n) => siteById(n.site)).filter((x) => live(x.vessel) === on).map((x) => ({ ...frameToScreen(vp.to, x.x, x.y), r: 19 }));
-    return { area, x: c.left, y: c.top, soft: playCircles(vp.to, organRing()), course: courses(vp.to), quiet: spots(false), hard: [...spots(true), ...entrances(vp.to, area), ...tags, ...others.map((b) => ({ ...b, weight: 5 }))] };
+    return { area, x: c.left, y: c.top, soft: playCircles(vp.to, organRing()), course: courses(vp.to), quiet: spots(false), hard: [...spots(true), ...entrances(vp.to, area), ...tags, ...others.map((b) => ({ ...b, weight: 5 }))], cards: others };
   });
   if (!$('waveHint').hidden && phoneNotes.formOf($('waveHint')) !== '' && phoneNotes.formOf($('waveHint')) !== 'narrow') adviceLeft = own;
   if (adviceLeft && (panelOpen() || adviceLeft !== own || s.phase !== 'prep')) adviceLeft = '';
@@ -3085,7 +3142,7 @@ function renderHudWave() {
   if (hudOrganLevel !== s.level) { hudOrganLevel = s.level; $('hudOrgan').style.backgroundImage = `url(${organPic(s.level)})`; }
   const total = totalWaves(s), done = Math.min(total, s.wave - 1 + (s.phase === 'combat' ? 0.5 : 0) + (s.phase === 'victory' ? 1 : 0));
   setStyle($('waveFill'), 'width', `${Math.max(0, Math.min(100, (done / total) * 100))}%`);
-  setHidden($('bossMark'), !!s.endless || !!s.attack);
+  setHidden($('bossMark'), !!s.endless || !!s.attack || !!s.lesson);
   setHtml($('threats'), comingOnBar({ phase: s.phase, layout, panel: panelOpen() }) && !waveHidden(s) && !s.attack && !watching ? threatIcons(4, 20) : '');
 }
 /** The coming wave's pathogens as icons, a boss first, then the most numerous. */
@@ -3177,7 +3234,7 @@ function renderHud() {
     : inInfectDefence() ? `Infected by ${friendName(infectDefence!.thread.friend)} · standard conditions`
     : inDefend() ? `Duel · ${defend!.building ? 'a defence to share' : defend!.outbreak ? 'a shared outbreak' : 'against the AI'} · standard conditions`
     : s.daily ? `Daily Outbreak · ${DAILY_MODS[dailyOfSave(s.daily, s.dailyV === 2).mod].name}`
-    : practice ? 'A practice wave'
+    : tut ? `Tutorial · lesson ${tut.lesson + 1} of ${LESSONS.length}`
     : `Level ${s.level + 1} of ${LEVELS.length} · ${CONFIG.difficulty[s.perks.mode ?? career.difficulty].name}${s.perks.mode && s.perks.mode !== career.difficulty ? ' replay' : ''}`);
   setText($('hpLabel'), `${L.organ} health`);
   if (document.title !== `Defend the ${organTitle(s.level)}`) document.title = `Defend the ${organTitle(s.level)}`;
@@ -3343,6 +3400,8 @@ function renderOverlay() {
   if (sig === overlaySig) return;
   overlaySig = sig;
   if (planning()) { overlay.hidden = true; overlay.innerHTML = ''; return; }
+  // (a lesson's wave is over: its coach says what was seen, and what comes next)
+  if (practice && (s.phase === 'victory' || s.phase === 'defeat')) { overlay.hidden = true; overlay.innerHTML = ''; return; }
   if (inAttack()) {
     const out = attackOutcome(s);
     if (out !== 'running') { settleAttack(); overlay.hidden = false; overlay.className = out === 'won' ? 'victory' : 'defeat'; overlay.innerHTML = attackResultHtml(s, attack!.draft, out === 'won', match!, ` ${replayBtn()}${infectBtn()}`).replace('</h2>', `</h2>${ratingLine(s, matchWinner(match!) ? 'This defence was rated the first time you met it.' : 'The ranking moves when the match is decided; a match left early counts as lost.')}`); lastSig = ''; }
@@ -3507,7 +3566,8 @@ const TIPS: { id: string; when: () => boolean; done?: () => boolean; title: stri
     show: () => s.nodes.filter((n) => crowdOf(s, n) >= 3).map((n) => siteById(n.site)) },
   ...PLACE_LESSONS.map((x) => ({ id: `place-${x.organ}`, when: () => s.phase === 'prep' && !s.attack && !s.endless && levelDef(s).id === x.organ, title: x.title, body: x.body,
     show: () => (x.show === 'special' ? specials().map((q) => q.site) : x.show ? stretches().filter((q) => q.kind === x.show).map((q) => map.pointAt(map.VESSELS[q.vessel], (q.from + q.to) / 2)) : []) })),
-  // the heart teaches one new thing before each of its waves (the guided tutorial covers wave 1)
+  // the heart teaches one new thing before each of its waves (its first wave's own hint says how to begin; the tutorial is
+  // apart, on the menu)
   { id: 'heart2', when: () => heartWave(2), title: 'Between waves',
     body: 'Kills paid you energy: spend it before you start. Staph comes up two vessels this time (the tags where the vessels enter the map show which), and one node cannot guard both: so send a white cell up the other (it costs energy: keep some back).' },
   // (these four look at what stands on the map: src/advice.ts)
@@ -3662,7 +3722,7 @@ function combosCollectionHtml(): string {
   return `<h3 class="comboHead">Immune combinations <span class="sub">${found.length} of ${COMBO_IDS.length} discovered</span></h3><ul class="comboList">${cards}</ul>`;
 }
 function recordCombos() {
-  if (watching || s.attack || !gameShown || s.phase !== 'combat') return;
+  if (watching || practice || s.attack || !gameShown || s.phase !== 'combat') return; // (in the tutorial its coach says what was seen, and nothing is added to the collection)
   const got = s.stats.combos ?? {}, found = career.combosFound ?? [];
   const id = COMBO_IDS.find((k) => (got[k] ?? 0) > 0 && !found.includes(k));
   if (!id) return;
@@ -3743,7 +3803,7 @@ function frame(now: number) {
   // a game on screen is recorded from the first moment it is shown (not the tutorial's or a practice, not a replay's)
   if (gameShown && !watching && !tut && !practice && !planning() && recordedFor !== s && (s.phase === 'prep' || s.phase === 'combat')) { recordedFor = s; beginRecording(s, replayTitle(), today()); }
   holdTick(now);
-  if (tut && !watching) { tutorialTick(tut, s); if (!tut.step) endTutorial('done'); }
+  if (!watching) tickCoach();
   // the tutorial stops time at the moments that can't wait, until the player acts
   // every vessel's tag: what is planned up it (each group's pathogen and how many), or a + to add some
   view.planTags = planning() && adraft ? attackVessels(adraft.level).map((v) => {
@@ -3769,7 +3829,7 @@ function frame(now: number) {
   playSounds(s, dt);
   tips(realDt);
   // once an organ is won, ink the next one while the player reads the result, so it opens without a pause
-  if (s.phase === 'victory' && preparedFor !== s.level + 1) { preparedFor = s.level + 1; prepareOrgan(s.level + 1); }
+  if (s.phase === 'victory' && !practice && preparedFor !== s.level + 1) { preparedFor = s.level + 1; prepareOrgan(s.level + 1); }
   requestAnimationFrame(frame);
 }
 resize();
@@ -3795,6 +3855,8 @@ if (import.meta.env.PROD && import.meta.env.VITE_TARGET !== 'itch' && window.top
 
 if (import.meta.env.DEV) Object.assign(window, {
   __heart: () => s,
+  // the tutorial's coach: its lesson and step, what the lesson builds and sends, whether time is held, the cell in hand
+  __tut: () => (tut ? { ...tut, id: lessonOf(tut).id, build: lessonOf(tut).build?.type ?? null, site: lessonOf(tut).build?.site ?? null, unit: lessonOf(tut).send?.unit ?? null, vessel: lessonOf(tut).send?.vessel ?? null, combo: lessonOf(tut).combo ?? null, holds: tutorialHolds(tut, s), picked: view.target ?? null } : null),
   // the drawing's memory of this game's kills: the run in its window, the feats' kills and which have shown
   __streak: () => streakOf(s),
   // The laboratory, for inspection (this browser's own save is changed: use a test profile). With nothing given it
@@ -3839,7 +3901,7 @@ if (import.meta.env.DEV) Object.assign(window, {
   __cells: () => s.cells.filter((c) => c.hp > 0 && !c.infected).map((c) => { const q = cellPos(c); let ahead = Infinity; for (const p of s.pathogens) if (p.hp > 0) { const w = pathogenPos(p); ahead = Math.min(ahead, Math.hypot(w.x - q.x, w.y - q.y)); } return { id: c.id, kind: c.kind, x: q.x, y: q.y, hp: c.maxHp > 0 ? c.hp / c.maxHp : 1, ahead }; }),
   __level: (i: number) => { unlocked = Math.max(unlocked, i + 1); playLevel(i); return levelDef(s).id; },
   // (steps as the game does, 1/60 s, so a game driven by it can be replayed)
-  __advance: (sec: number) => { for (let t = 0; t < sec && !s.paused; t += STEP) { if (tut) tutorialTick(tut, s); if (tut && tutorialHolds(tut, s)) break; step(s, STEP); autosave(); } refresh(performance.now()); return { phase: s.phase, wave: s.wave, hp: s.heartHp }; },
+  __advance: (sec: number) => { for (let t = 0; t < sec && !s.paused; t += STEP) { tickCoach(); if (tut && tutorialHolds(tut, s)) break; step(s, STEP); autosave(); } tickCoach(); refresh(performance.now()); return { phase: s.phase, wave: s.wave, hp: s.heartHp }; },
   __refresh: () => refresh(performance.now()),
   // what one frame's own work costs (a step of the game, the page's figures, the whole drawing), run back to back with
   // no waiting on the screen: for comparing one build with another where the window's frame rate cannot be trusted
@@ -3867,7 +3929,7 @@ if (import.meta.env.DEV) Object.assign(window, {
   // for coats and wear) }. The wave is started, its own
   // pathogens removed, and nothing more arrives. For looking only: such a game is not one a player could have.
   __swarm: (o: { level?: number; groups: { type: PathogenType; n: number; gap?: number; vessel?: number; at?: number; hp?: number }[]; nodes?: NodeType[] }) => {
-    if (o.level != null) { unlocked = Math.max(unlocked, o.level + 1); const sp = s.speed; s = newGame(o.level, myPerks()); s.speed = sp; tut = null; closeSite(); closeMenu(); gameShown = true; s.paused = false; lastSig = ''; overlaySig = ''; lastPhase = ''; organTagFor = ''; }
+    if (o.level != null) { if (practice) endPractice(false); unlocked = Math.max(unlocked, o.level + 1); const sp = s.speed; s = newGame(o.level, myPerks()); s.speed = sp; closeSite(); closeMenu(); gameShown = true; s.paused = false; lastSig = ''; overlaySig = ''; lastPhase = ''; organTagFor = ''; }
     if (s.phase !== 'prep') return { err: 'not between waves', phase: s.phase };
     s.energy = 5000;
     let built = 0; const kinds = o.nodes ?? [];
@@ -3889,7 +3951,7 @@ if (import.meta.env.DEV) Object.assign(window, {
   // the organ's health, nodes on the first free sites (raised `levels` times), the wave started and run for `advance`
   // seconds, cells sent up the first two vessels, then `after` seconds more
   __scene: (o: { level?: number; wave?: number; hp?: number; kinds?: NodeType[]; levels?: number; advance?: number; cells?: Unit[]; after?: number; energy?: number; start?: boolean } = {}) => {
-    if (o.level != null) { unlocked = Math.max(unlocked, o.level + 1); const sp = s.speed; s = newGame(o.level, myPerks()); s.speed = sp; tut = null; closeSite(); closeMenu(); gameShown = true; s.paused = false; lastSig = ''; overlaySig = ''; lastPhase = ''; organTagFor = ''; }
+    if (o.level != null) { if (practice) endPractice(false); unlocked = Math.max(unlocked, o.level + 1); const sp = s.speed; s = newGame(o.level, myPerks()); s.speed = sp; closeSite(); closeMenu(); gameShown = true; s.paused = false; lastSig = ''; overlaySig = ''; lastPhase = ''; organTagFor = ''; }
     if (s.phase !== 'prep') return { err: 'not between waves', phase: s.phase };
     s.energy = o.energy ?? 5000; if (o.wave) s.wave = Math.max(1, Math.min(totalWaves(s), o.wave)); if (o.hp != null) s.heartHp = o.hp;
     const kinds = o.kinds ?? (['igm', 'igg', 'iga', 'ige', 'igm', 'cmp', 'igg', 'iga', 'igm', 'ige', 'ifn', 'igm'] as NodeType[]);

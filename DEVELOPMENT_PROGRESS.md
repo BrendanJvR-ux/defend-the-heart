@@ -2907,3 +2907,309 @@ main that evening and released in the small hours of 2026-12-31, each on the own
   boss's card with the panel folded away (looked at on the build before the commit, not on the site); a phone turned
   upright while the word is up; a page left open in a tab and never loaded again (it runs the release before until it
   is loaded again).
+
+## The tutorial apart from the campaign: twelve lessons, and a place of its own on the menu (2026-12-31)
+
+Asked for by the owner on 2026-12-31 at 18:28: "make the tutorial separate from the actual game, give it a spot on the
+menu and highlight it until a player has completed it once, keep it very easy with waves of no more than 1-3 pathogens
+at a time explaining each node and each combo once". Built and tested that evening and on 2027-01-01, and committed to
+main on 2027-01-01 on the owner's word. Not released.
+
+- **What there was.** The tutorial was part of the campaign. A first career opened on the heart's own first wave,
+  twelve staph up two vessels, with the coach's cards over it (the map, a node to place, the wave to start, white
+  cells to send); once a career had begun the menu's Tutorial played that wave again as a practice. It showed one of
+  the seven kinds of lymph node and none of the five combinations. Its place on the menu was a button on the Defend
+  page ("a guided first wave on the heart") and one in How to play; the title had none.
+- **What it is now: twelve lessons.** src/lessons.ts, new: one lesson for each kind of lymph node and one for each
+  combination, each once, a combination only after the nodes it is made of. Each is a little game of its own on the
+  heart's map: one wave of two or three pathogens (staph or viruses, their health eased to between 15% and 100% of
+  what the heart's first wave gives them on Normal), nothing on the map but what the lesson gives, the energy for the
+  one node it asks for and no more, and the one cell it asks for waiting, free. The player does the one thing the
+  lesson teaches: places its node on a ringed place, or sends its cell when time stops for it. In order: 1 IgM, the
+  guardian (the basics with it: reading the screen, placing a node, starting the wave; two staph up the left vessel
+  and a third up the lower one, where time stops for a white cell); 2 IgA, the binder (three viruses; an IgM stands
+  behind it); 3 Immune Net (the IgA stands; three staph; the neutrophil goes when the first is coated); 4 IgG, the
+  sniper (placed, then aimed at Staph; two staph); 5 IgE, the heavy hitter (two staph); 6 Mass Degranulation (the IgE
+  stands; three staph; the mast cell goes when the IgE has struck); 7 Complement, the weakener (an IgM stands behind
+  it; two staph well apart); 8 Agglutination (the complement stands; the IgM is placed behind it; three staph close
+  together); 9 Complement Cascade (the complement stands; the IgG is placed behind it and aimed; three staph); 10
+  Interferon, the antiviral (three viruses); 11 Antiviral Cascade (the interferon stands; three viruses; the
+  lymphocyte goes out through the field); 12 IgD, the booster (an IgM stands; two staph). Every lesson has its cards:
+  what the node or the combination is, what to do, what to watch, and what was learned with when the campaign opens
+  it; a last card says the tutorial is complete. The figures in the cards are read from the game's own numbers, and a
+  last card names what was learned as the game names it.
+- **Apart from the campaign, to the letter.** A lesson is played as a practice (src/practice.ts, which now takes the
+  game to play): what the player keeps and the game on the screen are put aside whole and come back as they were;
+  nothing of a lesson is saved, recorded as a replay, counted in the statistics, the ranking, the collection or the
+  achievements, and no gold is earned. One thing alone is written, at once, to the career the player keeps: which
+  lesson they have come to, so that a page closed in the tutorial opens where it had come to. The campaign no longer
+  opens on a guided wave: a first career begins on the heart's first wave as every later one does, with that wave's
+  own advice card, its ten waves, its order of opening nodes and its first-time notes as they were (src/main.ts).
+  src/sim.ts: a game can be a lesson (one wave under the lesson's own title, which brings what it lists and no more,
+  nothing dividing in it, and every kind of node to be built whatever the organ); a game that is no lesson runs as
+  before, and the rules stamp stays gaev5s. No rule, number, map or stored key of the campaign is touched.
+- **In a lesson only what it asks for can be done.** src/tutorial.ts, the coach, written anew. The node goes on the
+  ringed place alone (a press within 90 map units of the ring means it; another place answers "In this lesson, build
+  at the ringed place."); an IgG is aimed at Staph alone; Start waits for the node ("First place the IgM."); the cell
+  goes once, at its moment, up its own vessel ("In this lesson the white cell goes up the lower vessel."); the node
+  just placed can be taken back, and anything else about the nodes (moving, growing, aiming anew) answers "Nothing
+  else is changed in a lesson: its nodes stay as they are." Time stops only while a cell is to be sent, and never for
+  a cell that cannot go. A lesson whose wave ends without what it teaches (its node never placed, its combination not
+  gone off) says so and offers Try again, Go on and Leave. The panel beside the map shows only what the lesson is
+  about: no warning for an unguarded vessel, no organ's page, the ringed place alone in the keyboard's list of places,
+  the lesson's vessel alone for a cell in hand, no boss's mark on the wave's track, no "new combination" card and
+  nothing added to the collection, and an IgG's list without the bacteria of other organs. The top bar says "Tutorial
+  · lesson N of 12", and the game's own menu in a lesson (src/gameMenu.ts) is headed "The tutorial" and offers Back to
+  the lesson, Start this lesson again, Leave the tutorial (under it where the tutorial waits: "it waits at lesson 4",
+  or "it is complete" once the last lesson is learned), the Field Guide, How to play and Settings, and on a phone
+  Sound and Full screen as in any game; of these Leave alone ends the tutorial. By the keyboard: a card's first button
+  takes the keyboard, Space works it once a lesson's wave is over, a kind picked by key stands on the ringed place at
+  once, and once it is set down the keyboard goes to Start.
+- **Its place on the menu, and the highlight.** The title's shelf of small buttons begins with Tutorial, under a
+  mortarboard: eight buttons on the live shelf where there were seven, four to a row as before. Until the tutorial has
+  been played to its end once it is the one thing the title points at: a small card in Defend's own gold, in the brass
+  ring that pulses (still, where motion is reduced), which until now marked Defend for a new player; Defend takes the
+  ring back once the tutorial is done and there is no game to continue. A new player's keyboard begins on it (with a
+  game to continue it stays on Continue), and a screen reader hears "Tutorial: start here". The Defend page's Tutorial
+  button keeps its place, in the same gold until done, with a line under it: "every lymph node and every combination,
+  one short lesson each", then "lesson 4 of 12 is next" or "completed". How to play keeps "Play the tutorial". On the
+  dev server, where Infect a Friend is still shown, the shelf has nine, five to a row (src/style.css `.shelf.nine`):
+  on a phone held sideways they stand picture over name, and in a wide window under 1100 px across, where the title's
+  column is 46% of the window, they show their short names as a phone does (the 24-size walk had found "Daily
+  Outbreak", "Infect a Friend" and "Stats & Replays" cut by 9 to 14 px in an 860-wide window).
+- **Saves.** src/career.ts: two fields more, `tutorialDone` (true once the twelfth lesson is behind the player) and
+  `tutorialAt` (the lesson to carry on from). A save without them loads as not done, at the first lesson, whatever it
+  has cleared, so a returning player sees the highlight too until they have played it through once; the backup code
+  carries both. Nothing else of the save's shape is touched. `tutorialSeen` stays, and now means only that a first
+  career has begun (it still decides that a first career starts on the healthy adult without the choice of a patient).
+- **On a phone, the note on a cell in hand gives way to the coach's card.** Found on 2027-01-01 by laying one moment
+  of the walk (lesson 3, time stopped, the neutrophil picked) side by side at the thirteen phone sizes. At 640 x 360
+  the phone's note on the cell in hand ("Neutrophil, the devourer · free (1 waiting). Engulfs the first bacterium…")
+  lay over most of the coach's card ("Send a neutrophil. Pick the neutrophil by the map, then tap the left vessel.
+  (Time waits for you.)"), and at 780 x 360 over the right end of each of its lines. The walk's own checks had passed
+  both: they ask that the ring and the heart are in view, not what a note covers. The cause: the phone's notes
+  (src/phoneNotes.ts) try their fullest wording first, and this note kept off the vessels but counted the coach's card
+  only as ground to cover little of. It now keeps off such a card as it keeps off the vessels (`cards` in the ground
+  the notes are given; src/main.ts hands them the coach's card): where the full wording has no room beside the card
+  the short one is shown, and opened by a touch it is the full one, as before. Nothing changes where no coach's card
+  is up, and the campaign has none. Seen on the final code: three sheets of the thirteen sizes (lessons 3, 6 and 11
+  with the cell picked, 39 pictures) show the note and the card apart at every size, the note in full where it has
+  room beside the card and as its short line where it has not (in lesson 3 the short line at eight of the thirteen
+  sizes, the full note at five).
+- **A second reading by an independent reviewer, and the three faults it found.** On 2027-01-01 a reviewer that was
+  given the change and not this account of it read it for ways out of a lesson into the player's own game or save, for
+  harm to the campaign, for a player left stranded and for saves. It found no way out of a lesson, no harm to the
+  campaign (what the rules do for a lesson they do not do in a game that is none) and nothing wrong in how saves load,
+  and three faults. Each was confirmed by reading the code before anything was touched, and put right with a test
+  written first; none was seen in a browser before its fix. (1) On a phone the game's menu has Sound and Full screen,
+  in a lesson too, and neither was among what a practice keeps: "Sound: on" pressed in a lesson put the tutorial away
+  without a word, counted as skipped, before it turned the sound off. Both are kept now (`PRACTICE_KEEPS`,
+  src/main.ts). The tests had built a lesson's menu as a wide window shows it, so the two rows were never asked about;
+  they are now. (2) Leave on the twelfth lesson's own last card, or the menu's Leave there, counted the tutorial as
+  skipped and never as done, and its note said "The tutorial waits at lesson 1." though the save already had it as
+  done. A tutorial is now over once its last lesson has shown what it teaches, Finish pressed or not (`tutorialOver`,
+  src/tutorial.ts): leaving then counts as done and the note says "Tutorial complete." And the line under the menu's
+  Leave said "it waits at this lesson" on every card, which was untrue on a lesson's last card (the next one waits)
+  and on the tutorial's last (nothing does): it now names the lesson that waits, or says "it is complete". (3) The
+  coach's card steps aside while a card of the game's is open over the map, and in a lesson a press beside such a card
+  does not close it: the heart's card, opened in a lesson and left open, kept the card that ends the lesson, or the
+  one that stops time for a cell, out of sight until it was closed by its x or Escape. The coach now puts such a card
+  away whenever it has something new to say (`renderCoach`, src/main.ts). The first form of this fix closed the card
+  at a new step of the coach's; read again before the long walk had met it, it fell short in the first lesson, where
+  the card that stops time for the white cell comes in the step of the card before it and points at the map as that
+  one did, so that only its words are new. The rule now goes by the words, and the walk tries it in lessons 1 and 2. A
+  card the player opens while a card of the coach's is up still covers it until it is closed, as before. One doubt of
+  the reviewer's, that an IgG's list might not offer staph in a lesson, the walks had answered already: they aim an
+  IgG at staph in lessons 4 and 9 at every size.
+- **Calls made without asking, for the owner to weigh.** Twelve lessons: the seven kinds of node and the five defence
+  combinations, each once, as asked; not lessons: the basophil, fever and antibiotics, the forms a node grows into,
+  and the Infect side's attack combinations. "No more than 1-3 pathogens at a time" was read as a ceiling on the whole
+  wave: every lesson's wave is two or three pathogens in all, so never more than three are on the map. A lesson lets
+  the player do only what it teaches. There is no skipping to the end, only leaving, which keeps the place; after a
+  lesson that did not show what it teaches, Go on counts it as behind the player, so the end can be reached without
+  every lesson passed. An older save has not done the tutorial, so every returning player sees the highlight until
+  they play it through once, and nothing else takes it away. On the title the Tutorial goes first on the shelf and
+  takes the brass ring that marked Defend for a new player. The campaign's first wave is no longer guided. The local
+  play counts keep their three figures for the tutorial: started (each time it is opened), done (its last card's
+  Finish, or leaving once the twelfth lesson has shown what it teaches) and skipped, which now counts leaving it
+  before that. On a phone the note on a cell in hand gives way to the coach's card, and a card of the game's left open
+  is put away when the coach has something new to say (both told below).
+- **Tests, each written before its code and watched failing.** tests/lessons.test.ts, new, 21. A lesson's game in the
+  rules (4, all four failing before `lesson` was in src/sim.ts): one wave under the lesson's own title; every kind of
+  node can be built whatever the organ (without it the heart refuses complement, interferon and IgD); it brings what
+  it lists and nothing divides; it is over when its wave is. The lessons (10): they are twelve, one for each kind of
+  node and each combination, each once; they begin with the IgM and teach a combination only once every node in it has
+  had its lesson; each brings one to three pathogens, staph or viruses, up the vessel it is taught on; each is a game
+  of its own with what the lesson gives and no more; each offers only what it teaches; played by the simulation as the
+  coach asks, no lesson ever has more than three pathogens on the map and none costs any health; each combination goes
+  off in its own lesson and in no other; every lesson still does with every pathogen a tenth tougher or weaker; the
+  node a lesson asks for is what its wave turns on (left out, the wave lasts longer or costs health, and the lesson is
+  not passed); no lesson is passed before its wave is over. Their words (7): a title of 30 letters at most and a body
+  of 215; the cards each step needs; the node at its own price and a combination's pair; when the campaign opens a
+  node; the last card naming what was learned as the game names it; the IgE's reach called the longest of the nodes
+  that fire; the numbers the game's own. tests/tutorial.test.ts: the seven tests of the old guided wave gave way to 26
+  of the coach (21 of the first 22 failed before the coach was written anew): its steps for a lesson with a node and
+  for one with a cell, the first lesson's two cards and its white cell, time held only while a cell is to go and never
+  for ever, no player stranded (a wave started early, a node cancelled, a combination that did not go off), every
+  lesson walked from its first card to its last by doing what each card asks, what a lesson refuses and why, the last
+  lesson and the end, what the callout must leave in view, and the career's memory of it (new careers, each lesson
+  learned, the save and the backup code, older saves). tests/tutorialMenu.test.ts, new, 30 (the first 17 all failed
+  before the menu was changed): the Tutorial's place on the title and the Defend page, the highlight and when it ends,
+  where the keyboard begins, the nine on a shelf; that the campaign starts no guided wave, that the menu's Tutorial
+  opens the lessons where the player had come to, that a lesson learned is written at once and nothing else of a
+  lesson is saved, paid or counted; what the panel, the build menu, the cells and the IgG's list show in a lesson; the
+  keyboard; the callout's place; and the game's menu in a lesson. tests/redundancy.test.ts, 93 as before: its first
+  run against the new code failed three, one of which had found a helper written out in two files (put right in the
+  source), and two of which held the old practice menu and the old lines for what the panel and the Field Guide show;
+  those three expectations, in two tests, were set anew with dated comments. Later refinements were each watched
+  failing first, by one to four tests (the session's log has every run): the place a press near the ring means, the
+  IgG's target, the boss's mark and the panel, the keyboard's steps, Space on a card, the vessel list, the callout's
+  place, the last cards' names and the short names in a narrow window. On 2027-01-01, five more, each watched failing
+  first. tests/phoneNotes.test.ts, 14 where there were 13: the note on a cell in hand beside a coach's card (1 failed
+  and 13 passed, then 14 passed). tests/tutorial.test.ts, 27: when a tutorial is over. tests/tutorialMenu.test.ts, 33:
+  the phone's two rows in a lesson's menu, and that no button of that menu ends the tutorial unasked; leaving with the
+  last lesson learned; a card left open and the coach's next card; and its older test of the menu's words was set to
+  the new wording first. Those four new tests and the re-set one failed (5 failed, 55 passed in the two files), and
+  passed with the three fixes in; an older test that held one changed line to the letter then failed and was set anew.
+  When the third fix was made again by the card's words its test was rewritten first and failed with that older one,
+  now set back (2 failed, 31 passed), and both passed with the code. The whole suite on the final code (2027-01-01,
+  15:40): 1684 passed (the 1609 of the release before and these 75: 21, 20 more in tests/tutorial.test.ts, 33 and 1),
+  8 skipped (the balance lab's), none failed, in 106 files; the type check clean. No source file changed after it.
+- **In the browser: how it was walked.** The windowless Chrome with real touches at the phone and tablet sizes and a
+  mouse in the windows, on the dev server and on production builds made into a scratch folder (never over dist/) and
+  served from this Mac. Every walk begins from an empty save in the test browser's own storage unless a save is named,
+  and the game logged no error in any walk counted here. The walk plays the tutorial from the title as a player would.
+  It reads every card's words and buttons, what the card rings and the top bar; asks the page's own fit check at every
+  card; and holds that the coach's card lies inside the map and over no pathogen, node, ring or the heart's middle,
+  that each lesson is passed with the heart at 20 of 20, and that each combination is counted in its own lesson. The
+  24 sizes are the thirteen phone sizes on their side, four tablets (an iPad and an iPad mini on their sides, an iPad
+  upright, an Android tablet at 1280 x 720), four windows (1440, 1024, 860 and 1920 px wide) and three upright phones,
+  which get the notice to turn the phone and no game, as before. Walks made while it was built, on 2026-12-31, found
+  what was then put right test-first; the last such find was three names cut by 9 to 14 px in an 860-wide window with
+  nine on the shelf (see the menu, above).
+- **In the browser: the final code, on the dev server (2027-01-01).** All 24 sizes were walked awake, from 17:51 to
+  18:13 (the thirteen phones first, then the rest): at the 21 sizes that have a game all twelve lessons were walked
+  and the tutorial was done at the end, with no error logged. At the thirteen phone sizes and in the windows 1440,
+  1024 and 1920 px wide nothing at all was flagged; what was flagged at the four tablets and in the 860-wide window is
+  the game's own and older (told below, under what was noticed); the three upright phones stopped at the notice to
+  turn the phone. By the keyboard alone in a 1440 x 900 window: all twelve lessons, the tutorial done at the end and
+  the keyboard on Defend; once a node is set down the keyboard is on Start, except after an IgG's target (see what was
+  noticed). The odd paths, by touch at an iPhone SE's size and the smallest Android's in full screen and by mouse at
+  1440 x 900: a first career begun from a fresh save has no coach, is no lesson and shows its first wave's own advice
+  (over the map on a phone, in the side panel in the window); the tutorial is entered from the title with that game
+  under way, and the game after it is as it was left (level, wave, health and nodes, and the save's copy of it to the
+  letter); Start pressed at a lesson's first card answers "First place the IgM." (on the phones, whose Start is on the
+  map), a press on a place away from the ring answers "In this lesson, build at the ringed place." and opens nothing,
+  and the left vessel pressed while time is held for the white cell answers "In this lesson the white cell goes up the
+  lower vessel." with time still held; a lesson made to miss says "Once more" with Try again, Go on and Leave, Try
+  again begins it afresh, and Go on after a second miss opens lesson 2 and writes it to the save; after Leave and
+  Continue the note reads "The tutorial waits at lesson 3. Your career is as you left it." The three fixes, at the
+  same sizes: "Sound: on" pressed in a lesson's menu on the two phones leaves the menu headed "The tutorial" and the
+  lesson on, and the button then reads "Sound: off" (a window's menu has no such row); the heart's card opened and
+  left open in lesson 1 before time stops is gone when it stops, with "Send a white cell" in sight, and the same at
+  the end of lesson 2's wave with "IgA learned"; and, at 1440 x 900 and the smallest Android's size in full screen
+  with the test browser's save put at the last lesson, the twelfth lesson's own last card has "it is complete, and the
+  title is as you left it" under the menu's Leave, and Leave on that card gives the title with nothing pointed at,
+  Defend ringed, the save done, and the local counts started 2, skipped 1 (the first lesson, left to set this up) and
+  done 1. Leave and come back, at 1440 x 900 and an iPhone SE's size: the first lesson played and the tutorial left;
+  the page loaded again, where the Defend page's button says "lesson 2 of 12 is next"; the Tutorial opens lesson 2;
+  with its node placed the page is loaded again inside the lesson, and the title comes up with the Tutorial still
+  pointed at, no Continue card and no coach, the save at lesson 2 with no game in it and no key stored but the four
+  the game always keeps; the Tutorial opens lesson 2 again with only what the lesson gives on the map; then the
+  lesson's own menu, and Leave from it.
+- **In the browser: a production build of the final code** (main-0OTA0h7G.js, 27 files, no development hook in it; a
+  build has eight on the shelf, as the live site will). In Chrome, by touch at the smallest Android's size in full
+  screen and by mouse at 1440 x 900: the title has eight on the shelf, the Tutorial pointed at, Defend not ringed, the
+  keyboard on the Tutorial and no name cut; all twelve lessons are walked; at the end the title is up with nothing
+  pointed at and Defend ringed, the save has the tutorial done, the local counts are started 1 and done 1, and no key
+  is stored but the four the game always keeps. The title of that build at all 24 sizes, in Chrome and in Apple's
+  engine alike: at the 21 sizes that have a game, eight on the shelf (their short names on the thirteen phones), the
+  Tutorial pointed at and named "Tutorial: start here", Defend not ringed, the keyboard on the Tutorial and no name
+  cut; at the three upright phones the notice to turn the phone. What the fit check flags there is the title's own and
+  is on the live site the same (its title was looked at beside it at four sizes: seven on the shelf, Defend ringed):
+  on an upright iPad the page is 1136 px high in a 1106-px window with its "source" link below the fold, its smallest
+  line is 10 px there and in an 860-wide window, and at three tablet sizes the check reads the 15-px "Choose a place
+  from a list" row of the game's panel, which lies under the title. In Apple's engine (a WKWebView driven by the same
+  touches; not Safari itself), on that build at an iPhone SE's size: the same title, all twelve lessons walked, and
+  the same end. And on the dev server in Apple's engine: all twelve lessons at an iPhone 14's size, in an 860-wide
+  window and on an upright iPad, with nothing flagged that Chrome does not flag at the same size; the odd paths at an
+  iPhone SE's size, and in them two of the three fixes, each as in Chrome (what a lesson refuses, a lesson missed,
+  Sound in a lesson's menu, the heart's card put away in lessons 1 and 2, the campaign's game as left); and the third
+  fix there too, Leave on the twelfth lesson's last card (complete, nothing pointed at, done counted). The first run
+  of the odd paths in it said that the campaign's game in the save had changed while the tutorial was played. It had
+  not: the walk compared two copies of the save as the engine handed them over, and Apple's engine hands an object
+  back with its keys in any order. The walk now compares the page's own text of it, and run again it says as left,
+  both times it asks.
+- **In the browser: older saves, and the title a returning player meets** (2027-01-01, on the dev server, on the code
+  as it stood before that afternoon's last changes, none of which touches the title or how a save loads). The three
+  kept saves of earlier versions (tests/fixtures/saves: each with two organs cleared and a Liver game under way at
+  wave 2 of 6), each put into the test browser's own storage, at 1440 x 900: the title has its Continue card
+  ("Continue Liver · wave 2 of 6 18/24 Normal") with the keyboard on it, and the Tutorial pointed at; all twelve
+  lessons were played from each; at the end the game under way and the progress file are to the letter what they were,
+  and the career differs from the save as it came only by what today's loader does to any older save (gold 855 to 886
+  for two of the three, by the 1.0 loader's own doing; two empty fields and an old one dropped; a totals field) and by
+  the tutorial's two fields. The title with one of them at all 24 sizes: the Continue card, nine on the shelf, the
+  Tutorial pointed at, the keyboard on Continue, no name cut, and the Tutorial's ring over no neighbour. On the final
+  code one of the three (008c2e5) was walked again, in Chrome at 1440 x 900 on the dev server: twelve lessons, and its
+  game under way and its progress file as they came. The title with it on the final build at all 24 sizes: the
+  Continue card with the keyboard on it at the 21 sizes that have a game, eight on the shelf, the Tutorial pointed at,
+  no name cut and the ring over no neighbour; what the fit check flags there is told under what was noticed, and the
+  live site's title with the same save was read beside it at seven sizes.
+- **The Mac slept through a night of it.** On 2026-12-31 at 21:03 the lid was closed, on battery, with a chain of
+  walks running, and the Mac slept until 14:57 on 2027-01-01 (the power log has both). One older-save walk had ended
+  with nothing said (exit 13, an await never settled), another had "finished" at 01:06 across the night's short wakes,
+  and a 24-size walk had crawled to 18 sizes. Nothing that ran across the sleep is counted here: the chain was
+  stopped, the test browser's leftover tabs were closed, and the three older-save walks and the 24-size walk were run
+  again awake. And again on 2027-01-01: the lid was closed at 15:50, three sizes into the final code's 24-size walk,
+  which died with it, and opened at 17:50; that walk and the build's, which had begun as the Mac went to sleep, were
+  stopped and run again from the start. Of the walks counted here for the final code, the odd paths, the last card,
+  leave and come back and the keyboard had ended by 15:47, before that sleep; every other ran between 17:51 and 18:35,
+  and the power log has no sleep after 17:50.
+- **Noticed and left as it is: the game's own, older than this change, not put right here.** The 24-size walk flagged
+  these in lessons; each was then looked for in the campaign on the dev server and found there the same or larger, and
+  no line of the style sheet or the panel that makes them is changed by this work. On an Android tablet (1280 x 720 by
+  touch) the panel's list of lymph nodes lays "Interferon Watchfire" and "Complement Marker" over their cost by 17.7
+  and 19.1 px, in the campaign on the skin as in lessons 7 and 10, where that row is the only one. In an 860-wide
+  window the build ring's x lies 17 x 20 px over the corner of the kind's button whenever the ring offers one kind, as
+  on a first heart's first wave; in a lesson that is every build. At the tablet sizes by touch the panel's "Choose a
+  place from a list" row is 15 px high and the build ring's x 30 px (32 x 30 on the Android tablet). On an upright
+  iPad the title's page is 1136 px high in a 1106-px window, with its "source" link below the fold and its smallest
+  line 10 px (so too in an 860-wide window); and in lesson 11 the page with the lymphocyte in hand is 1109 px, 1110 in
+  Apple's engine (the campaign's, whose list has ten vessels where a lesson's has one, is 1377): upright, the panel
+  lies under the map and the page is made to scroll. With a save that has a ranking and a game under way, the title's
+  ranking line is 14 or 15 px high by touch at the tablet sizes and the upright iPad's page 1459 px, and the check
+  also reads rows of the game's panel that lies under the title: on the live site with the same save each is the same
+  to the pixel. An upright window up to 600 px wide gets the notice to turn the phone, and no game, as before: the
+  walk's three upright phone sizes stopped there. Also as before: a note raised at the title is not seen there, so the
+  note about where the tutorial waits is read over the game only if Continue is pressed within its 2.6 s, and
+  otherwise on the Defend page's line and in the top bar; with a cell in hand every vessel is tinted, in a lesson too,
+  though a lesson takes only its own; Space does not work a focused button on the campaign's own end cards (in a
+  lesson it does). And by the keyboard, after an IgG's target is chosen the keyboard is on nothing, in a lesson as in
+  the campaign (Enter still starts the wave).
+- **Noticed on the sheets of the phone sizes, the tutorial's own, and left for the owner to weigh.** On the smallest
+  phones the card that ends a lesson and the tutorial's closing card stand against the heart's right side, over some
+  of the beads of its ring: the "learned" card at the four smallest of the thirteen sizes (640 x 280, 640 x 360, 667 x
+  331 and 780 x 280; at the other nine it stands clear, lower left), the taller closing card at those and hard by the
+  ring at two or three more; at 640 x 280 some 10 px of the painting's edge lie under the card (measured on one
+  picture), and the build card's corner stands there too. The callout takes the place that covers least of what it
+  must leave in view (src/callout.ts, not changed), and beside a phone's column, in a map some 490 px wide, no place
+  for a card 215 px wide is wholly clear; the walk's own check asks only that the heart's middle is not under the
+  card. And in one of the 39 pictures with a cell in hand (lesson 6 at 915 x 332) the note on the cell stands on the
+  dashed line that runs from the coach's card to the ringed vessel: note and card are both read in full, and the line
+  shows above the note and below it.
+- **Not tested**: a real phone or tablet, and Safari and Firefox themselves; a screen reader (the title's "Tutorial:
+  start here" is held by a test, not heard); Apple's engine beyond what is told above (in it the lessons were walked
+  at four sizes and the odd paths and the last card at one; the keyboard alone, leave and come back and the older
+  saves were walked in Chrome only); the itch.io ZIP and the offline worker with this build (nothing was released, and
+  the ZIP was not made anew); the note "Tutorial complete." as a player reads it after Leave on the twelfth lesson's
+  last card (it is raised at the title, where no note shows: its words are held by a test, the counts and the save
+  were read in the browser); Full screen pressed in a lesson's menu (its neighbour Sound was).
+- **Committed, not released.** Committed to main on 2027-01-01 on the owner's word ("Commit the working tree changes
+  with a sensible message.", at 19:22), in one commit. The whole suite was run once more just before it, on the tree
+  as committed: the type check clean, 1684 tests passed, 8 skipped, none failed. The commit holds: src/lessons.ts
+  (new), src/tutorial.ts, src/main.ts, src/sim.ts, src/career.ts, src/practice.ts, src/replay.ts, src/gameMenu.ts,
+  src/phoneNotes.ts and src/style.css; tests/lessons.test.ts and tests/tutorialMenu.test.ts (new),
+  tests/tutorial.test.ts, tests/redundancy.test.ts and tests/phoneNotes.test.ts; and the three records. Not pushed:
+  origin/main, the site, dist/ and the itch.io ZIP are still the release of 2026-12-31 (main ece7b30, gh-pages
+  235684e; the site's script is main-DvZfJliO.js, and its title was read for comparison on 2027-01-01), which has the
+  tutorial as the heart's own first wave. The release waits for the owner's word.

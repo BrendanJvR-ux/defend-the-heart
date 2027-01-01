@@ -17,8 +17,10 @@ export interface PhoneNote {
   offCourse?: boolean;
 }
 /** What the notes stand among, in the map's pixels: its free part, what may not be hidden, the sites of vessels that stay
- *  quiet, what is better not hidden, the vessels' courses; and where in the window the map's corner is. */
-export interface Ground { area: Rect; hard: Circle[]; quiet: Circle[]; soft: Circle[]; course: Circle[]; x: number; y: number }
+ *  quiet, what is better not hidden, the vessels' courses; and where in the window the map's corner is. `cards`: cards
+ *  over the map that say what to do next (the tutorial's callout): what a cell in hand does keeps off them as it keeps
+ *  off the vessels (the other notes do by `hard`). */
+export interface Ground { area: Rect; hard: Circle[]; quiet: Circle[]; soft: Circle[]; course: Circle[]; x: number; y: number; cards?: Circle[] }
 const NONE = 'noRoom', GAP = 6;
 
 /** `notes`: the first come first. `zoom`: how much larger than its own pixels an element is drawn. */
@@ -40,7 +42,7 @@ export function createPhoneNotes(notes: readonly PhoneNote[], zoom: (el: HTMLEle
         if (el.hidden) { shown.delete(el); continue; }
         const open = opened.has(el), list = forms(open), z = zoom(el);
         const sizes = list.map((f) => { wear(el, f); return { w: Math.ceil(el.offsetWidth * z), h: Math.ceil(el.offsetHeight * z) }; });
-        const at = offCourse ? clearSpot(sizes, g.area, [...placed, ...g.course], [...g.soft, ...hard], had.get(el), must) : overQuiet || open ? clearSpot(sizes, g.area, hard, [...g.soft, ...some], had.get(el), must || open) : clearSpot(sizes, g.area, [...hard, ...g.quiet], g.soft, had.get(el), must);
+        const at = offCourse ? clearSpot(sizes, g.area, [...placed, ...g.course, ...(g.cards ?? [])], [...g.soft, ...hard], had.get(el), must) : overQuiet || open ? clearSpot(sizes, g.area, hard, [...g.soft, ...some], had.get(el), must || open) : clearSpot(sizes, g.area, [...hard, ...g.quiet], g.soft, had.get(el), must);
         shown.set(el, at ? list[at.form] : null);
         if (!at) { wear(el, NONE); continue; }
         wear(el, list[at.form]); had.set(el, at);

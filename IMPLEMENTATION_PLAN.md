@@ -587,3 +587,40 @@ before, and play with the network cut. Noticed and left as it is, for the owner 
 phone sizes in the test Chrome (four of the five with a notch) the word lies partly over the organ's painting, clear
 of every node and place to build, by the phone's rule for every note; before the release the records named one of
 them. Not tested: a real phone or tablet, Safari and Firefox themselves, a screen reader.
+
+## The tutorial apart from the campaign: twelve lessons, and a place of its own on the menu (2026-12-31)
+
+Asked for by the owner on 2026-12-31 at 18:28 ("make the tutorial separate from the actual game, give it a spot on the
+menu and highlight it until a player has completed it once, keep it very easy with waves of no more than 1-3 pathogens
+at a time explaining each node and each combo once"); built and tested that evening and on 2027-01-01: see
+DEVELOPMENT_PROGRESS.md under the same heading. Until now the tutorial was the heart's own first wave with the coach's
+cards over it: it opened a first career, and showed one of the seven kinds of lymph node and none of the five
+combinations. It is now twelve lessons of its own (src/lessons.ts, new; the coach in src/tutorial.ts written anew):
+one for each kind of node and one for each combination, each once, a combination only after the nodes it is made of.
+Each lesson is a one-wave game on the heart's map with two or three pathogens, staph or viruses, at 15% to 100% of
+their health on Normal, and the player does the one thing it teaches. It is played as a practice: nothing of it is
+saved, recorded, paid or counted, and the player's own game comes back as it was. One thing is written to the career,
+the lesson come to (`tutorialAt`) and, once the twelfth is behind the player, `tutorialDone`; a save without them
+loads as not done. On the title the Tutorial is first on the shelf and, until it has been played to its end once, the
+one thing the title points at, in the brass ring that marked Defend for a new player; the Defend page's button is gold
+until then, with the lesson that is next under it. The campaign no longer opens on a guided wave. No rule, number, map
+or stored key of the campaign is touched, and the rules stamp stays gaev5s. Calls made without asking, for the owner
+to weigh: twelve lessons, and what is no lesson (the basophil, fever and antibiotics, the forms a node grows into, the
+Infect side's combinations); "no more than 1-3 at a time" read as two or three in the whole wave; a lesson allows only
+what it teaches; no skipping, only leaving, which keeps the place; an older save has not done the tutorial, so a
+returning player sees the highlight too; the Tutorial takes Defend's ring. On 2027-01-01 a sheet of the thirteen phone
+sizes side by side showed the note on a cell in hand over the coach's card at two of them (put right in
+src/phoneNotes.ts), and an independent reading found three faults, each put right with a test first: on a phone Sound
+and Full screen in a lesson's menu ended the tutorial; leaving after the last lesson was learned counted it as
+skipped; a card of the game's left open hid the coach's next card. Tests written first, 75 new; the whole suite on the
+final code: 1684 passed, 8 skipped, none failed, the type check clean. In the browser, on the final code: in Chrome,
+awake, all 24 sizes were walked by touch and by mouse on the dev server (all twelve lessons at the 21 that have a
+game, no error logged, and nothing flagged but the game's own); the odd paths, the keyboard alone, leave and come
+back, an older save and the three fixes pass; a production build of it (main-0OTA0h7G.js) was walked at two sizes and
+its title read at all 24; and in Apple's engine (a WKWebView, not Safari itself) the lessons were walked at four
+sizes, the odd paths and the last card at one and the build's title at all 24, each as in Chrome. Noticed and left as
+it is, for the owner to weigh: on the four smallest phone sizes a lesson's last card stands against the heart's right
+side, over some beads of its ring; and the game's own, older than this change, which a lesson shows too (a name over
+its cost in the panel on a 1280 x 720 touch tablet, the build ring's x over the one kind in an 860-wide window). Not
+tested: a real phone or tablet, Safari and Firefox themselves, a screen reader, Apple's engine beyond the sizes named.
+Committed to main on 2027-01-01 on the owner's word, not pushed, not released: the release waits for the owner's word.

@@ -393,7 +393,8 @@ describe('A game held still, and the menu over it', () => {
     expect(main, 'ending the run is its own button').toMatch(/else if \(a === 'abandonYes'\) \{\n[^\n]*\n\s*closeEndlessRun\(\); closeMenu\(\); restart\(\);/);
   });
   it('a practice, an attack and a duel each have their own way out, and no research', () => {
-    expect(acts(gameMenuHtml({ ...base, kind: 'practice' }))).toEqual(['close', 'endPractice', 'guide', 'howto', 'settings']);
+    // (re-set 2026-12-31: the practice is one of the tutorial's lessons, which can be begun again from its menu)
+    expect(acts(gameMenuHtml({ ...base, kind: 'practice' }))).toEqual(['close', 'lessonAgain', 'endPractice', 'guide', 'howto', 'settings']);
     expect(acts(gameMenuHtml({ ...base, kind: 'attack' }))).toEqual(['close', 'giveUp', 'guide', 'howto', 'settings', 'mainMenu']);
     expect(acts(gameMenuHtml({ ...base, kind: 'attack', restart: false }))).toEqual(['close', 'guide', 'howto', 'settings', 'mainMenu']);
     expect(acts(gameMenuHtml({ ...base, kind: 'duel' }))).toEqual(['close', 'restartOrgan', 'guide', 'howto', 'settings', 'mainMenu']);
@@ -484,8 +485,9 @@ describe('A set of effects to discover', () => {
 describe('What is empty or in the way is not drawn', () => {
   const css = readFileSync('src/style.css', 'utf8'), html = readFileSync('index.html', 'utf8');
   it('the panel, the ring and what a pathogen is weak to go by the kinds this organ allows; the Field Guide by all the player has', () => {
-    expect(main).toMatch(/const shown = \(\) => revealed\(firstHeart\(\), s\.wave, s\.endless \? undefined : s\.level\);/);
-    expect(main).toMatch(/guideHtml\(progress, defendersHtml\(progress\.forms, revealed\(firstHeart\(\), s\.wave\)\.nodes\)/);
+    // (re-set 2026-12-31: in one of the tutorial's lessons they go by what the lesson is about, and the Field Guide by every kind)
+    expect(main).toMatch(/const shown = \(\) => \(tut \? \{ \.\.\.lessonOffers\(lessonOf\(tut\)\), fresh: new Set<NodeType \| Unit>\(\) \} : revealed\(firstHeart\(\), s\.wave, s\.endless \? undefined : s\.level\)\);/);
+    expect(main).toMatch(/guideHtml\(progress, defendersHtml\(progress\.forms, tut \? \[\.\.\.NODE_TYPES\] : revealed\(firstHeart\(\), s\.wave\)\.nodes\)/);
     expect(main).not.toMatch(/shown\(\)\.nodes\.length < NODE_TYPES\.length/); // (“more kinds open” is said of the first heart only)
   });
   it('a kind that cannot be placed looks it in the ring round a site, as in the panel: its picture pale, its price red', () => {

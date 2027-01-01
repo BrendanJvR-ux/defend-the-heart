@@ -492,6 +492,10 @@ export interface State {
   plan?: Spawn[] | null;
   /** A duel's game: its pathogens are the attacker's, so the organ's own toughness and the career's are left out. */
   attack?: boolean;
+  /** One of the tutorial's lessons (src/lessons.ts): a game of one wave under the lesson's own title and words, which
+   *  brings what its `plan` lists and no more (nothing divides), and in which every kind of node can be built whatever
+   *  the organ. Never saved, recorded or counted. */
+  lesson?: WaveDef;
   /** A duel's live state: who plays which side, the mutations in force, the attacker's infection and abilities, and
    *  the AI's memory (attack.ts runs it each step through `duelHooks`, so a replay plays it the same). */
   duel?: Duel;
@@ -722,8 +726,9 @@ export function resumeGame(run: RunSave, perks: Perks = NO_PERKS): State {
 }
 
 export const levelDef = (s: State): LevelDef => LEVELS[s.level];
-export const totalWaves = (s: State) => (s.attack ? 1 : LEVELS[s.level].waves.length);
+export const totalWaves = (s: State) => (s.attack || s.lesson ? 1 : LEVELS[s.level].waves.length);
 export const wave = (s: State): WaveDef => {
+  if (s.lesson) return s.lesson;
   const def = s.endless ? endlessWave(s.level, s.wave, s.stage) : LEVELS[s.level].waves[s.wave - 1];
   return s.vary ? { ...def, hint: mixText(def.hint, s.level, s.vary) } : def;
 };
@@ -1070,7 +1075,7 @@ export function buildCheck(s: State, siteId: string, type: NodeType, targets?: B
   if (s.phase !== 'prep') return { ok: false, reason: 'Lymph nodes can only be placed between waves.' };
   const room = roomCheck(s, siteId); if (!room.ok) return room;
   const from = CONFIG.nodes[type].from ?? 0;
-  if (!s.endless && s.level < from) return { ok: false, reason: `Unlocks on the ${LEVELS[from].organ.toLowerCase()} (organ ${from + 1}).` };
+  if (!s.endless && !s.lesson && s.level < from) return { ok: false, reason: `Unlocks on the ${LEVELS[from].organ.toLowerCase()} (organ ${from + 1}).` };
   if (type === 'igg') {
     const t = targetsCheck(s, targets ?? []);
     if (t) return { ok: false, reason: t };
@@ -1882,7 +1887,7 @@ export function newPathogen(s: State, type: PathogenType, vessel: VesselId, at =
   if (s.endless) hp *= 1 + CONFIG.endless.hpGrowth * (s.stage - 1); // endless stages grow tougher
   hp = Math.round(hp);
   if (!s.seenTypes.includes(type)) { s.seenTypes.push(type); s.seen.push(type); }
-  const p: Pathogen = { id: s.nextId++, type, vessel, committed: at >= forkAt(vessel), s: at, hp, maxHp: hp, hit: 0, side: st.boss ? 0 : (rand(s) * 2 - 1) * 7, wob: rand(s) * 6, slow: 1, slowT: 0, shedT: st.sheds?.every, divideT: (s.attack ? st.divides : dividesOf(type))?.after }; // (in a duel only E. coli divides: an attacker pays for every pathogen it sends)
+  const p: Pathogen = { id: s.nextId++, type, vessel, committed: at >= forkAt(vessel), s: at, hp, maxHp: hp, hit: 0, side: st.boss ? 0 : (rand(s) * 2 - 1) * 7, wob: rand(s) * 6, slow: 1, slowT: 0, shedT: st.sheds?.every, divideT: (s.lesson ? undefined : s.attack ? st.divides : dividesOf(type))?.after }; // (in a duel only E. coli divides: an attacker pays for every pathogen it sends; in a lesson nothing does)
   const mul = hc(s).multiply;
   if (mul && !st.boss) { p.breedT = mul.every; p.breeds = mul.times; }
   s.pathogens.push(p);
