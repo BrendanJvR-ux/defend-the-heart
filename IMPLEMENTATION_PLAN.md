@@ -623,4 +623,15 @@ it is, for the owner to weigh: on the four smallest phone sizes a lesson's last 
 side, over some beads of its ring; and the game's own, older than this change, which a lesson shows too (a name over
 its cost in the panel on a 1280 x 720 touch tablet, the build ring's x over the one kind in an 860-wide window). Not
 tested: a real phone or tablet, Safari and Firefox themselves, a screen reader, Apple's engine beyond the sizes named.
-Committed to main on 2027-01-01 on the owner's word, not pushed, not released: the release waits for the owner's word.
+Committed to main and released on 2027-01-01 (main b3ccc6c, gh-pages 0eb381a), each on the owner's word. After the
+release it was checked again on the live site and on the itch.io ZIP made anew, by touch and mouse in Chrome and in
+Apple's engine, every page given the new build and no error from the game: the title at all 24 sizes in both (eight on
+the shelf, the Tutorial pointed at); all twelve lessons on the site at 17 sizes in Chrome and four in Apple's engine,
+and on the ZIP at four and two; first visits into the campaign at the thirteen phone sizes in both engines, and Infect
+a Friend held back; three browsers that had the release before, given the new build by themselves with their saves and
+games as they were and no coach's card in the campaign; two lessons and a first career's first wave with the network
+cut. One thing noticed there, for the owner to weigh: on Normal the heart's first wave is lost by a player who builds
+IgM and sends no cell (the simulation gives the same, and gave it before this change); until now the coach walked a
+first career through that wave, and now the Tutorial is apart and only pointed at. Not tried on the release: a real
+phone or tablet, Safari and Firefox themselves, a screen reader, the keyboard alone and the odd paths on the site, a
+first wave fought to its end there.

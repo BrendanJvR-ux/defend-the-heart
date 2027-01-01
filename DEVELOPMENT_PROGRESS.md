@@ -2913,7 +2913,7 @@ main that evening and released in the small hours of 2026-12-31, each on the own
 Asked for by the owner on 2026-12-31 at 18:28: "make the tutorial separate from the actual game, give it a spot on the
 menu and highlight it until a player has completed it once, keep it very easy with waves of no more than 1-3 pathogens
 at a time explaining each node and each combo once". Built and tested that evening and on 2027-01-01, and committed to
-main on 2027-01-01 on the owner's word. Not released.
+main and released on 2027-01-01, each on the owner's word.
 
 - **What there was.** The tutorial was part of the campaign. A first career opened on the heart's own first wave,
   twelve staph up two vessels, with the coach's cards over it (the map, a node to place, the wave to start, white
@@ -3200,16 +3200,91 @@ main on 2027-01-01 on the owner's word. Not released.
 - **Not tested**: a real phone or tablet, and Safari and Firefox themselves; a screen reader (the title's "Tutorial:
   start here" is held by a test, not heard); Apple's engine beyond what is told above (in it the lessons were walked
   at four sizes and the odd paths and the last card at one; the keyboard alone, leave and come back and the older
-  saves were walked in Chrome only); the itch.io ZIP and the offline worker with this build (nothing was released, and
-  the ZIP was not made anew); the note "Tutorial complete." as a player reads it after Leave on the twelfth lesson's
-  last card (it is raised at the title, where no note shows: its words are held by a test, the counts and the save
-  were read in the browser); Full screen pressed in a lesson's menu (its neighbour Sound was).
-- **Committed, not released.** Committed to main on 2027-01-01 on the owner's word ("Commit the working tree changes
-  with a sensible message.", at 19:22), in one commit. The whole suite was run once more just before it, on the tree
-  as committed: the type check clean, 1684 tests passed, 8 skipped, none failed. The commit holds: src/lessons.ts
-  (new), src/tutorial.ts, src/main.ts, src/sim.ts, src/career.ts, src/practice.ts, src/replay.ts, src/gameMenu.ts,
+  saves were walked in Chrome only); the note "Tutorial complete." as a player reads it after Leave on the twelfth
+  lesson's last card (it is raised at the title, where no note shows: its words are held by a test, the counts and the
+  save were read in the browser); Full screen pressed in a lesson's menu (its neighbour Sound was). (The itch.io ZIP
+  and the offline worker with this build stood here until the release: tried at it, and told below.)
+- **Released.** Committed to main on 2027-01-01 on the owner's word ("Commit the working tree changes with a sensible
+  message.", at 19:22), in one commit (b3ccc6c). The whole suite was run once more just before it, on the tree as
+  committed: the type check clean, 1684 tests passed, 8 skipped, none failed. The commit holds: src/lessons.ts (new),
+  src/tutorial.ts, src/main.ts, src/sim.ts, src/career.ts, src/practice.ts, src/replay.ts, src/gameMenu.ts,
   src/phoneNotes.ts and src/style.css; tests/lessons.test.ts and tests/tutorialMenu.test.ts (new),
-  tests/tutorial.test.ts, tests/redundancy.test.ts and tests/phoneNotes.test.ts; and the three records. Not pushed:
-  origin/main, the site, dist/ and the itch.io ZIP are still the release of 2026-12-31 (main ece7b30, gh-pages
-  235684e; the site's script is main-DvZfJliO.js, and its title was read for comparison on 2027-01-01), which has the
-  tutorial as the heart's own first wave. The release waits for the owner's word.
+  tests/tutorial.test.ts, tests/redundancy.test.ts and tests/phoneNotes.test.ts; and the three records. Released the
+  same evening on the owner's word ("Ship it", at 19:29): pushed at 19:35 and deployed by `npm run deploy` from 19:35
+  to 19:38 (140 s), in whose own run 1684 tests passed and 8 were skipped; main is b3ccc6c and gh-pages 0eb381a
+  (235684e before). The build released is the build tried before the commit (main-0OTA0h7G.js): its 27 files are the
+  same, byte for byte. All 27 live files were the same as the build 49 s after the deploy, again nine minutes after
+  it, and again at 20:37, before this record. The Mac was awake from the owner's word to the last check (the power log
+  has no sleep after 17:50). What follows was tried after the release, on the live site and on the itch.io ZIP made
+  anew, by touch and mouse in the windowless Chrome and in Apple's engine (a WKWebView driven by the same touches, not
+  Safari itself); the game logged no error in any of it.
+- **The live site: the title.** A first visit at all 24 sizes, in Chrome and in Apple's engine: every page given the
+  new build (main-0OTA0h7G.js), eight on the shelf and the Tutorial pointed at ("Tutorial: start here" to a screen
+  reader) at 24 of 24 in both, Defend ringed at none; at the 21 sizes that have a game the keyboard begins on the
+  Tutorial and no name is cut; the three upright phones get the notice to turn the phone. With an older save (008c2e5)
+  in Chrome at the 24 sizes: the Continue card (the liver, wave 2 of 6, 18 of 24) with the keyboard on it at the 21,
+  eight on the shelf and the Tutorial pointed at at all 24, no name cut. Each of the three readings was laid beside
+  the build's before the commit: the same line for line, but that the check now also names the lowest thing on a page
+  that is too high, and in Apple's engine gives two of an upright iPad's flags in another order. What the fit check
+  flags is what it flagged then, the game's own (told above, under what was noticed).
+- **The live site: the twelve lessons.** Walked by touch, card by card, to the closing card and back to the title: at
+  the thirteen phone sizes in Chrome (13 of 13 walked all twelve, nothing flagged), at 1440 x 900, in an 860-wide
+  window, on an upright iPad and on an Android tablet in Chrome (4 of 4; what is flagged at three of them is the
+  title's, as above), and in Apple's engine at an iPhone SE's, an iPhone 14's and an iPhone 16 Pro Max's size and on
+  the upright iPad (4 of 4). At each of the 21 ends: the title up with nothing pointed at any more, the tutorial
+  written as done and its place back at the first lesson, no game saved, the four stored keys and no other, one start
+  and one completion in the local counts.
+- **The live site: first visits into the campaign, and Infect a Friend held back.** The checks of the release before
+  (`live/checks.sh`) in both engines. A first visit at the thirteen phone sizes: Defend, a new career on Normal, a
+  place found by touch, an IgM built (130 energy left), the wave started and running with 12 to come; 13 of 13 in
+  Chrome and 13 of 13 in Apple's engine, no development hook. Infect a Friend held back at three sizes in each engine:
+  not on the title's shelf, not named on the title, the Infect page, Duels, How to play or in the ranking's rules, a
+  friend's link answered with "This link cannot be played yet", the three saves as they were to the letter; all as it
+  should be, 3 of 3 in both. These start the first wave and do not fight it to its end.
+- **A browser that had the release before, and the network cut.** Three test browsers in Chrome visited the release
+  before, half a minute before the deploy began, and were given its build (main-DvZfJliO.js), the offline worker in
+  charge: an iPhone 14's size and a 1440 x 900 window with the lungs test save in their storage, and a 1440 x 900
+  window on a first visit, left in the old guided wave at its second card. Twenty-eight minutes later, nothing
+  cleared, each was given the new build by itself, the offline worker in charge. In each: eight on the shelf, the
+  Tutorial pointed at, the Continue card as it was; the career as the old version left it (no `tutorialDone`, no
+  `tutorialAt`); the Tutorial pressed opens lesson 1 of 12 with the game under way in the save to the letter what it
+  was; the menu's way out says it waits at lesson 1, and after it the title and the stored game are again as they were
+  (the local counts read one start and one leaving; in the third, which had begun the old guided wave, two starts).
+  Continue, in the two with the lungs save: the lungs at wave 5 of 6, 10 of 20, no coach's card, and the word about
+  the moved node (the IgG 8 px along its vessel with its 19 kills, as at the two releases before). In the third: the
+  heart's first wave with no coach's card and no note, its four nodes and 200 energy as left; what its scripted player
+  then did is the next point. Pictures looked at: the phone's title, and the third's game at its end. With the network
+  cut (a Chrome of its own at a Galaxy S's size, 780 x 280, the site's address made unreachable after two visits): the
+  game opens from the offline worker with the new build; two lessons are walked card by card and the place kept at the
+  third; a first career begins and its first wave starts with 12 to come. The one error logged there is the check's
+  own question to the unreachable site.
+- **Noticed at the release, for the owner to weigh: the campaign's first wave, only watched, is lost.** The third
+  returning browser's scripted player built one IgM more, sent nothing, and the heart fell on wave 1 (0 of 20, 157
+  energy left). It is the game's own course and no fault of the release: the same play in the simulation
+  (.claude/qa-harness/live/wave1-passive.ts, run again for this record) loses the heart's first wave on Normal with
+  the four IgM it begins with (after 55 s), with five (64 s, 157 energy left: the walk's own figures) and with six (64
+  s); on Easy four lose it and five or six hold it with 5 of 20. And it was so before: the same script on the source
+  as it stood at the release before (ece7b30) gives the same six results, to the figure; this release's only change to
+  src/sim.ts is the lesson's, src/config.ts is not touched and the rules stamp is gaev5s. What changed is who stands
+  beside the wave: until now the coach walked a first career through it and had the player send white cells; now the
+  coach is in the Tutorial, which the title points at and no one must play, and the campaign's first wave has its own
+  advice card alone. Nothing is changed for it here: the difficulty is the owner's.
+- **The itch.io ZIP.** Made anew after the deploy (`npm run itch`: 2,062,499 bytes; 23 entries as before, which are 22
+  files and their folder; only the script's and the style sheet's names differ from the ZIP before; no development
+  hook, no page address in it yet; nothing uploaded), unpacked and served from a folder on this Mac
+  (main-CiDzm0aJ.js). Its title at all 24 sizes in Chrome and in Apple's engine: eight on the shelf and the Tutorial
+  pointed at at 24 of 24 in both, Defend ringed at none, the keyboard on the Tutorial and no name cut at the 21 with a
+  game, the notice to turn the phone at the three upright phones; the fit check flags there what it flags on the site,
+  line for line, in both engines. All twelve lessons in Chrome at an iPhone 14's and the smallest Android's size, at
+  1440 x 900 and on the upright iPad (4 of 4), and in Apple's engine at an iPhone SE's size and at 1440 x 900 (2 of
+  2), each ending as on the site. A first visit into the campaign at an iPhone 14's and the smallest Android's size
+  (the IgM built, the wave running: 2 of 2 in each engine) and Infect a Friend held back at three sizes (3 of 3 in
+  each engine). Pictures looked at: the title at the smallest Android's size in Chrome, and lesson 1's white-cell card
+  at an iPhone SE's size in Apple's engine.
+- **Not tried on the release**: a real phone or tablet, and Safari and Firefox themselves; a screen reader; the
+  lessons in Apple's engine beyond the sizes named; the keyboard alone, leave and come back (the page loaded again
+  inside a lesson) and the odd paths, on the site (they were walked on the dev server before the commit, told above);
+  the older saves, beyond the title with one of them; a first wave fought to its end by a player who sends cells, on
+  the site; how soon after a deploy a browser is given the new build (not timed: the three were given it 28 minutes
+  after their visit); a page left open in a tab and never loaded again (it runs the release before until it is loaded
+  again).
