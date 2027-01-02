@@ -3294,8 +3294,8 @@ main and released on 2027-01-01, each on the owner's word.
 Asked for by the owner on 2027-01-01 at 19:56: "improve the sound, make it more lively and give it personality that
 attaches to different organs and different combos and bosses". Built, tested and measured that evening: everything
 told here was measured or tested, and none of it was heard by ear in the making. Asked "Once you have listened, does
-the new sound need changes?", the owner answered on 2027-01-02 at 07:11: "It sounds right". As this is written it is
-not committed, not pushed and not deployed: each waits for the owner's word.
+the new sound need changes?", the owner answered on 2027-01-02 at 07:11: "It sounds right". It was committed and
+released on 2027-01-02, on the owner's word ("deploy the new sounds"): the release is told at the end of this section.
 
 - **What there was.** One piece of music for every organ and for the menus, the heart's, in A minor (chords, a bass, a
   running figure, bells and the pulse), in three moods: calm between waves, quicker in a wave, darker under a boss.
@@ -3554,4 +3554,59 @@ not committed, not pushed and not deployed: each waits for the owner's word.
   server running, and with one question: "Once you have listened, does the new sound need changes?" On 2027-01-02 at
   07:11 the owner answered: "It sounds right". What the owner listened to and on what was not said (the listening page
   or the game; speakers or headphones), so the answer is recorded as it was given, for the sound as a whole. Nothing
-  but these records was changed after it. Still to come, each on the owner's word: the commit, and the release.
+  but these records was changed after it. The commit and the release came that evening, on the owner's word: told
+  next.
+- **Released.** Committed to main on 2027-01-02 on the owner's word ("deploy the new sounds", at 18:53), in one commit
+  (84a8f90, at 18:59): the sound by itself. Other work in the same checkout, asked for that day and not finished, was
+  set aside whole before the commit and put back after the release, checked to the byte; it is no part of this
+  release. The whole suite was run once more just before the commit, on the tree as committed: the type check clean,
+  1789 tests passed, 8 skipped, none failed. The commit holds: src/themes.ts and src/figures.ts (new), src/music.ts,
+  src/sound.ts, src/soundEvents.ts and src/main.ts; tests/themes.test.ts, tests/figures.test.ts and
+  tests/soundFigures.test.ts (new), tests/music.test.ts and tests/soundEvents.test.ts; and the three records. Released
+  on the same word: pushed at 18:59 and deployed by `npm run deploy` from 18:59 to 19:02 (133 s), in whose own run
+  1789 tests passed and 8 were skipped; main is 84a8f90 and gh-pages 72aece1 (0eb381a before). The build released is
+  the trial build of 2027-01-01 (main-Dn53oF8L.js): its 27 files are the same, byte for byte. Of the 27 live files one
+  still differed from the build 18 s after the deploy (which one was not noted); all 27 were the same 75 s after it,
+  and again at 19:24, before this record. The Mac was awake from the owner's word to the last check (the power log has
+  no sleep after 18:08). What follows was tried after the release, on the live site and on the itch.io ZIP made anew,
+  by touch in the windowless Chrome and by mouse in Apple's engine (a WKWebView, not Safari itself); the game logged
+  no error in any of it. None of it was heard by ear (the test Chrome is muted): what is told is what the page asked
+  of the audio, counted by a script put into the page before the game runs (the audio contexts, each source started
+  and ended, and any source past its time by more than a second, here called overdue). Which sound the game called
+  cannot be read on a production build, where no hook attaches: the music's organ and a boss's voice were read on the
+  dev server, before the commit.
+- **The live site: the twelve lessons.** Until this release the new sound had run in a browser on the dev server only.
+  The tutorial was walked to its closing card and back to the title, by touch at an iPhone 14's size in Chrome (19:04
+  to 19:06) and by mouse in a 1440 x 900 window in Apple's engine (19:06 to 19:08): each was given the new build
+  (main-Dn53oF8L.js), twelve of twelve lessons learned, the tutorial done at the end. In each, one audio context,
+  running, and 14 placing nodes. Chrome: 1,924 sources started (1,796 oscillators and 128 of noise), 1,915 of them
+  ended as it was read, none overdue. Apple's engine: 1,821 started (1,693 and 128), 1,811 ended, none overdue.
+- **A production build: three organs' boss waves.** The dev server sets a boss wave up by a hook, and a production
+  build has none, so a stored game was carried over. On the dev server (as it stood that evening, the unfinished work
+  in it; the stored game is the career's own save, whose form that work does not touch) a game was stored standing in
+  the building phase before the first boss wave of the lungs (the flu), of the bone marrow (the granuloma) and of the
+  eye (the herpes virus), twelve nodes built and raised. On the production build each was put into a browser of its
+  own, the title's card pressed ("Continue Lungs · wave 6 of 6"), the boss's card answered, the wave started and
+  fought at the speed marked ×2 until the page showed it over: the lungs held after 12 or 13 s, the bone marrow fell
+  after 33 s and the eye after 26 s, the same in all four settings. On the live site (19:20 to 19:23) 555, 1,239 and
+  797 sources were started in the three runs in Chrome, and 553, 1,241 and 784 in Apple's engine; on the itch.io ZIP
+  (19:15 to 19:20) 544, 1,243 and 788 in Chrome, and 557, 1,237 and 803 in Apple's engine (each count runs from the
+  title to the wave's end). In each of the twelve runs: one audio context, running; at most 47 to 58 sources scheduled
+  or sounding at once; three seconds after the end none overdue (8 to 16 still held: loops, and notes within their
+  time); no error. This shows that the music and the voices of three more organs are made, and ended in their time, in
+  a production build; it does not show which they were.
+- **The live site: the returning browsers.** Two test browsers in Chrome, at an iPhone 14's size and in a 1440 x 900
+  window, visited the release before at 18:59, half a minute before the deploy began (each served main-0OTA0h7G.js,
+  the offline worker in charge). At 19:13, eleven minutes after the deploy ended and fourteen after their visit, each
+  was given the new build by itself, nothing cleared, the offline worker in charge, no error.
+- **The itch.io ZIP.** Made anew at 19:03 by `npm run itch` from the released source (2,070,532 bytes; 23 entries as
+  before: 22 files and their folder; main-80CXG3tP.js; nothing uploaded, no page address in it yet) and tried served
+  from a folder, at the same two sizes: the twelve lessons walked in both engines (19:09 to 19:13), twelve of twelve
+  in each, the audio running; in Chrome 1,926 sources started and 1,917 ended as it was read, in Apple's engine 1,821
+  and 1,811; none overdue. The three boss waves are told above.
+- **Not tried on the release**: a real phone or tablet and its speaker, and Safari and Firefox themselves; anything by
+  ear; on a production build, which music and which voice played, the other eight organs' boss waves, a boss's second
+  form and its fall told apart, endless, the daily and a duel; the title and the layouts at the other sizes (this
+  release changes none of them, and the fit check was not run again); a first visit into the campaign, and the game
+  with the network cut, on the site; a page left open in a tab and never loaded again (it plays the release before
+  until it is loaded again).

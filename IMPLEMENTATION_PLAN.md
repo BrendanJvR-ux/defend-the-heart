@@ -639,33 +639,39 @@ first wave fought to its end there.
 ## The sound: a voice for each organ, each combination and each boss (2027-01-01)
 
 Asked for by the owner on 2027-01-01 at 19:56 ("improve the sound, make it more lively and give it personality that
-attaches to different organs and different combos and bosses"); built, tested and measured that evening, and as this
-is written not committed, pushed or deployed: see DEVELOPMENT_PROGRESS.md under the same heading. Until now the game
-had one piece of music (the heart's, in three moods), sounds at fixed pitches, one arrival, growl and fall for all
-nineteen bosses, one sound for each immune combination (two of them faint), none for the infection's combinations, and
-everything from the middle. Now each of the eleven organs has its own music (src/themes.ts, new: key, scale, metre,
-pace, instruments, drums, tune, level; src/music.ts rewritten to play them, a change taken up on a beat), the heart's
-kept note for note with a tune added in a wave; kills and fanfares are in the organ's key; what happens on the map is
-heard from its place, left to right, as strong at the map's edge as in its middle (sixteen places either side, 32
-nodes kept); each of the five immune combinations and, for the first time, each of the infection's five has a figure
-of its own in the organ's key (src/figures.ts, new); and each of the nineteen bosses has a call on its own horn and a
-family that dresses its arrival, its turn to a second form and its fall, with the music taking up its drums and call.
-A fault is put right on the way: a boss whose number had been heard before (a wave tried again, a new game) came in
-silent. An independent read of the finished change (a second agent, which ran nothing) found two more, both confirmed
-and put right test first: an Antiviral Cascade never got its count, and a sound placed to either side was 3 dB weaker
-than the same sound in the middle; and four smaller matters, put right the same way. And following every source to its
-end in Apple's engine, on which every browser of an iPhone or an iPad runs, showed that the slow oscillator wavering a
-sung, bowed or blown note was never ended there (and so, presumably, kept for every such note as long as the page is
-open): it is now stopped before the note it wavers (a test holds it), and every one ends. Nothing of the rules, the
-numbers, the maps or the stored keys is touched, no sound file and no dependency is added to the game, and the sound
-takes nothing from the seeded chance (rules stamp gaev5s). The levels were set by measurement in a local listening
-page that renders the game's own modules: every organ within 0.9 dB of the heart in all three moods, the combinations
-within 7.1 dB of each other where the released five spanned 12.8, the bosses' arrivals within 2.1 dB, and the busiest
-twelve seconds through the game's limiter without a sample at full scale. It asks more of the audio than the released
-sound did (at most 30 to 44 sources at once in those twelve seconds where the released had 25). 105 new tests; the
-whole suite passes (1,789 passed, 8 skipped); in the real game on the dev server every organ's boss wave played its
-own music and its boss's voice in Chrome and in Apple's engine (11 of 11 each, no error, every source followed to its
-end and none overdue), and the tutorial's twelve lessons were walked with it, all five immune combinations going off
-in its fights. Nothing was heard by ear in the making; asked whether the new sound needs changes once listened to, the
-owner answered on 2027-01-02: "It sounds right". Not tried: a real phone, Safari and Firefox themselves, and a long
-session on a phone. Next: the commit and the release, each on the owner's word.
+attaches to different organs and different combos and bosses"); built, tested and measured that evening; committed to
+main and released on 2027-01-02 (main 84a8f90, gh-pages 72aece1) on the owner's word ("deploy the new sounds"): see
+DEVELOPMENT_PROGRESS.md under the same heading. Until now the game had one piece of music (the heart's, in three
+moods), sounds at fixed pitches, one arrival, growl and fall for all nineteen bosses, one sound for each immune
+combination (two of them faint), none for the infection's combinations, and everything from the middle. Now each of
+the eleven organs has its own music (src/themes.ts, new: key, scale, metre, pace, instruments, drums, tune, level;
+src/music.ts rewritten to play them, a change taken up on a beat), the heart's kept note for note with a tune added in
+a wave; kills and fanfares are in the organ's key; what happens on the map is heard from its place, left to right, as
+strong at the map's edge as in its middle (sixteen places either side, 32 nodes kept); each of the five immune
+combinations and, for the first time, each of the infection's five has a figure of its own in the organ's key
+(src/figures.ts, new); and each of the nineteen bosses has a call on its own horn and a family that dresses its
+arrival, its turn to a second form and its fall, with the music taking up its drums and call. A fault is put right on
+the way: a boss whose number had been heard before (a wave tried again, a new game) came in silent. An independent
+read of the finished change (a second agent, which ran nothing) found two more, both confirmed and put right test
+first: an Antiviral Cascade never got its count, and a sound placed to either side was 3 dB weaker than the same sound
+in the middle; and four smaller matters, put right the same way. And following every source to its end in Apple's
+engine, on which every browser of an iPhone or an iPad runs, showed that the slow oscillator wavering a sung, bowed or
+blown note was never ended there (and so, presumably, kept for every such note as long as the page is open): it is now
+stopped before the note it wavers (a test holds it), and every one ends. Nothing of the rules, the numbers, the maps
+or the stored keys is touched, no sound file and no dependency is added to the game, and the sound takes nothing from
+the seeded chance (rules stamp gaev5s). The levels were set by measurement in a local listening page that renders the
+game's own modules: every organ within 0.9 dB of the heart in all three moods, the combinations within 7.1 dB of each
+other where the released five spanned 12.8, the bosses' arrivals within 2.1 dB, and the busiest twelve seconds through
+the game's limiter without a sample at full scale. It asks more of the audio than the released sound did (at most 30
+to 44 sources at once in those twelve seconds where the released had 25). 105 new tests; the whole suite passes (1,789
+passed, 8 skipped); in the real game on the dev server every organ's boss wave played its own music and its boss's
+voice in Chrome and in Apple's engine (11 of 11 each, no error, every source followed to its end and none overdue),
+and the tutorial's twelve lessons were walked with it, all five immune combinations going off in its fights. Nothing
+was heard by ear in the making; asked whether the new sound needs changes once listened to, the owner answered on
+2027-01-02: "It sounds right". After the release the site's 27 files were the trial build's of 2027-01-01, byte for
+byte, and on the live site and on the itch.io ZIP made anew the tutorial's twelve lessons and the first boss wave of
+three organs (the lungs, the bone marrow and the eye, from a stored game carried to the production build) were played
+in Chrome and in Apple's engine: the audio running, no source past its time, no error from the game (which music and
+which voice it was cannot be read on a production build); two browsers that had the release before were given the new
+build by themselves eleven minutes after the deploy. Not tried: a real phone, Safari and Firefox themselves, anything
+by ear on the release, and a long session on a phone.
