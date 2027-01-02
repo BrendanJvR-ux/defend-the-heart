@@ -42,7 +42,7 @@ import { LESSONS, lessonGame, lessonOffers, lessonWords } from './lessons';
 import { placeCallout, pickSpot, playCircles, mapBox, organBox, OFF_ORGAN, edgeSpots, entrances, courses, sideSpot, sideWidth, columnFor, type Spot, type Circle, drawnSize, putCard } from './callout';
 import { morph } from './morph';
 import { setText, setAttr, setHidden, setStyle, setHtml, forgetHtml } from './write';
-import { unlockAudio, soundOnTouch, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setAmbience, setAudioHidden } from './sound';
+import { unlockAudio, soundOnTouch, isMuted, setMuted, sfx, setMusicMood, setMusicPressure, setMusicBoss, setSoundTheme, setAmbience, setAudioHidden } from './sound';
 import { pressureOf as musicPressureOf } from './music';
 import { timeline, ghostsAt } from './attackPreview';
 import { presetPlans } from './attackPresets';
@@ -3494,8 +3494,12 @@ function refresh(now: number) {
   if (s.phase !== 'prep' && !popover.hidden && !organCardOpen && !(s.phase === 'combat' && nodePeek && view.selectedSite && nodeAt(s, view.selectedSite))) closeSite();
   else if (s.phase === 'prep' && nodePeek) closeSite(); // (the wave over: its read-only view goes)
   else if (nodePeek && !popover.hidden && now - peekAt > 400) { peekAt = now; showPeek(nodeAt(s, view.selectedSite!)!); }
-  // the music follows the game: calm between waves and in the menu, quicker in a wave, darker under a boss
-  setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : s.pathogens.some((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss) ? 'boss' : 'wave');
+  // the music follows the game: the organ's own (the heart's on the title), calm between waves and in the menu,
+  // quicker in a wave, darker under a boss, whose own drums and call it takes up
+  const bossOn = menuPage || s.phase !== 'combat' ? undefined : s.pathogens.find((p) => p.hp > 0 && CONFIG.pathogens[p.type].boss);
+  setSoundTheme(gameShown ? levelDef(s).id : 'heart');
+  setMusicBoss(bossOn?.type ?? null);
+  setMusicMood(menuPage || s.phase !== 'combat' ? 'calm' : bossOn ? 'boss' : 'wave');
   setMusicPressure(menuPage ? 0 : musicPressure());
   // the ambience: blood flow pulsing with the organ's beat, fuller in a wave, faint in the menus, fading as it fails
   const ambience = !gameShown ? 0.5 : watching ? 0.4 : s.phase === 'defeat' ? 0.12 : menuPage ? 0.35 : s.phase === 'combat' ? 1 : s.phase === 'prep' ? 0.6 : 0.3;

@@ -3288,3 +3288,270 @@ main and released on 2027-01-01, each on the owner's word.
   the site; how soon after a deploy a browser is given the new build (not timed: the three were given it 28 minutes
   after their visit); a page left open in a tab and never loaded again (it runs the release before until it is loaded
   again).
+
+## The sound: a voice for each organ, each combination and each boss (2027-01-01)
+
+Asked for by the owner on 2027-01-01 at 19:56: "improve the sound, make it more lively and give it personality that
+attaches to different organs and different combos and bosses". Built, tested and measured that evening: everything
+told here was measured or tested, and none of it was heard by ear in the making. Asked "Once you have listened, does
+the new sound need changes?", the owner answered on 2027-01-02 at 07:11: "It sounds right". As this is written it is
+not committed, not pushed and not deployed: each waits for the owner's word.
+
+- **What there was.** One piece of music for every organ and for the menus, the heart's, in A minor (chords, a bass, a
+  running figure, bells and the pulse), in three moods: calm between waves, quicker in a wave, darker under a boss.
+  The kills, the fanfares and the alarms at fixed pitches. One sound for each of the five immune combinations, all in
+  one key, two of them faint: in its loudest fifth of a second Immune Net measured -46.5 dBA and Agglutination -48.8,
+  where the Complement Cascade's is -37.7. For all nineteen bosses one arrival (two drum strokes and three brass
+  notes), one growl at the turn to the second form and one fall. No sound at all for the infection's five combinations
+  in a duel. Every sound from the middle, none from the left or the right. And a fault: which bosses had been
+  announced was remembered by their numbers for as long as the page stayed open, so a boss whose number had been heard
+  before (a wave tried again, a new game) came in silent.
+- **What it is now: every organ its own music.** src/themes.ts is new (data and small helpers, no audio): for each of
+  the eleven organs a key and a scale, a metre, a pace, its instruments, its drums, its tune and its level.
+  src/music.ts plays them (rewritten: `notesAt` gives the notes of one step, `playNote` makes one note, `Music` keeps
+  the time). The paces are beats a minute between waves and in a wave. The heart: A minor, eight to the bar, 66 and
+  92; a warm pad, a harp, bells, a bowed tune, no drums. The lungs: D dorian, six to the bar, 58 and 84; an airy pad,
+  bells and glass, a flute, a shaker. The liver: G mixolydian, 72 and 96; a reed pad, plucked strings and a harp, a
+  horn, a kick and brushes. The kidney: B minor, 70 and 104; a glass pad, drops of water, tines, a kick. The spleen: E
+  phrygian, 60 and 88; strings, a harp and chimes, a reed, a kick and a hand drum. The bone marrow: F major, 80 and
+  112; a warm pad, a xylophone, tines, a kick and a woodblock. The stomach: F sharp in the Spanish scale (the phrygian
+  with a major third), six to the bar, 56 and 80; a woozy pad, drops, a reed, a bass that bloops, a hand drum. The
+  lymph node: B flat major, 63 and 90; a choir, a harp and chimes, a voice, a kick and a woodblock. The skin: C minor,
+  76 and 108; chords in bare fifths, a reed pad, plucked strings, a bowed tune, a hand drum, a woodblock and a shaker.
+  The knee: C sharp harmonic minor, six to the bar, 69 and 100; a warm pad, plucked strings and tines, a bowed tune, a
+  woodblock. The eye: E flat lydian, 52 and 84; a shimmering pad, glass, a whistle, no drums. The title and the menus
+  play the heart's.
+- **The heart's is kept.** Its chords, bass, running figure, pulse and bells are what they were, note for note: a test
+  holds them to a copy of the released music. New in a wave are its tune, on bowed strings every other phrase, and a
+  shaker once the defence is pressed hard. Rendered beside the released music, 44 seconds each: between waves the two
+  are the same to the figure (peak 0.2742, -29.7 dB, -37.2 dBA); under a boss that has no voice the same (0.1814,
+  -31.1 dB, -39.7 dBA); in a wave at a pressure of 0.3 the tune adds 0.1 dB, and 1.1 dB as the ear weighs it (-40.5 to
+  -39.4 dBA).
+- **It follows the game, and turns on a beat.** As before the music is calm between waves and in the menus, quicker in
+  a wave and darker under a boss, and it opens up as the defence is pressed. Now a change of organ, of mood or of boss
+  is taken up on the next beat of what is playing, from the top, and what was playing dies away under it: it is let go
+  from the turn itself, on a gain of its own, and nothing more is played into it (a test holds that, and fails with
+  the fade taken out). Under a boss that has a voice the music takes up that boss's drums and repeats its call. The
+  bells between waves, which are left to chance, go by how much the music has played in all, so that each time the
+  music comes back to them they are other bells, as they were in the released music. And held up while the audio runs
+  on (a long frame, a replay wound on), the music does not play what it missed late and all at once: it goes on from
+  where it is.
+- **Kills and fanfares in the organ's key.** A kill is plucked on one of the organ's own notes, in the register of
+  what died (a bacterium where it always was, a virus high above it, an infected cell low), and a streak of kills
+  climbs the organ's scale, a step every three, an octave at most. The fanfares are played in the organ's key; on the
+  heart they are within a hertz of where they were (its level-up chime is 659.26, 880 and 1174.66 Hz where it was 660,
+  880 and 1175).
+- **Left and right.** What happens on the map is heard from where it happened: a shot from its node, a kill, a
+  combination, a boss turning and falling, at most six tenths of the way to one side, so that nothing is in one ear
+  alone. There are sixteen places to either side of the middle, each one node of the audio, made once and kept.
+  Placing a sound shares it between the two sides, which takes 3 dB from it; one gain after the placing nodes gives
+  that back, so that a sound at the map's edge is as strong as the same sound in its middle. Measured on the level-up
+  chime in the middle, a sixteenth, a quarter and a half of the way out and at either edge: the two sides together
+  stay within 0.2 dB of the middle (-48.29 to -48.46 dB, the middle's being -48.46); one speaker, which plays the two
+  sides as one, gives -48.36 to -48.62 from the middle to half way out and 0.9 dB less than the middle's -48.49 at the
+  two edges (-49.35 and -49.43). (On the final code; the measurement before it, on the code as the independent read
+  left it, gave the same within a tenth or two.) A browser that cannot place a sound plays everything in the middle
+  (tested).
+- **Each immune combination its own figure.** src/figures.ts is new (lists of notes, tones and breaths of noise with
+  their times, levels and places; no audio). A figure is in the organ's key, larger the more it caught, and heard
+  where it happened. Complement Cascade: a run tumbling down the organ's notes to its tonic, a note for each it
+  caught, and a burst on the last. Immune Net: cast (a whip of noise across), strummed (a string for each bacterium it
+  takes) and drawn tight (a snap). Antiviral Cascade: a glass ping for each ripple, stepping up the scale from side to
+  side, the last left ringing. Mass Degranulation: the boom on the organ's tonic with its bursts of noise, grains
+  scattered to both sides, a dizzy pair of high notes, and two rising notes for the energy paid back. Agglutination:
+  three voices drawn into one, a sticky thud as they bind, and a hollow fifth left standing while they are held.
+- **The infection's five combinations are heard for the first time** (in a duel), darker than the defence's, on the
+  organ's key in its minor. Superinfection: a glassy tick a semitone above a low growl. Biofilm: three slow bubbles
+  rising under a film of slime. Pincer: a horn far to the left, one far to the right a semitone above it, the two
+  meeting on the key's note, and the blow. Stealth Rush: a rush sweeping past from the left, and cut off. Outbreak:
+  one tick, two, then four, each group higher and wider.
+- **Each boss its own voice.** BOSS_VOICES in src/themes.ts has all nineteen: the eleven of the campaign and the eight
+  of endless and the daily. Each has a call of a few notes on a horn of its own (brass for six, glass for four, a reed
+  for three, chimes for two, an ooze for two, a whine for one, a voice for one), a pace, its drums, and a family that
+  dresses what it does (a mass: seven; a virus: six; a wall: three; a parasite: two; the storm). It arrives on the two
+  drum strokes every boss has had, and then says its call, in the organ's key, with its family's mark: a drone under a
+  mass, glass above a virus, a whine up into a parasite's first note, a drum under a wall's first notes, the storm's
+  crackle. While music plays, the call waits for the music's next beat (1.6 seconds at the most), so that the music
+  under the boss begins with its call; with no music it comes on the second drum stroke. Turning to its second form it
+  growls as every boss does and says its call again, twice as fast and a step higher, from where it stands. Falling,
+  its call's first note slides away where it stood, its family breaks up in its own way (a mass wetly, a virus
+  shattering, a parasite's whine dying, a wall in rubble, the storm crackling out), and two of the organ's bells are
+  left ringing. The herpes virus's call answers itself, lower and softer (dormant, and returning). A boss the sound
+  does not know still comes in on the three brass notes.
+- **The fault put right.** Which bosses have been announced is remembered for each game by itself
+  (src/soundEvents.ts), so a boss in a wave tried again or in a new game is announced whatever its number. A game
+  first met with its boss already on the map (a replay wound back into the fight) has nothing arriving, and that boss
+  is not called; and two of a wave's bosses turning, or falling, within four tenths of a second of each other are
+  heard as one. Tests hold all three.
+- **Loudness: set by measurement.** A listening page was made for it (.claude/qa-harness/sound/, local, never built):
+  it plays every piece of the sound on its own, and it renders what the game's own modules make without a speaker, so
+  that levels can be read. Each organ's music was rendered for 44 seconds as the game's player plays it and set beside
+  the heart's in the same mood, by the mean of the flat difference and the A-weighted one (what the ear and a small
+  speaker make of it), and the organs' levels (0.85 to 1.35) and the instruments' gains were set until they agreed. On
+  the final code: between waves every organ is within -0.8 and +0.3 dB of the heart, in a wave (pressure 0.3) within
+  -0.2 and +0.8, under a boss (the colony, pressure 0.6) within -0.5 and +0.9; the peaks before the limiter lie
+  between 0.164 and 0.301 (the heart's: 0.274, 0.239 and 0.216); above 250 Hz, which is what a phone plays, the organs
+  are within -3.3 and +2.6 dB of the heart. The immune combinations, each catching four in the middle, on the heart,
+  the skin and the eye, in their loudest fifth of a second: Complement Cascade -34.3, -36.2 and -35.3 dBA; Immune Net
+  -37.6, -38.9, -38.4; Antiviral Cascade -35.4, -36.8, -36.3; Mass Degranulation -35.6, -36.0, -36.2; Agglutination
+  -39.4, -38.4, -41.4 (the released five, in their one key: -37.8, -46.7, -41.0, -36.0 and -48.8). They are the same
+  wherever on the map they go off: on the heart, six tenths of the way out and at the left edge, each is within half a
+  dB of itself in the middle. The infection's, each catching three: Superinfection -36.2, -36.1, -35.6; Biofilm -35.4,
+  -35.5, -35.4; Pincer -32.3, -34.9, -33.9; Stealth Rush -37.2, -38.1, -38.0; Outbreak -34.3, -35.8, -35.2. The
+  bosses, all nineteen in the heart's key: the arrival between -31.6 and -33.7 dBA (each boss's call has a weight of
+  its own, 0.65 to 1.6, set until they agreed, since a low horn needs more than a high voice to be heard as well; the
+  released arrival: -37.5), the fall between -32.1 and -35.7 (released: -36.3), and the turn between -33.8 and -38.9
+  (the released growl alone: -43.6); six tenths of the way to one side a turn and a fall are within 0.7 dB of
+  themselves in the middle. The turns' calls were not levelled one by one. All of these were measured again on the
+  final code, after the faults told of below were put right. Before the one in placing, whatever a figure sent to the
+  sides was 3 dB down, and the figures were first set by what was measured then: the Complement Cascade and the
+  Antiviral Cascade now stand 1.6 and 2.6 dB, and the infection's up to 3.2 dB (Outbreak), above that. (The noise in a
+  sound is left to chance, so a figure moves by a few tenths from one rendering to the next, the released ones too.)
+- **The busiest moment does not clip.** Twelve seconds rendered through the game's own chain and limiter: a wave under
+  pressure, a boss arriving at the third second, sixty shots and thirty kills in six seconds, all five immune
+  combinations inside two seconds, the boss turning and falling, the wave cleared and the win. On the final code, the
+  released sound: peak 0.4772, -23.4 dB, -32.9 dBA. The new, on seven organs each with a boss (named as the code names
+  them): the heart with the colony 0.4029, -23.8 dB, -32.6 dBA; the skin with the granuloma 0.4700, -24.5, -31.2; the
+  marrow with the superbug 0.5129, -23.3, -32.3; the kidney with the flu 0.4585, -23.7, -31.1; the stomach with the
+  burrower 0.4559, -23.0, -32.7; the eye with HIV 0.4435, -25.3, -30.6; the lungs with the plague 0.4315, -24.2,
+  -30.2. No sample reached full scale in any of the eight. As the ear weighs it the new is up to 2.7 dB above the
+  released at that moment, on the lungs (the eye: 2.3), whose music is the brightest. (The peaks move from one
+  rendering to the next with the noise in the sounds: the rendering before this one gave the released 0.455 and the
+  seven 0.404 to 0.546, again with no sample at full scale.)
+- **For a phone's speaker.** A phone plays little under 250 Hz, and measured, most of the low drums' energy lay under
+  it. The kick was given an overtone an octave up and a knock; the hand drum is tuned an octave higher, on the organ's
+  fifth at 165 Hz and above (a test holds it between MIDI 52 and 63), and the drums of the wall bosses are that same
+  drum. Measured after it, in a wave: 77% of the energy of the skin's drums lies above 250 Hz, and 22% of the
+  marrow's, whose kick stays a low drum.
+- **What it asks of the audio.** The same twelve busiest seconds, counted like for like: the released sound made 225
+  oscillators and 72 noise sources, and at most 25 sources sounded at once; the new, on the seven pairs, made 289 to
+  436 oscillators and 76 to 108 noise sources, and at most 30 to 44 sounded at once. So at its busiest up to three
+  quarters more sounds at once than in the released sound, and in the marrow's twelve seconds nearly twice as many
+  oscillators are made (436 against 225). The sound effects keep the budget of voices they had (32 at the most, 22 for
+  an ordinary sound, 12 for a slight one). Whether the difference is felt on a slow phone was not measured.
+- **Found in the real game, and put right.** The first run there showed that every placed sound asked the audio for a
+  placing node of its own: up to 1,188 in one boss wave, more than the oscillators, since a node was made even for a
+  sound the budget then dropped. Now there are the sixteen places to either side, 32 nodes for the whole session (a
+  failing test first: "one place, one node: expected 100 to be 1"); the run after it made 32 in all eleven boss waves
+  together.
+- **Found by an independent read, and put right.** The finished change was given to a second reader that had not
+  written it: an agent that read every changed file, the released versions and the rules that feed the sound, and ran
+  nothing. It found two faults, each confirmed here before anything was changed, and smaller matters. One: an
+  Antiviral Cascade never got its count. The rules write a mark for each virus the ripple reaches and only then the
+  ring that says how many were caught; the sound took the first mark for the combination, played its smallest figure,
+  and refused the ring with the count as a second figure inside four tenths of a second. The tutorial's walk showed it
+  in the real game (for one cascade that caught three the sound was asked: caught 1, caught 1, caught 3). Now a mark
+  that says no count asks for no figure, and a test plays a cascade as the rules themselves write it, where the test
+  before it had used rings made by hand and had held the fault in place; in the walks after it the sound was asked
+  once, caught 3. Two: a sound placed to either side was 3 dB weaker than the same sound in the middle, and than it
+  had been in the released game, because placing shares a sound between the two sides and the middle was not placed at
+  all (measured: the level-up chime -48.4 dB in the middle and -51.1 to -51.5 anywhere else); inside a figure, notes
+  next to the middle stepped by those 3 dB. Put right by the one gain told of above. Smaller: a replay wound back into
+  a boss's fight called the boss again at every wind; two of a wave's bosses turning or falling together stacked their
+  calls; every stretch between waves opened on the same bells, where the released music's differed; and music held up
+  while the audio ran on was played late all at once (so it was in the released music too, with fewer notes to a
+  beat). Each was a failing test first. Left as they are, and listed for the owner below: the budget of voices counts
+  who is sounding as a sound starts, and a boss's call can begin before its music on two organs.
+- **Found in Apple's engine, and put right.** Every source started is followed to its end in the real-game runs. The
+  first such check had followed a few scenes and found none overdue; over all eleven boss waves it found 33 in Apple's
+  engine that were never reported ended (of 6,459 started; in Chrome none of 5,911): every one the slow oscillator
+  that wavers the pitch of a sung, bowed or blown note, here in the calls of the three bosses whose horn is a reed or
+  a whine. Tried alone (.claude/qa-harness/sound/waver.mjs, local): in Apple's engine such an oscillator stopped after
+  the one it wavers is never ended (0 of 24, whether laid out at once or a second and a half ahead, whether the page
+  holds it or not), stopped together with it mostly (21 of 24), and stopped two hundredths of a second before it
+  always (24 of 24); Chrome ends every one. The likely reason is that this engine asks nothing more of an oscillator
+  once all it feeds has ended, so that its stop is never reached. What was tried is that it never ends; that a source
+  which never ends is also kept, one for every such note for as long as the page is open, is to be presumed and was
+  not measured. Every browser on an iPhone or an iPad runs on that engine. The game's own notes, tried the same way:
+  none of the slow ones ended for a bowed note, a flute's, a reed's, a whistle's or a whine's (0 of 12 each; the
+  whine's two, 0 of 24), and 9 of 12 for a voice's. The tunes of eight organs are played on such tones in every wave
+  (the heart's, the skin's and the knee's bowed, the lungs' on a flute, the spleen's and the stomach's on a reed, the
+  lymph node's sung, the eye's whistled), and no boss wave reaches a tune, which is how the first check missed it. The
+  waver was stopped a twentieth of a second after the oscillator it wavers (three hundredths for the whine, together
+  with it for a voice); it is now stopped a twentieth of a second and more before it (src/music.ts; a failing test
+  first: the bowed note's waver stopped 0.05 seconds after, where the test asks for 0.02 before). That takes the waver
+  only from the last of a note's dying away: by the note's own envelope, 43 dB and more under its peak. After it, in
+  Apple's engine: the game's own notes alone, every slow one ended (12 of 12 for each wavering tone, the whine's 24 of
+  24); the eleven boss waves again, 5,931 sources started and none overdue; and each organ's music in a wave, its tune
+  with it, played for 20 seconds an organ on the listening page so that the tune of its second phrase is reached
+  (.claude/qa-harness/sound/tune.mjs, local): 103 wavers started on the eight organs that have them, every one ended,
+  and none of 2,851 sources overdue. What the ones that never ended cost before, in memory or otherwise, was not
+  measured. The released music has no such notes, so the released game is not touched by this.
+- **Tests.** 105 new ones: tests/themes.test.ts (18), tests/figures.test.ts (24) and tests/soundFigures.test.ts (20)
+  are new; tests/music.test.ts has 37 where it had 4 and tests/soundEvents.test.ts 16 where it had 6, the ten released
+  ones kept under their titles. They hold, among the rest: the heart's released notes; that each organ is played on
+  its own instruments and no note of the music is louder than the loudest sound effect; each figure in the organ's
+  key, for how many it caught, where it happened; an Antiviral Cascade as the rules write it, heard once for all it
+  caught; a boss's arrival on its two drum strokes and its call on the second; the few places a sound is heard from,
+  and a placed sound given back what placing takes; nothing lost in a browser that cannot place a sound; a boss
+  announced again in a new game, and not in a game first met with it on the map; what was playing let go as the music
+  turns; other bells each time; nothing played late in a heap; a waver stopped before the note it wavers.
+  tests/sound.test.ts's 14 are untouched and pass. The whole suite on the final code (2027-01-01, 23:09 to 23:11, and
+  again from 23:32 to 23:34 after the wording of one comment in src/music.ts was changed, the build coming out byte
+  for byte the same): 109 files passed and 8 skipped; 1,789 tests passed, which are the release's 1,684 and the 105,
+  and 8 skipped; none failed. The type check is clean.
+- **In the real game.** .claude/qa-harness/sound/game.mjs (local) uses the dev server's own hooks: every organ's first
+  boss wave is set up and fought in real time at speed 3, the bosses' health set low so that the nodes' own shots
+  bring the turn and the fall, and it reads what the music was told (organ, mood, boss), every sound effect called and
+  with what, and what the audio was asked to make, every source followed from its start to its end. On the final code
+  (2027-01-01, 23:16 to 23:31), in Chrome at an iPhone 14's size, by touch: 11 of 11 as expected (the organ's own
+  music, the boss's mood and voice, its arrival called with its kind), the fall heard at all eleven, the turn heard at
+  all five whose boss has a second form, the audio running, no error logged by the page; 5,590 sources started, and
+  three seconds after the last wave none overdue. In Apple's engine (a WKWebView at 1440 x 900, by the mouse): 11 of
+  11 the same, its own audio running, no error logged; 5,931 sources started and none overdue, where the run before
+  the waver was put right had 33. Each run made 32 placing nodes in all. Of the five immune combinations these fights
+  set off Agglutination alone (7 times in Chrome's run, 27 in Apple's engine's). The tutorial's twelve lessons were
+  walked with the new sound in Chrome at the same size, by touch (phone/tutorial-build.mjs, with the sound's calls
+  read): all twelve walked and the title up again, no error logged, one audio running, 1,917 sources started and none
+  overdue; and all five immune combinations went off in its fights: the Immune Net catching three, Mass Degranulation
+  two, Agglutination two twice, the Complement Cascade three times, and the Antiviral Cascade asked for once, with the
+  three it caught. And each organ's music in a wave was played in Apple's engine on the listening page, through the
+  game's own sound code, 20 seconds an organ, which reaches the tune of its second phrase
+  (.claude/qa-harness/sound/tune.mjs, local): the slow oscillators of its wavering notes were counted as they started:
+  15 on the heart, 11 on the lungs, 11 on the spleen, 15 on the stomach, 11 on the lymph node, 19 on the skin, 12 on
+  the knee and 9 on the eye, and none on the liver, the kidney and the marrow, whose tunes are on a horn and on tines.
+  All 103 ended, and of the 2,851 sources started none was overdue four seconds after the music was turned off (two
+  were still held: the ambience's own loop and its slow swell, which are never told to stop, as in the released
+  sound); no error logged. It was run twice, with the same totals.
+- **The build.** Built to a scratch folder (dist/, the released build, is untouched): main-Dn53oF8L.js, 486,779 bytes
+  where the released main-0OTA0h7G.js has 462,253 (24,526 more: 5.3%). 27 files, as the released build has (dist/ has
+  one more, .nojekyll, which the deploy adds): 22 of them are the released ones byte for byte; the two pages are the
+  released ones but for the names of the scripts; and two other scripts, draw and play3d, come out under new names
+  with the released code in them, as long as the released ones to the byte and differing from them in 237 and in 17
+  places, in the tables of short names by which the scripts share their parts (one name more is shared now). None of
+  the harness or of the development hooks is in it. No stored key is new or changed (the sound's one key is dth-sound,
+  as before); no rule, number or map is touched, and the sound takes nothing from the game's seeded chance: the rules
+  stamp stays gaev5s.
+- **Not tried, and not known.** How any of it sounds was not known as it was made: nothing was heard by ear in the
+  making. The notes are tested and the levels measured, but whether a tune pleases, an instrument convinces or a
+  boss's call suits it is for a listener, and first for the owner (the listening page:
+  http://localhost:5180/.claude/qa-harness/sound/audition.html while the dev server runs; headphones for the left and
+  right); the owner's answer is told below, under "Heard by the owner". Not tried either: a real phone or tablet, and
+  what its speaker makes of it; Safari and Firefox themselves (Apple's engine was driven in a window on this Mac); a
+  long session on a phone (the load was counted, not timed), and what the wavers that were never ended cost there
+  before they were put right; an ordinary wave of the real game itself in Apple's engine (its eleven boss waves were
+  fought there, and each organ's music in a wave was played there on the listening page, through the game's own sound
+  code); the eight bosses of endless and the daily in a real fight (their voices were rendered and measured); a duel's
+  combinations in a real fight (rendered, measured and held by tests); a replay wound back into a boss's fight, and
+  the music held up by a long frame (each held by a test, neither tried in the game).
+- **For the owner to weigh** (calls made without asking, as the owner wished for routine decisions; each is easy to
+  change). The heart is kept as it was, but for a tune in a wave and a shaker under pressure. Every other organ's key,
+  metre, pace, instruments, tune and drums. Kills tuned to the organ's notes, and the fanfares moved into the organ's
+  key. Left and right at six tenths. A boss's call waiting up to 1.6 seconds for the music's beat (where a boss comes
+  while the calm music of the lungs or the stomach is still playing, that beat can be almost 2 seconds off, and the
+  call then begins up to 0.4 seconds before the boss's music). Each boss's call, horn and family. The low drums
+  changed for a phone's speaker. The combinations' figures left at the strength they have now that a placed sound is
+  as strong as one in the middle: the Complement Cascade and the Antiviral Cascade 1.6 and 2.6 dB, and the infection's
+  up to 3.2 dB, above what they were first set by. At its busiest the sound is up to about 3 dB louder to the ear than
+  the released on the brightest organs, and up to three quarters more sounds at once. The script is 24 kB larger.
+  Noticed and left alone: the budget of voices counts who is sounding as a sound starts, so a figure laid out ahead of
+  time (a boss's call) is not counted against a sound that starts before its later notes, and for a moment a few more
+  than the 32 can sound (it is a guard for a phone, not a rule of the music); should two kinds of boss ever share the
+  map, only the first is called as it arrives (the waves read here send one kind at a time); and, as it was before
+  this change, the sound's memory of whether a wave is being fought is kept for the page, not for each game, so the
+  wave-cleared chime can sound when a new game is begun after a wave was left in the middle.
+- **Heard by the owner.** On 2027-01-01 at 23:37 the work was handed over with the listening page open and the dev
+  server running, and with one question: "Once you have listened, does the new sound need changes?" On 2027-01-02 at
+  07:11 the owner answered: "It sounds right". What the owner listened to and on what was not said (the listening page
+  or the game; speakers or headphones), so the answer is recorded as it was given, for the sound as a whole. Nothing
+  but these records was changed after it. Still to come, each on the owner's word: the commit, and the release.
